@@ -38,7 +38,15 @@ def variantes_telefone(numero: str) -> set[str]:
 
 
 class MockBackend:
-    def __init__(self, dados: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self, dados: dict[str, Any] | None = None, apelidos: dict[str, str] | None = None
+    ) -> None:
+        # apelidos: telefone real -> id de pessoa simulada (testar pelo WhatsApp de verdade)
+        self.apelidos = {
+            v: pessoa_id
+            for tel, pessoa_id in (apelidos or {}).items()
+            for v in variantes_telefone(tel)
+        }
         if dados is None:
             dados = json.loads(ARQUIVO_PADRAO.read_text(encoding="utf-8"))
         self.filiais_ = [Filial(**f) for f in dados["filiais"]]
@@ -55,6 +63,10 @@ class MockBackend:
     # --- consulta ---
     async def pessoa_por_telefone(self, telefone: str) -> Pessoa | None:
         alvo = variantes_telefone(telefone)
+        apelido = next((self.apelidos[t] for t in alvo if t in self.apelidos), None)
+        if apelido is not None:
+            p = next((p for p in self.pessoas if p.ativo and p.id == apelido), None)
+            return p.model_copy(update={"telefone": telefone}) if p else None
         return next((p for p in self.pessoas if p.ativo and p.telefone in alvo), None)
 
     async def filial(self, filial_id: str) -> Filial | None:

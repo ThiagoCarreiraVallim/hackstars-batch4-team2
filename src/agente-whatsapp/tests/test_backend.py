@@ -221,3 +221,21 @@ async def test_http_backend_erro():
     b = HttpBackend("http://api.test")
     with pytest.raises(httpx.HTTPStatusError):
         await b.filial("f1")
+
+
+async def test_mock_apelido_de_telefone_real():
+    from agente_whatsapp.backend import criar_backend
+    from agente_whatsapp.config import Settings
+
+    s = Settings(mock_telefones="5565988887777=p-thiago, lixo, =x")
+    assert s.mapa_mock_telefones == {"5565988887777": "p-thiago"}
+    b = criar_backend(s)
+    p = await b.pessoa_por_telefone("556588887777")  # sem o nono dígito
+    assert p is not None and p.id == "p-thiago" and p.telefone == "556588887777"
+    assert (await b.veiculo_do_condutor(p.id)).modelo == "Polo"
+    assert (
+        await MockBackend(apelidos={"5565911112222": "nao-existe"}).pessoa_por_telefone(
+            "5565911112222"
+        )
+        is None
+    )
