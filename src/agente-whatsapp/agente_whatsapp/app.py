@@ -46,6 +46,10 @@ def criar_app(
         yield
         if isinstance(evolution, EvolutionClient):
             await evolution.fechar()
+        if responder is _responder_padrao:
+            from agente_whatsapp.agente import encerrar
+
+            await encerrar()  # fecha o pool do Postgres do checkpointer
 
     app = FastAPI(title="Agente WhatsApp da frota", lifespan=lifespan)
 

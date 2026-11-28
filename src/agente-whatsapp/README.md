@@ -73,7 +73,20 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `WEBHOOK_TOKEN`                                          | se definido, o webhook exige `x-webhook-token` ou `?token=`        |
 | `NUMEROS_PERMITIDOS`                                     | allowlist (DDI+DDD+número, vírgula); vazio aceita todos (dev)      |
 | `OPENROUTER_*`, `BACKEND_*`                              | usados pelo agente                                                 |
+| `CHECKPOINT_DB_URL`                                      | Postgres da memória da conversa; vazio = só em memória             |
 | `EVOLUTION_PORT`, `AGENTE_PORT`, `EVOLUTION_DB_PASSWORD` | só no `docker-compose.yml`                                         |
+| `AGENTE_DB_PASSWORD`                                     | senha do `agente-db` no `docker-compose.yml`                       |
+
+## Memória da conversa (Postgres)
+
+O agente guarda o histórico de cada número (`thread_id` = telefone) e o registro que espera
+o "sim" da pessoa num checkpointer do LangGraph (`AsyncPostgresSaver`). Com
+`CHECKPOINT_DB_URL` preenchida, isso fica no Postgres e sobrevive a reinícios; as tabelas
+`checkpoint*` são criadas sozinhas na primeira conexão. No `docker compose` desta pasta o
+serviço `agente-db` já vem ligado. Sem a variável, tudo fica em memória (bom para testes).
+
+Use um banco só para isso (não o do app em `infra/`). No Windows, o psycopg assíncrono
+precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Docker.
 
 ## Endpoints
 
@@ -95,11 +108,15 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run pytest          # sem rede: respx para a Evolution, TestClient e responder falso
+# testes da memória com Postgres real (o CI sobe um Postgres de serviço):
+CHECKPOINT_DB_URL_TESTE=postgresql://agente:agente@localhost:5432/agente uv run pytest
 ```
 
 ## Limites e próximos passos
 
 - Dedupe e fila em memória: com mais de uma réplica, troque por Redis.
+- Mensagens com foto vão para o checkpoint com a imagem em base64; se o banco crescer demais,
+  guarde só o hash e o link do S3.
 - Sem retry no envio; a Evolution não reenvia o webhook se o agente estiver fora.
 - Áudio chega em base64 para o agente; transcrição fica com ele.
 - Respostas só em texto (sem botões, listas ou envio de mídia).

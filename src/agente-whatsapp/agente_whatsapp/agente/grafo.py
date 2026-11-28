@@ -1,6 +1,7 @@
 """Grafo LangGraph: ReAct simples (modelo <-> tools) com histórico por número."""
 
-from typing import Annotated, TypedDict
+from dataclasses import asdict
+from typing import Annotated, Any, NotRequired, TypedDict
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage, SystemMessage, trim_messages
@@ -22,6 +23,8 @@ ERRO_TOOL = (
 
 class Estado(TypedDict):
     messages: Annotated[list[AnyMessage], add_messages]
+    # registro esperando o "sim" (R10); vai para o checkpoint e sobrevive a reinícios
+    pendente: NotRequired[dict[str, Any] | None]
 
 
 def construir_grafo(
@@ -45,7 +48,8 @@ def construir_grafo(
         resposta = await modelo_com_tools.ainvoke(
             [SystemMessage(prompt_sistema(ctx)), *historico], config
         )
-        return {"messages": [resposta]}
+        pend = ctx.sessao.pendente
+        return {"messages": [resposta], "pendente": asdict(pend) if pend else None}
 
     grafo = StateGraph(Estado)
     grafo.add_node("agente", agente)

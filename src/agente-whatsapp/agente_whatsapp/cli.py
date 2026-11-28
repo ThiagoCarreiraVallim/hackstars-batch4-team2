@@ -2,7 +2,8 @@
 
     uv run python -m agente_whatsapp.cli --numero 5566999990001
 
-Usa OPENROUTER_API_KEY do ambiente (ou do .env) e o backend de BACKEND_MODO.
+Usa OPENROUTER_API_KEY do ambiente (ou do .env), o backend de BACKEND_MODO e, se houver,
+CHECKPOINT_DB_URL para lembrar a conversa entre execuções.
 Comandos: `/foto caminho.jpg [legenda]` envia uma imagem; `/sair` encerra.
 """
 
@@ -10,6 +11,7 @@ import argparse
 import asyncio
 import base64
 import mimetypes
+import sys
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -71,9 +73,22 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Conversa com o agente da frota no terminal")
     parser.add_argument("--numero", default=NUMERO_PADRAO, help="DDI+DDD+número, só dígitos")
     args = parser.parse_args(argv)
-    from agente_whatsapp.agente import responder
+    from agente_whatsapp.agente import encerrar, responder
+    from agente_whatsapp.agente.memoria import preparar_loop_windows
 
-    asyncio.run(conversar(args.numero, responder))
+    # console do Windows em cp1252 quebra com acentos/emoji da resposta
+    for fluxo in (sys.stdin, sys.stdout):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8")
+    preparar_loop_windows()
+
+    async def rodar() -> None:
+        try:
+            await conversar(args.numero, responder)
+        finally:
+            await encerrar()
+
+    asyncio.run(rodar())
 
 
 if __name__ == "__main__":  # pragma: no cover

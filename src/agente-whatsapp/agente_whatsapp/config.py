@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     backend_modo: str = "mock"
     backend_url: str = ""
 
+    # memória da conversa: vazio = só em memória; com URL = Postgres (checkpointer LangGraph)
+    checkpoint_db_url: str = ""
+    checkpoint_db_pool: int = 5
+
     @property
     def lista_numeros_permitidos(self) -> set[str]:
         return {n.strip() for n in self.numeros_permitidos.split(",") if n.strip()}

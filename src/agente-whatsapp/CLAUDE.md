@@ -12,6 +12,9 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
   fixture em `tests/fixtures/` (dados simulados) + teste.
 - `app.py` usa `criar_app(settings=, cliente=, responder=)`: nos testes injete falsos; nada de
   rede (Evolution com `respx`).
+- Memória: `agente/memoria.py` (checkpointer). `CHECKPOINT_DB_URL` = Postgres; vazio =
+  `MemorySaver`. O registro pendente (R10) vai no estado do grafo (`pendente`), não só na
+  sessão em memória. Teste com banco real: `CHECKPOINT_DB_URL_TESTE`.
 - LGPD: log só com id da mensagem, etapa e tipo do erro. Nunca número, nome ou texto.
 - Variável nova vai no `.env.example`; não leia o `.env` real.
 - Commits com escopo `agente`.

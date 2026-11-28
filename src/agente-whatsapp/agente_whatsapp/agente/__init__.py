@@ -5,6 +5,7 @@ Uso pela integração: `await responder(msg)`. Para testes ou outro backend/mode
     configurar(Agente(backend=MockBackend(), modelo=modelo_falso))
 """
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -18,9 +19,10 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 
-from agente_whatsapp.agente.contexto import Contexto, Sessao
+from agente_whatsapp.agente.contexto import Contexto, Pendente, Sessao
 from agente_whatsapp.agente.formato import para_whatsapp
 from agente_whatsapp.agente.grafo import construir_grafo
+from agente_whatsapp.agente.memoria import Fechar, criar_checkpointer
 from agente_whatsapp.agente.tools import criar_tools
 from agente_whatsapp.backend import BackendFrota, criar_backend
 from agente_whatsapp.backend.modelos import Foto
@@ -120,10 +122,40 @@ class Agente:
         self.grafo = construir_grafo(modelo, criar_tools(backend), checkpointer or MemorySaver())
         self.sessoes: dict[str, Sessao] = {}
         self._respondidas: OrderedDict[str, str] = OrderedDict()
+        self._fechar: Fechar | None = None
+
+    async def fechar(self) -> None:
+        """Libera as conexões do checkpointer (Postgres), se houver."""
+        if self._fechar is not None:
+            await self._fechar()
+            self._fechar = None
 
     @classmethod
     def de_settings(cls, settings: Settings) -> "Agente":
+        """Versão síncrona, sempre com memória local (MemorySaver)."""
         return cls(backend=criar_backend(settings), modelo=criar_modelo(settings))
+
+    @classmethod
+    async def criar(cls, settings: Settings) -> "Agente":
+        """Monta o agente com o checkpointer de CHECKPOINT_DB_URL (Postgres) se houver."""
+        modelo = criar_modelo(settings)
+        checkpointer, fechar = await criar_checkpointer(settings)
+        agente = cls(backend=criar_backend(settings), modelo=modelo, checkpointer=checkpointer)
+        agente._fechar = fechar
+        return agente
+
+    async def _sessao(self, pessoa_id: str, telefone: str) -> Sessao:
+        """Sessão do número; na 1ª mensagem após um reinício, recupera do checkpoint o
+        registro que esperava confirmação."""
+        if pessoa_id in self.sessoes:
+            return self.sessoes[pessoa_id]
+        sessao = Sessao()
+        snap = await self.grafo.aget_state({"configurable": {"thread_id": telefone}})
+        salvo = (snap.values or {}).get("pendente")
+        if salvo:
+            sessao.pendente = Pendente(**salvo)
+        self.sessoes[pessoa_id] = sessao
+        return sessao
 
     async def responder(self, msg: MensagemRecebida) -> str:
         # webhook reentregue: mesma mensagem, mesma resposta, sem rodar o modelo de novo
@@ -143,7 +175,7 @@ class Agente:
         pessoa = await self.backend.pessoa_por_telefone(msg.numero)
         if pessoa is None:
             return MSG_DESCONHECIDO
-        sessao = self.sessoes.setdefault(pessoa.id, Sessao())
+        sessao = await self._sessao(pessoa.id, pessoa.telefone)
         foto = foto_de(msg.midia)
         if foto is not None:
             sessao.ultima_foto = foto
@@ -163,6 +195,7 @@ class Agente:
 
 
 _agente: Agente | None = None
+_trava = asyncio.Lock()
 
 
 def configurar(agente: Agente | None) -> None:
@@ -171,21 +204,30 @@ def configurar(agente: Agente | None) -> None:
     _agente = agente
 
 
-def obter_agente() -> Agente:
+async def obter_agente() -> Agente:
     global _agente
-    if _agente is None:
-        _agente = Agente.de_settings(get_settings())
+    async with _trava:
+        if _agente is None:
+            _agente = await Agente.criar(get_settings())
     return _agente
+
+
+async def encerrar() -> None:
+    """Fecha as conexões do agente padrão (chamado no shutdown do app)."""
+    global _agente
+    if _agente is not None:
+        await _agente.fechar()
+        _agente = None
 
 
 async def responder(msg: MensagemRecebida) -> str:
     """Recebe uma mensagem do WhatsApp e devolve o texto da resposta."""
     try:
-        agente = obter_agente()
+        agente = await obter_agente()
     except Exception:
         log.exception("agente não configurado")
         return MSG_ERRO
     return await agente.responder(msg)
 
 
-__all__ = ["Agente", "configurar", "criar_modelo", "obter_agente", "responder"]
+__all__ = ["Agente", "configurar", "criar_modelo", "encerrar", "obter_agente", "responder"]

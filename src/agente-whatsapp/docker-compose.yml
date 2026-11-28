@@ -6,7 +6,8 @@
 # Portas no host (não conflitam com infra/docker-compose.yml: 5432, 3001, 3002, 4010):
 #   8080  evolution  API e manager (http://localhost:8080/manager)
 #   8000  agente     webhook e /saude
-# Postgres e Redis da Evolution ficam só na rede interna.
+# Postgres e Redis da Evolution e o Postgres da memória do agente (agente-db) ficam só na
+# rede interna.
 name: frota-whatsapp
 
 services:
@@ -21,6 +22,22 @@ services:
       - evolution-db-data:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U evolution -d evolution']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # memória da conversa do agente (checkpointer do LangGraph), separada do banco da Evolution
+  agente-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agente
+      POSTGRES_PASSWORD: ${AGENTE_DB_PASSWORD:-agente}
+      POSTGRES_DB: agente
+    volumes:
+      - agente-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agente -d agente']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -78,16 +95,21 @@ services:
     build: .
     restart: unless-stopped
     depends_on:
-      - evolution
+      evolution:
+        condition: service_started
+      agente-db:
+        condition: service_healthy
     env_file: .env
     environment:
       # dentro da rede do compose a Evolution é o serviço "evolution"; o webhook
       # é configurado para http://agente:8000/webhook/evolution (scripts/configurar_evolution.py)
       EVOLUTION_API_URL: http://evolution:8080
+      CHECKPOINT_DB_URL: postgresql://agente:${AGENTE_DB_PASSWORD:-agente}@agente-db:5432/agente
     ports:
       - '${AGENTE_PORT:-8000}:8000'
 
 volumes:
+  agente-db-data:
   evolution-db-data:
   evolution-redis-data:
   evolution-instances:
