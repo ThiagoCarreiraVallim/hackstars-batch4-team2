@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import tempfile
 from pathlib import Path
 
 from agent.config import get_settings
@@ -31,7 +32,11 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--webhook-url", default=WEBHOOK_PADRAO)
     parser.add_argument("--numero", help="número do chip (só dígitos) para código de pareamento")
-    parser.add_argument("--qr", default="qrcode.png", help="arquivo onde salvar o QR")
+    parser.add_argument(
+        "--qr",
+        default=str(Path(tempfile.gettempdir()) / "qrcode.png"),
+        help="arquivo onde salvar o QR (padrão: pasta temporária, gravável no container)",
+    )
     args = parser.parse_args()
 
     settings = get_settings()

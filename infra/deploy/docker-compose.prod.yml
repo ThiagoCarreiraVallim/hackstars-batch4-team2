@@ -170,7 +170,7 @@ services:
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:?}
       EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-frota}
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
-      AGENTE_AMBIENTE: ${AGENTE_AMBIENTE:-teste}
+      AGENTE_AMBIENTE: ${AGENTE_AMBIENTE:-producao}
       NUMEROS_PERMITIDOS: ${NUMEROS_PERMITIDOS:-}
       MOCK_TELEFONES: ${MOCK_TELEFONES:-}
       # api de verdade com o mesmo token de serviço; BACKEND_MODO=mock no .env.local desliga
