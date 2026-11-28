@@ -9,7 +9,9 @@ def somente_digitos(valor: str) -> str:
 
 
 def mascarar_cpf(cpf: str) -> str:
-    """'52998224725' -> '***.982.247-**'."""
+    """'52998224725' -> '***.982.247-**'. Já mascarado (vindo da API) passa direto."""
+    if "*" in cpf:
+        return cpf
     d = somente_digitos(cpf)
     if len(d) != 11:
         return "***.***.***-**"
@@ -17,7 +19,9 @@ def mascarar_cpf(cpf: str) -> str:
 
 
 def mascarar_cnh(cnh: str | None) -> str:
-    """'12345678901' -> '*******8901'."""
+    """'12345678901' -> '*******8901'. Já mascarado (vindo da API) passa direto."""
+    if cnh and "*" in cnh:
+        return cnh
     d = somente_digitos(cnh or "")
     if len(d) != 11:
         return "*" * 11

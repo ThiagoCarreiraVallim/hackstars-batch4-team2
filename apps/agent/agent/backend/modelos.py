@@ -9,14 +9,22 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-Papel = Literal["condutor", "gestor_filial", "gestao_frota"]
-ContratoTipo = Literal["proprio", "localiza", "transamerica"]
-VeiculoSituacao = Literal["ativo", "manutencao", "bloqueado", "inativo"]
+Papel = Literal[
+    "condutor",
+    "gestor_filial",
+    "gestao_frota",
+    "diretoria",
+    "financeiro",
+    "prestador",
+    "admin_ti",
+]
+ContratoTipo = Literal["proprio", "localiza", "transamerica", "locacao_americas"]
+VeiculoSituacao = Literal["ativo", "manutencao", "bloqueado", "inativo", "sinistrado"]
 ChamadoStatus = Literal["aberto", "em_andamento", "aguardando", "resolvido", "cancelado"]
 Prioridade = Literal["baixa", "media", "alta", "critica"]
 MultaStatus = Literal["recebida", "condutor_identificado", "em_recurso", "paga", "cancelada"]
 CartaoStatus = Literal["liberado", "bloqueado"]
-Origem = Literal["whatsapp", "formulario", "web"]
+Origem = Literal["whatsapp", "formulario", "web", "pwa", "prime", "importacao", "sistema"]
 AtendimentoSituacao = Literal["aberto", "em_andamento", "encaminhado", "resolvido"]
 NivelCombustivel = Literal["R", "1/4", "1/2", "3/4", "C"]
 
@@ -48,8 +56,9 @@ class Pessoa(BaseModel):
     telefone: str
     papel: Papel
     filial_id: str
-    cpf: str = Field(pattern=r"^\d{11}$")
-    cnh: str | None = Field(default=None, pattern=r"^\d{11}$")
+    # a API devolve mascarado (***.982.247-**, *******5678); o mock, os dígitos simulados
+    cpf: str = Field(pattern=r"^[\d*.\-]{11,14}$")
+    cnh: str | None = Field(default=None, pattern=r"^[\d*]{11}$")
     cnh_validade: date | None = None
     ativo: bool = True
     simulado: bool = False
@@ -73,7 +82,7 @@ class Veiculo(BaseModel):
     ano: int
     filial_id: str
     condutor_id: str | None = None
-    contrato: ContratoTipo
+    contrato: ContratoTipo | None = None  # null = sem contrato cadastrado
     situacao: VeiculoSituacao
     km_atual: int = Field(ge=0)
     capacidade_tanque_l: float | None = Field(default=None, gt=0)
