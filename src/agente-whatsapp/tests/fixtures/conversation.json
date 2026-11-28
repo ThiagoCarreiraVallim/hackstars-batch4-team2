@@ -1,0 +1,25 @@
+{
+  "event": "messages.upsert",
+  "instance": "frota",
+  "data": {
+    "key": {
+      "remoteJid": "5566999990001@s.whatsapp.net",
+      "fromMe": false,
+      "id": "3EB0A1"
+    },
+    "pushName": "Condutor Simulado",
+    "status": "DELIVERY_ACK",
+    "message": {
+      "conversation": "qual o km do caminhao ABC1D23?"
+    },
+    "messageType": "conversation",
+    "messageTimestamp": 1795867200,
+    "instanceId": "i-1",
+    "source": "android"
+  },
+  "destination": "http://agente:8000/webhook/evolution",
+  "date_time": "2026-11-28T10:00:00.000Z",
+  "sender": "5566900000000@s.whatsapp.net",
+  "server_url": "http://evolution:8080",
+  "apikey": "simulado"
+}
