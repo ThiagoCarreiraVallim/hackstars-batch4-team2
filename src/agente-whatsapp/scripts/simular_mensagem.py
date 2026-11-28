@@ -2,7 +2,8 @@
 
 Uso:
     uv run python scripts/simular_mensagem.py "qual o km do caminhão ABC1D23?"
-    uv run python scripts/simular_mensagem.py --numero 5566999990000 --url http://localhost:8000/webhook/evolution "oi"
+    uv run python scripts/simular_mensagem.py --numero 5566999990001 \\
+        --url http://localhost:8000/webhook/evolution "oi"
 
 A resposta do agente é enviada à Evolution API configurada no .env (se ela não estiver no ar, o
 erro aparece só no log do agente).
@@ -41,7 +42,7 @@ def montar_payload(numero: str, texto: str, nome: str, instancia: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("texto")
-    parser.add_argument("--numero", default="5566999990000")
+    parser.add_argument("--numero", default="5566999990001")  # João (mock)
     parser.add_argument("--nome", default="Condutor Simulado")
     parser.add_argument("--url", default="http://localhost:8000/webhook/evolution")
     args = parser.parse_args()
