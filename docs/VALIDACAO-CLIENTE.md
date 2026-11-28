@@ -1,5 +1,8 @@
 # Validação com o cliente — Amazônia Máquinas
 
+> **Escopo vigente:** veja [ESCOPO-ATUAL.md](./ESCOPO-ATUAL.md). Ele vale sobre o que estiver diferente nas seções abaixo (28/11/2026).
+
+
 > Fonte: conversa com o gestor de frotas da empresa (28/11/2026) e resumo de entrevista. São relatos do cliente, a confirmar.
 > Sem nomes de pessoas neste arquivo (repositório público, LGPD). Referência de planejamento: [PLANNING.md](./PLANNING.md).
 
@@ -49,7 +52,7 @@ Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MV
 | F02 · Prime (mock) + importação CSV | Exigido pelo caderno oficial (uma fonte + importação sem API) |
 | F03 · C1: checklist semanal obrigatório (fotos externas + painel), gerenciado pelo gestor de frota | Prioridade 0 do cliente (§3.6 e §3.7) |
 | F14 · Divergência de abastecimento (nova) | Prioridade 1 do cliente |
-| F05 · Fechamento mensal unificado | Prioridade 2 do cliente |
+| F05 · Pacote mensal por filial em PDF único (fatura + nota + consumo), para conferência e aprovação | Prioridade 2 do cliente e descrição do caderno |
 | F11 · Painel do gestor + antes × depois | Pedido do cliente e exigido pelo caderno |
 | F08 · Agente de IA no WhatsApp | Ideia central do time (§3.4) |
 | F15 · Fila de validação do gestor | Ideia central do time: o gestor só valida (§3.4) |
@@ -62,7 +65,8 @@ Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MV
 | F06 · Conciliação de km | Plano do time, não falado com o cliente |
 | F07 · Linha do tempo de danos + dossiê de devolução | Plano do time |
 | F09 · Manutenção e pneus | Plano do time |
-| F10 · Multas e documentos | Plano do time |
+| F10 · Multas | Futuro (o caderno aceita o escopo escolhido) |
+| F18 · Controle de contestações (cobranças de locadora e multas) | Futuro |
 | F12 · Copiloto em linguagem natural | Plano do time |
 | F13 · Ranking de conformidade por filial | Plano do time |
 | Cerca virtual com rastreio | Cliente: fase 2 |
@@ -74,6 +78,8 @@ Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MV
 | F03c · Checklists situacionais (manutenção, devolução) | Cliente: adicional futuro modular |
 | Relatórios personalizados por IA | Cliente: fase 2 |
 | Bloqueio real (não simulado) | Cliente: fase 2 |
+
+> Conferência com o caderno oficial: ver [ALINHAMENTO-CADERNO.md](./ALINHAMENTO-CADERNO.md).
 
 ## 3.2 Veículo + utilizador (ideia do time, 28/11)
 
