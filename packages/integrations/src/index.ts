@@ -3,3 +3,7 @@ export * from './prime/http-client';
 export * from './prime/mock-client';
 export * from './prime/sincronizar-bloqueio';
 export * from './csv/telemetria';
+export * from './planilhas/xlsx';
+export * from './planilhas/normalizar';
+export * from './planilhas/relacao-veiculos';
+export * from './planilhas/custo-operacional';
