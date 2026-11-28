@@ -1,5 +1,5 @@
 output "instance_id" {
-  description = "ID da instância (alvo do SSM)."
+  description = "ID da instância."
   value       = aws_instance.this.id
 }
 
@@ -8,12 +8,19 @@ output "instance_arn" {
   value       = aws_instance.this.arn
 }
 
-output "public_ip" {
-  description = "Elastic IP do host."
-  value       = aws_eip.this.public_ip
-}
 
 output "security_group_id" {
   description = "Grupo de segurança 80/443 do host."
   value       = aws_security_group.web.id
+}
+
+output "ami_id" {
+  description = "AMI do Amazon Linux 2023 usada no host."
+  value       = data.aws_ami.al2023.id
+}
+
+output "ssh_private_key" {
+  description = "Chave privada SSH do host (ec2-user). Segredo: só em output sensível."
+  value       = tls_private_key.ssh.private_key_openssh
+  sensitive   = true
 }

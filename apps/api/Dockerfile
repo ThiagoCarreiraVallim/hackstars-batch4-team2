@@ -18,6 +18,8 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=4000
 COPY --from=build /out /app
+# STORAGE_DRIVER=local (sem S3): volume em /app/.storage, criado do node para ele gravar
+RUN mkdir -p /app/.storage && chown node:node /app/.storage
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
