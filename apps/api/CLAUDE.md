@@ -37,5 +37,8 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   `LogtoManagement` e um falso em `src/__fixtures__/gestao-usuarios.ts`. Auditoria
   `usuario.criado|atualizado|excluido` (nunca com senha); depois de criar ou alterar,
   `UsuariosService.sincronizarUm` atualiza a tabela `usuarios`. Sem M2M, `/usuarios` dá 503.
+- Teste HTTP de um módulo só: `criarAppModulo(Modulo, [[Repositorio, dublê]])` em
+  `src/__fixtures__/modulo.ts` (token `jwt:sub:papel:escopos`). Colunas `date` saem como
+  `AAAA-MM-DD` (`dataIso`); subconsulta correlacionada sem join: nomes por extenso.
 - Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
   Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.

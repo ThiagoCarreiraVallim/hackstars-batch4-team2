@@ -1,0 +1,130 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { TOKEN_SERVICO, criarAppModulo, tokenPessoa, type AppModulo } from '../__fixtures__/modulo';
+import { FILIAL_SINOP, VeiculosRepositorioFalso } from '../__fixtures__/veiculos';
+import { VeiculosRepositorio } from '../veiculos/veiculos.repositorio';
+import { EstruturaModule } from './estrutura.module';
+import { EstruturaRepositorio } from './estrutura.repositorio';
+
+const AGORA = new Date('2026-11-28T12:00:00Z');
+const SINOP = {
+  id: FILIAL_SINOP,
+  empresaId: null,
+  nome: 'Sinop',
+  cidade: 'Sinop',
+  uf: 'MT',
+  veiculos: 1,
+  simulado: true,
+  criadoEm: AGORA,
+  atualizadoEm: AGORA,
+};
+
+describe('EstruturaController (HTTP)', () => {
+  let t: AppModulo;
+  const repo = {
+    empresas: vi.fn().mockResolvedValue([
+      {
+        id: 'e1000000-0000-4000-8000-000000000001',
+        codigo: 'amazonia',
+        nome: 'Amazônia Máquinas',
+        filiais: 2,
+        veiculos: 5,
+        simulado: true,
+      },
+    ]),
+    empresaPorId: vi.fn().mockResolvedValue(null),
+    filiais: vi.fn().mockResolvedValue([SINOP]),
+    filialPorId: vi.fn(async (id: string) => (id === FILIAL_SINOP ? SINOP : null)),
+    criarFilial: vi.fn(async () => SINOP),
+    atualizarFilial: vi.fn(),
+    departamentos: vi.fn().mockResolvedValue([]),
+    subunidades: vi.fn().mockResolvedValue([]),
+    subunidadePorId: vi.fn(),
+    criarSubunidade: vi.fn(),
+    atualizarSubunidade: vi.fn(),
+  };
+
+  beforeAll(async () => {
+    t = await criarAppModulo(EstruturaModule, [
+      [EstruturaRepositorio, repo],
+      [VeiculosRepositorio, new VeiculosRepositorioFalso()],
+    ]);
+  });
+  afterAll(() => t.fechar());
+
+  it('GET /filiais no formato do agente (snake_case, com contagem)', async () => {
+    await t.http().get('/filiais').expect(401);
+    const r = await t
+      .http()
+      .get('/filiais?busca=sin')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(200);
+    expect(r.body[0]).toMatchObject({
+      id: FILIAL_SINOP,
+      nome: 'Sinop',
+      uf: 'MT',
+      veiculos: 1,
+      empresa_id: null,
+    });
+    expect(repo.filiais).toHaveBeenCalledWith({ busca: 'sin' });
+  });
+
+  it('GET /filiais/:id e /filiais/:id/veiculos', async () => {
+    await t.http().get(`/filiais/${FILIAL_SINOP}`).set('Authorization', TOKEN_SERVICO).expect(200);
+    await t
+      .http()
+      .get('/filiais/7a000000-0000-4000-8000-000000000999')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(404);
+    const r = await t
+      .http()
+      .get(`/filiais/${FILIAL_SINOP}/veiculos`)
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(200);
+    expect(r.body.map((v: { placa: string }) => v.placa)).toEqual(['RQP3E45']);
+    await t
+      .http()
+      .get('/filiais/7a000000-0000-4000-8000-000000000999/veiculos')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(404);
+  });
+
+  it('empresas, departamentos e subunidades com filtro booleano', async () => {
+    const r = await t.http().get('/empresas').set('Authorization', TOKEN_SERVICO).expect(200);
+    expect(r.body[0]).toMatchObject({ codigo: 'amazonia', filiais: 2, veiculos: 5 });
+    await t
+      .http()
+      .get('/empresas/e1000000-0000-4000-8000-000000000009')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(404);
+    await t.http().get('/departamentos').set('Authorization', TOKEN_SERVICO).expect(200);
+    await t
+      .http()
+      .get('/subunidades?tipo=centro_custo&ativo=false')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(200);
+    expect(repo.subunidades).toHaveBeenCalledWith({ tipo: 'centro_custo', ativo: false });
+    await t.http().get('/subunidades?tipo=planeta').set('Authorization', TOKEN_SERVICO).expect(400);
+  });
+
+  it('POST /filiais valida, normaliza UF e audita', async () => {
+    await t
+      .http()
+      .post('/filiais')
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({ nome: '' })
+      .expect(400);
+    await t
+      .http()
+      .post('/filiais')
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({ nome: 'Sinop', cidade: 'Sinop', uf: 'mt', empresa_id: null })
+      .expect(201);
+    expect(repo.criarFilial).toHaveBeenCalledWith(
+      { nome: 'Sinop', cidade: 'Sinop', uf: 'MT', empresaId: null },
+      expect.any(Date),
+    );
+    expect(t.auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ acao: 'filial.criada', atorId: 'sub-ana' }),
+    );
+  });
+});
