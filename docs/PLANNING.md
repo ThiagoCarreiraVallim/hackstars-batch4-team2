@@ -88,6 +88,8 @@ Este documento é a referência única do time. Cada funcionalidade tem um ID es
 
 ## 7. Escopo do MVP (48 h)
 
+> **Atualização 28/11:** o quadro abaixo é o plano original. O escopo atual do MVP (Must, Should e Evolução) está em [VALIDACAO-CLIENTE.md §3.1](./VALIDACAO-CLIENTE.md). Funcionalidades novas: M0, F14, F15, F16 e F17.
+
 | Prioridade | Itens |
 |------------|-------|
 | **Must** | F01, F02, F03, F04, F05, F11 + tela Antes × Depois |
