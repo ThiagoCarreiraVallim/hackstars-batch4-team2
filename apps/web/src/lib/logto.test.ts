@@ -7,6 +7,7 @@ import {
   concluirLogin,
   destinoSemSessao,
   getLogtoConfig,
+  logtoConfigOuNull,
   rolesFromClaims,
 } from './logto';
 
@@ -17,6 +18,13 @@ const env = {
   LOGTO_BASE_URL: 'http://localhost:3000/',
   LOGTO_COOKIE_SECRET: 'x'.repeat(32),
 };
+
+describe('logtoConfigOuNull', () => {
+  it('null sem Logto configurado, config quando completo', () => {
+    expect(logtoConfigOuNull({})).toBeNull();
+    expect(logtoConfigOuNull(env)?.appId).toBe('app');
+  });
+});
 
 describe('getLogtoConfig', () => {
   it('lista todas as variáveis ausentes', () => {

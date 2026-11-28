@@ -38,7 +38,9 @@ export default async function ContaPage({
       <Shell>
         <h1 className="text-2xl font-bold text-ink">Login não configurado</h1>
         <p className="text-muted">
-          Copie <code>apps/web/.env.example</code> para <code>apps/web/.env.local</code> e preencha:
+          Faltam variáveis do Logto no servidor. Em desenvolvimento, copie{' '}
+          <code>apps/web/.env.example</code> para <code>apps/web/.env.local</code>; no deploy, grave
+          no SSM (infra/deploy/README.md, passo do Logto) e refaça o deploy:
         </p>
         <ul className="list-disc pl-6 font-mono text-sm">
           {error.missing.map((name) => (
