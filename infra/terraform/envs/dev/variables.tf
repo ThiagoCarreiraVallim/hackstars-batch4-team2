@@ -151,3 +151,88 @@ variable "app_role_trusted_services" {
   type        = list(string)
   default     = []
 }
+
+# --- hospedagem (ADR 0006, app.tf) ---------------------------------------------------
+
+variable "enable_app_host" {
+  description = "Cria ECR, o host EC2 (Docker Compose + Caddy) e a role de deploy do GitHub."
+  type        = bool
+  default     = true
+}
+
+variable "app_architecture" {
+  description = "Arquitetura do host e das imagens: arm64 (t4g, mais barato) ou x86_64 (t3)."
+  type        = string
+  default     = "arm64"
+}
+
+variable "app_instance_type" {
+  description = "Tipo da instância do host (t4g.medium = 2 vCPU, 4 GiB)."
+  type        = string
+  default     = "t4g.medium"
+}
+
+variable "app_root_volume_size" {
+  description = "Disco do host em GiB."
+  type        = number
+  default     = 30
+}
+
+variable "domain" {
+  description = "Domínio base (app.<domain>, api.<domain>...). null = <ip-com-tracos>.sslip.io, gratuito."
+  type        = string
+  default     = null
+}
+
+variable "acme_email" {
+  description = "E-mail da conta ACME (Let's Encrypt) usada pelo Caddy. Obrigatório com o host."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.enable_app_host || can(regex("^[^@ ]+@[^@ ]+\\.[^@ ]+$", var.acme_email))
+    error_message = "Defina acme_email (e-mail válido) quando enable_app_host = true."
+  }
+}
+
+variable "admin_allow_cidrs" {
+  description = "Origens que acessam o console do Logto (auth-admin) e a Evolution (wa). Padrão: todas."
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+variable "route53_zone_name" {
+  description = "Zona do Route 53 para criar os registros A (com domain dentro dela). null = sem DNS próprio."
+  type        = string
+  default     = null
+}
+
+variable "github_repository" {
+  description = "Repositório do GitHub que publica imagens e faz deploy (dono/nome). null = sem role de deploy."
+  type        = string
+  default     = "ThiagoCarreiraVallim/hackstars-batch4-team2"
+}
+
+variable "create_github_oidc_provider" {
+  description = "Cria o provider OIDC do GitHub (false se a conta já tiver um)."
+  type        = bool
+  default     = false
+}
+
+variable "deploy_repo_url" {
+  description = "Repositório clonado no host (compose, Caddyfile e scripts de infra/deploy)."
+  type        = string
+  default     = "https://github.com/ThiagoCarreiraVallim/hackstars-batch4-team2.git"
+}
+
+variable "deploy_repo_ref" {
+  description = "Branch clonada no primeiro boot."
+  type        = string
+  default     = "main"
+}
+
+variable "docker_compose_version" {
+  description = "Versão do plugin docker compose instalada no host."
+  type        = string
+  default     = "2.40.3"
+}

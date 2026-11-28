@@ -1,6 +1,8 @@
 # Terraform · AWS (dev)
 
-Infra de nuvem do MVP, região padrão `sa-east-1`. Decisão: [ADR 0004](../../docs/adr/0004-infra-terraform-aws.md).
+Infra de nuvem do MVP, região padrão `sa-east-1`. Decisões: [ADR 0004](../../docs/adr/0004-infra-terraform-aws.md)
+(Terraform) e [ADR 0006](../../docs/adr/0006-deploy-aws-ec2-compose.md) (hospedagem). Deploy do app:
+[`infra/deploy/README.md`](../deploy/README.md).
 O desenvolvimento local continua no docker-compose (`infra/`); isto é para o ambiente
 compartilhado.
 
@@ -10,7 +12,11 @@ modules/
   s3-evidencias/  bucket privado, versionado, criptografado, Object Lock, lifecycle, CORS
   rds-postgres/   Postgres 17 privado, senha no Secrets Manager, backups
   iam-app/        política só do bucket (sem apagar), usuário IAM e role opcional
-envs/dev/         compõe os módulos; state local ou S3 (backend.tf)
+  ecr/            repositórios das imagens web, api e agent (scan no push, lifecycle)
+  app-host/       EC2 + Elastic IP + SG 80/443 + instance profile (SSM, pull no ECR)
+  github-deploy/  role do GitHub Actions por OIDC: push no ECR e deploy por SSM
+  dns/            registros A no Route 53 (opcional, desligado)
+envs/dev/         compõe os módulos (app.tf = hospedagem); state local ou S3 (backend.tf)
 ```
 
 ## Custo aproximado (dev)
@@ -26,8 +32,11 @@ para `sa-east-1` antes do primeiro apply.
 | Segredo do RDS no Secrets Manager                | menos de US$ 1/mês                                 |
 | IAM, SSM Parameter Store (padrão)                | sem custo                                          |
 | NAT Gateway (**não** criado)                     | dezenas de US$/mês por NAT, por isso ficou de fora |
+| EC2 `t4g.medium` + EIP + 30 GiB gp3 (host)       | ~US$ 48/mês (detalhe no ADR 0006)                  |
+| ECR (poucos GB)                                  | menos de US$ 1/mês                                 |
 
-Total esperado: algo como US$ 20–40/mês. Com `enable_rds = false`, fica perto de zero. O RDS
+Total esperado: ~US$ 75/mês com host e RDS; ~US$ 48 com `enable_rds = false` (Postgres em
+container no host); perto de zero com `enable_app_host = false` e `enable_rds = false`. O RDS
 pode ser parado por até 7 dias (a AWS religa sozinha depois); o disco continua sendo cobrado.
 
 ## Quem aplica
@@ -46,11 +55,16 @@ Uma pessoa do time, dona da conta, no terminal dela. Agentes de IA rodam só `fm
 
 ```bash
 cd infra/terraform/envs/dev
-cp terraform.tfvars.example terraform.tfvars    # aws_account_id e app_origins
+cp terraform.tfvars.example terraform.tfvars    # aws_account_id, acme_email (e domain, opcional)
 terraform init
 terraform plan -out=dev.tfplan                  # revise: só criações, nada destruído
 terraform apply dev.tfplan                      # o RDS leva uns 10 min
+terraform output app_urls                       # https://app.<ip>.sslip.io etc.
 ```
+
+Depois do apply, siga [`infra/deploy/README.md`](../deploy/README.md) › Primeiro deploy
+(segredos no SSM, variáveis do GitHub, imagens, Logto e WhatsApp). A máquina não tem SSH:
+`aws ssm start-session --target $(terraform output -raw app_host_instance_id)`.
 
 Decida o Object Lock antes deste apply (seção Evidências): ele não muda depois sem recriar o
 bucket.
@@ -145,10 +159,9 @@ terraform -chdir=envs/dev providers lock -platform=linux_amd64 -platform=linux_a
 ## Pendências
 
 - [ ] `envs/prod`: mesmos módulos com `multi_az`, Object Lock `COMPLIANCE` e state remoto.
-- [ ] Hospedagem do Logto e do Next como módulos opcionais (`enable_logto`, `enable_web`,
-      desligados por padrão). Depende do ADR 0002 e de onde a demo roda.
-- [ ] Acesso ao RDS para migração e seed: bastion com SSM Session Manager (sem porta aberta)
-      ou um job na hospedagem.
+- [x] Hospedagem do Logto, do Next, da API e do WhatsApp: `app.tf` (ADR 0006).
+- [ ] Migração e seed no RDS: rodar de dentro do host (`aws ssm start-session`) ou como
+      passo do deploy, quando o `apps/api` existir.
 - [ ] Usuário Postgres próprio do app, com menos privilégio que o mestre.
 - [ ] Alerta de custo (AWS Budgets) e CloudTrail com data events do bucket de evidências.
 - [ ] Chave KMS própria (`kms_key_arn`), se a auditoria pedir.
