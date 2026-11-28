@@ -3,6 +3,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
 import { CoreModule, type OpcoesCore } from './core/core.module';
+import { EstruturaModule } from './estrutura/estrutura.module';
 import { SaudeController } from './saude/saude.controller';
 import { VeiculosModule } from './veiculos/veiculos.module';
 
@@ -12,7 +13,7 @@ export class AppModule {
   static forRoot(opcoes: OpcoesCore): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.forRoot(opcoes), AuthModule, VeiculosModule],
+      imports: [CoreModule.forRoot(opcoes), AuthModule, VeiculosModule, EstruturaModule],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],
     };
