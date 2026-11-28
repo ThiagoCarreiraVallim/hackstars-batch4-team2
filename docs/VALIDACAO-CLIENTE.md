@@ -19,7 +19,7 @@
 
 | Nível | Pedido | Decisão do time |
 |---|---|---|
-| 0 | Checklist **semanal obrigatório**: no mínimo fotos das 4 laterais e do hodômetro. Administração controla o modelo e a programação | Fazer |
+| 0 | Checklist **semanal obrigatório**: no mínimo fotos externas do veículo (frente, lateral direita, lateral esquerda e traseira) e do hodômetro. Gestor de frota gerencia o modelo e a programação | Fazer |
 | 1 | Divergência de abastecimento | Fazer |
 | 2 | Unificação: fatura + nota fiscal + relatório de consumo por subunidade, mensal | Fazer |
 | 3 | (não informado) | **Não fazer** |
@@ -28,7 +28,7 @@
 
 | Pedido do cliente | Onde está no plano | Ajuste proposto |
 |---|---|---|
-| Checklist semanal com fotos | F03 | Mínimo: 4 laterais + hodômetro, sempre. Modelo e programação pela administração (ver §3.6) |
+| Checklist semanal com fotos | F03 | Mínimo: 4 fotos externas + hodômetro, sempre. Modelo e programação pelo gestor de frota (ver §3.6 e §3.7) |
 | Divergência de abastecimento | Não existe | **Nova F14** (litros × consumo esperado; usa dados do Prime) |
 | Unificação fatura + NF + consumo | F05 | Incluir "por subunidade" e relatório mensal único |
 | Painel do gestor | F11 | Incluir meta por filial |
@@ -119,10 +119,20 @@ Condutor / mecânico / vendedor ──WhatsApp──▶ Agente de IA ──rascu
 
 O gestor de frotas do cliente confirmou os itens 1, 2, 3 e 5 da proposta e corrigiu o item 4:
 
-- O checklist **semanal** precisa ter, **no mínimo, as fotos das quatro laterais e do hodômetro**. A ideia anterior ("sem dano, não pede fotos") **não vale mais**.
-- O checklist é **controlado pela administração**: ela define o modelo (mais fotos e perguntas) e a **programação** (ex.: semanal obrigatório). A pessoa preenche **quando estiver disponível**, dentro do prazo.
+- O checklist **semanal** precisa ter, **no mínimo, fotos externas do veículo (frente, lateral direita, lateral esquerda e traseira) e do hodômetro**. A ideia anterior ("sem dano, não pede fotos") **não vale mais**.
+- O checklist é **gerenciado pelo gestor de frota**: ele define o modelo (mais fotos e perguntas) e a **programação** (ex.: semanal obrigatório). A pessoa preenche **quando estiver disponível**, dentro do prazo.
 - **Categorias:** **obrigatórios** (programados) e **esporádicos/situacionais** (quando acontece algo específico, como manutenção ou devolução). Os situacionais são **adicional futuro, modular** (F03c).
 - No MVP: só o checklist obrigatório e programável. A F04 (checklist atrasado → aviso/bloqueio) usa a mesma programação.
+
+## 3.7 C1 e gestão pelo gestor de frota (decisão do time, 28/11)
+
+- **C1 · checklist semanal obrigatório:** fotos externas do veículo: **frente, lateral direita, lateral esquerda e traseira** (mais o hodômetro, pedido pelo cliente).
+- Existe um **padrão** pronto, mas o **gestor de frota gerencia** (sem pedir código): 
+  - as **instruções de cada foto** (texto e exemplo);
+  - as **perguntas** e os **níveis**;
+  - **quais perguntas são amarradas a quê** (dependências) e **o que libera o quê** (regras do tipo "se a resposta for X, pede Y ou libera Z").
+- Vale para o C1 e para qualquer checklist futuro (F03c). Parte do **M0**.
+- Para os devs: modelo em configuração validada (zod), versionado, com registro de auditoria de quem mudou o quê. Tela visual: F03b (Could).
 
 ## 4. Decisões que dependem do time
 
