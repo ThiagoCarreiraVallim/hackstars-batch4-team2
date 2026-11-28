@@ -20,10 +20,17 @@ class Settings(BaseSettings):
 
     backend_modo: str = "mock"
     backend_url: str = ""
+    # só no mock: "telefone=pessoa_id,..." faz um número real falar como a pessoa simulada
+    mock_telefones: str = ""
 
     # memória da conversa: vazio = só em memória; com URL = Postgres (checkpointer LangGraph)
     checkpoint_db_url: str = ""
     checkpoint_db_pool: int = 5
+
+    @property
+    def mapa_mock_telefones(self) -> dict[str, str]:
+        pares = (item.split("=", 1) for item in self.mock_telefones.split(",") if "=" in item)
+        return {tel.strip(): pid.strip() for tel, pid in pares if tel.strip() and pid.strip()}
 
     @property
     def lista_numeros_permitidos(self) -> set[str]:
