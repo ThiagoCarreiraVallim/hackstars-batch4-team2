@@ -14,3 +14,17 @@ app_origins = ["http://localhost:3000"]
 
 # Antes de um destroy:
 # db_deletion_protection = false
+
+# --- hospedagem (ADR 0006, infra/deploy/README.md) ---
+# E-mail da conta ACME (certificados do Caddy). Obrigatório com o host ligado.
+acme_email = "time@exemplo.com.br"
+
+# Sem host (só S3, IAM e RDS):
+# enable_app_host = false
+
+# Domínio próprio em vez de <ip>.sslip.io (registros A no Route 53, se a zona estiver lá):
+# domain            = "frota.exemplo.com.br"
+# route53_zone_name = "exemplo.com.br"
+
+# Console do Logto e Evolution só a partir destes IPs:
+# admin_allow_cidrs = ["203.0.113.10/32"]
