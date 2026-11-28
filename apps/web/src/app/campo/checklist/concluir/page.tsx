@@ -1,0 +1,187 @@
+import { Card, OrigemBadge, StatusBadge, buttonClassName, cx } from '@frota/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { obterConclusao } from '@/lib/dados';
+import { formatarKm } from '@/lib/formatar';
+
+export const metadata: Metadata = { title: 'Concluir checklist' };
+
+type Busca = { km?: string; dano?: string; feito?: string; marcadas?: string; refeitas?: string };
+
+export default async function ConcluirPage({ searchParams }: { searchParams: Promise<Busca> }) {
+  const b = await searchParams;
+  const c = await obterConclusao();
+  const url = (mais: Partial<Busca>) =>
+    `/campo/checklist/concluir?${new URLSearchParams(Object.entries({ ...b, ...mais }).filter(([, v]) => v) as [string, string][])}`;
+
+  if (b.feito) {
+    return (
+      <>
+        <div className="flex flex-col items-center gap-2 py-4 text-center">
+          <span
+            aria-hidden="true"
+            className="flex size-16 items-center justify-center rounded-full bg-sucesso text-3xl text-white"
+          >
+            ✓
+          </span>
+          <h1 className="text-2xl font-bold text-ink">Checklist concluído</h1>
+          <p className="text-muted">Abastecimento liberado no Prime. Pode seguir para o posto.</p>
+        </div>
+        <Card className="p-4">
+          <ol className="flex flex-col gap-2">
+            {c.liberacao.map((l) => (
+              <li key={l.etapa} className="flex items-center justify-between text-sm">
+                <span>
+                  <span aria-hidden="true" className="text-sucesso">
+                    ✓{' '}
+                  </span>
+                  {l.etapa}
+                </span>
+                <span className="text-muted tabular-nums">{l.hora}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+        <Card className="grid grid-cols-3 gap-2 p-4 text-center text-sm">
+          <div>
+            <span className="block text-muted">Km</span>
+            <span className="font-bold">
+              {formatarKm(b.km === 'digitado' ? c.km.digitado : c.km.foto)}
+            </span>
+          </div>
+          <div>
+            <span className="block text-muted">Refeitas</span>
+            <span className="font-bold">{b.refeitas ?? 0}</span>
+          </div>
+          <div>
+            <span className="block text-muted">Para revisão</span>
+            <span className="font-bold">{b.marcadas ?? 0}</span>
+          </div>
+        </Card>
+        <p className="text-center text-xs text-muted">
+          Enviado às 07:44 · fotos com hash SHA-256 · registrado na auditoria
+        </p>
+        <p className="text-center text-sm font-semibold text-ink">{c.proximoAviso}</p>
+        <Link href="/campo" className={buttonClassName('primary', 'w-full')}>
+          Voltar ao início
+        </Link>
+        <Link href="/campo/checklist" className={buttonClassName('ghost', 'w-full')}>
+          Ver de novo (demonstração)
+        </Link>
+      </>
+    );
+  }
+
+  const fontes = [
+    { rotulo: 'Foto do painel', valor: c.km.foto, nota: 'lido pela IA' },
+    {
+      rotulo: 'Digitado por você',
+      valor: c.km.digitado,
+      nota: `diferença de ${c.km.foto - c.km.digitado} km`,
+    },
+    { rotulo: 'Último abastecimento', valor: c.km.prime, nota: 'Prime · 27/11' },
+    { rotulo: 'Rastreador', valor: c.km.rastreador, nota: 'Mobi7 · hoje 06:00' },
+  ];
+
+  return (
+    <>
+      <h1 className="text-xl font-bold text-ink">Revisar e concluir · {c.placa}</h1>
+
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-bold text-ink">Km do painel</h2>
+          <StatusBadge tom="ia">Sugestão IA · revisar</StatusBadge>
+        </div>
+        <ul className="flex flex-col divide-y divide-border text-sm">
+          {fontes.map((f) => (
+            <li key={f.rotulo} className="flex items-center justify-between py-2">
+              <span>
+                {f.rotulo}
+                <span className="block text-xs text-muted">{f.nota}</span>
+              </span>
+              <span className="font-bold tabular-nums">{formatarKm(f.valor)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Qual km vale">
+          {(['foto', 'digitado'] as const).map((k) => (
+            <Link
+              key={k}
+              href={url({ km: k })}
+              scroll={false}
+              aria-current={(b.km ?? 'foto') === k ? 'true' : undefined}
+              className={buttonClassName((b.km ?? 'foto') === k ? 'primary' : 'ghost', 'w-full')}
+            >
+              {k === 'foto'
+                ? `Usar ${c.km.foto.toLocaleString('pt-BR')} (foto)`
+                : `Manter ${c.km.digitado.toLocaleString('pt-BR')}`}
+            </Link>
+          ))}
+        </div>
+        <p className="rounded-lg bg-atencao-suave p-2 text-sm text-atencao">
+          <strong>Luz acesa: {c.luzes.acesa}</strong> · a foto vai para o chamado {c.luzes.chamado}.{' '}
+          {c.luzes.apagadas}.
+        </p>
+      </Card>
+
+      <Card className="flex flex-col gap-3 p-4">
+        <h2 className="flex items-center gap-2 font-bold text-ink">
+          <StatusBadge tom="ia">IA</StatusBadge> Mudou algo na lateral esquerda?
+        </h2>
+        <p className="text-sm text-muted">Perto da porta traseira, comparado com 21/11.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {(['sim', 'nao'] as const).map((d) => (
+            <Link
+              key={d}
+              href={url({ dano: d })}
+              scroll={false}
+              aria-current={b.dano === d ? 'true' : undefined}
+              className={buttonClassName(b.dano === d ? 'primary' : 'ghost', 'w-full')}
+            >
+              {d === 'sim' ? 'Sim, tem dano' : 'Não mudou nada'}
+            </Link>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-4">
+        <h2 className="mb-2 font-bold text-ink">Itens</h2>
+        <ul className="grid grid-cols-2 gap-2">
+          {c.itens.map((i) => (
+            <li
+              key={i.rotulo}
+              className={cx(
+                'flex min-h-11 items-center justify-between rounded-lg border px-3 text-sm',
+                i.ok ? 'border-border' : 'border-critico',
+              )}
+            >
+              {i.rotulo}
+              <span className={cx('text-xs font-bold', i.ok ? 'text-sucesso' : 'text-critico')}>
+                {i.ok ? 'OK' : 'Problema'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <div className="flex flex-wrap gap-1.5">
+        <OrigemBadge origem="prime" atualizado="27/11" />
+        <OrigemBadge origem="mobi7" atualizado="hoje 06:00" />
+      </div>
+
+      <Link
+        href={b.dano ? url({ feito: '1' }) : url({})}
+        aria-disabled={!b.dano}
+        className={buttonClassName(
+          'accent',
+          cx('min-h-14 w-full text-base', !b.dano && 'pointer-events-none opacity-50'),
+        )}
+      >
+        Assinar e liberar abastecimento
+      </Link>
+      {!b.dano && (
+        <p className="text-center text-xs text-muted">Responda a pergunta do dano para concluir.</p>
+      )}
+    </>
+  );
+}
