@@ -1,0 +1,48 @@
+{
+  "_comentario": "Dados SIMULADOS (simulado = true) para o MockBackend. Telefones fictícios: 5566999990001 e 5566999990002 (condutores), 5566999990010 (gestor_filial Sinop), 5566999990099 (gestao_frota).",
+  "filiais": [
+    { "id": "f-sinop", "nome": "Amazônia Máquinas Sinop", "cidade": "Sinop", "uf": "MT", "simulado": true },
+    { "id": "f-sorriso", "nome": "Amazônia Máquinas Sorriso", "cidade": "Sorriso", "uf": "MT", "simulado": true },
+    { "id": "f-lucas", "nome": "Amazônia Máquinas Lucas do Rio Verde", "cidade": "Lucas do Rio Verde", "uf": "MT", "simulado": true }
+  ],
+  "pessoas": [
+    { "id": "p-joao", "nome": "João Pereira da Silva", "telefone": "5566999990001", "papel": "condutor", "filial_id": "f-sinop", "cpf": "52998224725", "cnh": "04512345678", "cnh_validade": "2026-12-10", "simulado": true },
+    { "id": "p-maria", "nome": "Maria Aparecida Souza", "telefone": "5566999990002", "papel": "condutor", "filial_id": "f-sorriso", "cpf": "11144477735", "cnh": "07788990011", "cnh_validade": "2029-03-22", "simulado": true },
+    { "id": "p-carlos", "nome": "Carlos Eduardo Lima", "telefone": "5566999990003", "papel": "condutor", "filial_id": "f-sinop", "cpf": "12345678909", "cnh": "03322114455", "cnh_validade": "2027-07-01", "simulado": true },
+    { "id": "p-ana", "nome": "Ana Beatriz Rocha", "telefone": "5566999990010", "papel": "gestor_filial", "filial_id": "f-sinop", "cpf": "98765432100", "cnh": "05566778899", "cnh_validade": "2028-01-15", "simulado": true },
+    { "id": "p-lucas", "nome": "Lucas Mendes", "telefone": "5566999990099", "papel": "gestao_frota", "filial_id": "f-sinop", "cpf": "39053344705", "cnh": null, "cnh_validade": null, "simulado": true }
+  ],
+  "veiculos": [
+    { "id": "v-hilux", "placa": "RQX1A23", "marca": "Toyota", "modelo": "Hilux", "ano": 2024, "filial_id": "f-sinop", "condutor_id": "p-joao", "contrato": "localiza", "situacao": "ativo", "km_atual": 48210, "cartao": { "final": "4821", "status": "liberado" }, "simulado": true },
+    { "id": "v-strada", "placa": "SBR2C34", "marca": "Fiat", "modelo": "Strada", "ano": 2023, "filial_id": "f-sorriso", "condutor_id": "p-maria", "contrato": "transamerica", "situacao": "ativo", "km_atual": 31780, "cartao": { "final": "7710", "status": "bloqueado", "motivo": "checklist semanal vencido" }, "simulado": true },
+    { "id": "v-s10", "placa": "QBF3D45", "marca": "Chevrolet", "modelo": "S10", "ano": 2019, "filial_id": "f-sinop", "condutor_id": "p-carlos", "contrato": "proprio", "situacao": "manutencao", "km_atual": 152300, "cartao": { "final": "3390", "status": "liberado" }, "simulado": true },
+    { "id": "v-toro", "placa": "RLV4E56", "marca": "Fiat", "modelo": "Toro", "ano": 2025, "filial_id": "f-lucas", "condutor_id": null, "contrato": "localiza", "situacao": "ativo", "km_atual": 12050, "cartao": { "final": "5512", "status": "liberado" }, "simulado": true }
+  ],
+  "checklists": [
+    { "id": "c-1", "veiculo_id": "v-hilux", "condutor_id": "p-joao", "realizado_em": "2026-11-25T07:40:00-04:00", "km": 47950, "itens_nok": [] },
+    { "id": "c-2", "veiculo_id": "v-strada", "condutor_id": "p-maria", "realizado_em": "2026-11-12T08:10:00-04:00", "km": 31020, "itens_nok": ["pneu dianteiro esquerdo"] },
+    { "id": "c-3", "veiculo_id": "v-s10", "condutor_id": "p-carlos", "realizado_em": "2026-11-18T07:05:00-04:00", "km": 151900, "itens_nok": ["suspensão"] }
+  ],
+  "abastecimentos": [
+    { "id": "a-1", "veiculo_id": "v-hilux", "data": "2026-11-03T17:20:00-04:00", "posto": "Posto Trevo", "cidade": "Sinop", "litros": 62.4, "valor": 405.6, "km": 46510, "combustivel": "diesel" },
+    { "id": "a-2", "veiculo_id": "v-hilux", "data": "2026-11-11T12:05:00-04:00", "posto": "Posto Trevo", "cidade": "Sinop", "litros": 58.0, "valor": 377.0, "km": 47120, "combustivel": "diesel" },
+    { "id": "a-3", "veiculo_id": "v-hilux", "data": "2026-11-19T18:40:00-04:00", "posto": "Posto Ipiranga BR-163", "cidade": "Sorriso", "litros": 60.5, "valor": 399.3, "km": 47705, "combustivel": "diesel" },
+    { "id": "a-4", "veiculo_id": "v-hilux", "data": "2026-11-26T09:15:00-04:00", "posto": "Posto Trevo", "cidade": "Sinop", "litros": 41.2, "valor": 267.8, "km": 48150, "combustivel": "diesel" },
+    { "id": "a-5", "veiculo_id": "v-strada", "data": "2026-11-05T10:00:00-04:00", "posto": "Posto Sorriso Centro", "cidade": "Sorriso", "litros": 38.0, "valor": 228.0, "km": 30880, "combustivel": "gasolina" },
+    { "id": "a-6", "veiculo_id": "v-strada", "data": "2026-11-10T16:30:00-04:00", "posto": "Posto Sorriso Centro", "cidade": "Sorriso", "litros": 35.5, "valor": 213.0, "km": 31300, "combustivel": "gasolina" }
+  ],
+  "chamados": [
+    { "id": "ch-1", "veiculo_id": "v-hilux", "aberto_por": "p-joao", "canal": "whatsapp", "categoria": "mecanica", "prioridade": "media", "status": "em_andamento", "descricao": "Barulho na suspensão dianteira em estrada de chão", "aberto_em": "2026-11-20T08:30:00-04:00", "responsavel": "Oficina Sinop Diesel" },
+    { "id": "ch-2", "veiculo_id": "v-s10", "aberto_por": "p-carlos", "canal": "formulario", "categoria": "mecanica", "prioridade": "alta", "status": "aguardando", "descricao": "Amortecedor traseiro vazando", "aberto_em": "2026-11-18T09:00:00-04:00", "responsavel": "Oficina Sinop Diesel" },
+    { "id": "ch-3", "veiculo_id": "v-strada", "aberto_por": "p-maria", "canal": "web", "categoria": "pneus", "prioridade": "baixa", "status": "resolvido", "descricao": "Pneu dianteiro esquerdo careca", "aberto_em": "2026-10-28T14:00:00-04:00", "responsavel": "Transamérica" }
+  ],
+  "multas": [
+    { "id": "m-1", "veiculo_id": "v-hilux", "condutor_id": "p-joao", "data_infracao": "2026-10-15T14:22:00-04:00", "descricao": "Excesso de velocidade até 20 % (BR-163, km 833)", "valor": 130.16, "prazo_recurso": "2026-12-05", "status": "condutor_identificado" },
+    { "id": "m-2", "veiculo_id": "v-s10", "condutor_id": "p-carlos", "data_infracao": "2026-09-02T10:10:00-04:00", "descricao": "Estacionar em local proibido", "valor": 195.23, "prazo_recurso": null, "status": "paga" }
+  ],
+  "revisoes": [
+    { "id": "r-1", "veiculo_id": "v-hilux", "descricao": "Revisão 50.000 km (Localiza)", "km_previsto": 50000, "data_prevista": "2026-12-15", "realizada": false },
+    { "id": "r-2", "veiculo_id": "v-strada", "descricao": "Revisão 40.000 km", "km_previsto": 40000, "data_prevista": "2027-02-10", "realizada": false },
+    { "id": "r-3", "veiculo_id": "v-s10", "descricao": "Revisão 150.000 km", "km_previsto": 150000, "data_prevista": "2026-10-20", "realizada": false }
+  ]
+}

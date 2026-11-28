@@ -1,0 +1,134 @@
+"""Cliente REST do backend da frota (a API real ainda não existe: rotas ASSUMIDAS).
+
+Rotas assumidas (JSON, campos iguais a `backend/modelos.py`):
+
+    GET  /pessoas?telefone={digitos}                -> Pessoa            (404 = desconhecido)
+    GET  /filiais                                   -> [Filial]
+    GET  /filiais/{id}                              -> Filial            (404 = não existe)
+    GET  /filiais/{id}/veiculos                     -> [Veiculo]
+    GET  /veiculos?condutor_id={id}                 -> [Veiculo]         (usa o primeiro)
+    GET  /veiculos/placa/{placa}                    -> Veiculo           (404 = não existe)
+    GET  /veiculos/{id}/checklists/ultimo           -> Checklist         (404 = nenhum)
+    GET  /veiculos/{id}/abastecimentos?desde=AAAA-MM-DD -> [Abastecimento]
+    GET  /veiculos/{id}/revisoes                    -> [Revisao]
+    GET  /chamados?veiculo_id=&aberto_por=          -> [Chamado]
+    GET  /multas?veiculo_id=&condutor_id=           -> [Multa]
+    POST /km-registros                              <- NovoRegistroKm  -> RegistroKm
+    POST /chamados                                  <- NovoChamado     -> Chamado
+    POST /abastecimentos/comprovantes               <- NovoComprovante -> Comprovante
+
+Toda gravação manda o header `Idempotency-Key: {id_mensagem}`; o backend deve devolver
+o mesmo registro se a chave se repetir.
+"""
+
+from datetime import date
+from typing import Any
+
+import httpx
+from pydantic import BaseModel, TypeAdapter
+
+from agente_whatsapp.backend.modelos import (
+    Abastecimento,
+    Chamado,
+    Checklist,
+    Comprovante,
+    Filial,
+    Multa,
+    NovoChamado,
+    NovoComprovante,
+    NovoRegistroKm,
+    Pessoa,
+    RegistroKm,
+    Revisao,
+    Veiculo,
+    normalizar_placa,
+)
+
+
+class HttpBackend:
+    def __init__(
+        self, base_url: str, *, token: str | None = None, client: httpx.AsyncClient | None = None
+    ) -> None:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self._client = client or httpx.AsyncClient(base_url=base_url, headers=headers, timeout=10)
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def _get(self, url: str, params: dict[str, Any] | None = None) -> Any | None:
+        params = {k: v for k, v in (params or {}).items() if v is not None}
+        r = await self._client.get(url, params=params)
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.json()
+
+    async def _post(self, url: str, corpo: BaseModel) -> Any:
+        r = await self._client.post(
+            url,
+            json=corpo.model_dump(mode="json"),
+            headers={"Idempotency-Key": corpo.id_mensagem},  # type: ignore[attr-defined]
+        )
+        r.raise_for_status()
+        return r.json()
+
+    @staticmethod
+    def _um[T](tipo: type[T], dados: Any) -> T | None:
+        return None if dados is None else TypeAdapter(tipo).validate_python(dados)
+
+    @staticmethod
+    def _lista[T](tipo: type[T], dados: Any) -> list[T]:
+        return TypeAdapter(list[tipo]).validate_python(dados or [])
+
+    async def pessoa_por_telefone(self, telefone: str) -> Pessoa | None:
+        digitos = "".join(c for c in telefone if c.isdigit())
+        return self._um(Pessoa, await self._get("/pessoas", {"telefone": digitos}))
+
+    async def filial(self, filial_id: str) -> Filial | None:
+        return self._um(Filial, await self._get(f"/filiais/{filial_id}"))
+
+    async def filiais(self) -> list[Filial]:
+        return self._lista(Filial, await self._get("/filiais"))
+
+    async def veiculo_do_condutor(self, condutor_id: str) -> Veiculo | None:
+        lista = self._lista(Veiculo, await self._get("/veiculos", {"condutor_id": condutor_id}))
+        return lista[0] if lista else None
+
+    async def veiculo_por_placa(self, placa: str) -> Veiculo | None:
+        return self._um(Veiculo, await self._get(f"/veiculos/placa/{normalizar_placa(placa)}"))
+
+    async def veiculos_da_filial(self, filial_id: str) -> list[Veiculo]:
+        return self._lista(Veiculo, await self._get(f"/filiais/{filial_id}/veiculos"))
+
+    async def ultimo_checklist(self, veiculo_id: str) -> Checklist | None:
+        return self._um(Checklist, await self._get(f"/veiculos/{veiculo_id}/checklists/ultimo"))
+
+    async def abastecimentos(self, veiculo_id: str, desde: date) -> list[Abastecimento]:
+        dados = await self._get(
+            f"/veiculos/{veiculo_id}/abastecimentos", {"desde": desde.isoformat()}
+        )
+        return self._lista(Abastecimento, dados)
+
+    async def chamados(
+        self, *, veiculo_id: str | None = None, aberto_por: str | None = None
+    ) -> list[Chamado]:
+        dados = await self._get("/chamados", {"veiculo_id": veiculo_id, "aberto_por": aberto_por})
+        return self._lista(Chamado, dados)
+
+    async def multas(
+        self, *, veiculo_id: str | None = None, condutor_id: str | None = None
+    ) -> list[Multa]:
+        dados = await self._get("/multas", {"veiculo_id": veiculo_id, "condutor_id": condutor_id})
+        return self._lista(Multa, dados)
+
+    async def revisoes(self, veiculo_id: str) -> list[Revisao]:
+        return self._lista(Revisao, await self._get(f"/veiculos/{veiculo_id}/revisoes"))
+
+    async def registrar_km(self, novo: NovoRegistroKm) -> RegistroKm:
+        return RegistroKm.model_validate(await self._post("/km-registros", novo))
+
+    async def abrir_chamado(self, novo: NovoChamado) -> Chamado:
+        return Chamado.model_validate(await self._post("/chamados", novo))
+
+    async def registrar_comprovante(self, novo: NovoComprovante) -> Comprovante:
+        return Comprovante.model_validate(await self._post("/abastecimentos/comprovantes", novo))
