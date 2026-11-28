@@ -104,3 +104,32 @@ describe('UsuariosService.sincronizarDoLogto', () => {
     );
   });
 });
+
+describe('UsuariosService.sincronizarUm', () => {
+  it('sem M2M não faz nada', async () => {
+    const { repo, servico } = montar();
+    await servico.sincronizarUm('a');
+    expect(repo.linhas).toHaveLength(0);
+  });
+
+  it('grava papéis e suspensão', async () => {
+    const usuario = vi.fn().mockResolvedValue({
+      id: 'sub-9',
+      primaryEmail: null,
+      primaryPhone: null,
+      name: 'Nove',
+      username: 'nove',
+      isSuspended: true,
+    });
+    const papeisDoUsuario = vi.fn().mockResolvedValue(['admin_ti']);
+    const { repo, servico } = montar({ configurado: true, usuario, papeisDoUsuario });
+    const t0 = new Date('2026-11-28T12:00:00Z');
+    await servico.garantir(token('sub-9', ['condutor']), t0);
+
+    await servico.sincronizarUm('sub-9', t0);
+    expect(repo.linhas[0]).toMatchObject({ papel: 'admin_ti', nome: 'Nove', ativo: false });
+    // o próximo acesso (token sem papéis) enxerga o papel novo
+    const eu = await servico.garantir(token('sub-9'), new Date(t0.getTime() + 1000));
+    expect(eu.papel).toBe('admin_ti');
+  });
+});

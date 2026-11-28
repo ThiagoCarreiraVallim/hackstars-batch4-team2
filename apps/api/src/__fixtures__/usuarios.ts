@@ -28,7 +28,7 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
       papeisLogto: dados.papeisLogto ?? [],
       condutorId: dados.condutorId ?? null,
       filialId: dados.filialId ?? null,
-      ativo: true,
+      ativo: dados.ativo ?? true,
       ultimoAcessoEm: acessoEm ?? null,
       sincronizadoEm: dados.sincronizadoEm ?? null,
       criadoEm: agora,

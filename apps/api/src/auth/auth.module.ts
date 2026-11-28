@@ -23,6 +23,6 @@ import { VERIFICADOR, criarVerificador } from './verificador';
     AuthGuard,
     { provide: APP_GUARD, useExisting: AuthGuard },
   ],
-  exports: [UsuariosService],
+  exports: [UsuariosService, LogtoManagement],
 })
 export class AuthModule {}

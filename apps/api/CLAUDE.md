@@ -18,7 +18,10 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   `@Param('id', new ZodPipe(z.uuid()))`; documente com `@ApiCorpoZod` / `@ApiConsultaZod`.
 - **Auth:** toda rota exige `Authorization: Bearer` (access token do Logto ou
   `API_SERVICE_TOKEN` do agente/MCP); rota aberta só com `@Publico()`. Quem chamou:
-  `@UsuarioAtual() usuario: Autenticado`. Sem RBAC por enquanto (TODO no `AuthGuard`).
+  `@UsuarioAtual() usuario: Autenticado`. RBAC geral ainda é TODO no `AuthGuard`; rota que
+  precisa de permissão usa `@ExigeEscopo('recurso:acao')` (checado com `can()` de
+  `@frota/auth`; o token de serviço não tem escopos). `AUTH_DISABLED=1` (só fora de produção)
+  aceita requisição sem token como `DESENVOLVIMENTO` (todos os escopos, ator `dev`).
 - **Auditoria (R4):** alteração relevante chama `AuditoriaService.registrar` com
   `atorId(usuario)` e `acao` no formato `entidade.verbo`, sem CPF/CNH em claro.
 - **LGPD:** resposta com pessoa passa por `mascararDadosPessoais` (`src/comum/lgpd.ts`).
@@ -26,5 +29,13 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   têm `id_mensagem` único. Se a chave já existe, devolva o registro existente (200).
 - **DI:** classe injetada no construtor é import de valor (não `import type`): o SWC gera
   os metadados a partir dela.
+- **Logto (Management API):** um cliente só, `src/auth/logto-management.ts` (token M2M em
+  cache, erros do Logto viram 404/409/422/502/503). Serve ao JIT, ao `POST /auth/sincronizar`
+  e à gestão de usuários.
+- **Gestão de usuários** (`src/gestao-usuarios/`, rotas `/usuarios`, escopo `usuarios:gerir`):
+  os usuários vivem no Logto; o repositório abstrato tem implementação sobre o
+  `LogtoManagement` e um falso em `src/__fixtures__/gestao-usuarios.ts`. Auditoria
+  `usuario.criado|atualizado|excluido` (nunca com senha); depois de criar ou alterar,
+  `UsuariosService.sincronizarUm` atualiza a tabela `usuarios`. Sem M2M, `/usuarios` dá 503.
 - Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
   Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.

@@ -24,6 +24,17 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
     expect((await repo.porLogtoId(logtoId))?.ultimoAcessoEm).toEqual(quando);
   });
 
+  it('ativo só muda quando a sincronização informa', async () => {
+    const logtoId = `teste-${sufixo()}`;
+    await repo.salvarDoLogto({ logtoId, papeisLogto: [], ativo: false });
+    expect(await repo.salvarDoLogto({ logtoId, nome: 'X', papeisLogto: [] })).toMatchObject({
+      ativo: false,
+    });
+    expect(await repo.salvarDoLogto({ logtoId, papeisLogto: [], ativo: true })).toMatchObject({
+      ativo: true,
+    });
+  });
+
   it('sem e-mail nem telefone não procura cadastro', async () => {
     expect(await repo.condutorPorContato({})).toBeNull();
     expect(await repo.condutorPorContato({ telefone: '0000' })).toBeNull();

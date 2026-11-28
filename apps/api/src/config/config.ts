@@ -17,11 +17,18 @@ export const configSchema = z.object({
   LOGTO_ENDPOINT_INTERNO: opcional(z.url()),
   /** Indicador do recurso de API no Logto (audience do token). */
   LOGTO_API_RESOURCE: z.string().min(1),
-  /** App machine-to-machine para a Management API (POST /auth/sincronizar). */
+  /** App machine-to-machine para a Management API (POST /auth/sincronizar e /usuarios). */
   LOGTO_M2M_APP_ID: opcional(z.string().min(1)),
   LOGTO_M2M_APP_SECRET: opcional(z.string().min(1)),
   /** Token fixo do agente de WhatsApp e do MCP (Authorization: Bearer). */
   API_SERVICE_TOKEN: z.string().min(32, 'API_SERVICE_TOKEN precisa de pelo menos 32 caracteres'),
+  /**
+   * Só desenvolvimento: `1` aceita requisição sem token como um admin de desenvolvimento
+   * (sessão simulada do web). Ignorado com NODE_ENV=production (ver `authDesativada`).
+   */
+  AUTH_DISABLED: z
+    .preprocess((v) => (v === '' ? undefined : v), z.enum(['0', '1']).optional())
+    .transform((v) => v === '1'),
   /** Origens liberadas no CORS, separadas por vírgula. */
   CORS_ORIGIN: z
     .string()
@@ -49,6 +56,11 @@ export function carregarConfig(env: Record<string, string | undefined> = process
     throw new Error(`Configuração inválida da API:\n${z.prettifyError(resultado.error)}`);
   }
   return resultado.data;
+}
+
+/** AUTH_DISABLED só vale fora de produção. */
+export function authDesativada(config: Config): boolean {
+  return config.AUTH_DISABLED && config.NODE_ENV !== 'production';
 }
 
 /** Endpoint do Logto para chamadas de servidor (JWKS, Management API). */

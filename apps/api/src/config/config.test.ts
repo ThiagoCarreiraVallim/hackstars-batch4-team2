@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENV_TESTE } from '../__fixtures__/config';
-import { carregarConfig, logtoInterno } from './config';
+import { authDesativada, carregarConfig, logtoInterno } from './config';
 
 describe('carregarConfig', () => {
   it('aplica os padrões', () => {
@@ -39,5 +39,15 @@ describe('carregarConfig', () => {
     expect(
       logtoInterno(carregarConfig({ ...ENV_TESTE, LOGTO_ENDPOINT_INTERNO: 'http://logto:3001/' })),
     ).toBe('http://logto:3001');
+  });
+
+  it('AUTH_DISABLED=1 só vale fora de produção', () => {
+    expect(authDesativada(carregarConfig(ENV_TESTE))).toBe(false);
+    expect(authDesativada(carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: '' }))).toBe(false);
+    expect(authDesativada(carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: '1' }))).toBe(true);
+    expect(
+      authDesativada(carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: '1', NODE_ENV: 'production' })),
+    ).toBe(false);
+    expect(() => carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: 'sim' })).toThrow(/AUTH_DISABLED/);
   });
 });

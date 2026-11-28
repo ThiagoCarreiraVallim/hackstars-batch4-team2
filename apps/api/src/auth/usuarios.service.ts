@@ -115,21 +115,7 @@ export class UsuariosService {
     }
     const lista = await this.logto.listarUsuarios();
     for (const u of lista) {
-      const papeis = (await this.logto.papeisDoUsuario(u.id)).filter((r) =>
-        (PAPEIS as readonly string[]).includes(r),
-      );
-      const contato = dadosDoLogto(u);
-      const condutor = await this.repo.condutorPorContato(contato);
-      await this.repo.salvarDoLogto({
-        logtoId: u.id,
-        ...contato,
-        papel: papelPrincipal(papeis),
-        papeisLogto: papeis,
-        condutorId: condutor?.id ?? null,
-        filialId: condutor?.filialId ?? null,
-        sincronizadoEm: agora,
-      });
-      this.cache.delete(u.id);
+      await this.gravarDoLogto(u, await this.logto.papeisDoUsuario(u.id), agora);
     }
     await this.auditoria.registrar({
       atorId: ator,
@@ -139,5 +125,36 @@ export class UsuariosService {
       dados: { total: lista.length },
     });
     return { sincronizados: lista.length };
+  }
+
+  /**
+   * Atualiza `usuarios` com o estado atual de uma pessoa no Logto (usado pela gestão de
+   * usuários depois de criar ou alterar). Sem credencial M2M, não faz nada.
+   */
+  async sincronizarUm(logtoId: string, agora = new Date()): Promise<void> {
+    if (!this.logto.configurado) return;
+    const [u, papeis] = await Promise.all([
+      this.logto.usuario(logtoId),
+      this.logto.papeisDoUsuario(logtoId),
+    ]);
+    await this.gravarDoLogto(u, papeis, agora);
+  }
+
+  /** Upsert em `usuarios` a partir do Logto, vinculando ao cadastro único quando achar. */
+  private async gravarDoLogto(u: UsuarioLogto, papeisLogto: string[], agora: Date) {
+    const papeis = papeisLogto.filter((r) => (PAPEIS as readonly string[]).includes(r));
+    const contato = dadosDoLogto(u);
+    const condutor = await this.repo.condutorPorContato(contato);
+    await this.repo.salvarDoLogto({
+      logtoId: u.id,
+      ...contato,
+      papel: papelPrincipal(papeis),
+      papeisLogto: papeis,
+      condutorId: condutor?.id ?? null,
+      filialId: condutor?.filialId ?? null,
+      sincronizadoEm: agora,
+      ...(u.isSuspended === undefined ? {} : { ativo: !u.isSuspended }),
+    });
+    this.cache.delete(u.id);
   }
 }

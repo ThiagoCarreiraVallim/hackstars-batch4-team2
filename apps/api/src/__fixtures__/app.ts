@@ -12,8 +12,10 @@ import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
 import { VERIFICADOR } from '../auth/verificador';
 import { AuditoriaService } from '../core/auditoria.service';
 import type { Conexao } from '../core/tokens';
+import { GestaoUsuariosRepositorio } from '../gestao-usuarios/gestao-usuarios.repositorio';
 import { VeiculosRepositorio } from '../veiculos/veiculos.repositorio';
 import { configTeste, ENV_TESTE } from './config';
+import { GestaoUsuariosRepositorioFalso } from './gestao-usuarios';
 import { UsuariosRepositorioFalso } from './usuarios';
 import { VeiculosRepositorioFalso } from './veiculos';
 
@@ -31,18 +33,22 @@ export interface AppTeste {
   app: INestApplication;
   veiculos: VeiculosRepositorioFalso;
   usuarios: UsuariosRepositorioFalso;
+  /** Logto em memória da gestão de usuários (/usuarios). */
+  gestaoUsuarios: GestaoUsuariosRepositorioFalso;
   auditoria: { registrar: ReturnType<typeof vi.fn> };
   /** `db.execute` falso usado pelo /saude. */
   db: { execute: ReturnType<typeof vi.fn> };
 }
 
-export async function criarAppTeste(): Promise<AppTeste> {
+/** `env` sobrepõe o ambiente de teste (ex.: `{ AUTH_DISABLED: '1' }`). */
+export async function criarAppTeste(env: Record<string, string> = {}): Promise<AppTeste> {
   const veiculos = new VeiculosRepositorioFalso();
   const usuarios = new UsuariosRepositorioFalso();
+  const gestaoUsuarios = new GestaoUsuariosRepositorioFalso();
   const auditoria = { registrar: vi.fn().mockResolvedValue(undefined) };
   const db = { execute: vi.fn().mockResolvedValue([]) };
   const conexao = { db, sql: { end: async () => {} } } as unknown as Conexao;
-  const config = configTeste({ NODE_ENV: 'test' });
+  const config = configTeste({ NODE_ENV: 'test', ...env });
 
   const modulo = await Test.createTestingModule({
     imports: [AppModule.forRoot({ config, conexao })],
@@ -51,6 +57,8 @@ export async function criarAppTeste(): Promise<AppTeste> {
     .useValue(veiculos)
     .overrideProvider(UsuariosRepositorio)
     .useValue(usuarios)
+    .overrideProvider(GestaoUsuariosRepositorio)
+    .useValue(gestaoUsuarios)
     .overrideProvider(AuditoriaService)
     .useValue(auditoria)
     .overrideProvider(VERIFICADOR)
@@ -59,5 +67,5 @@ export async function criarAppTeste(): Promise<AppTeste> {
 
   const app = configurarApp(modulo.createNestApplication({ logger: false }), config);
   await app.init();
-  return { app, veiculos, usuarios, auditoria, db };
+  return { app, veiculos, usuarios, gestaoUsuarios, auditoria, db };
 }

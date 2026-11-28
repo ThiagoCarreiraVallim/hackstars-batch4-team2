@@ -51,3 +51,117 @@ describe('LogtoManagement', () => {
     await expect(m.usuario('x')).rejects.toThrow(/401/);
   });
 });
+
+/** Fetch falso: responde o token e grava as demais chamadas; `resposta` decide o resto. */
+function logtoFalso(resposta: (metodo: string, url: URL) => Response = () => json({})) {
+  const chamadas: { metodo: string; url: URL; corpo: unknown }[] = [];
+  const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(url));
+    if (u.pathname === '/oidc/token') return json({ access_token: 'tk', expires_in: 3600 });
+    const metodo = init?.method ?? 'GET';
+    const corpo = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+    chamadas.push({ metodo, url: u, corpo });
+    return resposta(metodo, u);
+  });
+  return { m: new LogtoManagement(comM2M(), fetchFn as typeof fetch), chamadas };
+}
+
+describe('LogtoManagement (gestão de usuários)', () => {
+  it('busca uma página com trecho e lê o total do cabeçalho', async () => {
+    const { m, chamadas } = logtoFalso(
+      () =>
+        new Response(JSON.stringify([{ id: 'u1' }]), {
+          headers: { 'total-number': '42' },
+        }),
+    );
+    expect(await m.buscarUsuarios({ busca: 'ana', pagina: 2, porPagina: 20 })).toEqual({
+      usuarios: [{ id: 'u1' }],
+      total: 42,
+    });
+    const { url } = chamadas[0]!;
+    expect(url.pathname).toBe('/api/users');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      page: '2',
+      page_size: '20',
+      search: '%ana%',
+    });
+  });
+
+  it('sem cabeçalho de total usa o tamanho da página e não manda search vazio', async () => {
+    const { m, chamadas } = logtoFalso(() => json([{ id: 'a' }, { id: 'b' }]));
+    expect((await m.buscarUsuarios({ pagina: 1, porPagina: 20 })).total).toBe(2);
+    expect(chamadas[0]!.url.searchParams.has('search')).toBe(false);
+  });
+
+  it('cria, altera, troca senha, suspende, exclui e mexe em papéis', async () => {
+    const { m, chamadas } = logtoFalso((metodo) =>
+      metodo === 'DELETE' ? new Response(null, { status: 204 }) : json({ id: 'u 1' }),
+    );
+    expect(
+      await m.criarUsuario({ username: 'ana', name: 'Ana', password: 'senha-forte-1' }),
+    ).toEqual({ id: 'u 1' });
+    await m.alterarUsuario('u 1', { name: 'Ana B', primaryEmail: null });
+    await m.alterarSenha('u 1', 'outra-senha-1');
+    await m.definirSuspensao('u 1', true);
+    await m.atribuirPapeis('u 1', ['r1']);
+    await m.removerPapel('u 1', 'r2');
+    await m.excluirUsuario('u 1');
+    await m.catalogoDePapeis();
+
+    expect(chamadas.map((c) => `${c.metodo} ${c.url.pathname}${c.url.search}`)).toEqual([
+      'POST /api/users',
+      'PATCH /api/users/u%201',
+      'PATCH /api/users/u%201/password',
+      'PATCH /api/users/u%201/is-suspended',
+      'POST /api/users/u%201/roles',
+      'DELETE /api/users/u%201/roles/r2',
+      'DELETE /api/users/u%201',
+      'GET /api/roles?page_size=100',
+    ]);
+    expect(chamadas.map((c) => c.corpo)).toEqual([
+      { username: 'ana', name: 'Ana', password: 'senha-forte-1' },
+      { name: 'Ana B', primaryEmail: null },
+      { password: 'outra-senha-1' },
+      { isSuspended: true },
+      { roleIds: ['r1'] },
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('traduz os erros do Logto em status HTTP', async () => {
+    const status = async (resposta: Response) => {
+      const { m } = logtoFalso(() => resposta);
+      const erro = await m
+        .criarUsuario({ username: 'a', name: 'A', password: 'x' })
+        .catch((e) => e);
+      return [erro.getStatus(), erro.message];
+    };
+    expect(await status(json({}, 404))).toEqual([404, 'Usuário não encontrado.']);
+    expect(await status(json({ code: 'user.username_already_in_use' }, 422))).toEqual([
+      409,
+      'Nome de usuário já em uso.',
+    ]);
+    expect(await status(json({ code: 'user.email_already_in_use' }, 422))).toEqual([
+      409,
+      'E-mail já em uso.',
+    ]);
+    expect((await status(json({ code: 'user.password_policy_violation' }, 422)))[0]).toBe(422);
+    expect(await status(json({ message: 'campo x' }, 400))).toEqual([
+      422,
+      'Logto recusou os dados: campo x.',
+    ]);
+    expect((await status(new Response('?', { status: 503 })))[0]).toBe(502);
+  });
+
+  it('Logto fora do ar vira 502 e sem M2M vira 503', async () => {
+    const fora = new LogtoManagement(
+      comM2M(),
+      vi.fn().mockRejectedValue(new Error('ECONNREFUSED')) as unknown as typeof fetch,
+    );
+    await expect(fora.excluirUsuario('x')).rejects.toMatchObject({ status: 502 });
+    const semM2M = new LogtoManagement(configTeste(), vi.fn());
+    await expect(semM2M.excluirUsuario('x')).rejects.toMatchObject({ status: 503 });
+  });
+});

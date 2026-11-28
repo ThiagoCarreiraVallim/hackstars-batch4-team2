@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { extractBearerToken, type VerifiedToken } from '@frota/auth';
+import { can, extractBearerToken, type Scope, type VerifiedToken } from '@frota/auth';
 import {
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -8,9 +9,16 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Config } from '../config/config';
+import { authDesativada, type Config } from '../config/config';
 import { CONFIG } from '../core/tokens';
-import { PUBLICO, SERVICO, type RequisicaoAutenticada } from './usuario-atual';
+import {
+  DESENVOLVIMENTO,
+  ESCOPO,
+  PUBLICO,
+  SERVICO,
+  type Autenticado,
+  type RequisicaoAutenticada,
+} from './usuario-atual';
 import { UsuariosService } from './usuarios.service';
 import { VERIFICADOR, type Verificador } from './verificador';
 
@@ -24,7 +32,8 @@ export function mesmoToken(a: string, b: string): boolean {
 /**
  * Guard global: toda rota exige `Authorization: Bearer <token>`, exceto as marcadas com
  * @Publico(). Aceita o access token do Logto (com sincronização JIT do usuário) ou o
- * API_SERVICE_TOKEN do agente/MCP.
+ * API_SERVICE_TOKEN do agente/MCP. Rota com @ExigeEscopo também passa por `can()`.
+ * Com AUTH_DISABLED=1 (só fora de produção), requisição sem token vira DESENVOLVIMENTO.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -36,22 +45,30 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
-    const publico = this.reflector.getAllAndOverride<boolean>(PUBLICO, [
-      ctx.getHandler(),
-      ctx.getClass(),
-    ]);
-    if (publico) return true;
+    const alvos = [ctx.getHandler(), ctx.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(PUBLICO, alvos)) return true;
 
     const req = ctx
       .switchToHttp()
       .getRequest<RequisicaoAutenticada & { headers: Record<string, string | undefined> }>();
-    const token = extractBearerToken(req.headers.authorization);
-    if (!token) throw new UnauthorizedException('Envie o header Authorization: Bearer <token>.');
+    req.usuario = await this.identificar(req.headers.authorization);
 
-    if (mesmoToken(token, this.config.API_SERVICE_TOKEN)) {
-      req.usuario = SERVICO;
-      return true;
+    // TODO(RBAC): por enquanto só as rotas com @ExigeEscopo checam permissão. Quando houver
+    // RBAC geral, marcar o escopo em cada controller (ROLE_SCOPES de @frota/auth).
+    const escopo = this.reflector.getAllAndOverride<Scope | undefined>(ESCOPO, alvos);
+    if (escopo && !can({ scopes: req.usuario.escopos, roles: req.usuario.papeis }, escopo)) {
+      throw new ForbiddenException(`Seu perfil não tem a permissão ${escopo}.`);
     }
+    return true;
+  }
+
+  private async identificar(authorization: string | undefined): Promise<Autenticado> {
+    const token = extractBearerToken(authorization);
+    if (!token) {
+      if (authDesativada(this.config)) return DESENVOLVIMENTO;
+      throw new UnauthorizedException('Envie o header Authorization: Bearer <token>.');
+    }
+    if (mesmoToken(token, this.config.API_SERVICE_TOKEN)) return SERVICO;
 
     let verificado: VerifiedToken;
     try {
@@ -59,9 +76,6 @@ export class AuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Token inválido ou expirado.');
     }
-    req.usuario = await this.usuarios.garantir(verificado);
-    // TODO(RBAC): por enquanto basta estar autenticado. Quando houver permissão por papel,
-    // checar o escopo da rota com can() de @frota/auth (ROLE_SCOPES) aqui.
-    return true;
+    return this.usuarios.garantir(verificado);
   }
 }

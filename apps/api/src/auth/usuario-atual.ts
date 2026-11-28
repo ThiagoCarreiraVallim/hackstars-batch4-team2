@@ -1,3 +1,4 @@
+import { SCOPE_NAMES, type Scope } from '@frota/auth';
 import type { Papel } from '@frota/domain';
 import { SetMetadata, createParamDecorator, type ExecutionContext } from '@nestjs/common';
 
@@ -51,3 +52,27 @@ export const UsuarioAtual = createParamDecorator(extrairUsuario);
 export const PUBLICO = 'frota:publico';
 /** Rota aberta, sem token (ex.: GET /saude). */
 export const Publico = () => SetMetadata(PUBLICO, true);
+
+export const ESCOPO = 'frota:escopo';
+/**
+ * Exige um escopo de @frota/auth na rota ou no controller (checado no AuthGuard com `can()`).
+ * Rota sem @ExigeEscopo continua só "está autenticado" (RBAC geral ainda é TODO).
+ */
+export const ExigeEscopo = (escopo: Scope) => SetMetadata(ESCOPO, escopo);
+
+/**
+ * Quem chama sem token quando AUTH_DISABLED=1 (só fora de produção): sessão simulada do web.
+ * Tem todos os escopos; no audit_log aparece como `dev`.
+ */
+export const DESENVOLVIMENTO: Autenticado = Object.freeze({
+  tipo: 'pessoa',
+  usuarioId: null,
+  logtoId: 'dev',
+  nome: 'Desenvolvimento (AUTH_DISABLED)',
+  email: null,
+  papel: 'admin_ti',
+  papeis: ['admin_ti'],
+  escopos: [...SCOPE_NAMES],
+  condutorId: null,
+  filialId: null,
+}) as Autenticado;

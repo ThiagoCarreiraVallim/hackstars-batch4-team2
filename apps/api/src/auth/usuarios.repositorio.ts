@@ -47,6 +47,8 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
           papel: dados.papel,
           papeisLogto: dados.papeisLogto,
           sincronizadoEm: dados.sincronizadoEm,
+          // undefined = não mexe (só a sincronização com o Logto informa a suspensão)
+          ativo: dados.ativo,
           // não desfaz o vínculo com o cadastro feito antes
           condutorId: sql`coalesce(${usuarios.condutorId}, excluded.condutor_id)`,
           filialId: sql`coalesce(${usuarios.filialId}, excluded.filial_id)`,

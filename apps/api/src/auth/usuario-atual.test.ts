@@ -1,7 +1,16 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
-import { PUBLICO, Publico, SERVICO, atorId, extrairUsuario } from './usuario-atual';
+import {
+  DESENVOLVIMENTO,
+  ESCOPO,
+  ExigeEscopo,
+  PUBLICO,
+  Publico,
+  SERVICO,
+  atorId,
+  extrairUsuario,
+} from './usuario-atual';
 
 const ctx = (usuario?: unknown) =>
   ({ switchToHttp: () => ({ getRequest: () => ({ usuario }) }) }) as unknown as ExecutionContext;
@@ -23,5 +32,13 @@ describe('usuário atual', () => {
       aberta() {}
     }
     expect(new Reflector().get(PUBLICO, Rotas.prototype.aberta)).toBe(true);
+  });
+
+  it('@ExigeEscopo marca o escopo e o usuário de desenvolvimento tem todos', () => {
+    @ExigeEscopo('usuarios:gerir')
+    class Rotas {}
+    expect(new Reflector().get(ESCOPO, Rotas)).toBe('usuarios:gerir');
+    expect(DESENVOLVIMENTO.escopos).toContain('usuarios:gerir');
+    expect(atorId(DESENVOLVIMENTO)).toBe('dev');
   });
 });
