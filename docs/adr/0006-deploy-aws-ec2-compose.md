@@ -1,6 +1,11 @@
 # ADR 0006 · Deploy na AWS: 1 EC2 com Docker Compose e Caddy
 
 - **Status:** Proposto (aceitar depois do primeiro deploy validado)
+- **Atualização (conta do hackathon):** a conta nega SSM, instance profile e OIDC do GitHub.
+  O desenho abaixo continua como alvo, mas o deploy atual é: AMI por `data "aws_ami"`,
+  segredos em `random_password` gravados no `.env` pelo user-data, S3 com access key (ou
+  volume local), host que clona a `main` e builda as imagens (timer de 2 min), SSH só dos
+  admins e Postgres em container. Detalhes e trade-offs: `infra/deploy/README.md`.
 - **Data:** 2026-11-29
 
 ## Contexto

@@ -13,8 +13,8 @@ modules/
   rds-postgres/   Postgres 17 privado, senha no Secrets Manager, backups
   iam-app/        política só do bucket (sem apagar), usuário IAM e role opcional
   ecr/            repositórios das imagens web, api e agent (scan no push, lifecycle)
-  app-host/       EC2 + Elastic IP + SG 80/443 + instance profile (SSM, pull no ECR)
-  github-deploy/  role do GitHub Actions por OIDC: push no ECR e deploy por SSM
+  app-host/       EC2 (AMI AL2023 por data aws_ami) + SG 80/443 e SSH dos admins + key pair
+  github-deploy/  role do GitHub Actions por OIDC (opcional, desligado: a conta não tem OIDC)
   dns/            registros A no Route 53 (opcional, desligado)
 envs/dev/         compõe os módulos (app.tf = hospedagem); state local ou S3 (backend.tf)
 ```
@@ -63,8 +63,8 @@ terraform output app_urls                       # https://app.<ip>.sslip.io etc.
 ```
 
 Depois do apply, siga [`infra/deploy/README.md`](../deploy/README.md) › Primeiro deploy
-(segredos no SSM, variáveis do GitHub, imagens, Logto e WhatsApp). A máquina não tem SSH:
-`aws ssm start-session --target $(terraform output -raw app_host_instance_id)`.
+(build no host, Logto e WhatsApp). Acesso por SSH com a chave do output
+`app_host_ssh_private_key` (porta 22 só de `admin_allow_cidrs`).
 
 Decida o Object Lock antes deste apply (seção Evidências): ele não muda depois sem recriar o
 bucket.
@@ -110,9 +110,10 @@ Rode os comandos em `infra/terraform/envs/dev`.
   inicialização (a role do app tem permissão) em vez de fixar no `.env`.
 - **Banco privado:** do notebook não conecta. O dev local continua no Postgres do
   docker-compose. Migração e seed no RDS rodam de dentro da VPC (Pendências).
-- **Outros segredos** (`LOGTO_APP_SECRET`, `PRIME_API_TOKEN`...): SSM Parameter Store,
-  `SecureString`, em `/frota/dev/<nome>`, criados à mão sem deixar o valor no histórico:
-  `read -rs VALOR && aws ssm put-parameter --name /frota/dev/prime-api-token --type SecureString --value "$VALOR"`.
+- **Segredos do host:** gerados aqui (`random_password`) e gravados em `/opt/frota/.env` pelo
+  user-data (a conta do hackathon não tem SSM). Ficam no state e no user-data da instância
+  (trade-off em `infra/deploy/README.md`). Os de fora (`LOGTO_APP_SECRET`,
+  `PRIME_API_TOKEN`...) vão por SSH em `/opt/frota/.env.local`.
 
 ## Evidências (R5)
 
@@ -160,8 +161,7 @@ terraform -chdir=envs/dev providers lock -platform=linux_amd64 -platform=linux_a
 
 - [ ] `envs/prod`: mesmos módulos com `multi_az`, Object Lock `COMPLIANCE` e state remoto.
 - [x] Hospedagem do Logto, do Next, da API e do WhatsApp: `app.tf` (ADR 0006).
-- [ ] Migração e seed no RDS: rodar de dentro do host (`aws ssm start-session`) ou como
-      passo do deploy, quando o `apps/api` existir.
+- [x] Migração e seed no deploy: one-shot `migrate` do compose (infra/deploy/README.md).
 - [ ] Usuário Postgres próprio do app, com menos privilégio que o mestre.
 - [ ] Alerta de custo (AWS Budgets) e CloudTrail com data events do bucket de evidências.
 - [ ] Chave KMS própria (`kms_key_arn`), se a auditoria pedir.

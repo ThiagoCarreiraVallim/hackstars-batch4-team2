@@ -3,7 +3,8 @@ name: images
 # Imagens Docker do app (ADR 0006).
 #   PR:                hadolint + build das imagens (sem push).
 #   push na main:      build + push no ECR (tags <sha> e main), se AWS_DEPLOY_ROLE_ARN existir.
-#   workflow_dispatch: o mesmo build/push e, na main, o deploy no host pelo SSM. O deploy
+#   workflow_dispatch: o mesmo build/push e, na main, o deploy no host pelo SSM (opcional:
+#                      a conta do hackathon não tem SSM; lá o host builda sozinho). O deploy
 #                      fica manual até alguém validar o fluxo (infra/deploy/README.md).
 # Credenciais: OIDC do GitHub -> role do Terraform (modules/github-deploy). Sem chave estática.
 # Variáveis do repo (Settings › Secrets and variables › Actions › Variables):

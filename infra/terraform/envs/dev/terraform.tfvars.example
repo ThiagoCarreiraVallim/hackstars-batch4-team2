@@ -1,16 +1,17 @@
 # Copie para terraform.tfvars (ignorado pelo git) e ajuste.
-# Nada de segredo aqui: a senha do banco fica no Secrets Manager e os segredos do app no
-# SSM Parameter Store (infra/terraform/README.md).
+# Segredos internos do host são gerados pelo Terraform (random_password). Os únicos valores
+# sensíveis daqui são openrouter_api_key e a access key opcional do S3 (ou use TF_VAR_...).
 
 # Conta AWS do time: com este valor, o plan falha se as credenciais forem de outra conta.
-aws_account_id = "123456789012"
-aws_region     = "sa-east-1"
+aws_account_id = "404268098465"
+aws_region     = "us-east-1"
 
 # Origens do app que fazem upload direto de fotos ao bucket.
 app_origins = ["http://localhost:3000"]
 
-# Sem banco gerenciado por enquanto (só S3 e IAM, quase sem custo):
-# enable_rds = false
+# Postgres em container no host (padrão). RDS: enable_rds = true e DATABASE_URL no
+# /opt/frota/.env.local do host.
+# enable_rds = true
 
 # Antes de um destroy:
 # db_deletion_protection = false
@@ -26,5 +27,18 @@ acme_email = "time@exemplo.com.br"
 # domain            = "frota.exemplo.com.br"
 # route53_zone_name = "exemplo.com.br"
 
-# Console do Logto e Evolution só a partir destes IPs:
-# admin_allow_cidrs = ["203.0.113.10/32"]
+# SSH (porta 22), console do Logto e Evolution só a partir destes IPs. Defina: o padrão
+# libera para todos.
+admin_allow_cidrs = ["203.0.113.10/32"]
+
+# Agente de WhatsApp (sensível; ou export TF_VAR_openrouter_api_key=...):
+# openrouter_api_key = "sk-or-..."
+
+# Fotos no S3 com uma access key criada no console (sem ela: volume local no host).
+# Contas onde o Terraform lê o IAM: create_app_user = true cria usuário, política e chave.
+# s3_access_key_id     = "AKIA..."
+# s3_secret_access_key = "..."
+
+# Seed simulado a cada deploy (padrão true) e branch acompanhada pelo host:
+# seed_simulado   = false
+# deploy_repo_ref = "main"

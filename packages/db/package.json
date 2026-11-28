@@ -5,7 +5,8 @@
   "type": "module",
   "description": "PostgreSQL: schema Drizzle, migrações, audit_log append-only (R4) e seed simulado.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./migrar": "./src/migrar.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
