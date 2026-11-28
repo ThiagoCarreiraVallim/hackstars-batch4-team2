@@ -25,89 +25,195 @@ export const PRIORIDADE_CHAMADO: Record<Chamado['prioridade'], { rotulo: string;
   critica: { rotulo: 'Crítica', tom: 'critico' },
 };
 
+/** Colunas do quadro da gestão (D6), derivadas do status. */
+export const COLUNAS_CHAMADO = [
+  { id: 'novo', rotulo: 'Novo', status: ['aberto'] },
+  { id: 'andamento', rotulo: 'Em andamento', status: ['em_andamento'] },
+  { id: 'terceiro', rotulo: 'Aguardando terceiro', status: ['aguardando'] },
+  { id: 'resolvido', rotulo: 'Resolvido', status: ['resolvido', 'cancelado'] },
+] as const satisfies readonly { id: string; rotulo: string; status: Chamado['status'][] }[];
+
+export type ColunaChamado = (typeof COLUNAS_CHAMADO)[number]['id'];
+
+export const GRUPOS_CHAMADO = ['Pneus', 'Manutenção', 'Danos', 'Abastecimento', 'Multas'] as const;
+
 export interface ChamadoLinha extends Chamado {
   numero: number;
+  titulo: string;
   placa: string | null;
   filial: string | null;
+  coluna: ColunaChamado;
+  /** Prazo em texto curto, como no quadro ("responder em 30 min"). */
+  prazo: string;
   /** Horas restantes de SLA (negativo = estourado). */
   slaRestante: number;
 }
 
+// Mensagens como chegaram (WhatsApp ou app). `categoria` é a sugestão da IA, confirmada pela
+// gestão (R10). Dados simulados, iguais ao artboard D6.
 const CHAMADOS_BRUTOS = [
   {
-    n: 312,
+    n: 318,
     placa: 'QBX4F21',
-    canal: 'formulario',
-    categoria: 'Luz de injeção acesa',
+    filial: 'Sinop',
+    canal: 'whatsapp',
+    titulo: 'Pneu furado na estrada para Cláudia',
+    categoria: 'Pneus',
     prioridade: 'alta',
-    status: 'em_andamento',
-    sla: 48,
-    resp: 'Oficina credenciada Localiza',
-    desc: 'Luz de injeção acesa no painel desde 26/11. Encaminhado pela regra do contrato.',
-    abertoHa: 53,
+    status: 'aberto',
+    sla: 1,
+    prazo: 'responder em 30 min',
+    resp: 'Ana Ribeiro',
+    por: 'João Pereira',
+    desc: 'bom dia, furou o pneu trazeiro aqui perto de claudia, o estepe ta murcho tb. tô com o cliente esperando',
+    abertoHa: 0.2,
   },
   {
-    n: 318,
-    placa: 'RAC2J09',
-    canal: 'whatsapp',
-    categoria: 'Rastreador sem sinal',
+    n: 317,
+    placa: 'RAA8B13',
+    filial: 'Sorriso',
+    canal: 'formulario',
+    titulo: 'Vidro trincado após pedra na BR-163',
+    categoria: 'Danos',
     prioridade: 'media',
     status: 'aberto',
-    sla: 72,
+    sla: 48,
+    prazo: 'até 29/11 18:00',
     resp: null,
-    desc: 'Rastreador SigaSul sem posição há 3 dias.',
+    por: 'Marcos Lima',
+    desc: 'Pedra bateu no para-brisa, trincou uns 10 cm no canto do passageiro. Foto anexada.',
     abertoHa: 20,
   },
   {
-    n: 319,
-    placa: 'RAA8B13',
-    canal: 'web',
-    categoria: 'Abastecimento suspeito',
-    prioridade: 'alta',
-    status: 'aguardando',
-    sla: 24,
-    resp: 'Ana Ribeiro',
-    desc: '78 L num tanque de 58 L (Strada) em Sorriso. Aguardando explicação do condutor.',
-    abertoHa: 30,
+    n: 316,
+    placa: 'RBF5C30',
+    filial: 'Lucas do Rio Verde',
+    canal: 'whatsapp',
+    titulo: 'Dúvida sobre cartão de abastecimento',
+    categoria: 'Abastecimento',
+    prioridade: 'baixa',
+    status: 'aberto',
+    sla: 72,
+    prazo: 'até 30/11',
+    resp: null,
+    por: 'Paula Souza',
+    desc: 'o cartão do prime pediu senha nova, como faço?',
+    abertoHa: 23,
   },
   {
-    n: 320,
+    n: 312,
+    placa: 'QBX4F21',
+    filial: 'Sinop',
+    canal: 'formulario',
+    titulo: 'Luz de injeção acesa',
+    categoria: 'Manutenção',
+    prioridade: 'media',
+    status: 'em_andamento',
+    sla: 48,
+    prazo: 'até 28/11 09:15',
+    resp: 'Oficina credenciada Localiza',
+    por: 'João Pereira',
+    desc: 'Acendeu a luz da injeção, carro tá normal mas fiquei com medo.',
+    abertoHa: 53,
+  },
+  {
+    n: 309,
     placa: 'QCT7H44',
+    filial: 'Cuiabá',
     canal: 'whatsapp',
-    categoria: 'Pneu furado',
-    prioridade: 'critica',
-    status: 'aberto',
+    titulo: 'Veículo bloqueado no posto',
+    categoria: 'Abastecimento',
+    prioridade: 'alta',
+    status: 'em_andamento',
     sla: 8,
-    resp: null,
-    desc: 'Pneu traseiro direito furado na BR-364, condutor aguardando no local.',
-    abertoHa: 2,
+    prazo: 'responder em 30 min',
+    resp: 'Ana Ribeiro',
+    por: 'Rafael Dias',
+    desc: 'não consegui abastecer, falou que tá bloqueado',
+    abertoHa: 7,
   },
   {
     n: 305,
-    placa: null,
-    canal: 'web',
-    categoria: 'Acesso ao app',
+    placa: 'QDE1K77',
+    filial: 'Nova Mutum',
+    canal: 'formulario',
+    titulo: 'Revisão 60 mil km agendada',
+    categoria: 'Manutenção',
+    prioridade: 'media',
+    status: 'aguardando',
+    sla: 168,
+    prazo: 'aguardando Localiza',
+    resp: 'Localiza',
+    por: 'Carla Nunes',
+    desc: 'Painel avisando revisão.',
+    abertoHa: 148,
+  },
+  {
+    n: 301,
+    placa: 'RCK3E58',
+    filial: 'Porto dos Gaúchos',
+    canal: 'whatsapp',
+    titulo: 'Troca de 2 pneus pela franquia',
+    categoria: 'Pneus',
     prioridade: 'baixa',
+    status: 'aguardando',
+    sla: 240,
+    prazo: 'aguardando rede de pneus',
+    resp: 'Rede de pneus parceira',
+    por: 'Diego Alves',
+    desc: 'pneus da frente carecas',
+    abertoHa: 198,
+  },
+  {
+    n: 298,
+    placa: 'QAH9D02',
+    filial: 'Tapurah',
+    canal: 'web',
+    titulo: 'Multa: indicar condutor',
+    categoria: 'Multas',
+    prioridade: 'media',
     status: 'resolvido',
     sla: 72,
-    resp: 'TI',
-    desc: 'Condutor novo sem acesso ao /campo.',
-    abertoHa: 120,
+    prazo: 'resolvido em 3 h',
+    resp: 'Ana Ribeiro',
+    por: 'Gestão de frota',
+    desc: 'Chegou notificação de multa.',
+    abertoHa: 220,
+  },
+  {
+    n: 296,
+    placa: 'RAC2J09',
+    filial: 'Lucas do Rio Verde',
+    canal: 'whatsapp',
+    titulo: 'Bateria arriada na fazenda',
+    categoria: 'Manutenção',
+    prioridade: 'alta',
+    status: 'resolvido',
+    sla: 8,
+    prazo: 'resolvido em 2 h',
+    resp: 'Ana Ribeiro',
+    por: 'Lucas Mota',
+    desc: 'carro não liga',
+    abertoHa: 240,
   },
 ] as const;
 
 let chamadosCache: ChamadoLinha[] | undefined;
-const fechado = (c: ChamadoLinha) => (c.status === 'resolvido' || c.status === 'cancelado' ? 1 : 0);
+const fechado = (c: ChamadoLinha) => (c.coluna === 'resolvido' ? 1 : 0);
+const colunaDe = (s: Chamado['status']): ColunaChamado =>
+  COLUNAS_CHAMADO.find((c) => (c.status as readonly string[]).includes(s))!.id;
 
-export async function listarChamados(filtro: { status?: string } = {}): Promise<ChamadoLinha[]> {
+export async function listarChamados(
+  filtro: { status?: string; grupo?: string } = {},
+): Promise<ChamadoLinha[]> {
   if (!chamadosCache) {
     const veiculos = await listarVeiculos();
     chamadosCache = CHAMADOS_BRUTOS.map((c) => {
-      const v = c.placa ? veiculos.find((x) => x.placa === c.placa) : undefined;
+      const v = veiculos.find((x) => x.placa === c.placa);
       const chamado = chamadoSchema.parse({
         id: idFixo(c.n),
         veiculoId: v?.id ?? null,
-        abertoPor: v?.condutor ?? 'Gestão de frota',
+        abertoPor: c.por,
         canal: c.canal,
         categoria: c.categoria,
         prioridade: c.prioridade,
@@ -120,15 +226,44 @@ export async function listarChamados(filtro: { status?: string } = {}): Promise<
       return {
         ...chamado,
         numero: c.n,
-        placa: v?.placa ?? null,
-        filial: v?.filial ?? null,
-        slaRestante: c.sla - c.abertoHa,
+        titulo: c.titulo,
+        placa: v?.placa ?? c.placa,
+        filial: v?.filial ?? c.filial,
+        coluna: colunaDe(chamado.status),
+        prazo: c.prazo,
+        slaRestante: Math.round(c.sla - c.abertoHa),
       };
     }).sort((a, b) => fechado(a) - fechado(b) || a.slaRestante - b.slaRestante);
   }
-  return chamadosCache.filter((c) => !filtro.status || c.status === filtro.status);
+  return chamadosCache.filter(
+    (c) =>
+      (!filtro.status || c.status === filtro.status) &&
+      (!filtro.grupo || c.categoria === filtro.grupo),
+  );
 }
 
+export interface ResumoChamados {
+  abertos: number;
+  primeiraResposta: string;
+  dentroDoPrazo: string;
+  causaMaisComum: string;
+  simulado: true;
+}
+
+/** KPIs do topo do quadro. Tempo de resposta e prazo vêm do histórico simulado. */
+export async function obterResumoChamados(): Promise<ResumoChamados> {
+  const todos = await listarChamados();
+  const contagem = new Map<string, number>();
+  for (const c of todos) contagem.set(c.categoria, (contagem.get(c.categoria) ?? 0) + 1);
+  const [causa] = [...contagem].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]!;
+  return {
+    abertos: todos.filter((c) => c.coluna !== 'resolvido').length,
+    primeiraResposta: '38 min',
+    dentroDoPrazo: '91%',
+    causaMaisComum: causa,
+    simulado: true,
+  };
+}
 // --- /campo -----------------------------------------------------------------------------
 
 export type CenarioDemo = 'vespera' | 'bloqueio';
