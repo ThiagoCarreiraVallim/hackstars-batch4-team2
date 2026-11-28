@@ -134,6 +134,14 @@ tflint --init && tflint --chdir=envs/dev --config="$PWD/.tflint.hcl"
 A CI (`.github/workflows/terraform.yml`) roda o mesmo, sem credenciais, quando
 `infra/terraform/` muda.
 
+Mudou a versão de um provider: grave os hashes de todas as plataformas, senão o `init` com
+`-lockfile=readonly` da CI (Linux) falha.
+
+```bash
+terraform -chdir=envs/dev providers lock -platform=linux_amd64 -platform=linux_arm64 \
+  -platform=windows_amd64 -platform=darwin_amd64 -platform=darwin_arm64
+```
+
 ## Pendências
 
 - [ ] `envs/prod`: mesmos módulos com `multi_az`, Object Lock `COMPLIANCE` e state remoto.
