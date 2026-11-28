@@ -5,6 +5,8 @@ description: Sobe, para ou diagnostica a infra local do repo (docker compose com
 
 # Infra local
 
+> Nomes em inglês: app, pacote e pasta nova (`apps/agent`, `packages/integrations`); kebab-case no monorepo, snake_case em pacote Python. Funções, textos de tela e regras de negócio seguem em pt-BR. Vale para serviço novo no compose e pasta em `infra/`.
+
 ## Do zero
 
 ```bash

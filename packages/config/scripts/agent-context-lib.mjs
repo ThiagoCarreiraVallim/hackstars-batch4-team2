@@ -24,7 +24,7 @@ export const AREAS = [
   },
   { dir: 'packages/auth', slug: 'auth', patterns: ['packages/auth/**', 'infra/logto/**'] },
   { dir: 'infra', slug: 'infra', patterns: ['infra/**', '.github/workflows/terraform.yml'] },
-  { dir: 'src/agente-whatsapp', slug: 'agente-whatsapp', patterns: ['src/agente-whatsapp/**'] },
+  { dir: 'apps/agent', slug: 'agent', patterns: ['apps/agent/**'] },
 ];
 
 /**

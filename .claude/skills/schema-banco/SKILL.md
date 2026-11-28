@@ -45,6 +45,7 @@ export const abastecimentos = pgTable(
 
 ## Regras
 
+- Nomes em inglês: app, pacote e pasta nova (`apps/agent`, `packages/integrations`); kebab-case no monorepo, snake_case em pacote Python. Funções, textos de tela e regras de negócio seguem em pt-BR. Tabelas e colunas seguem o padrão do `schema.ts`.
 - Migração versionada não se edita: crie outra.
 - `audit_log` só recebe INSERT (triggers bloqueiam UPDATE, DELETE e TRUNCATE):
 

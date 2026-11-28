@@ -5,6 +5,8 @@ description: Adiciona ou ajusta importação de dados de fornecedor em packages/
 
 # Importador de fornecedor
 
+> Nomes em inglês: app, pacote e pasta nova (`apps/agent`, `packages/integrations`); kebab-case no monorepo, snake_case em pacote Python. Funções, textos de tela e regras de negócio seguem em pt-BR.
+
 ## Rastreador novo (telemetria em CSV)
 
 1. Em `src/csv/telemetria.ts`: id novo em `FORNECEDORES_RASTREADOR` e item em `MAPEAMENTOS`

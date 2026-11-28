@@ -1,0 +1,43 @@
+name: agent
+
+on:
+  pull_request:
+    paths: ['apps/agent/**', '.github/workflows/agent.yml']
+  push:
+    branches: [main]
+    paths: ['apps/agent/**', '.github/workflows/agent.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: ruff e pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: agente
+          POSTGRES_PASSWORD: agente
+          POSTGRES_DB: agente
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U agente -d agente"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+        env:
+          # roda também os testes da memória com Postgres real (checkpointer)
+          CHECKPOINT_DB_URL_TESTE: postgresql://agente:agente@localhost:5432/agente

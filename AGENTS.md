@@ -33,7 +33,7 @@ No Windows, use Git Bash: os hooks do Husky rodam em `sh`.
 | `packages/ui`           | componentes React e tokens da marca (Tailwind)                   | `apps/web/CLAUDE.md`              |
 | `apps/web`              | Next.js 16 App Router; `/campo` é o PWA dos condutores           | `apps/web/CLAUDE.md`              |
 | `infra`                 | docker-compose local, mock do Prime, Logto, Terraform (AWS)      | `infra/CLAUDE.md`                 |
-| `src/agente-whatsapp`   | agente de WhatsApp em Python (Evolution API, FastAPI, LangGraph) | `src/agente-whatsapp/CLAUDE.md`   |
+| `apps/agent`            | agente de WhatsApp em Python (Evolution API, FastAPI, LangGraph) | `apps/agent/CLAUDE.md`            |
 
 Backend: **não decidido** (docs/adr/0002). Não crie `apps/api` sem ADR aceito.
 
@@ -43,6 +43,9 @@ Backend: **não decidido** (docs/adr/0002). Não crie `apps/api` sem ADR aceito.
   Exceções: CONTRIBUTING.md › Testes. Nunca use `--no-verify`.
 - Commits: `tipo(escopo): assunto` com escopo `F01`…`F13`, `repo`, `infra`, `docs`, `auth`,
   `db` ou `web`. Assunto em pt-BR, minúsculo, sem ponto final.
+- Nomes de app, pacote e pasta nova em inglês, kebab-case (`apps/agent`, `apps/web`,
+  `packages/integrations`); pacote Python em snake_case. Código de negócio segue em pt-BR
+  (abaixo). Pastas antigas em pt-BR (ex. `src/regras/`) ficam como estão.
 - Docs e textos de tela em pt-BR. Negócio em pt-BR sem acento; termos técnicos em inglês.
 - Pacotes internos exportam TypeScript direto (`exports: ./src/index.ts`), sem build.
 - Mudou o schema do banco: `pnpm db:generate`, revise o SQL e versione a migração.

@@ -1,0 +1,72 @@
+"""Configuração por variáveis de ambiente (ver .env.example)."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    openrouter_api_key: str = ""
+    openrouter_model: str = "anthropic/claude-sonnet-4.5"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+
+    evolution_api_url: str = "http://localhost:8080"
+    evolution_api_key: str = ""
+    evolution_instance: str = "frota"
+    webhook_token: str = ""
+    numeros_permitidos: str = ""
+    # teste: só responde aos números de teste (lista abaixo); producao: responde a todos, ou
+    # só a NUMEROS_PERMITIDOS se preenchida (o backend decide quem é cadastrado)
+    agente_ambiente: Literal["teste", "producao"] = "teste"
+
+    backend_modo: str = "mock"
+    backend_url: str = ""
+    # só no mock: "telefone=pessoa_id,..." faz um número real falar como a pessoa simulada
+    mock_telefones: str = ""
+
+    # memória da conversa: vazio = só em memória; com URL = Postgres (checkpointer LangGraph)
+    checkpoint_db_url: str = ""
+    checkpoint_db_pool: int = 5
+
+    @property
+    def mapa_mock_telefones(self) -> dict[str, str]:
+        pares = (item.split("=", 1) for item in self.mock_telefones.split(",") if "=" in item)
+        return {tel.strip(): pid.strip() for tel, pid in pares if tel.strip() and pid.strip()}
+
+    @property
+    def numeros_de_teste(self) -> set[str]:
+        """Quem recebe resposta no ambiente de teste: NUMEROS_PERMITIDOS, os números de
+        MOCK_TELEFONES e os telefones fictícios do mock (para o simular_mensagem.py)."""
+        return self.lista_numeros_permitidos | set(self.mapa_mock_telefones) | TELEFONES_DO_MOCK
+
+    @property
+    def numeros_aceitos(self) -> set[str] | None:
+        """None = aceita todos. Conjunto vazio = não responde a ninguém."""
+        if self.agente_ambiente == "teste":
+            return self.numeros_de_teste
+        return self.lista_numeros_permitidos or None
+
+    @property
+    def lista_numeros_permitidos(self) -> set[str]:
+        return {n.strip() for n in self.numeros_permitidos.split(",") if n.strip()}
+
+
+# telefones fictícios de dados_simulados.json (condutores, gestora e gestão de frota)
+TELEFONES_DO_MOCK = frozenset(
+    {
+        "5566999990001",
+        "5566999990002",
+        "5566999990003",
+        "5566999990004",
+        "5566999990010",
+        "5566999990099",
+    }
+)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

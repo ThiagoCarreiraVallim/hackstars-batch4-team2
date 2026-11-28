@@ -14,6 +14,7 @@ description: Cria ou altera telas e componentes React em apps/web e packages/ui 
 - Server Component por padrão; `'use client'` só para estado ou evento. Página que lê a
   sessão: `export const dynamic = 'force-dynamic'`.
 - `metadata` com `title` em pt-BR.
+- Nomes em inglês: app, pacote e pasta nova (`apps/agent`, `packages/integrations`); kebab-case no monorepo, snake_case em pacote Python. Funções, textos de tela e regras de negócio seguem em pt-BR. Rotas (URL) seguem em pt-BR, como as existentes.
 
 ## Visual
 
