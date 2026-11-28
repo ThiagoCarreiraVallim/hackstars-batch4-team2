@@ -3,4 +3,7 @@ export * from './schemas';
 export * from './regras/bloqueio-abastecimento';
 export * from './regras/codigo-os';
 export * from './regras/conciliacao-km';
+export * from './regras/consumo';
 export * from './regras/lgpd';
+export * from './regras/orcamento';
+export * from './regras/vencimentos';

@@ -214,7 +214,8 @@ export const veiculoSchema = z.object({
   modelo: z.string().min(1),
   ano: z.number().int().min(1990).max(2100),
   filialId: id,
-  departamentoId: id,
+  /** Null = sem departamento fixo (a planilha traz "LRV - SEM DEPARTAMENTO FIXO"). */
+  departamentoId: id.nullable(),
   condutorId: id.nullable(),
   situacao: z.enum(VEICULO_SITUACOES),
   kmAtual: z.number().int().nonnegative(),

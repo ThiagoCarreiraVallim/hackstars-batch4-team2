@@ -91,7 +91,8 @@ export interface FiltroVeiculos {
 function resumo(v: ReturnType<typeof base>['veiculos'][number]): VeiculoResumo {
   const b = base();
   const filial = b.filialPorId.get(v.filialId)!;
-  const depto = b.deptoPorId.get(v.departamentoId)!;
+  // as fixtures sempre têm departamento; o schema aceita null (sem departamento fixo)
+  const depto = b.deptoPorId.get(v.departamentoId ?? '')!;
   return {
     id: v.id,
     placa: v.placa,
