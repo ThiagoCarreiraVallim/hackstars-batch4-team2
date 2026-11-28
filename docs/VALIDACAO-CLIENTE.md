@@ -1,0 +1,103 @@
+# Validação com o cliente — Amazônia Máquinas
+
+> Fonte: conversa com o gestor de frotas da empresa (28/11/2026) e resumo de entrevista. São relatos do cliente, a confirmar.
+> Sem nomes de pessoas neste arquivo (repositório público, LGPD). Referência de planejamento: [PLANNING.md](./PLANNING.md).
+
+## 1. O que o cliente disse
+
+- ~**160 usuários** do app (mecânicos, gestores, vendedores e outros que usam o mesmo veículo) e ~**130 veículos**. Não misturar os dois números.
+- Frota própria + Localiza + terceiros.
+- App **PWA**, alimentado por **WhatsApp** (o número recebe a mensagem, preenche o chamado, a pessoa só finaliza) ou direto no app.
+- Avisos automáticos de pré-bloqueio por WhatsApp (informativos e restritivos).
+- Bloqueio **multinível**: condutor, veículo, cartão ou o abastecimento em si.
+- Painel gerencial: desempenho da filial, gastos, manutenção, metas. Relatórios por IA (a definir quais).
+- A equipe de frota responde as mesmas perguntas várias vezes. Wiki/grupo de perguntas e respostas ajudaria.
+- Custo do WhatsApp oficial (Meta): o cliente está ciente.
+- Diferencial para a diretoria: facilidade de receber a informação; IA treinada para responder e documentar como o cliente trabalha.
+
+## 2. Ordem de criticidade do cliente
+
+| Nível | Pedido | Decisão do time |
+|---|---|---|
+| 0 | Checklist de ~15 min com fotos: dano, conservação, odômetro, pneus, óleo. **Seletivo**: sem dano, pula toda a parte de evidências | Fazer |
+| 1 | Divergência de abastecimento | Fazer |
+| 2 | Unificação: fatura + nota fiscal + relatório de consumo por subunidade, mensal | Fazer |
+| 3 | (não informado) | **Não fazer** |
+
+## 3. Mapa: cliente × plano (F01…F13)
+
+| Pedido do cliente | Onde está no plano | Ajuste proposto |
+|---|---|---|
+| Checklist seletivo com fotos | F03 | Pular evidências quando não há dano; meta ≤ 15 min |
+| Divergência de abastecimento | Não existe | **Nova F14** (litros × consumo esperado; usa dados do Prime) |
+| Unificação fatura + NF + consumo | F05 | Incluir "por subunidade" e relatório mensal único |
+| Painel do gestor | F11 | Incluir meta por filial |
+| Entrada pelo WhatsApp | F08 (Should) | Subir para **Must**: é o diferencial citado |
+| Pré-bloqueio e bloqueio | F04 | Estender para 4 níveis (condutor, veículo, cartão, abastecimento). No MVP: simulado/mock |
+| Cerca virtual com rastreio | Não existe | Fase 2 |
+| Previsão de manutenção | F09 (parcial) | Fase 2 |
+| Wiki e perguntas e respostas | F12 (parcial) | Fase 2 |
+| Relatórios personalizados por IA | F11/F12 | Fase 2; listar com o cliente quais interessam |
+
+## 3.1 Escopo final: MVP × Evolução do aplicativo
+
+Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MVP e vira **evolução do aplicativo**.
+
+| Fica no MVP | Por quê |
+|---|---|
+| F01 · Ficha 360° do veículo (versão simples) + vínculo veículo × utilizador | Caderno oficial (visão por veículo e histórico) e ideia do time (§3.2) |
+| F02 · Prime (mock) + importação CSV | Exigido pelo caderno oficial (uma fonte + importação sem API) |
+| F03 · Checklist seletivo com fotos | Prioridade 0 do cliente |
+| F14 · Divergência de abastecimento (nova) | Prioridade 1 do cliente |
+| F05 · Fechamento mensal unificado | Prioridade 2 do cliente |
+| F11 · Painel do gestor + antes × depois | Pedido do cliente e exigido pelo caderno |
+| F08 · Entrada pelo WhatsApp | Pedido do cliente (diferencial) |
+| F04 · Avisos e bloqueio multinível (simulado no mock) | Pedido do cliente |
+
+| Vai para Evolução do aplicativo | Origem |
+|---|---|
+| F06 · Conciliação de km | Plano do time, não falado com o cliente |
+| F07 · Linha do tempo de danos + dossiê de devolução | Plano do time |
+| F09 · Manutenção e pneus | Plano do time |
+| F10 · Multas e documentos | Plano do time |
+| F12 · Copiloto em linguagem natural | Plano do time |
+| F13 · Ranking de conformidade por filial | Plano do time |
+| Cerca virtual com rastreio | Cliente: fase 2 |
+| Previsão de manutenção e km | Cliente: fase 2 |
+| Wiki e perguntas e respostas por WhatsApp | Cliente: fase 2 |
+| Relatórios personalizados por IA | Cliente: fase 2 |
+| Bloqueio real (não simulado) | Cliente: fase 2 |
+
+## 3.2 Veículo + utilizador (ideia do time, 28/11)
+
+O mesmo veículo é usado por mais de uma pessoa (mecânico, gestor, vendedor e outros). O sistema deve saber **quem usou o veículo e quando**.
+
+- Novo vínculo: **veículo × utilizador × período** (início, fim, tipo: titular ou eventual).
+- Checklist (F03): registra o utilizador do momento. Assim, dano novo aponta quem estava com o veículo.
+- Abastecimento (F14): cada abastecimento liga a um utilizador. A divergência mostra de quem foi.
+- Bloqueio (F04): pode bloquear só o utilizador, sem parar o veículo.
+- Painel (F11): consumo e ocorrências por utilizador, com acesso só para perfis autorizados.
+- Como entra no MVP: início do uso por botão no app ou mensagem de WhatsApp ("peguei o veículo ABC1D23"). Fim do uso do mesmo jeito.
+- LGPD (R1, R6): declarar a finalidade (controle operacional) e limitar quem vê o histórico por pessoa.
+- A confirmar com o cliente: o utilizador tem cadastro único (matrícula/CPF mascarado)? Há troca de turno com horário fixo?
+
+## 4. Decisões que dependem do time
+
+1. Criar a F14, subir a F08 para Must e mover F06, F07, F09, F10, F12, F13 para "Evolução"? (muda `PLANNING.md` §7)
+2. F04 multinível: simular os 4 níveis no mock do Prime, ou só o nível "abastecimento"?
+3. Quem é dono de cada tarefa (a banca pergunta isso no CP1).
+
+## 5. Critérios da banca no CP1 (slide do evento)
+
+1. A equipe compreendeu o problema real e definiu uma proposta de valor pertinente ao desafio da âncora?
+2. O produto tem escopo tecnicamente viável e condições objetivas de conclusão durante o hackathon?
+3. A equipe estruturou uma execução coordenada, com responsabilidades claras e competências mobilizadas?
+
+## 6. Perguntas abertas para o cliente
+
+1. Itens exatos do checklist (odômetro, pneus, óleo, dano) e quando ele é exigido.
+2. Qual é a regra de "divergência de abastecimento" hoje (limite em litros? km/L?).
+3. Exemplos anonimizados: fatura, nota fiscal, relatório de consumo, export Mobi7/SigaSul.
+4. Qual número de WhatsApp usar no teste.
+5. Quem aprova o piloto.
+6. Financeiro e preço: depois do MVP.
