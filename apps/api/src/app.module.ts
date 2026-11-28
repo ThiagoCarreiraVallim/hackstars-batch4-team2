@@ -3,6 +3,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { AuthModule } from './auth/auth.module';
+import { ChecklistsModule } from './checklists/checklists.module';
 import { ChamadosModule } from './chamados/chamados.module';
 import { ComprovantesModule } from './comprovantes/comprovantes.module';
 import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
@@ -32,6 +33,7 @@ export class AppModule {
         ComprovantesModule,
         ConsultasAgenteModule,
         UtilizacoesModule,
+        ChecklistsModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

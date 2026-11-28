@@ -1,0 +1,162 @@
+// Checklist (F03): o condutor manda as fotos e os itens com problema; o checklist LIBERA o
+// veículo na hora (cartão travado por checklist vencido volta a liberar) e a gestão revisa
+// depois (R10). Contrato do agente: modelos.py → NovoChecklist / Checklist.
+import { ORIGENS, REVISAO_SITUACOES, VALIDACAO_IA_SITUACOES } from '@frota/domain';
+import { z } from 'zod';
+import { fotoBase64Schema, sha256Schema } from '../armazenamento/evidencias.schema';
+import { idMensagemSchema } from '../atendimentos/atendimentos.schema';
+import { kmSchema } from '../km-registros/km-registros.schema';
+
+const posicaoSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9_]{1,50}$/, 'posição em snake_case, ex.: lateral_direita');
+
+export const fotoChecklistSchema = fotoBase64Schema.extend({
+  /** Sem posição: segue a ordem das fotos exigidas do modelo (frente, lateral direita...). */
+  posicao: posicaoSchema.optional(),
+  capturadaEm: z.coerce.date().optional(),
+  latitude: z.number().min(-90).max(90).nullish(),
+  longitude: z.number().min(-180).max(180).nullish(),
+});
+export type FotoChecklist = z.output<typeof fotoChecklistSchema>;
+
+export const criarChecklistSchema = z.object({
+  veiculoId: z.uuid(),
+  condutorId: z.uuid(),
+  /** Padrão: o modelo obrigatório ativo mais recente (C1 semanal). */
+  modeloId: z.uuid().optional(),
+  /** Sem km: usa o km atual do veículo. */
+  km: kmSchema.nullish(),
+  /** Atalho do WhatsApp: só o que tem problema. */
+  itensNok: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+  itens: z
+    .array(
+      z.object({
+        item: z.string().trim().min(1).max(200),
+        status: z.enum(['ok', 'nok']),
+        observacao: z.string().trim().max(500).optional(),
+      }),
+    )
+    .max(200)
+    .default([]),
+  /** Respostas livres por item (texto, número, nível), em lista para não mexer na caixa. */
+  respostas: z
+    .array(
+      z.object({
+        item: z.string().trim().min(1).max(100),
+        valor: z.union([z.string(), z.number(), z.boolean()]),
+      }),
+    )
+    .max(200)
+    .default([]),
+  observacoes: z.string().trim().max(4000).nullish(),
+  fotos: z.array(fotoChecklistSchema).max(12).default([]),
+  /** PWA offline: quando foi feito de verdade. Padrão: agora. */
+  realizadoEm: z.coerce.date().optional(),
+  latitude: z.number().min(-90).max(90).nullish(),
+  longitude: z.number().min(-180).max(180).nullish(),
+  origem: z.enum(ORIGENS).default('web'),
+  idMensagem: idMensagemSchema.optional(),
+  atendimentoId: z.uuid().nullish(),
+});
+export type CriarChecklist = z.output<typeof criarChecklistSchema>;
+
+/** Campos do multipart de POST /checklists/:id/fotos (o arquivo vai em `arquivo`). */
+export const enviarFotoSchema = z.object({
+  posicao: posicaoSchema,
+  sha256: sha256Schema.optional(),
+  capturadaEm: z.coerce.date().optional(),
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
+});
+export type EnviarFoto = z.output<typeof enviarFotoSchema>;
+
+export const filtrosChecklistsSchema = z.object({
+  revisao: z.enum(REVISAO_SITUACOES).optional(),
+  veiculoId: z.uuid().optional(),
+  condutorId: z.uuid().optional(),
+  desde: z.coerce.date().optional(),
+  limite: z.coerce.number().int().min(1).max(500).default(100),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type FiltrosChecklists = z.output<typeof filtrosChecklistsSchema>;
+
+export const revisarChecklistSchema = z.object({
+  situacao: z.enum(['aprovado', 'recusado']),
+  observacao: z.string().trim().min(1).max(2000).optional(),
+  /** Danos apontados pela gestão (viram linhas em `danos`, já aprovadas). */
+  danos: z
+    .array(
+      z.object({
+        descricao: z.string().trim().min(1).max(1000),
+        posicao: posicaoSchema.optional(),
+        checklistFotoId: z.uuid().optional(),
+      }),
+    )
+    .max(20)
+    .default([]),
+});
+export type RevisarChecklist = z.output<typeof revisarChecklistSchema>;
+
+export const fotoRespostaSchema = z.object({
+  id: z.uuid(),
+  posicao: z.string(),
+  sha256: z.string(),
+  mimetype: z.string(),
+  tamanhoBytes: z.number().int().nullable(),
+  capturadaEm: z.date(),
+  validacaoIa: z.enum(VALIDACAO_IA_SITUACOES),
+  revisao: z.enum(REVISAO_SITUACOES),
+  /** Download (autenticado) do arquivo. */
+  url: z.string(),
+});
+export type FotoResposta = z.output<typeof fotoRespostaSchema>;
+
+export const danoRespostaSchema = z.object({
+  id: z.uuid(),
+  posicao: z.string().nullable(),
+  descricao: z.string(),
+  checklistFotoId: z.uuid().nullable(),
+  condutorId: z.uuid().nullable(),
+  revisao: z.enum(REVISAO_SITUACOES),
+  vistoEm: z.date(),
+});
+export type DanoResposta = z.output<typeof danoRespostaSchema>;
+
+export const checklistRespostaSchema = z.object({
+  id: z.uuid(),
+  veiculoId: z.uuid(),
+  veiculoPlaca: z.string().nullable(),
+  condutorId: z.uuid(),
+  condutorNome: z.string().nullable(),
+  modeloId: z.uuid().nullable(),
+  modeloVersao: z.number().int().nullable(),
+  realizadoEm: z.date(),
+  km: z.number().int().nullable(),
+  itens: z.array(
+    z.object({
+      item: z.string(),
+      status: z.enum(['ok', 'nok']),
+      observacao: z.string().optional(),
+    }),
+  ),
+  itensNok: z.array(z.string()),
+  observacoes: z.string().nullable(),
+  origem: z.enum(ORIGENS),
+  idMensagem: z.string().nullable(),
+  atendimentoId: z.uuid().nullable(),
+  revisao: z.enum(REVISAO_SITUACOES),
+  revisadoPor: z.string().nullable(),
+  revisadoEm: z.date().nullable(),
+  revisaoObservacao: z.string().nullable(),
+  fotos: z.array(fotoRespostaSchema),
+  danos: z.array(danoRespostaSchema),
+  /** Só no POST: o que aconteceu com o cartão (null = nada a fazer). */
+  liberacao: z
+    .object({ cartao: z.enum(['liberado', 'mantido']), motivo: z.string(), prime: z.boolean() })
+    .nullable()
+    .optional(),
+});
+export type ChecklistResposta = z.output<typeof checklistRespostaSchema>;
+export type Liberacao = NonNullable<ChecklistResposta['liberacao']>;
