@@ -9,8 +9,11 @@ COPY . .
 RUN pnpm install --frozen-lockfile --filter @frota/api... \
   && pnpm --filter @frota/api build \
   && pnpm --filter @frota/api deploy --prod --legacy /out \
-  && cp -r apps/api/dist /out/dist
+  && cp -r apps/api/dist /out/dist \
+  && cp -r packages/db/drizzle /out/drizzle
 
+# Migração antes da API (serviço "migrate" do compose de produção):
+#   docker run --rm -e DATABASE_URL=... [-e SEED_SIMULADO=1] frota-api node dist/migrar.cli.js
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=4000
