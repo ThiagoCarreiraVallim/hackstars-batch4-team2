@@ -108,7 +108,24 @@ services:
     ports:
       - '${AGENTE_PORT:-8000}:8000'
 
+  # coleta incremental da API Prime (abastecimentos, veículos e condutores) por empresa, a cada
+  # PRIME_COLETA_INTERVALO_H. Empresas e chaves no .env (PRIME_EMPRESAS, PRIME_CHAVE_<codigo>).
+  # Dados (SQLite + CSV por empresa) no volume prime-dados. Rodada manual:
+  #   docker compose exec coletor-prime python scripts/coletar_prime.py
+  coletor-prime:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PRIME_DADOS_DIR: /app/dados
+    command: ['python', 'scripts/coletar_prime.py', '--loop']
+    volumes:
+      - prime-dados:/app/dados
+    healthcheck:
+      disable: true # o healthcheck da imagem olha o webhook, que este serviço não sobe
+
 volumes:
+  prime-dados:
   agente-db-data:
   evolution-db-data:
   evolution-redis-data:

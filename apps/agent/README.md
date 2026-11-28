@@ -81,6 +81,74 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `ABASTECIMENTO_JANELA`                                   | horário liberado do Prime (padrão `05:00-21:00`, Cuiabá)           |
 | `SETOR_FROTA_CONTATO`, `SETOR_FROTA_HORARIO`             | contato e turnos do setor de frotas (seg a sex)                    |
 | `ATENDIMENTO_INATIVIDADE_H`                              | horas sem mensagem até a próxima conversa abrir outra OS (6)       |
+| `PRIME_EMPRESAS`, `PRIME_CHAVE_<codigo>`                 | empresas e chaves da coleta do Prime (seção abaixo)                |
+| `PRIME_DATA_INICIO`, `PRIME_SOBREPOSICAO_DIAS`           | início da 1ª coleta e dias recoletados a cada rodada (7)           |
+| `PRIME_COLETA_INTERVALO_H`, `PRIME_PAUSA_S`              | intervalo do `--loop` (6 h) e pausa entre pedidos à API (3 s)      |
+| `PRIME_DADOS_DIR`                                        | pasta do `prime.sqlite` e dos CSVs (`/app/dados` no compose)       |
+
+## Coleta de dados do Prime
+
+`scripts/coletar_prime.py` (lógica em `agent/prime/coleta.py`) baixa da API Prime
+(`ws.sisatec.com.br`) os **abastecimentos**, **veículos** e **condutores** de cada empresa
+cliente e guarda tudo, separado por empresa, em `PRIME_DADOS_DIR`:
+
+```
+dados/
+  prime.sqlite                      # tabelas abastecimentos, veiculos, condutores, coletas
+  1001 - Empresa A/abastecimentos.csv, veiculos.csv, condutores.csv   (separador ';')
+  1002 - Empresa B/...
+```
+
+**Só o que é novo.** A 1ª coleta de uma empresa vai de `PRIME_DATA_INICIO` até hoje, mês a mês.
+As seguintes pedem à API só o período desde a última coleta, menos `PRIME_SOBREPOSICAO_DIAS`
+(abastecimento que mudou de status depois, por exemplo de `OK` para `BLOQUEADA`). Tudo é
+gravado pelo código do Prime: o que já existe e não mudou é ignorado, o que mudou é
+atualizado, nada duplica. Se a API falhar no meio, o que já veio fica gravado e a próxima
+rodada continua dali. A tabela `coletas` registra cada rodada (período, novos, alterados,
+erro). Veículos e condutores vêm inteiros a cada rodada (a API não filtra por data).
+
+**Chaves.** Cada empresa tem a sua `@key`: no sistema Prime, entre com o código da empresa e
+abra o menu **INTEGRAÇÕES** (linha `@key`). Em produção, o `.env` do servidor (nunca
+versionado) leva os **códigos, nomes e chaves reais** das empresas; no repositório só há o
+exemplo fictício abaixo, que o coletor recusa (sai com erro no log) para nunca rodar com ele:
+
+```bash
+PRIME_EMPRESAS=1001=Empresa A,1002=Empresa B   # troque pelos reais: <codigo>=<nome>,...
+PRIME_CHAVE_1001=...
+PRIME_CHAVE_1002=...
+```
+
+Com `PRIME_EMPRESAS` vazio (o padrão do `.env.example`) o coletor não coleta nada e avisa
+no log.
+
+**Empresa nova:** acrescente `codigo=Nome` em `PRIME_EMPRESAS` e a linha
+`PRIME_CHAVE_<codigo>=` com a chave, e recrie o serviço (`docker compose up -d coletor-prime`).
+A 1ª coleta dela começa em `PRIME_DATA_INICIO`; as outras empresas seguem incrementais.
+Empresa listada sem chave é pulada com um aviso no log.
+
+**No Docker** o serviço `coletor-prime` (mesma imagem do agente) roda a coleta ao subir e
+depois a cada `PRIME_COLETA_INTERVALO_H` horas; os dados ficam no volume `prime-dados`.
+
+```bash
+docker compose up -d --build coletor-prime
+docker compose logs -f coletor-prime                                   # acompanha
+docker compose exec coletor-prime python scripts/coletar_prime.py      # rodada agora
+docker compose exec coletor-prime python scripts/coletar_prime.py --empresas 1001
+docker compose exec coletor-prime python scripts/coletar_prime.py --desde 2025-01-01  # recoleta
+docker compose cp coletor-prime:/app/dados ./dados-prime               # copia para o host
+```
+
+Fora do Docker: `uv run python scripts/coletar_prime.py` (lê o `.env` desta pasta e grava em
+`dados/`, ignorada pelo git).
+
+- A API limita a frequência: o coletor espera `PRIME_PAUSA_S` entre pedidos e, ao receber
+  "Limite de requisições atingido", aguarda de 30 s a 5 min e tenta de novo. A 1ª coleta de
+  dois anos leva de 20 a 40 min por empresa; as seguintes, poucos minutos.
+- Inclui abastecimentos ativos e bloqueados (`status`), postos internos e externos e todos os
+  tipos de serviço. Não inclui as consultas "fora da rede" e de empenhos.
+- **LGPD:** condutores e abastecimentos trazem nome, CPF e CNH reais. Os dados ficam só no
+  volume; não copie para o repositório, prints ou a demo. O log mostra só empresa e
+  contagens; a chave (que vai na URL da API) nunca é logada.
 
 ## Como o agente atende
 
