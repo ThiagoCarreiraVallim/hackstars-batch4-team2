@@ -1,7 +1,7 @@
-// Fechamento mensal (F05), conciliação de km (F06) e importações (F02). Mock com dados
+// Fechamento mensal (F05) e conciliação de km (F06). Mock com dados
 // SIMULADOS. A conciliação usa a regra pura de @frota/domain, como o backend fará.
 import { conciliarKm, type ResultadoConciliacao } from '@frota/domain';
-import type { Origem, Tom } from '@frota/ui';
+import type { Tom } from '@frota/ui';
 
 export interface DocumentoFechamento {
   id: string;
@@ -154,89 +154,4 @@ export async function obterConciliacao(): Promise<Conciliacao> {
     valorKm: 2.5,
     simulado: true,
   };
-}
-
-export interface Importacao {
-  id: string;
-  fonte: string;
-  origem: Origem;
-  arquivo: string;
-  recebidoEm: string;
-  linhas: number;
-  erros: number;
-  situacao: { tom: Tom; texto: string };
-}
-
-export async function listarImportacoes(): Promise<Importacao[]> {
-  return [
-    {
-      id: 'i1',
-      fonte: 'Prime (API)',
-      origem: 'prime',
-      arquivo: 'sincronização automática',
-      recebidoEm: 'hoje 14:05',
-      linhas: 2914,
-      erros: 0,
-      situacao: { tom: 'sucesso', texto: 'Em dia' },
-    },
-    {
-      id: 'i2',
-      fonte: 'Mobi7 (rastreador)',
-      origem: 'mobi7',
-      arquivo: 'mobi7-2026-11-28.csv',
-      recebidoEm: 'hoje 06:00',
-      linhas: 1840,
-      erros: 3,
-      situacao: { tom: 'atencao', texto: '3 linhas com placa inválida' },
-    },
-    {
-      id: 'i3',
-      fonte: 'SigaSul (rastreador)',
-      origem: 'sigasul',
-      arquivo: 'sigasul-2026-11-26.csv',
-      recebidoEm: 'há 2 dias',
-      linhas: 412,
-      erros: 0,
-      situacao: { tom: 'critico', texto: 'Arquivo de 27/11 atrasado' },
-    },
-    {
-      id: 'i4',
-      fonte: 'Fatura Localiza',
-      origem: 'fatura',
-      arquivo: 'localiza-11-2026.pdf',
-      recebidoEm: '25/11',
-      linhas: 58,
-      erros: 1,
-      situacao: { tom: 'info', texto: 'Lida por IA · revisar 1 item' },
-    },
-    {
-      id: 'i5',
-      fonte: 'NF-e (XML)',
-      origem: 'xml',
-      arquivo: 'nfe-novembro.zip',
-      recebidoEm: '30/11',
-      linhas: 41,
-      erros: 0,
-      situacao: { tom: 'sucesso', texto: 'Lidas sem IA' },
-    },
-  ];
-}
-
-/** Prévia de importação CSV com erros por linha (R7), usada na tela D3. */
-export interface PreviaLinha {
-  linha: number;
-  placa: string;
-  data: string;
-  km: string;
-  erro: string | null;
-}
-
-export async function obterPreviaImportacao(): Promise<PreviaLinha[]> {
-  return [
-    { linha: 2, placa: 'QBX4F21', data: '28/11/2026 06:00', km: '84.322', erro: null },
-    { linha: 3, placa: 'RAA8B13', data: '28/11/2026 06:00', km: '38.140', erro: null },
-    { linha: 4, placa: 'QBX4F2', data: '28/11/2026 06:00', km: '12.004', erro: 'Placa inválida' },
-    { linha: 5, placa: 'PZK3C55', data: '31/11/2026 06:00', km: '55.210', erro: 'Data inválida' },
-    { linha: 6, placa: 'NJH6D02', data: '28/11/2026 06:00', km: '-12', erro: 'Km negativo' },
-  ];
 }

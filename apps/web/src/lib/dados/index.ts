@@ -5,6 +5,7 @@
 export * from './chamados-campo';
 export * from './configuracoes';
 export * from './financeiro';
+export * from './importacoes';
 export * from './operacao';
 export * from './ordens-servico';
 export * from './painel';

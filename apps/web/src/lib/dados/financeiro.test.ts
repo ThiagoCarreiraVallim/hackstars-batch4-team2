@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  listarImportacoes,
-  obterConciliacao,
-  obterFechamento,
-  obterPreviaImportacao,
-} from './financeiro';
+import { obterConciliacao, obterFechamento } from './financeiro';
 
 describe('financeiro (mock)', () => {
   it('fechamento: contadores batem com os documentos de exemplo', async () => {
@@ -23,11 +18,5 @@ describe('financeiro (mock)', () => {
     expect(c.totalSemOs).toBe(
       c.linhas.reduce((s, l) => s + Math.max(0, l.kmRastreador - l.kmOs), 0),
     );
-  });
-
-  it('importações e prévia com erros por linha', async () => {
-    expect((await listarImportacoes()).map((i) => i.origem)).toContain('mobi7');
-    const previa = await obterPreviaImportacao();
-    expect(previa.filter((l) => l.erro)).toHaveLength(3);
   });
 });
