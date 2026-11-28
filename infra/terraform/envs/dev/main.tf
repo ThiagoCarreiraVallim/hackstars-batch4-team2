@@ -63,3 +63,13 @@ module "app_iam" {
   ssm_parameter_prefix = local.ssm_prefix
   secret_arns          = module.rds[*].master_user_secret_arn
 }
+
+# RPA de coleta do Prime (Lambda com Chromium). Sem rpa_prime_image_uri só cria ECR e segredo.
+module "rpa_prime" {
+  source = "../../modules/rpa-prime-lambda"
+
+  name        = local.name
+  bucket_arn  = module.evidencias.bucket_arn
+  bucket_name = module.evidencias.bucket_name
+  image_uri   = var.rpa_prime_image_uri
+}

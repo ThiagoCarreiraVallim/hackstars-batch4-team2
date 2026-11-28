@@ -16,6 +16,7 @@ modules/
   app-host/       EC2 (AMI AL2023 por data aws_ami) + SG 80/443 e SSH dos admins + key pair
   github-deploy/  role do GitHub Actions por OIDC (opcional, desligado: a conta não tem OIDC)
   dns/            registros A no Route 53 (opcional, desligado)
+  rpa-prime-lambda/ ECR, segredo, Lambda (imagem com Chromium) e agendamentos do RPA do Prime
 envs/dev/         compõe os módulos (app.tf = hospedagem); state local ou S3 (backend.tf)
 ```
 
