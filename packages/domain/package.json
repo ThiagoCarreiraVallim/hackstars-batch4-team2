@@ -1,0 +1,24 @@
+{
+  "name": "@frota/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Entidades, schemas (zod) e regras de negócio puras. Sem framework, sem I/O.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@frota/config": "workspace:*",
+    "@types/node": "^22.18.0",
+    "@vitest/coverage-v8": "^3.2.4",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

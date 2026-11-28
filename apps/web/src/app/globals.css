@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@frota/ui/theme.css';
+
+/* classes usadas nos componentes do pacote ui */
+@source '../../../../packages/ui/src';

@@ -1,0 +1,2 @@
+# Conventional Commits com escopo F01…F13 | repo | infra | docs | auth | db | web
+pnpm exec commitlint --edit "$1"

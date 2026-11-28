@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Proteção contra supply-chain: não instala versões publicadas há menos de 24 h.
+minimumReleaseAge: 1440
+
+# pnpm 10 bloqueia scripts de instalação por padrão; libere só o necessário.
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - '@tailwindcss/oxide'
+  - unrs-resolver

@@ -1,0 +1,27 @@
+{
+  "name": "@frota/integrations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Conectores (Prime API real/mock) e importadores CSV (Mobi7, SigaSul) com validação (R7).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@frota/domain": "workspace:*",
+    "papaparse": "^5.5.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@frota/config": "workspace:*",
+    "@types/node": "^22.18.0",
+    "@types/papaparse": "^5.3.16",
+    "@vitest/coverage-v8": "^3.2.4",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

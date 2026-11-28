@@ -1,0 +1,10 @@
+# LF em tudo (hooks do Husky rodam em sh, inclusive no Git Bash do Windows).
+* text=auto eol=lf
+
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.webp binary
+*.woff2 binary

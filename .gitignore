@@ -1,0 +1,25 @@
+# dependências
+node_modules/
+.pnpm-store/
+
+# builds e caches
+.turbo/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# segredos: nunca versionar .env (só os .env.example)
+.env
+.env.*
+!.env.example
+
+# logs e SO
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db

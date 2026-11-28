@@ -1,0 +1,11 @@
+# Bloqueia o commit se algo falhar. Nunca use --no-verify (CONTRIBUTING.md).
+set -e
+
+# 1. todo fonte novo/alterado em apps/*/src e packages/*/src tem teste
+node packages/config/scripts/check-tests.mjs
+
+# 2. ESLint --fix + Prettier só nos arquivos staged
+pnpm exec lint-staged
+
+# 3. typecheck + testes unitários dos pacotes afetados (e dos que dependem deles)
+pnpm exec turbo run typecheck test --filter="...[HEAD]" --output-logs=errors-only
