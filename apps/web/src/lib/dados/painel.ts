@@ -363,81 +363,239 @@ export async function obterPainel(): Promise<Painel> {
 
 const placaComHifen = (p: string) => `${p.slice(0, 3)}-${p.slice(3)}`;
 
+export interface EtapaTelao {
+  id: string;
+  rotulo: string;
+  /** Subtexto quando a etapa já aconteceu (hora e detalhe). */
+  feito: string;
+}
+
+export interface IndicadoresTelao {
+  prime: 'BLOQUEADO' | 'LIBERADO';
+  checklistsEmDia: string;
+  checklistsSub: string;
+  bloqueados: number;
+  bloqueadosSub: string;
+}
+
 export interface Telao {
   placa: string;
   modelo: string;
   checklistUrl: string;
-  etapas: { id: string; rotulo: string }[];
-  antes: { prime: 'BLOQUEADO'; checklistsEmDia: string; bloqueados: number };
-  depois: { prime: 'LIBERADO'; checklistsEmDia: string; bloqueados: number };
+  instrucoes: string[];
+  etapas: EtapaTelao[];
+  antes: IndicadoresTelao;
+  depois: IndicadoresTelao;
+  /** Cronômetro do QR até a liberação (min:s). */
+  tempoJurado: string;
+  /** Trilha de auditoria ao vivo: a 1ª linha é o estado inicial; depois uma por etapa. */
+  log: { hora: string; texto: string }[];
+  notas: { inicio: string; andamento: string; liberado: string };
   simulado: true;
 }
 
+/** GET /telao/demo — roteiro do telão (V2-D8). Os horários são do ensaio (simulados). */
 export async function obterTelao(): Promise<Telao> {
   return {
     placa: 'QBX-4F21',
     modelo: 'Toyota Hilux 4x4 · Localiza · Sinop',
     checklistUrl: '/campo/checklist?veiculo=QBX4F21',
+    instrucoes: ['1 · Escaneie', '2 · Tire 5 fotos', '3 · Assine'],
     etapas: [
-      { id: 'qr', rotulo: 'QR lido' },
-      { id: 'fotos', rotulo: 'Fotos validadas' },
-      { id: 'assinatura', rotulo: 'Assinatura' },
-      { id: 'liberacao', rotulo: 'Liberado no Prime' },
+      { id: 'qr', rotulo: 'QR lido', feito: '14:32:05 · celular do jurado' },
+      { id: 'fotos', rotulo: 'Fotos 5 de 5', feito: '14:33:10 · 1 refeita: tremida' },
+      { id: 'assinatura', rotulo: 'Assinado', feito: '14:33:41 · km lido da foto' },
+      { id: 'liberacao', rotulo: 'Prime liberou', feito: '14:33:43 · em 2 s' },
     ],
-    antes: { prime: 'BLOQUEADO', checklistsEmDia: '84%', bloqueados: 3 },
-    depois: { prime: 'LIBERADO', checklistsEmDia: '85%', bloqueados: 2 },
+    antes: {
+      prime: 'BLOQUEADO',
+      checklistsEmDia: '84%',
+      checklistsSub: '109 de 130 veículos',
+      bloqueados: 3,
+      bloqueadosSub: 'QBX-4F21, RAC-2J09, QCT-7H44',
+    },
+    depois: {
+      prime: 'LIBERADO',
+      checklistsEmDia: '85%',
+      checklistsSub: '↑ 1 pp agora · 110 de 130',
+      bloqueados: 2,
+      bloqueadosSub: '↓ 1 agora · QBX-4F21 liberado',
+    },
+    tempoJurado: '1:38',
+    log: [
+      {
+        hora: '14:30:00',
+        texto: 'Telão pronto · QBX-4F21 bloqueado no Prime (checklist vencido em 27/11)',
+      },
+      {
+        hora: '14:32:05',
+        texto: 'QR do adesivo lido · checklist aberto já com o veículo identificado',
+      },
+      { hora: '14:33:10', texto: '5 fotos aceitas no celular · 1 refeita por estar tremida' },
+      { hora: '14:33:41', texto: 'Checklist assinado · km 84.318 lido da foto do painel' },
+      { hora: '14:33:43', texto: 'Prime confirmou a liberação do cartão · indicador atualizado' },
+    ],
+    notas: {
+      inicio: 'Checklist semanal vencido desde 27/11',
+      andamento: 'Checklist em andamento no celular do jurado',
+      liberado: 'Liberado às 14:33:43, 2 s depois da assinatura',
+    },
     simulado: true,
   };
 }
 
-export interface LinhaAntesDepois {
-  tema: string;
-  antes: string;
-  depois: string;
+export type IdProcesso = 'fechamento' | 'checklist' | 'atendimento';
+
+export interface PassoProcesso {
+  texto: string;
+  tempo: string;
+}
+
+export interface ProcessoAntesDepois {
+  id: IdProcesso;
+  rotulo: string;
+  hoje: { passos: PassoProcesso[]; total: string };
+  depois: { passos: PassoProcesso[]; total: string };
   ganho: string;
+  ganhoNota: string;
 }
 
-export async function obterAntesDepois(): Promise<LinhaAntesDepois[]> {
-  return [
-    {
-      tema: 'Checklist semanal',
-      antes: 'Papel e foto no WhatsApp; 53% em dia',
-      depois: 'PWA com foto validada; 84% em dia',
-      ganho: '↑ 31 pp',
-    },
-    {
-      tema: 'Fechamento mensal',
-      antes: '2 h 40 min, planilha à mão',
-      depois: '12 min, NF-e lida do XML',
-      ganho: '−2 h 28 min',
-    },
-    {
-      tema: 'Bloqueio no Prime',
-      antes: 'Manual, quando alguém lembra',
-      depois: 'Automático com aviso na véspera',
-      ganho: '100% dos vencidos',
-    },
-    {
-      tema: 'Km sem OS',
-      antes: 'Ninguém cruzava',
-      depois: 'Conciliação diária rastreador × OS',
-      ganho: 'R$ 3.210,00/mês',
-    },
-    {
-      tema: 'Cobrança da locadora',
-      antes: 'Paga sem contestar',
-      depois: 'Dossiê com hash e posse',
-      ganho: 'R$ 4.380,00 contestados',
-    },
-    {
-      tema: 'Origem do dado',
-      antes: 'Planilhas soltas',
-      depois: '91% consolidado sem digitação',
-      ganho: 'fonte e hora em cada número',
-    },
-  ];
+export interface IndicadorMelhoria {
+  indicador: string;
+  hoje: string;
+  comSolucao: string;
+  medidoEm: string;
 }
 
+export interface AntesDepois {
+  processos: { id: IdProcesso; rotulo: string }[];
+  processo: ProcessoAntesDepois;
+  indicadores: IndicadorMelhoria[];
+  simulado: true;
+}
+
+const p = (texto: string, tempo: string): PassoProcesso => ({ texto, tempo });
+
+const PROCESSOS: ProcessoAntesDepois[] = [
+  {
+    id: 'fechamento',
+    rotulo: 'Fechamento mensal',
+    hoje: {
+      passos: [
+        p('Entrar no portal da Localiza e baixar as faturas', '20 min'),
+        p('Baixar faturas da Transamérica e as NF por e-mail', '20 min'),
+        p('Exportar o relatório do Prime por filial', '20 min'),
+        p('Organizar os arquivos de cada uma das 20 filiais', '25 min'),
+        p('Conferir valores na planilha', '35 min'),
+        p('Juntar os PDFs numa ferramenta online', '15 min'),
+        p('Inserir a assinatura', '5 min'),
+        p('Enviar ao financeiro', '5 min'),
+      ],
+      total: '8 etapas · ~2 h 25 min',
+    },
+    depois: {
+      passos: [
+        p('Coleta e leitura dos documentos (XML sem IA; PDF com IA)', '0 min'),
+        p('Revisar só as divergências apontadas', '8 min'),
+        p('Assinar e enviar os pacotes por filial', '2 min'),
+      ],
+      total: '3 etapas · ~10 min',
+    },
+    ganho: '-93% de tempo',
+    ganhoNota: 'e sem retrabalho quando o atendimento interrompe o fechamento',
+  },
+  {
+    id: 'checklist',
+    rotulo: 'Checklist',
+    hoje: {
+      passos: [
+        p('Imprimir a folha A4 do checklist', '5 min'),
+        p('Preencher à mão na entrega do veículo', '10 min'),
+        p('Fotografar o veículo com o celular pessoal', '5 min'),
+        p('Mandar as fotos pelo WhatsApp', '5 min'),
+        p('Gestor salvar as fotos numa pasta', '10 min'),
+        p('Pedir as fotos de novo quando o formato muda', '-'),
+      ],
+      total: '6 etapas · ~35 min por veículo',
+    },
+    depois: {
+      passos: [
+        p('Condutor abre o app e segue as fotos guiadas (funciona sem sinal)', '2 min'),
+        p('Hash, data, GPS e responsável gravados sozinhos', '0 min'),
+        p('Atrasou? O Prime bloqueia o abastecimento até concluir', '0 min'),
+      ],
+      total: '1 etapa humana · ~2 min',
+    },
+    ganho: 'cobertura acima de 90%',
+    ganhoNota: 'bloqueio no Prime garante adesão; fotos comparáveis semana a semana',
+  },
+  {
+    id: 'atendimento',
+    rotulo: 'Atendimento',
+    hoje: {
+      passos: [
+        p('Condutor manda mensagem no WhatsApp', '-'),
+        p('Gestor lê entre outras conversas', 'horas'),
+        p('Resolve de cabeça, por telefone', '-'),
+        p('Nada fica registrado', '-'),
+      ],
+      total: 'invisível · sem dados',
+    },
+    depois: {
+      passos: [
+        p('Mensagem vira chamado com categoria sugerida', 'na hora'),
+        p('Gestão confirma, define prazo e responde pelo WhatsApp', '~5 min'),
+        p('Fila mostra volume, prazo e causas recorrentes', 'contínuo'),
+      ],
+      total: 'rastreável · com SLA',
+    },
+    ganho: '100% dos atendimentos registrados',
+    ganhoNota: 'tempo de resposta e causas recorrentes passam a ser medidos',
+  },
+];
+
+const INDICADORES: IndicadorMelhoria[] = [
+  {
+    indicador: 'Tempo do pacote mensal',
+    hoje: '2-3 h (até 2 dias)',
+    comSolucao: '~10 min',
+    medidoEm: 'Fechamento · cronômetro',
+  },
+  {
+    indicador: '% veículos com checklist em dia',
+    hoje: 'desconhecido',
+    comSolucao: 'meta acima de 90%',
+    medidoEm: 'Painel · KPI e ranking',
+  },
+  {
+    indicador: 'Tempo entre ocorrência e registro',
+    hoje: 'dias (WhatsApp)',
+    comSolucao: 'minutos',
+    medidoEm: 'Chamados · primeira resposta',
+  },
+  {
+    indicador: '% dados consolidados automaticamente',
+    hoje: '~0%',
+    comSolucao: 'exibido por veículo',
+    medidoEm: 'Ficha 360 · origem dos dados',
+  },
+  {
+    indicador: 'Manutenções com histórico completo',
+    hoje: 'parcial',
+    comSolucao: '100% das importadas',
+    medidoEm: 'Ficha 360 · aba de manutenção',
+  },
+];
+
+/** GET /antes-depois?processo= — passos "Hoje" × "Frota 360" e indicadores (C5, D7). */
+export async function obterAntesDepois(processo?: string): Promise<AntesDepois> {
+  return {
+    processos: PROCESSOS.map(({ id, rotulo }) => ({ id, rotulo })),
+    processo: PROCESSOS.find((x) => x.id === processo) ?? PROCESSOS[0]!,
+    indicadores: INDICADORES,
+    simulado: true,
+  };
+}
 // --- Orçado × realizado (planilha "Custo Operacional" do cliente, 28/11) ------------------
 // Previsto: importado da planilha de orçamento por área. Realizado: combustível do Prime
 // (cartão) e locação das faturas das locadoras (fechamento F05). Valores SIMULADOS.
