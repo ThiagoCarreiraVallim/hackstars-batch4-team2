@@ -1,0 +1,29 @@
+name: agente-whatsapp
+
+on:
+  pull_request:
+    paths: ['src/agente-whatsapp/**', '.github/workflows/agente-whatsapp.yml']
+  push:
+    branches: [main]
+    paths: ['src/agente-whatsapp/**', '.github/workflows/agente-whatsapp.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: ruff e pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/agente-whatsapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
