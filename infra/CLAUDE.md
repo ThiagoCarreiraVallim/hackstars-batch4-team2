@@ -7,6 +7,7 @@
 | `postgres`   | 5432        | `POSTGRES_PORT`                   |
 | `logto`      | 3001 / 3002 | `LOGTO_PORT` / `LOGTO_ADMIN_PORT` |
 | `prime-mock` | 4010        | `PRIME_MOCK_PORT`                 |
+| `api`        | 4000        | `API_PORT` (perfil `api`)         |
 
 - `pnpm infra:up` / `pnpm infra:down` (os volumes continuam). Estado:
   `docker compose -f infra/docker-compose.yml ps`; logs: o mesmo com `logs <serviço>`.

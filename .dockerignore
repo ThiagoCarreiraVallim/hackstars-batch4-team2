@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/.storage
+**/.env
+**/.env.*
+!**/.env.example
+.git
+apps/agent/.venv
+infra/terraform/**/.terraform

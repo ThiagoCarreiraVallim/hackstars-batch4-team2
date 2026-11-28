@@ -7,6 +7,7 @@
 #   3001  logto        Logto: OIDC e Management API
 #   3002  logto        Logto: console de administração
 #   4010  prime-mock   Mock da API Prime (abastecimento)
+#   4000  api          API NestJS (perfil "api"; apps/api)
 #
 # Storage de evidências: bucket S3 real de desenvolvimento, sem container (docs/adr/0001).
 name: frota
@@ -96,6 +97,36 @@ services:
       timeout: 3s
       retries: 5
 
+  # API NestJS (apps/api). Fica no perfil "api" para o `pnpm infra:up` não precisar buildar:
+  #   docker compose -f infra/docker-compose.yml --profile api up -d --build
+  # Migre antes: pnpm db:migrate (do host). Segredos em infra/.env (API_SERVICE_TOKEN).
+  api:
+    profiles: ['api']
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://${POSTGRES_USER:-frota}:${POSTGRES_PASSWORD:-frota}@postgres:5432/${POSTGRES_DB:-frota}
+      # issuer = URL pública; JWKS e Management API pela rede interna
+      LOGTO_ENDPOINT: http://localhost:${LOGTO_PORT:-3001}
+      LOGTO_ENDPOINT_INTERNO: http://logto:3001
+      LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://api.frota.local}
+      LOGTO_M2M_APP_ID: ${LOGTO_M2M_APP_ID:-}
+      LOGTO_M2M_APP_SECRET: ${LOGTO_M2M_APP_SECRET:-}
+      API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:-}
+      CORS_ORIGIN: ${WEB_BASE_URL:-http://localhost:3000}
+      STORAGE_DIR: /app/.storage
+    volumes:
+      - api-storage:/app/.storage
+    ports:
+      - '${API_PORT:-4000}:4000'
+
 volumes:
+  api-storage:
   postgres-data:
   logto-db-data:
