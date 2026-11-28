@@ -46,7 +46,7 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
   for_each = toset(var.ingress_cidrs)
 
   security_group_id = aws_security_group.web.id
-  description       = "HTTP (redireciona para HTTPS e desafio do Let's Encrypt)"
+  description       = "HTTP (redireciona para HTTPS e desafio ACME do Lets Encrypt)"
   ip_protocol       = "tcp"
   from_port         = 80
   to_port           = 80
@@ -89,7 +89,7 @@ resource "aws_vpc_security_group_ingress_rule" "ssh" {
 
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.web.id
-  description       = "Saida para qualquer destino (GitHub, registries, Let's Encrypt, WhatsApp, LLM, S3)"
+  description       = "Saida para qualquer destino (GitHub, registries, Lets Encrypt, WhatsApp, LLM, S3)"
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }
