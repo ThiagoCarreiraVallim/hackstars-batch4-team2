@@ -78,11 +78,43 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `CHECKPOINT_DB_URL`                                      | Postgres da memória da conversa; vazio = só em memória             |
 | `EVOLUTION_PORT`, `AGENTE_PORT`, `EVOLUTION_DB_PASSWORD` | só no `docker-compose.yml`                                         |
 | `AGENTE_DB_PASSWORD`                                     | senha do `agente-db` no `docker-compose.yml`                       |
+| `ABASTECIMENTO_JANELA`                                   | horário liberado do Prime (padrão `05:00-21:00`, Cuiabá)           |
+| `SETOR_FROTA_CONTATO`, `SETOR_FROTA_HORARIO`             | contato e turnos do setor de frotas (seg a sex)                    |
+| `ATENDIMENTO_INATIVIDADE_H`                              | horas sem mensagem até a próxima conversa abrir outra OS (6)       |
+
+## Como o agente atende
+
+Fala como uma pessoa do suporte de frota: resposta curta, solução primeiro, uma pergunta por
+vez, em até 3 balões com "digitando..." proporcional ao tamanho. Se perguntarem, não nega
+que é o atendimento automático. Prompt em `agent/core/prompt.py`.
+
+- **OS silenciosa:** a 1ª mensagem da conversa abre uma OS (`abrir_atendimento`, código
+  `OS-AAAAMMDD-NNNN` no mock). O agente classifica e resolve a OS com
+  `atualizar_atendimento` sem comentar; o código só é dito se a pessoa pedir o protocolo.
+  Sem mensagem por `ATENDIMENTO_INATIVIDADE_H`, a próxima conversa abre outra OS.
+- **Bloqueio no posto:** `diagnosticar_bloqueio` lê a última recusa do Prime (código e
+  texto da maquininha vêm da API), recalcula as 6 regras de `agent/core/regras.py` e diz o
+  número que travou, o que fazer, quando libera sozinho e quantos litros passam na média.
+- **Antes de abastecer:** `checar_antes_de_abastecer` confere horário, intervalo de 2 h,
+  3 por dia, tanque, km e média.
+- **Só o setor resolve:** `encaminhar_setor_frota` marca a OS como encaminhada (prioridade
+  alta) com placa, posto e mensagem, e diz se o setor está no horário.
+- **Checklist semanal (Parte A):** pede 5 fotos uma a uma (frente, laterais, traseira,
+  painel), confere cada uma, anota só os itens com problema e grava com confirmação. Libera
+  na hora.
+- **Peguei/devolvi (Parte B):** `registrar_utilizacao` com km, nível do tanque, itinerário,
+  finalidade e passageiros.
+
+As 6 regras (padrão do cliente, `docs/CONHECIMENTO-CLIENTE.md`): média km/l por combustível
+(etanol 6–12, gasolina 9–13, diesel 5–13), tanque do cadastro (Uno 48, Polo 52, Strada 58,
+Oroch 45 L se o cadastro não trouxer), 05:00–21:00, 120 min entre abastecimentos, km não pode
+ser menor que o anterior e no máximo 3 por dia. Quando a F14 existir no `packages/domain`,
+as duas implementações precisam bater.
 
 ## Memória da conversa (Postgres)
 
-O agente guarda o histórico de cada número (`thread_id` = telefone) e o registro que espera
-o "sim" da pessoa num checkpointer do LangGraph (`AsyncPostgresSaver`). Com
+O agente guarda o histórico de cada número (`thread_id` = telefone), o registro que espera
+o "sim" da pessoa e a OS ativa num checkpointer do LangGraph (`AsyncPostgresSaver`). Com
 `CHECKPOINT_DB_URL` preenchida, isso fica no Postgres e sobrevive a reinícios; as tabelas
 `checkpoint*` são criadas sozinhas na primeira conexão. No `docker compose` desta pasta o
 serviço `agente-db` já vem ligado. Sem a variável, tudo fica em memória (bom para testes).
@@ -124,4 +156,6 @@ CHECKPOINT_DB_URL_TESTE=postgresql://agente:agente@localhost:5432/agente uv run 
 - Sem retry no envio; a Evolution não reenvia o webhook se o agente estiver fora.
 - Áudio chega em base64 para o agente; transcrição fica com ele.
 - Respostas só em texto (sem botões, listas ou envio de mídia).
+- Fotos do checklist ficam só na memória do processo até a confirmação; se o agente
+  reiniciar no meio, ele pede as fotos de novo.
 - Baileys pode ser bloqueado pelo WhatsApp: para produção, avaliar a API oficial (Cloud API).

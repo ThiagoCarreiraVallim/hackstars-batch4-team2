@@ -5,17 +5,23 @@ from typing import Protocol
 
 from agent.backend.modelos import (
     Abastecimento,
+    Atendimento,
+    AtualizacaoAtendimento,
     Chamado,
     Checklist,
     Comprovante,
     Filial,
     Multa,
+    NovaUtilizacao,
+    NovoAtendimento,
     NovoChamado,
+    NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
     RegistroKm,
     Revisao,
+    Utilizacao,
     Veiculo,
 )
 
@@ -42,3 +48,11 @@ class BackendFrota(Protocol):
     async def registrar_km(self, novo: NovoRegistroKm) -> RegistroKm: ...
     async def abrir_chamado(self, novo: NovoChamado) -> Chamado: ...
     async def registrar_comprovante(self, novo: NovoComprovante) -> Comprovante: ...
+    async def registrar_checklist(self, novo: NovoChecklist) -> Checklist: ...
+    async def registrar_utilizacao(self, novo: NovaUtilizacao) -> Utilizacao: ...
+
+    # --- OS do atendimento (aberta em silêncio no início da conversa) ---
+    async def abrir_atendimento(self, novo: NovoAtendimento) -> Atendimento: ...
+    async def atualizar_atendimento(
+        self, atendimento_id: str, mudanca: AtualizacaoAtendimento
+    ) -> Atendimento: ...

@@ -194,8 +194,10 @@ async def test_sem_veiculo(tools, backend):
 async def test_abastecimento_recusado_por_litros_acima_do_tanque(tools, backend):
     ctx = await contexto(backend, "5566999990004")  # Polo com transação recusada
     situacao = await rodar(tools, "meu_veiculo", ctx)
-    assert "BLOQUEADO" in situacao and "Capacidade do tanque: 52 L" in situacao
+    # só a transação foi recusada; o cartão segue liberado (é refazer certo)
+    assert "LIBERADO" in situacao and "Capacidade do tanque: 52 L" in situacao
     r = await rodar(tools, "abastecimentos_recentes", ctx)
     assert "60.0 L gasolina" in r and "RECUSADO pelo Prime" in r and "52 L" in r
+    assert "CAPACIDADE DE TANQUE EXCEDIDA" in r
     assert "Transações recusadas (fora dos totais): 1" in r
     assert "Total: 79.7 L" in r  # só os aprovados

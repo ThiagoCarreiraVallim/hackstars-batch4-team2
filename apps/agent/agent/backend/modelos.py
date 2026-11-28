@@ -17,6 +17,8 @@ Prioridade = Literal["baixa", "media", "alta", "critica"]
 MultaStatus = Literal["recebida", "condutor_identificado", "em_recurso", "paga", "cancelada"]
 CartaoStatus = Literal["liberado", "bloqueado"]
 Origem = Literal["whatsapp", "formulario", "web"]
+AtendimentoSituacao = Literal["aberto", "em_andamento", "encaminhado", "resolvido"]
+NivelCombustivel = Literal["R", "1/4", "1/2", "3/4", "C"]
 
 PLACA_REGEX = re.compile(r"^[A-Z]{3}\d[A-Z\d]\d{2}$")
 
@@ -75,6 +77,7 @@ class Veiculo(BaseModel):
     situacao: VeiculoSituacao
     km_atual: int = Field(ge=0)
     capacidade_tanque_l: float | None = Field(default=None, gt=0)
+    combustivel: str | None = None  # gasolina, etanol, diesel ou flex
     cartao: CartaoPrime | None = None
     simulado: bool = False
 
@@ -109,6 +112,9 @@ class Abastecimento(BaseModel):
     # transação negada pelo Prime (ex.: litros acima do tanque); não entra em totais nem consumo
     status: Literal["aprovado", "recusado"] = "aprovado"
     motivo_recusa: str | None = None
+    # o que o Prime devolveu na recusa: código da regra e o texto exato da maquininha
+    codigo_bloqueio: str | None = None
+    mensagem_prime: str | None = None
 
 
 class Chamado(BaseModel):
@@ -165,6 +171,7 @@ class NovoRegistroKm(BaseModel):
     foto: Foto | None = None
     origem: Origem = "whatsapp"
     id_mensagem: str
+    atendimento_id: str | None = None
 
 
 class RegistroKm(NovoRegistroKm):
@@ -181,6 +188,75 @@ class NovoChamado(BaseModel):
     foto: Foto | None = None
     origem: Origem = "whatsapp"
     id_mensagem: str
+    atendimento_id: str | None = None
+
+
+class NovoChecklist(BaseModel):
+    """Checklist semanal (Parte A) pelo WhatsApp. Libera na hora (decisão do cliente)."""
+
+    veiculo_id: str
+    condutor_id: str
+    km: int | None = Field(default=None, ge=0)
+    itens_nok: list[str] = []
+    observacoes: str | None = None
+    fotos: list[Foto] = []
+    origem: Origem = "whatsapp"
+    id_mensagem: str
+    atendimento_id: str | None = None
+
+
+class NovaUtilizacao(BaseModel):
+    """Parte B do checklist: "peguei" (saída) e "devolvi" (retorno)."""
+
+    veiculo_id: str
+    condutor_id: str
+    tipo: Literal["saida", "retorno"]
+    km: int = Field(ge=0)
+    combustivel: NivelCombustivel
+    itinerario: str | None = None
+    finalidade: str | None = None
+    passageiros: int | None = Field(default=None, ge=0, le=8)
+    origem: Origem = "whatsapp"
+    id_mensagem: str
+    atendimento_id: str | None = None
+
+
+class Utilizacao(NovaUtilizacao):
+    id: str
+    registrado_em: datetime
+
+
+class NovoAtendimento(BaseModel):
+    """OS do atendimento: aberta em silêncio na 1ª mensagem da conversa."""
+
+    pessoa_id: str
+    veiculo_id: str | None = None
+    canal: Origem = "whatsapp"
+    id_mensagem: str
+
+
+class Atendimento(BaseModel):
+    id: str
+    codigo: str  # ex. OS-20261128-0001; só é dito à pessoa se ela perguntar
+    pessoa_id: str
+    veiculo_id: str | None = None
+    canal: Origem = "whatsapp"
+    situacao: AtendimentoSituacao = "aberto"
+    assunto: str | None = None
+    categoria: str | None = None
+    prioridade: Prioridade = "media"
+    resumo: str | None = None
+    aberto_em: datetime
+    atualizado_em: datetime | None = None
+    id_mensagem: str | None = None
+
+
+class AtualizacaoAtendimento(BaseModel):
+    assunto: str | None = None
+    categoria: str | None = None
+    prioridade: Prioridade | None = None
+    resumo: str | None = None
+    situacao: AtendimentoSituacao | None = None
 
 
 class NovoComprovante(BaseModel):
@@ -193,6 +269,7 @@ class NovoComprovante(BaseModel):
     foto: Foto | None = None
     origem: Origem = "whatsapp"
     id_mensagem: str
+    atendimento_id: str | None = None
 
 
 class Comprovante(NovoComprovante):

@@ -97,3 +97,10 @@ async def test_from_settings():
     )
     assert c.instancia == "i"
     await c.fechar()
+
+
+@respx.mock
+async def test_enviar_texto_com_digitando(cliente):
+    rota = respx.post(f"{BASE}/message/sendText/frota").mock(return_value=httpx.Response(201))
+    await cliente.enviar_texto("5566999990001", "oi", delay_ms=900)
+    assert corpo(rota) == {"number": "5566999990001", "text": "oi", "delay": 900}

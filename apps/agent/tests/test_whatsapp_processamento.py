@@ -4,8 +4,10 @@ from agent.contrato import MensagemRecebida, Midia
 from agent.whatsapp.processamento import (
     DESCULPA,
     CacheDedupe,
+    baloes,
     dividir_texto,
     processar,
+    tempo_digitando,
 )
 from agent.whatsapp.webhook import MensagemEvolution
 
@@ -17,7 +19,7 @@ class ClienteFalso:
         self.presencas: list[str] = []
         self.midias: list[dict] = []
 
-    async def enviar_texto(self, numero, texto):
+    async def enviar_texto(self, numero, texto, delay_ms=0):
         if "texto" in self.falhar:
             raise RuntimeError("falhou")
         self.textos.append((numero, texto))
@@ -129,3 +131,35 @@ async def test_erro_na_midia_e_no_envio_nao_levanta(caplog):
     await processar(evento(Midia(tipo="audio")), cliente, responder)
     assert "etapa=midia" in caplog.text
     assert "desculpa nao enviada" in caplog.text
+
+
+def test_baloes_e_tempo_digitando():
+    assert baloes("") == []
+    assert baloes("um\n\n\ndois\n  \ntrês") == ["um", "dois", "três"]
+    assert baloes("a\n\nb\n\nc\n\nd") == ["a", "b", "c\n\nd"]  # máx. 3 balões
+    assert baloes("linha 1\nlinha 2") == ["linha 1\nlinha 2"]
+    assert tempo_digitando("oi") == 800
+    assert tempo_digitando("x" * 1000) == 3500
+    assert tempo_digitando("x" * 1000, primeiro=True) == 1200
+
+
+async def test_processar_envia_baloes_com_digitando():
+    cliente = ClienteFalso()
+    cliente.delays = []
+    original = cliente.enviar_texto
+
+    async def com_delay(numero, texto, delay_ms=0):
+        cliente.delays.append(delay_ms)
+        await original(numero, texto)
+
+    cliente.enviar_texto = com_delay
+
+    async def responder(msg):
+        return "Vi aqui: 60 L no tanque de 52 L.\n\nRefaz com até 52 L. Deu certo?"
+
+    await processar(evento(), cliente, responder)
+    assert [t for _, t in cliente.textos] == [
+        "Vi aqui: 60 L no tanque de 52 L.",
+        "Refaz com até 52 L. Deu certo?",
+    ]
+    assert cliente.delays == [960, 900]  # 30 ms por caractere, mín. 800

@@ -103,6 +103,8 @@
       "contrato": "localiza",
       "situacao": "ativo",
       "km_atual": 48210,
+      "capacidade_tanque_l": 80,
+      "combustivel": "diesel",
       "cartao": { "final": "4821", "status": "liberado" },
       "simulado": true
     },
@@ -117,6 +119,8 @@
       "contrato": "transamerica",
       "situacao": "ativo",
       "km_atual": 31780,
+      "capacidade_tanque_l": 58,
+      "combustivel": "flex",
       "cartao": { "final": "7710", "status": "bloqueado", "motivo": "checklist semanal vencido" },
       "simulado": true
     },
@@ -131,6 +135,8 @@
       "contrato": "proprio",
       "situacao": "manutencao",
       "km_atual": 152300,
+      "capacidade_tanque_l": 76,
+      "combustivel": "diesel",
       "cartao": { "final": "3390", "status": "liberado" },
       "simulado": true
     },
@@ -145,6 +151,8 @@
       "contrato": "localiza",
       "situacao": "ativo",
       "km_atual": 12050,
+      "capacidade_tanque_l": 60,
+      "combustivel": "diesel",
       "cartao": { "final": "5512", "status": "liberado" },
       "simulado": true
     },
@@ -160,11 +168,40 @@
       "situacao": "ativo",
       "km_atual": 18240,
       "capacidade_tanque_l": 52,
-      "cartao": {
-        "final": "5093",
-        "status": "bloqueado",
-        "motivo": "bloqueio preventivo do Prime após transação recusada em 28/11 às 08:12 (60 L informados é mais que a capacidade do tanque do Polo (52 L); provável erro de digitação na bomba)"
-      },
+      "combustivel": "flex",
+      "cartao": { "final": "5093", "status": "liberado" },
+      "simulado": true
+    },
+    {
+      "id": "v-uno",
+      "placa": "SBU5F67",
+      "marca": "Fiat",
+      "modelo": "Uno",
+      "ano": 2021,
+      "filial_id": "f-sorriso",
+      "condutor_id": null,
+      "contrato": "proprio",
+      "situacao": "ativo",
+      "km_atual": 88410,
+      "capacidade_tanque_l": 48,
+      "combustivel": "flex",
+      "cartao": { "final": "6021", "status": "liberado" },
+      "simulado": true
+    },
+    {
+      "id": "v-oroch",
+      "placa": "RLO6G78",
+      "marca": "Renault",
+      "modelo": "Oroch",
+      "ano": 2024,
+      "filial_id": "f-lucas",
+      "condutor_id": null,
+      "contrato": "localiza",
+      "situacao": "ativo",
+      "km_atual": 22730,
+      "capacidade_tanque_l": 45,
+      "combustivel": "flex",
+      "cartao": { "final": "7345", "status": "liberado" },
       "simulado": true
     }
   ],
@@ -302,7 +339,9 @@
       "km": 18240,
       "combustivel": "gasolina",
       "status": "recusado",
-      "motivo_recusa": "60 L informados é mais que a capacidade do tanque do Polo (52 L); provável erro de digitação na bomba"
+      "motivo_recusa": "60 L informados é mais que a capacidade do tanque do Polo (52 L)",
+      "codigo_bloqueio": "capacidade_tanque",
+      "mensagem_prime": "CAPACIDADE DE TANQUE EXCEDIDA"
     }
   ],
   "chamados": [

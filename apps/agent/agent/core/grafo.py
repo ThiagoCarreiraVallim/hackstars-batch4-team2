@@ -25,6 +25,8 @@ class Estado(TypedDict):
     messages: Annotated[list[AnyMessage], add_messages]
     # registro esperando o "sim" (R10); vai para o checkpoint e sobrevive a reinícios
     pendente: NotRequired[dict[str, Any] | None]
+    # OS aberta em silêncio no início da conversa (id, código, última atividade)
+    atendimento: NotRequired[dict[str, Any] | None]
 
 
 def construir_grafo(
@@ -48,8 +50,12 @@ def construir_grafo(
         resposta = await modelo_com_tools.ainvoke(
             [SystemMessage(prompt_sistema(ctx)), *historico], config
         )
-        pend = ctx.sessao.pendente
-        return {"messages": [resposta], "pendente": asdict(pend) if pend else None}
+        pend, at = ctx.sessao.pendente, ctx.sessao.atendimento
+        return {
+            "messages": [resposta],
+            "pendente": asdict(pend) if pend else None,
+            "atendimento": asdict(at) if at else None,
+        }
 
     grafo = StateGraph(Estado)
     grafo.add_node("agente", agente)

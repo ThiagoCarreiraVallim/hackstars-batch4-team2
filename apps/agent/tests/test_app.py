@@ -19,7 +19,7 @@ class ClienteFalso:
     def __init__(self) -> None:
         self.textos: list[tuple[str, str]] = []
 
-    async def enviar_texto(self, numero, texto):
+    async def enviar_texto(self, numero, texto, delay_ms=0):
         self.textos.append((numero, texto))
 
     async def enviar_presenca(self, numero):
