@@ -50,3 +50,41 @@ export function situacaoVencimento(
   }
   return { situacao: 'em_dia', dias, motivo: `Vence em ${dias} dias.` };
 }
+
+export const ANTECEDENCIA_PADRAO_KM = 1000;
+
+export interface VencimentoRevisao extends Vencimento {
+  /** km que faltam (negativo = passou). Null sem km previsto. */
+  kmRestante: number | null;
+}
+
+const GRAVIDADE: Record<SituacaoVencimento, number> = {
+  vencido: 3,
+  vencendo: 2,
+  em_dia: 1,
+  sem_data: 0,
+};
+
+/**
+ * Revisão programada vence pelo que chegar primeiro: data ou km. A situação é a pior das
+ * duas; sem data nem km previsto, `sem_data`.
+ */
+export function situacaoRevisao(
+  revisao: { dataPrevista: Date | null; kmPrevisto: number | null; kmAtual: number },
+  agora: Date,
+  { diasAlerta = ANTECEDENCIA_PADRAO_DIAS, kmAlerta = ANTECEDENCIA_PADRAO_KM } = {},
+): VencimentoRevisao {
+  const porData = situacaoVencimento(revisao.dataPrevista, agora, diasAlerta);
+  if (revisao.kmPrevisto === null) return { ...porData, kmRestante: null };
+  const kmRestante = revisao.kmPrevisto - revisao.kmAtual;
+  const porKm: Vencimento =
+    kmRestante <= 0
+      ? { situacao: 'vencido', dias: null, motivo: `Passou ${-kmRestante} km do previsto.` }
+      : kmRestante <= kmAlerta
+        ? { situacao: 'vencendo', dias: null, motivo: `Faltam ${kmRestante} km.` }
+        : { situacao: 'em_dia', dias: null, motivo: `Faltam ${kmRestante} km.` };
+  const pior = GRAVIDADE[porKm.situacao] > GRAVIDADE[porData.situacao] ? porKm : porData;
+  const motivo =
+    porData.situacao === 'sem_data' ? porKm.motivo : `${porData.motivo} ${porKm.motivo}`;
+  return { situacao: pior.situacao, dias: porData.dias, motivo, kmRestante };
+}
