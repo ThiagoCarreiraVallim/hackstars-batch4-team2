@@ -17,6 +17,7 @@ WhatsApp ──► Evolution API ──webhook messages.upsert──► POST /we
 | `whatsapp/webhook.py`       | `messages.upsert` → `MensagemRecebida`; filtros e allowlist      |
 | `whatsapp/processamento.py` | fluxo em background, dedupe com TTL, quebra em partes de 3500    |
 | `app.py`                    | FastAPI: `POST /webhook/evolution`, `GET /saude`                 |
+| `lembretes.py`              | `POST /lembretes/checklist`: lembrete do checklist semanal       |
 | `contrato.py`               | contrato entre a integração e o agente (não mude os campos)      |
 
 ## Rodar local com uv
@@ -71,6 +72,7 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `EVOLUTION_API_KEY`                                      | chave global da Evolution (header `apikey`)                        |
 | `EVOLUTION_INSTANCE`                                     | nome da instância (padrão `frota`)                                 |
 | `WEBHOOK_TOKEN`                                          | se definido, o webhook exige `x-webhook-token` ou `?token=`        |
+| `LEMBRETE_TOKEN`                                         | segredo do `POST /lembretes/checklist`; vazio = endpoint desligado |
 | `AGENTE_AMBIENTE`                                        | `teste` (padrão): só responde aos números de teste; `producao`     |
 | `NUMEROS_PERMITIDOS`                                     | números de teste extras; em `producao`, allowlist opcional         |
 | `MOCK_TELEFONES`                                         | `telefone=pessoa_id`: seu número real fala como pessoa do mock     |
@@ -195,6 +197,21 @@ precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Dock
 - `POST /webhook/evolution` (e `/webhook/evolution/{evento}` para `byEvents=true`): responde
   `{"aceitas": n, "ignoradas": m}` na hora e processa em background. `401` com token errado.
 - `GET /saude`: `{"status": "ok"}`.
+- `POST /lembretes/checklist` (`agent/lembretes.py`): cobra o checklist semanal. Quem chama é o
+  comando diário da API (`pnpm lembretes:checklist`). Exige o header `x-lembrete-token` igual a
+  `LEMBRETE_TOKEN` (`503` sem a variável, `401` com token errado, `422` com corpo inválido).
+
+  ```json
+  {
+    "semana_inicio": "2026-11-23",
+    "condutores": [{ "telefone": "5566999990001", "placa": "RQX1A23", "ultimo_checklist_em": null }]
+  }
+  ```
+
+  Responde `202 {"aceitos": n, "ignorados": m}` e processa em background: a LLM redige o texto
+  (sem tools; texto fixo se ela falhar), o texto vai pelo WhatsApp e entra no histórico do
+  número, para o agente saber do que se trata quando a pessoa responder. Ignora número fora
+  da allowlist e número que já recebeu lembrete no dia (dedupe em memória: some no restart).
 
 ## Regras do webhook
 

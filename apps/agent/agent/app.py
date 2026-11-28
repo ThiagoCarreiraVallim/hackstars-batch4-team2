@@ -8,18 +8,27 @@ from __future__ import annotations
 import hmac
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 
 from agent.config import Settings, get_settings
 from agent.contrato import MensagemRecebida, Responder
+from agent.lembretes import (
+    CondutorLembrete,
+    PedidoLembretes,
+    ProcessarLembretes,
+    processar_lembretes,
+)
 from agent.whatsapp.evolution import EvolutionClient
 from agent.whatsapp.processamento import CacheDedupe, ClienteWhatsApp, processar
 from agent.whatsapp.webhook import numero_permitido, parse_webhook
 
 log = logging.getLogger(__name__)
+
+DIA_S = 24 * 3600
 
 
 async def _responder_padrao(msg: MensagemRecebida) -> str:
@@ -29,17 +38,34 @@ async def _responder_padrao(msg: MensagemRecebida) -> str:
     return await responder(msg)
 
 
+async def _lembretes_padrao(itens: list[CondutorLembrete], cliente: ClienteWhatsApp) -> None:
+    from agent.core import obter_agente
+
+    await processar_lembretes(itens, cliente, obter_agente)
+
+
+def _hoje_mt() -> str:
+    from agent.core.contexto import FUSO_MT
+
+    return datetime.now(FUSO_MT).date().isoformat()
+
+
 def criar_app(
     *,
     settings: Settings | None = None,
     cliente: ClienteWhatsApp | None = None,
     responder: Responder | None = None,
     dedupe: CacheDedupe | None = None,
+    lembretes: ProcessarLembretes | None = None,
+    hoje: Callable[[], str] = _hoje_mt,
 ) -> FastAPI:
     settings = settings or get_settings()
     evolution = cliente or EvolutionClient.from_settings(settings)
     responder = responder or _responder_padrao
     dedupe = dedupe or CacheDedupe()
+    lembretes = lembretes or _lembretes_padrao
+    # um lembrete por número por dia: o comando rodado de novo no mesmo dia não repete
+    dedupe_lembretes = CacheDedupe(ttl_s=2 * DIA_S)
     aceitos = settings.numeros_aceitos  # None = todos (produção sem allowlist)
 
     def aceita(numero: str) -> bool:
@@ -50,7 +76,7 @@ def criar_app(
         yield
         if isinstance(evolution, EvolutionClient):
             await evolution.fechar()
-        if responder is _responder_padrao:
+        if responder is _responder_padrao or lembretes is _lembretes_padrao:
             from agent.core import encerrar
 
             await encerrar()  # fecha o pool do Postgres do checkpointer
@@ -62,6 +88,14 @@ def criar_app(
             return
         recebido = request.headers.get("x-webhook-token") or request.query_params.get("token")
         if not recebido or not hmac.compare_digest(recebido, settings.webhook_token):
+            raise HTTPException(status_code=401, detail="token invalido")
+
+    def conferir_token_lembrete(request: Request) -> None:
+        # dependência: roda antes da validação do corpo (401/503 antes de 422)
+        if not settings.lembrete_token:
+            raise HTTPException(status_code=503, detail="lembretes desligados")
+        recebido = request.headers.get("x-lembrete-token")
+        if not recebido or not hmac.compare_digest(recebido, settings.lembrete_token):
             raise HTTPException(status_code=401, detail="token invalido")
 
     @app.get("/saude")
@@ -92,6 +126,28 @@ def criar_app(
             tarefas.add_task(processar, ev, evolution, responder)
             aceitas += 1
         return {"aceitas": aceitas, "ignoradas": ignoradas}
+
+    @app.post(
+        "/lembretes/checklist",
+        status_code=202,
+        dependencies=[Depends(conferir_token_lembrete)],
+    )
+    async def lembretes_checklist(
+        pedido: PedidoLembretes, tarefas: BackgroundTasks
+    ) -> dict[str, int]:
+        dia = hoje()
+        lote: list[CondutorLembrete] = []
+        for item in pedido.condutores:
+            if not aceita(item.telefone):
+                continue
+            if dedupe_lembretes.ja_visto(f"lembrete:{item.telefone}:{dia}"):
+                continue
+            lote.append(item)
+        if lote:
+            tarefas.add_task(lembretes, lote, evolution)
+        ignorados = len(pedido.condutores) - len(lote)
+        log.info("lembretes aceitos=%s ignorados=%s", len(lote), ignorados)
+        return {"aceitos": len(lote), "ignorados": ignorados}
 
     return app
 

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     evolution_api_key: str = ""
     evolution_instance: str = "frota"
     webhook_token: str = ""
+    # segredo do POST /lembretes/checklist (header x-lembrete-token); vazio = endpoint desligado
+    lembrete_token: str = ""
     numeros_permitidos: str = ""
     # teste: só responde aos números de teste (lista abaixo); producao: responde a todos, ou
     # só a NUMEROS_PERMITIDOS se preenchida (o backend decide quem é cadastrado)
