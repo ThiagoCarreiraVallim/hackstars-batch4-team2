@@ -39,4 +39,12 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
     expect(await repo.condutorPorContato({})).toBeNull();
     expect(await repo.condutorPorContato({ telefone: '0000' })).toBeNull();
   });
+
+  it('acha a pessoa por qualquer um dos telefones dela (telefones_pessoa)', async () => {
+    const joao = 'c0000000-0000-4000-8000-000000000001';
+    // principal sem o nono dígito e o segundo número do seed
+    expect((await repo.condutorPorContato({ telefone: '556699990001' }))?.id).toBe(joao);
+    expect((await repo.condutorPorContato({ telefone: '5566999990021' }))?.id).toBe(joao);
+    expect(await repo.condutorPorContato({ telefone: '5566900000000' })).toBeNull();
+  });
 });

@@ -29,6 +29,9 @@ export const CENARIO_IDS = {
   },
 } as const;
 
+/** Segundo telefone (fictício) do João, além do principal 5566999990001. */
+export const TELEFONE_EXTRA_JOAO = '+5566999990021';
+
 export const PLACAS_CENARIO = [
   'RQX1A23',
   'SBR2C34',
@@ -575,8 +578,21 @@ export function gerarCenarioDemo(base: Pick<DadosSeed, 'filiais' | 'departamento
     },
   ];
 
+  // João usa dois números (celular da empresa e o pessoal): qualquer um o identifica.
+  const telefonesPessoa: DadosSeed['telefonesPessoa'] = [
+    {
+      id: id('c4', 1),
+      condutorId: P.joao,
+      telefone: TELEFONE_EXTRA_JOAO,
+      principal: false,
+      verificado: true,
+      simulado: true,
+    },
+  ];
+
   return {
     condutores,
+    telefonesPessoa,
     veiculos,
     contratos,
     checklists,
@@ -591,6 +607,7 @@ export type CenarioDemo = ReturnType<typeof gerarCenarioDemo>;
 
 export function anexarCenario(dados: DadosSeed, cenario: CenarioDemo) {
   dados.condutores.push(...cenario.condutores);
+  dados.telefonesPessoa.push(...cenario.telefonesPessoa);
   dados.veiculos.push(...cenario.veiculos);
   dados.contratos.push(...cenario.contratos);
   dados.checklists.push(...cenario.checklists);

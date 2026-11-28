@@ -22,8 +22,10 @@ class Settings(BaseSettings):
     # só a NUMEROS_PERMITIDOS se preenchida (o backend decide quem é cadastrado)
     agente_ambiente: Literal["teste", "producao"] = "teste"
 
-    backend_modo: str = "mock"
+    backend_modo: str = "mock"  # mock | api (ou http)
     backend_url: str = ""
+    # API_SERVICE_TOKEN da apps/api (Authorization: Bearer); peça ao time, não versione
+    backend_token: str = ""
     # só no mock: "telefone=pessoa_id,..." faz um número real falar como a pessoa simulada
     mock_telefones: str = ""
 

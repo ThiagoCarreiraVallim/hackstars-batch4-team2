@@ -1,0 +1,93 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { idPipe } from '../comum/id-pipe';
+import { ApiConsultaZod, ApiCorpoZod, ZodPipe, esquemaOpenApi } from '../comum/zod';
+import { PessoasService } from './pessoas.service';
+import {
+  atualizarTelefoneSchema,
+  consultaPessoaSchema,
+  novoTelefoneSchema,
+  pessoaRespostaSchema,
+  telefoneRespostaSchema,
+  type AtualizarTelefone,
+  type ConsultaPessoa,
+  type NovoTelefone,
+} from './pessoas.schema';
+
+const telefoneDoc = esquemaOpenApi(telefoneRespostaSchema, 'output');
+
+@ApiTags('pessoas')
+@ApiBearerAuth()
+@Controller('pessoas')
+export class PessoasController {
+  constructor(private readonly pessoas: PessoasService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Pessoa por um dos telefones dela (CPF e CNH mascarados)',
+    description:
+      'Procura em todos os telefones da pessoa (telefones_pessoa), com ou sem o nono dígito. ' +
+      'É assim que o agente de WhatsApp reconhece quem fala. 404 = não cadastrado.',
+  })
+  @ApiConsultaZod(consultaPessoaSchema)
+  @ApiOkResponse({ schema: esquemaOpenApi(pessoaRespostaSchema, 'output') })
+  @ApiNotFoundResponse({ description: 'Telefone não cadastrado ou cadastro inativo.' })
+  porTelefone(@Query(new ZodPipe(consultaPessoaSchema)) consulta: ConsultaPessoa) {
+    return this.pessoas.porTelefone(consulta.telefone);
+  }
+
+  @Get(':id/telefones')
+  @ApiOperation({ summary: 'Telefones da pessoa (o principal primeiro)' })
+  @ApiOkResponse({ schema: { type: 'array', items: telefoneDoc } })
+  telefones(@Param('id', idPipe) id: string) {
+    return this.pessoas.telefones(id);
+  }
+
+  @Post(':id/telefones')
+  @ApiOperation({ summary: 'Adiciona telefone (E.164); o primeiro vira o principal' })
+  @ApiCorpoZod(novoTelefoneSchema)
+  @ApiOkResponse({ schema: telefoneDoc })
+  @ApiConflictResponse({ description: 'O número já é de outra pessoa (ou desta).' })
+  adicionar(
+    @Param('id', idPipe) id: string,
+    @Body(new ZodPipe(novoTelefoneSchema)) dados: NovoTelefone,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.pessoas.adicionarTelefone(id, dados, atorId(usuario));
+  }
+
+  @Patch(':id/telefones/:telefoneId')
+  @ApiOperation({ summary: 'Marca como principal e/ou verificado' })
+  @ApiCorpoZod(atualizarTelefoneSchema)
+  @ApiOkResponse({ schema: telefoneDoc })
+  atualizar(
+    @Param('id', idPipe) id: string,
+    @Param('telefoneId', idPipe) telefoneId: string,
+    @Body(new ZodPipe(atualizarTelefoneSchema)) dados: AtualizarTelefone,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.pessoas.atualizarTelefone(id, telefoneId, dados, atorId(usuario));
+  }
+
+  @Delete(':id/telefones/:telefoneId')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Remove telefone (o principal não: marque outro antes)' })
+  @ApiNoContentResponse()
+  @ApiConflictResponse({ description: 'É o principal.' })
+  remover(
+    @Param('id', idPipe) id: string,
+    @Param('telefoneId', idPipe) telefoneId: string,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.pessoas.removerTelefone(id, telefoneId, atorId(usuario));
+  }
+}

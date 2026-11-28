@@ -7,6 +7,10 @@ PAPEIS = {
     "condutor": "condutor (vê só o próprio veículo)",
     "gestor_filial": "gestor da filial (vê os veículos da filial)",
     "gestao_frota": "gestão de frota (vê todas as filiais)",
+    "diretoria": "diretoria (vê só o próprio veículo por aqui)",
+    "financeiro": "financeiro (vê só o próprio veículo por aqui)",
+    "prestador": "prestador de serviço (vê só o próprio veículo por aqui)",
+    "admin_ti": "TI (vê só o próprio veículo por aqui)",
 }
 
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]

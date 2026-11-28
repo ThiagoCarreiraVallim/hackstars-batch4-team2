@@ -1,7 +1,7 @@
 import { validarCpf } from '@frota/domain';
 import { describe, expect, it } from 'vitest';
 import { gerarSeed } from './seed';
-import { CENARIO_IDS, PLACAS_CENARIO } from './seed-cenario';
+import { CENARIO_IDS, PLACAS_CENARIO, TELEFONE_EXTRA_JOAO } from './seed-cenario';
 
 describe('cenário da demo do agente', () => {
   const dados = gerarSeed();
@@ -18,6 +18,18 @@ describe('cenário da demo do agente', () => {
       mensagemPrime: 'CAPACIDADE DE TANQUE EXCEDIDA',
     });
     expect(recusada?.ocorridoEm?.toISOString()).toBe('2026-11-28T12:12:00.000Z');
+  });
+
+  it('João tem dois telefones (um principal) e todo telefone é E.164 e único', () => {
+    const doJoao = dados.telefonesPessoa.filter((t) => t.condutorId === CENARIO_IDS.pessoas.joao);
+    expect(doJoao.map((t) => [t.telefone, t.principal])).toEqual([
+      ['+5566999990001', true],
+      [TELEFONE_EXTRA_JOAO, false],
+    ]);
+    const todos = dados.telefonesPessoa.map((t) => t.telefone);
+    expect(todos.every((t) => /^\+[1-9]\d{7,14}$/.test(t))).toBe(true);
+    expect(new Set(todos).size).toBe(todos.length);
+    expect(dados.telefonesPessoa.filter((t) => t.principal)).toHaveLength(dados.condutores.length);
   });
 
   it('tanques do cliente: Strada 58, Oroch 45, Uno 48, Polo 52', () => {

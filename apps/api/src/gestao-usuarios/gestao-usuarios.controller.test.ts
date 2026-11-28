@@ -132,7 +132,7 @@ describe('GestaoUsuariosController (HTTP)', () => {
 
 describe('/usuarios com AUTH_DISABLED=1 (sessão simulada do web)', () => {
   it('aceita sem token como o usuário de desenvolvimento', async () => {
-    const t = await criarAppTeste({ AUTH_DISABLED: '1' });
+    const t = await criarAppTeste({ env: { AUTH_DISABLED: '1' } });
     try {
       await request(t.app.getHttpServer()).get('/usuarios').expect(200);
       await request(t.app.getHttpServer())

@@ -34,6 +34,34 @@ describe('carregarConfig', () => {
     );
   });
 
+  it('storage: local por padrão; s3 exige bucket e credencial completa ou nenhuma', () => {
+    const local = carregarConfig(ENV_TESTE);
+    expect(local.STORAGE_DRIVER).toBe('local');
+    expect(local.LIMITE_CORPO_JSON).toBe('25mb');
+    expect(() => carregarConfig({ ...ENV_TESTE, STORAGE_DRIVER: 's3' })).toThrow(/S3_BUCKET/);
+    const role = carregarConfig({
+      ...ENV_TESTE,
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'frota-evidencias',
+      S3_ACCESS_KEY_ID: '',
+      S3_SECRET_ACCESS_KEY: '',
+    });
+    expect(role.S3_ACCESS_KEY_ID).toBeUndefined();
+    expect(() =>
+      carregarConfig({ ...ENV_TESTE, S3_BUCKET: 'b', S3_ACCESS_KEY_ID: 'AKIA' }),
+    ).toThrow(/S3_SECRET_ACCESS_KEY/);
+  });
+
+  it('Prime: URL e token juntos', () => {
+    expect(() => carregarConfig({ ...ENV_TESTE, PRIME_API_URL: 'http://prime' })).toThrow(
+      /PRIME_API_TOKEN/,
+    );
+    expect(
+      carregarConfig({ ...ENV_TESTE, PRIME_API_URL: 'http://prime', PRIME_API_TOKEN: 't' })
+        .PRIME_API_URL,
+    ).toBe('http://prime');
+  });
+
   it('usa o endpoint interno do Logto quando existe', () => {
     expect(logtoInterno(carregarConfig(ENV_TESTE))).toBe('http://localhost:3001');
     expect(
