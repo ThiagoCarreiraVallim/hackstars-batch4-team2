@@ -6,6 +6,7 @@ import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
 import { CondutoresModule } from './condutores/condutores.module';
 import { CoreModule, type OpcoesCore } from './core/core.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
+import { ImportacoesModule } from './importacoes/importacoes.module';
 import { PainelModule } from './painel/painel.module';
 import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastecimento.module';
 import { SaudeController } from './saude/saude.controller';
@@ -26,6 +27,7 @@ export class AppModule {
         AbastecimentosModule,
         RegrasAbastecimentoModule,
         PainelModule,
+        ImportacoesModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

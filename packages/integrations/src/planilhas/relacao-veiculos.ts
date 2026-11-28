@@ -171,6 +171,7 @@ export function importarRelacaoVeiculos(abas: Aba[]): ResultadoPlanilha<LinhaRel
       const mensagens: string[] = [];
 
       const placa = normalizarPlaca(texto(col(celulas, 'placa')));
+      if (!PLACA_REGEX.test(placa)) mensagens.push(`placa inválida: "${placa}"`);
       const filialTexto = texto(col(celulas, 'filial'));
       const filial = quebrarFilial(filialTexto);
       if (!filialTexto) mensagens.push('FILIAL vazia');
