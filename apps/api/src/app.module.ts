@@ -8,6 +8,7 @@ import { CoreModule, type OpcoesCore } from './core/core.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
 import { ManutencaoModule } from './manutencao/manutencao.module';
+import { MultasDocumentosModule } from './multas-documentos/multas-documentos.module';
 import { OrcamentosModule } from './orcamentos/orcamentos.module';
 import { PainelModule } from './painel/painel.module';
 import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastecimento.module';
@@ -32,6 +33,7 @@ export class AppModule {
         ImportacoesModule,
         OrcamentosModule,
         ManutencaoModule,
+        MultasDocumentosModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],
