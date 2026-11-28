@@ -12,3 +12,8 @@ output "role_arn" {
   description = "Role do app na AWS, ou null."
   value       = one(aws_iam_role.app[*].arn)
 }
+
+output "role_name" {
+  description = "Nome da role do app na AWS, ou null."
+  value       = one(aws_iam_role.app[*].name)
+}
