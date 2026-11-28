@@ -56,3 +56,15 @@ Cria categorias de checklist (obrigatórios, situacionais) e define se cada cate
 
 ## B. Depois do MVP
 O próprio cliente cria novos checklists (manutenção, devolução, outros) e adiciona ou retira itens na plataforma.
+
+## C. Foto certa para o campo (decisão 28/11)
+- Ao criar ou editar um campo de foto, o gestor de frota envia fotos-MODELO (exemplo do que se espera).
+- A IA compara a foto enviada com o modelo e reconhece se é a foto certa. Exemplo: o campo pede o hodômetro e a pessoa manda a foto do pneu. A IA recusa e pede de novo.
+- A foto aprovada pela IA ainda passa pela revisão do gestor (R10).
+
+## D. Prioridade 3 do cliente: documentação válida (28/11)
+- É parte do CADASTRO (pessoa e veículo), NÃO do checklist.
+- Opcional: o gestor liga ou desliga o módulo. Quando ligado, cada documento (CNH do condutor, CRLV do veículo) tem data de vencimento e um prazo de envio antes de vencer.
+- A IA lê o documento enviado, confere validade, nome (cadastro único) e placa (veículo), e avisa antes do prazo. O gestor confirma.
+- LGPD: CNH é dado pessoal. Mostrar mascarado, guardar só o necessário, declarar a finalidade e a retenção, registrar auditoria.
+- Nível: Should (F17). O time pode subir para Must.
