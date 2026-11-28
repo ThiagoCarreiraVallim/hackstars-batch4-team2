@@ -1,0 +1,22 @@
+{
+  "event": "messages.upsert",
+  "instance": "frota",
+  "data": {
+    "key": {
+      "remoteJid": "status@broadcast",
+      "fromMe": false,
+      "id": "3EB0A9",
+      "participant": "5566999990001@s.whatsapp.net"
+    },
+    "message": {
+      "conversation": "status"
+    },
+    "messageType": "conversation",
+    "messageTimestamp": 1795867208
+  },
+  "destination": "http://agente:8000/webhook/evolution",
+  "date_time": "2026-11-28T10:00:00.000Z",
+  "sender": "5566900000000@s.whatsapp.net",
+  "server_url": "http://evolution:8080",
+  "apikey": "simulado"
+}
