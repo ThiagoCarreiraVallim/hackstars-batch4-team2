@@ -1,0 +1,18 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/AGENTS.md",
+        "$TURBO_ROOT$/CLAUDE.md",
+        "$TURBO_ROOT$/apps/*/CLAUDE.md",
+        "$TURBO_ROOT$/packages/*/CLAUDE.md",
+        "$TURBO_ROOT$/infra/CLAUDE.md",
+        "$TURBO_ROOT$/.claude/**",
+        "$TURBO_ROOT$/.kiro/**"
+      ]
+    }
+  }
+}

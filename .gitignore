@@ -17,6 +17,25 @@ next-env.d.ts
 .env.*
 !.env.example
 
+# Terraform: state, planos e tfvars reais (só o .tfvars.example); o .terraform.lock.hcl é versionado
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# agentes: preferências pessoais (o .claude/settings.json é versionado)
+.claude/settings.local.json
+CLAUDE.local.md
+
 # logs e SO
 *.log
 npm-debug.log*

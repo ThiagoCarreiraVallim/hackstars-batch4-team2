@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(pnpm install)",
+      "Bash(pnpm install --frozen-lockfile)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm test)",
+      "Bash(pnpm build)",
+      "Bash(pnpm format)",
+      "Bash(pnpm format:check)",
+      "Bash(pnpm agents:check)",
+      "Bash(pnpm agents:sync)",
+      "Bash(pnpm db:generate)",
+      "Bash(pnpm --filter @frota/domain test:*)",
+      "Bash(pnpm --filter @frota/domain typecheck)",
+      "Bash(pnpm --filter @frota/integrations test:*)",
+      "Bash(pnpm --filter @frota/integrations typecheck)",
+      "Bash(pnpm --filter @frota/db test:*)",
+      "Bash(pnpm --filter @frota/db typecheck)",
+      "Bash(pnpm --filter @frota/auth test:*)",
+      "Bash(pnpm --filter @frota/auth typecheck)",
+      "Bash(pnpm --filter @frota/ui test:*)",
+      "Bash(pnpm --filter @frota/ui typecheck)",
+      "Bash(pnpm --filter @frota/web test:*)",
+      "Bash(pnpm --filter @frota/web typecheck)",
+      "Bash(pnpm --filter @frota/web build)",
+      "Bash(pnpm --filter @frota/config test:*)",
+      "Bash(pnpm exec turbo run lint:*)",
+      "Bash(pnpm exec turbo run typecheck:*)",
+      "Bash(pnpm exec turbo run test:*)",
+      "Bash(pnpm exec turbo run build:*)",
+      "Bash(pnpm exec eslint:*)",
+      "Bash(pnpm exec prettier --check:*)",
+      "Bash(node packages/config/scripts/check-tests.mjs)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git blame:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git branch --show-current)",
+      "Bash(docker compose -f infra/docker-compose.yml ps:*)",
+      "Bash(docker compose -f infra/docker-compose.yml logs:*)",
+      "Bash(docker ps:*)",
+      "Bash(terraform version)",
+      "Bash(terraform fmt:*)",
+      "Bash(terraform validate:*)",
+      "Bash(terraform plan:*)",
+      "Bash(terraform init -backend=false:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/dev fmt:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/dev validate:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/dev plan:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/dev init -backend=false:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/prod fmt:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/prod validate:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/prod plan:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/prod init -backend=false:*)",
+      "Bash(tflint:*)"
+    ],
+    "deny": [
+      "Bash(git commit --no-verify:*)",
+      "Bash(git commit -n:*)",
+      "Bash(git push --no-verify:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(HUSKY=0:*)",
+      "Bash(terraform apply:*)",
+      "Bash(terraform destroy:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/dev apply:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/dev destroy:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/prod apply:*)",
+      "Bash(terraform -chdir=infra/terraform/envs/prod destroy:*)",
+      "Bash(docker compose -f infra/docker-compose.yml down -v:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -f:*)",
+      "Bash(aws secretsmanager get-secret-value:*)",
+      "Bash(aws iam create-access-key:*)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.development)",
+      "Read(**/.env.production)",
+      "Read(**/.env.test)",
+      "Read(**/*.tfstate)",
+      "Read(**/*.tfstate.backup)",
+      "Read(~/.aws/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "NEXT_TELEMETRY_DISABLED": "1",
+    "TURBO_TELEMETRY_DISABLED": "1"
+  }
+}

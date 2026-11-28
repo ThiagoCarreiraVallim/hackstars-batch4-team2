@@ -8,3 +8,5 @@ packages/db/drizzle
 # documentos de referência do desafio: não reformatar
 docs/PLANNING.md
 docs/HackaLucas*
+# gerado por `pnpm agents:sync`
+.kiro/steering
