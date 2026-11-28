@@ -20,6 +20,7 @@ import { notFound } from 'next/navigation';
 import {
   CONTRATO_ROTULOS,
   SITUACAO_ROTULOS,
+  USO_ROTULOS,
   obterFicha360,
   type ServicoManutencao,
 } from '@/lib/dados';
@@ -114,7 +115,10 @@ export default async function FichaPage({
           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4">
             <div>
               <dt className="text-muted">Filial</dt>
-              <dd className="font-semibold">{ficha.filial}</dd>
+              <dd className="font-semibold">
+                {ficha.filial}
+                <span className="block text-xs font-normal text-muted">{ficha.empresaNome}</span>
+              </dd>
             </div>
             <div>
               <dt className="text-muted">Depto</dt>
@@ -131,7 +135,7 @@ export default async function FichaPage({
             <div>
               <dt className="text-muted">Com</dt>
               <dd className="font-semibold">
-                {ficha.condutor ?? 'sem condutor'}
+                {ficha.condutor ?? USO_ROTULOS.coletivo}
                 {ficha.condutorDocumento && (
                   <span className="block text-xs font-normal text-muted">
                     {ficha.posseDesde && `desde ${ficha.posseDesde} · `}CNH{' '}
@@ -386,7 +390,11 @@ export default async function FichaPage({
             <Card>
               <CardHeader
                 titulo="Regras do contrato"
-                descricao="Veículo próprio: manutenção pela política interna da Amazônia Máquinas."
+                descricao={
+                  ficha.contrato === 'proprio'
+                    ? `Veículo próprio: manutenção pela política interna da ${ficha.empresaNome}.`
+                    : `${CONTRATO_ROTULOS[ficha.contrato]}: regras do contrato ainda não cadastradas.`
+                }
               />
             </Card>
           )}

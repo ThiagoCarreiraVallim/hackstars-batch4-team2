@@ -12,10 +12,27 @@ describe('veiculos (mock)', () => {
     expect({
       localiza: conta('localiza'),
       transamerica: conta('transamerica'),
-      proprio: conta('proprio'),
-    }).toEqual({ localiza: 58, transamerica: 26, proprio: 46 });
+      proprioOuAmericas: conta('proprio') + conta('locacao_americas'),
+    }).toEqual({ localiza: 58, transamerica: 26, proprioOuAmericas: 46 });
+    expect(conta('locacao_americas')).toBeGreaterThan(20);
+    expect(vs.find((v) => v.placa === 'QCT7H44')?.contrato).toBe('proprio');
     expect(vs.every((v) => v.simulado)).toBe(true);
     expect(new Set(vs.map((v) => v.placa)).size).toBe(130);
+  });
+
+  it('empresa do grupo e uso coletivo (sem condutor fixo)', async () => {
+    const vs = await listarVeiculos();
+    expect(new Set(vs.map((v) => v.empresaNome))).toEqual(
+      new Set(['Amazônia Máquinas', 'Araguaia', 'Tratormáq']),
+    );
+    expect(vs.find((v) => v.placa === 'QBX4F21')?.empresa).toBe('amazonia');
+    const coletivos = await listarVeiculos({ uso: 'coletivo' });
+    expect(coletivos.length).toBeGreaterThan(0);
+    expect(coletivos.every((v) => v.condutor === null)).toBe(true);
+    const tratormaq = await listarVeiculos({ empresa: 'tratormaq' });
+    expect(tratormaq.length).toBeGreaterThan(0);
+    expect(tratormaq.every((v) => v.empresa === 'tratormaq')).toBe(true);
+    expect((await listarFiliais()).find((f) => f.cidade === 'Cuiabá')?.empresa).toBe('araguaia');
   });
 
   it('filtra por filial, situação, contrato, departamento e busca', async () => {

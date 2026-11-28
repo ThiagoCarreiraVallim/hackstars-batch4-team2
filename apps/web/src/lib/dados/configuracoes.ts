@@ -4,6 +4,7 @@
 // com zod. Troca futura: GET/PUT /configuracoes/abastecimento e GET/POST /subunidades.
 import { z } from 'zod';
 import { AGORA, departamentos, filiais, veiculos } from './__fixtures__/frota';
+import { EMPRESAS_GRUPO, empresaDaCidade } from './veiculos';
 
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM.');
 const kmL = z.coerce.number({ error: 'Número inválido.' }).positive('Precisa ser maior que 0.');
@@ -127,10 +128,11 @@ export async function salvarRegrasAbastecimento(
 
 // --- subunidades ------------------------------------------------------------------------
 
-export const TIPOS_SUBUNIDADE = ['filial', 'departamento', 'centro_custo'] as const;
+export const TIPOS_SUBUNIDADE = ['empresa', 'filial', 'departamento', 'centro_custo'] as const;
 export type TipoSubunidade = (typeof TIPOS_SUBUNIDADE)[number];
 
 export const TIPO_SUBUNIDADE_ROTULOS: Record<TipoSubunidade, { rotulo: string; plural: string }> = {
+  empresa: { rotulo: 'Empresa do grupo', plural: 'Empresas' },
   filial: { rotulo: 'Filial', plural: 'Filiais' },
   departamento: { rotulo: 'Departamento', plural: 'Departamentos' },
   centro_custo: { rotulo: 'Centro de custo', plural: 'Centros de custo' },
@@ -163,7 +165,15 @@ const sigla = (s: string) =>
     .slice(0, 6);
 
 function semente(): Subunidade[] {
+  const cidade = new Map(filiais.map((f) => [f.id, f.cidade]));
   return [
+    ...EMPRESAS_GRUPO.map((e, i) => ({
+      id: `00000000-0000-4000-a100-${String(i + 1).padStart(12, '0')}`,
+      tipo: 'empresa' as const,
+      codigo: e.id.toUpperCase(),
+      nome: e.nome,
+      veiculos: veiculos.filter((v) => empresaDaCidade(cidade.get(v.filialId)!) === e.id).length,
+    })),
     ...filiais.map((f) => ({
       id: f.id,
       tipo: 'filial' as const,
@@ -179,11 +189,13 @@ function semente(): Subunidade[] {
       veiculos: veiculos.filter((v) => v.departamentoId === d.id).length,
     })),
     ...[
-      ['CC-1010', 'Serviços de campo · Norte'],
-      ['CC-1020', 'Serviços de campo · Sul'],
-      ['CC-2010', 'Comercial'],
-      ['CC-3010', 'Peças e logística'],
-      ['CC-4010', 'Administrativo'],
+      // Áreas da planilha de custo operacional do cliente (orçado × realizado).
+      ['CC-ADM', 'ADM'],
+      ['CC-CORP', 'Corporativo'],
+      ['CC-DIG', 'Negócios Digitais'],
+      ['CC-MAQ', 'Máquinas'],
+      ['CC-PEC', 'Peças'],
+      ['CC-SRV', 'Serviços'],
     ].map(([codigo, nome], i) => ({
       id: `00000000-0000-4000-a000-${String(i + 1).padStart(12, '0')}`,
       tipo: 'centro_custo' as const,

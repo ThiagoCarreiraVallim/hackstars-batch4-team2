@@ -83,6 +83,12 @@ describe('subunidades', () => {
 
   it('semente: 20 filiais, 4 departamentos e centros de custo, com veículos contados', async () => {
     expect(await listarSubunidades('filial')).toHaveLength(20);
+    const empresas = await listarSubunidades('empresa');
+    expect(empresas.map((e) => e.nome)).toEqual(['Amazônia Máquinas', 'Araguaia', 'Tratormáq']);
+    expect(empresas.reduce((s, e) => s + (e.veiculos ?? 0), 0)).toBe(130);
+    expect((await listarSubunidades('centro_custo')).map((c) => c.nome)).toContain(
+      'Negócios Digitais',
+    );
     const deps = await listarSubunidades('departamento');
     expect(deps).toHaveLength(4);
     expect(deps.reduce((s, d) => s + (d.veiculos ?? 0), 0)).toBe(130);
