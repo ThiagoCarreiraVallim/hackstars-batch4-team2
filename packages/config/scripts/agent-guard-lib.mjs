@@ -83,8 +83,12 @@ export const RULES = [
  * @param {string} shellCommand
  */
 export function blockReason(shellCommand) {
-  return RULES.find(({ re }) => re.test(shellCommand))?.motivo ?? null;
+  const semMensagem = shellCommand.replace(MENSAGEM_COMMIT, '$1""');
+  return RULES.find(({ re }) => re.test(semMensagem))?.motivo ?? null;
 }
+
+/** Texto entre aspas depois de `-m`/`-am`/`--message`: é mensagem, não flag. */
+const MENSAGEM_COMMIT = /(\s(?:-[a-zA-Z]*m|--message)(?:=|\s*))("(?:[^"\\]|\\.)*"|'[^']*')/g;
 
 /**
  * Lê a entrada JSON do hook PreToolUse e devolve o motivo do bloqueio (ou null).

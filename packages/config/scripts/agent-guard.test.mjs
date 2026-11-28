@@ -39,6 +39,9 @@ describe('guarda de comandos dos agentes', () => {
     'git push origin feat/F03-checklist',
     'git config --get core.hooksPath',
     'git commit -m "docs(infra): explica terraform apply manual"',
+    'git commit -m "docs(repo): proíbe --no-verify e push --force"',
+    "git commit -am 'fix(repo): flag -n do commit'",
+    'git commit --message="docs: sem --no-verify"',
     'git commit -m "$(cat <<\'EOF\'\nchore(repo): x\n\nnunca use --no-verify nem leia .env reais\nEOF\n)"',
   ])('permite: %s', (command) => {
     expect(blockReason(command)).toBeNull();
