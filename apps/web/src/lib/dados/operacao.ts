@@ -1,6 +1,6 @@
 // Operação: chamados (F08) e o fluxo do condutor no /campo (F03, F04, I12). Mock: dados
 // SIMULADOS validados com os schemas zod de @frota/domain. Troca futura: API (ADR 0002).
-import { chamadoSchema, type Chamado, type POSICOES_FOTO } from '@frota/domain';
+import { chamadoSchema, mascararCnh, type Chamado, type POSICOES_FOTO } from '@frota/domain';
 import type { Tom } from '@frota/ui';
 import { AGORA, JOAO_ID } from './__fixtures__/frota';
 import { listarVeiculos } from './veiculos';
@@ -67,7 +67,7 @@ const CHAMADOS_BRUTOS = [
     status: 'aguardando',
     sla: 24,
     resp: 'Ana Ribeiro',
-    desc: '78 L num tanque de 55 L em Sorriso. Aguardando explicação do condutor.',
+    desc: '78 L num tanque de 58 L (Strada) em Sorriso. Aguardando explicação do condutor.',
     abertoHa: 30,
   },
   {
@@ -169,7 +169,7 @@ export async function obterInicioCampo(cenario: CenarioDemo = 'vespera'): Promis
       ...(bloqueado
         ? [{ titulo: 'Cartão bloqueado no Prime', meta: '28/11 07:10 · automático' }]
         : []),
-      { titulo: 'Último checklist concluído', meta: '21/11 07:58 · 8 fotos' },
+      { titulo: 'Último checklist concluído', meta: '21/11 07:58 · 5 fotos' },
     ],
     chamadoAberto: '#312 em andamento',
     simulado: true,
@@ -177,39 +177,38 @@ export async function obterInicioCampo(cenario: CenarioDemo = 'vespera'): Promis
 }
 
 export interface PassoFoto {
-  posicao: (typeof POSICOES_FOTO)[number] | 'interior';
+  posicao: (typeof POSICOES_FOTO)[number];
   titulo: string;
   dica: string;
 }
 
-/** As 8 fotos guiadas do checklist (M2). */
+/**
+ * As 5 fotos obrigatórias do checklist semanal (C1, decisão do cliente em 28/11): 4 externas
+ * e o painel. Pneus e para-brisa ficam como itens do checklist, marcados só se tiver problema.
+ */
 export const PASSOS_FOTO: PassoFoto[] = [
   {
     posicao: 'frente',
-    titulo: 'Frente com a placa',
-    dica: 'Afaste uns 3 passos; a placa precisa aparecer inteira.',
+    titulo: 'Frente',
+    dica: 'Fique a uns 3 passos, com o para-choque inteiro na moldura. A placa confirma o veículo.',
+  },
+  {
+    posicao: 'lateral_direita',
+    titulo: 'Lateral direita',
+    dica: 'Fique a uns 4 passos, com as duas rodas e as portas na moldura.',
   },
   {
     posicao: 'lateral_esquerda',
     titulo: 'Lateral esquerda',
-    dica: 'Pegue o carro todo, da roda da frente à de trás.',
+    dica: 'Fique a uns 4 passos, com as duas rodas e as portas na moldura.',
   },
-  { posicao: 'traseira', titulo: 'Traseira', dica: 'Mostre a placa e o para-choque.' },
-  {
-    posicao: 'lateral_direita',
-    titulo: 'Lateral direita',
-    dica: 'Pegue o carro todo, da roda da frente à de trás.',
-  },
+  { posicao: 'traseira', titulo: 'Traseira', dica: 'Inclua a placa e as lanternas.' },
   {
     posicao: 'painel_hodometro',
-    titulo: 'Painel ligado',
-    dica: 'Ligue o carro; o km e as luzes precisam aparecer.',
+    titulo: 'Painel e hodômetro',
+    dica: 'Motor ligado. O km e as luzes de alerta são lidos desta foto.',
   },
-  { posicao: 'pneus', titulo: 'Pneus', dica: 'Um pneu da frente, de perto, mostrando o desgaste.' },
-  { posicao: 'para_brisa', titulo: 'Para-brisa', dica: 'De fora, mostrando trincas ou pedrinhas.' },
-  { posicao: 'interior', titulo: 'Interior', dica: 'Bancos e assoalho, da porta do motorista.' },
 ];
-
 export type QualidadeFoto = 'boa' | 'tremida' | 'escura' | 'repetida';
 
 export interface AvaliacaoFoto {
@@ -263,75 +262,144 @@ export function avaliarFoto(qualidade: QualidadeFoto): AvaliacaoFoto {
   }
 }
 
+export interface ItemChecklist {
+  id: string;
+  rotulo: string;
+}
+
 export interface Conclusao {
   placa: string;
   km: { foto: number; digitado: number; prime: number; rastreador: number; tolerancia: number };
   luzes: { acesa: string; apagadas: string; chamado: string };
-  itens: { rotulo: string; ok: boolean }[];
+  /** Itens do checklist: o condutor marca só os que têm problema (padrão: tudo OK). */
+  itens: ItemChecklist[];
   liberacao: { etapa: string; hora: string }[];
-  proximoAviso: string;
+  proximoChecklist: string;
   simulado: true;
+}
+
+export const ITENS_CHECKLIST: ItemChecklist[] = [
+  { id: 'pneus', rotulo: 'Pneus e estepe' },
+  { id: 'para_brisa', rotulo: 'Para-brisa' },
+  { id: 'farois', rotulo: 'Faróis e lanternas' },
+  { id: 'limpador', rotulo: 'Limpador' },
+  { id: 'oleo', rotulo: 'Nível de óleo' },
+  { id: 'kit', rotulo: 'Kit de segurança' },
+];
+
+/** Lê `?problema=a,b` e devolve só ids conhecidos, sem repetir. */
+export function lerProblemas(valor: string | undefined): string[] {
+  const validos = new Set(ITENS_CHECKLIST.map((i) => i.id));
+  return [...new Set((valor ?? '').split(',').filter((id) => validos.has(id)))];
+}
+
+/** Marca ou desmarca um item com problema e devolve o novo valor para a URL. */
+export function alternarProblema(atuais: string[], id: string): string {
+  return (atuais.includes(id) ? atuais.filter((x) => x !== id) : [...atuais, id]).join(',');
 }
 
 export async function obterConclusao(): Promise<Conclusao> {
   return {
     placa: 'QBX-4F21',
-    km: { foto: 84_318, digitado: 84_312, prime: 84_290, rastreador: 84_322, tolerancia: 50 },
+    km: { foto: 84_318, digitado: 84_312, prime: 84_290, rastreador: 84_316, tolerancia: 50 },
     luzes: {
       acesa: 'injeção eletrônica',
       apagadas: 'Óleo, bateria e freio apagadas',
       chamado: '#312',
     },
-    itens: [
-      { rotulo: 'Faróis', ok: true },
-      { rotulo: 'Lanternas', ok: true },
-      { rotulo: 'Pneus', ok: true },
-      { rotulo: 'Estepe', ok: true },
-      { rotulo: 'Freio', ok: true },
-      { rotulo: 'Limpador', ok: true },
-      { rotulo: 'Buzina', ok: true },
-      { rotulo: 'Cintos', ok: true },
-      { rotulo: 'Extintor', ok: true },
-      { rotulo: 'Triângulo', ok: true },
-      { rotulo: 'Nível de óleo', ok: true },
-      { rotulo: 'Água', ok: true },
-      { rotulo: 'Documento', ok: true },
-      { rotulo: 'Limpeza', ok: true },
-    ],
+    itens: ITENS_CHECKLIST,
+    // Decisão do cliente: o checklist concluído libera o cartão na hora, sem esperar a gestão.
     liberacao: [
-      { etapa: 'Assinatura registrada', hora: '07:44' },
-      { etapa: 'Checklist enviado com hash', hora: '07:44' },
-      { etapa: 'Prime: desbloqueio pedido', hora: '07:44' },
-      { etapa: 'Cartão liberado', hora: '07:45' },
+      { etapa: 'Checklist assinado por você', hora: '07:44' },
+      { etapa: 'Prime recebeu a liberação', hora: '07:44' },
+      { etapa: 'Cartão liberado para abastecer', hora: '07:44' },
     ],
-    proximoAviso: 'Próximo aviso: quarta, 03/12, às 17:00 (véspera do vencimento)',
+    proximoChecklist: '05/12 · aviso em 04/12 às 17:00',
     simulado: true,
   };
+}
+/** Peguei = começo do uso; devolvi = fim do uso; passar = entrega direto a outro condutor. */
+export type ModoPassagem = 'peguei' | 'devolvi' | 'passar';
+
+export interface CandidatoPassagem {
+  id: string;
+  nome: string;
+  /** CNH sempre mascarada (R1). */
+  cnh: string;
+  validade: string;
+  podeReceber: boolean;
+  tom: Tom;
+  selo: string;
 }
 
 export interface Passagem {
   placa: string;
-  entrega: { nome: string; cnh: string };
-  recebe: { nome: string; cnh: string; cnhValida: boolean };
-  etapas: { id: string; rotulo: string }[];
+  descricao: string;
+  /** Quem está com o veículo agora (período de posse aberto). */
+  comQuem: { nome: string; desde: string; cnh: string };
+  candidatos: CandidatoPassagem[];
+  fotos: string[];
   km: number;
-  combustivel: string;
+  kmChecklist: { valor: number; quando: string };
+  combustivel: string[];
+  termoHash: string;
   simulado: true;
+}
+
+export const MODOS_PASSAGEM: Record<ModoPassagem, { rotulo: string; sub: string }> = {
+  peguei: { rotulo: 'Peguei o veículo', sub: 'começa o seu período de uso' },
+  devolvi: { rotulo: 'Devolvi o veículo', sub: 'encerra o seu período de uso' },
+  passar: { rotulo: 'Passar a outro condutor', sub: 'os dois assinam no mesmo celular' },
+};
+
+/** Etapas de cada modo. Peguei e devolvi têm uma assinatura só. */
+export function etapasPassagem(modo: ModoPassagem): { id: string; rotulo: string }[] {
+  const comuns = [
+    { id: 'fotos', rotulo: 'Fotos e km' },
+    { id: 'assinaturas', rotulo: modo === 'passar' ? 'Assinaturas' : 'Assinatura' },
+  ];
+  return modo === 'passar' ? [{ id: 'quem', rotulo: 'Quem recebe' }, ...comuns] : comuns;
 }
 
 export async function obterPassagem(): Promise<Passagem> {
   return {
     placa: 'QBX-4F21',
-    entrega: { nome: 'João Pereira', cnh: '*******4821' },
-    recebe: { nome: 'Marcos Lima', cnh: '*******1937', cnhValida: true },
-    etapas: [
-      { id: 'quem', rotulo: 'Quem' },
-      { id: 'fotos', rotulo: '4 fotos' },
-      { id: 'estado', rotulo: 'Km e dano' },
-      { id: 'assinaturas', rotulo: 'Assinaturas' },
+    descricao: 'Picape 4x4 · Localiza · Sinop',
+    comQuem: { nome: 'João Pereira', desde: '03/11', cnh: mascararCnh('73019264821') },
+    candidatos: [
+      {
+        id: 'marcos',
+        nome: 'Marcos Lima',
+        cnh: mascararCnh('51820447310'),
+        validade: 'válida até 08/2029',
+        podeReceber: true,
+        tom: 'sucesso',
+        selo: 'Pode receber',
+      },
+      {
+        id: 'rafael',
+        nome: 'Rafael Souza',
+        cnh: mascararCnh('60931172208'),
+        validade: 'vence em 12 dias',
+        podeReceber: true,
+        tom: 'atencao',
+        selo: 'Pode · CNH vence',
+      },
+      {
+        id: 'paulo',
+        nome: 'Paulo Henrique',
+        cnh: mascararCnh('44107265517'),
+        validade: 'vencida desde 02/11',
+        podeReceber: false,
+        tom: 'critico',
+        selo: 'Não pode dirigir',
+      },
     ],
-    km: 84_318,
-    combustivel: '3/4',
+    fotos: ['Frente', 'Lateral direita', 'Lateral esquerda', 'Traseira'],
+    km: 84_371,
+    kmChecklist: { valor: 84_318, quando: 'checklist de hoje às 07:44' },
+    combustivel: ['1/4', '1/2', '3/4', 'Cheio'],
+    termoHash: '7c2e…b41a',
     simulado: true,
   };
 }

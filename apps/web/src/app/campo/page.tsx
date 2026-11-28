@@ -71,7 +71,7 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
       >
         Escanear QR e fazer checklist
         <span className="text-xs font-normal">
-          Adesivo na coluna da porta do motorista · 8 fotos · cerca de 2 min
+          Adesivo na coluna da porta do motorista · 5 fotos · cerca de 2 min
         </span>
       </Link>
 
@@ -165,8 +165,8 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
           href="/campo/passagem"
           className={buttonClassName('ghost', 'min-h-16 flex-col gap-0')}
         >
-          Passar o veículo
-          <span className="text-xs font-normal text-muted">outro condutor recebe</span>
+          Peguei ou devolvi
+          <span className="text-xs font-normal text-muted">início e fim do uso</span>
         </Link>
         <Link href="/campo/chamado" className={buttonClassName('ghost', 'min-h-16 flex-col gap-0')}>
           Abrir chamado<span className="text-xs font-normal text-muted">{d.chamadoAberto}</span>

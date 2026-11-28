@@ -37,6 +37,6 @@ export function itemAtivo(caminho: string, itens: NavItem[]): string | undefined
 export const MENU_CAMPO: NavItem[] = [
   { href: '/campo', rotulo: 'Início', icone: '⌂' },
   { href: '/campo/checklist', rotulo: 'Checklist', icone: '✓' },
-  { href: '/campo/passagem', rotulo: 'Passagem', icone: '⇆' },
+  { href: '/campo/passagem', rotulo: 'Peguei/devolvi', icone: '⇆' },
   { href: '/campo/chamado', rotulo: 'Chamados', icone: '✉' },
 ];

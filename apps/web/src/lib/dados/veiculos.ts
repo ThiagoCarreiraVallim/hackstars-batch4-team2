@@ -254,7 +254,7 @@ function eventosGenericos(v: VeiculoResumo): EventoFicha[] {
       quando: '21/11 07:50',
       titulo: 'Checklist semanal concluído',
       tipo: 'F03',
-      detalhe: `8 fotos, 14 itens OK, hodômetro ${v.kmAtual.toLocaleString('pt-BR')} km`,
+      detalhe: `5 fotos, nenhum item com problema, hodômetro ${v.kmAtual.toLocaleString('pt-BR')} km`,
       origem: 'checklist',
       origemTexto: 'hash verificado',
       tom: 'sucesso',

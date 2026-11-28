@@ -1,7 +1,7 @@
 import { Card, StatusBadge, buttonClassName, cx } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { acoes, lerPasso } from '@/lib/campo-checklist';
+import { acoes, lerPasso, textoRefeitas } from '@/lib/campo-checklist';
 import { PASSOS_FOTO, avaliarFoto } from '@/lib/dados';
 
 export const metadata: Metadata = { title: 'Checklist' };
@@ -87,6 +87,37 @@ export default async function ChecklistPage({
       )}
 
       <div className="flex flex-col gap-2">
+        <ol aria-label="Fotos obrigatórias" className="flex gap-2">
+          {PASSOS_FOTO.map((f, i) => {
+            const feita = i + 1 < p.passo;
+            const atual = i + 1 === p.passo;
+            return (
+              <li
+                key={f.posicao}
+                title={f.titulo}
+                aria-current={atual ? 'step' : undefined}
+                className={cx(
+                  'flex size-11 items-center justify-center rounded-full text-sm font-bold',
+                  feita
+                    ? 'bg-sucesso-suave text-sucesso'
+                    : atual
+                      ? 'bg-accent text-ink'
+                      : 'bg-background text-muted',
+                )}
+              >
+                <span aria-hidden="true">{feita ? '✓' : i + 1}</span>
+                <span className="sr-only">
+                  {f.titulo}
+                  {feita ? ' · feita' : ''}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="text-xs text-muted">{textoRefeitas(p)}</p>
+      </div>
+
+      <div className="flex flex-col gap-2">
         {p.estado === 'captura' && (
           <Link
             href={a.tirarFoto}
@@ -127,9 +158,6 @@ export default async function ChecklistPage({
           </Link>
         )}
       </div>
-      <p className="text-xs text-muted">
-        Refeitas: {p.refeitas} · marcadas para revisão: {p.marcadas}
-      </p>
     </>
   );
 }
