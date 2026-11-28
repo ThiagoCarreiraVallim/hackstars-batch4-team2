@@ -39,7 +39,10 @@ def criar_app(
     evolution = cliente or EvolutionClient.from_settings(settings)
     responder = responder or _responder_padrao
     dedupe = dedupe or CacheDedupe()
-    permitidos = settings.lista_numeros_permitidos
+    aceitos = settings.numeros_aceitos  # None = todos (produção sem allowlist)
+
+    def aceita(numero: str) -> bool:
+        return aceitos is None or (bool(aceitos) and numero_permitido(numero, aceitos))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -61,8 +64,11 @@ def criar_app(
             raise HTTPException(status_code=401, detail="token invalido")
 
     @app.get("/saude")
-    async def saude() -> dict[str, str]:
-        return {"status": "ok"}
+    async def saude() -> dict[str, str | int]:
+        # só a contagem: os números são dado pessoal (LGPD)
+        resp: dict[str, str | int] = {"status": "ok", "ambiente": settings.agente_ambiente}
+        resp["numeros_aceitos"] = "todos" if aceitos is None else len(aceitos)
+        return resp
 
     @app.post("/webhook/evolution")
     @app.post("/webhook/evolution/{evento}")  # webhook por eventos (byEvents=true)
@@ -74,7 +80,7 @@ def criar_app(
             raise HTTPException(status_code=400, detail="json invalido") from exc
         aceitas = ignoradas = 0
         for ev in parse_webhook(payload):
-            if not numero_permitido(ev.msg.numero, permitidos):
+            if not aceita(ev.msg.numero):
                 log.info("numero fora da lista id=%s", ev.msg.id_mensagem)
                 ignoradas += 1
                 continue
