@@ -1,0 +1,115 @@
+# Agente de WhatsApp + Evolution API v2 (com Postgres e Redis próprios).
+#   cd src/agente-whatsapp && cp .env.example .env   # preencha EVOLUTION_API_KEY e OPENROUTER_API_KEY
+#   docker compose up -d --build
+#   docker compose exec agente python scripts/configurar_evolution.py   # QR + webhook
+#
+# Portas no host (não conflitam com infra/docker-compose.yml: 5432, 3001, 3002, 4010):
+#   8080  evolution  API e manager (http://localhost:8080/manager)
+#   8000  agente     webhook e /saude
+# Postgres e Redis da Evolution e o Postgres da memória do agente (agente-db) ficam só na
+# rede interna.
+name: frota-whatsapp
+
+services:
+  evolution-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD:-evolution}
+      POSTGRES_DB: evolution
+    volumes:
+      - evolution-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U evolution -d evolution']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # memória da conversa do agente (checkpointer do LangGraph), separada do banco da Evolution
+  agente-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agente
+      POSTGRES_PASSWORD: ${AGENTE_DB_PASSWORD:-agente}
+      POSTGRES_DB: agente
+    volumes:
+      - agente-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agente -d agente']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  evolution-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - evolution-redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  evolution:
+    image: evoapicloud/evolution-api:v2.3.8
+    restart: unless-stopped
+    depends_on:
+      evolution-db:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
+    environment:
+      SERVER_URL: http://localhost:${EVOLUTION_PORT:-8080}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: 'true'
+      DEL_INSTANCE: 'false'
+      DATABASE_ENABLED: 'true'
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:-evolution}@evolution-db:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: frota_whatsapp
+      DATABASE_SAVE_DATA_INSTANCE: 'true'
+      DATABASE_SAVE_DATA_NEW_MESSAGE: 'true'
+      DATABASE_SAVE_MESSAGE_UPDATE: 'false'
+      DATABASE_SAVE_DATA_CONTACTS: 'true'
+      DATABASE_SAVE_DATA_CHATS: 'true'
+      CACHE_REDIS_ENABLED: 'true'
+      CACHE_REDIS_URI: redis://evolution-redis:6379/6
+      CACHE_REDIS_PREFIX_KEY: evolution
+      CACHE_REDIS_SAVE_INSTANCES: 'false'
+      CACHE_LOCAL_ENABLED: 'false'
+      CONFIG_SESSION_PHONE_CLIENT: Frota Amazonia
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      QRCODE_LIMIT: '30'
+      LOG_LEVEL: ERROR,WARN,INFO
+      TELEMETRY_ENABLED: 'false'
+    ports:
+      - '${EVOLUTION_PORT:-8080}:8080'
+    volumes:
+      - evolution-instances:/evolution/instances
+
+  agente:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      evolution:
+        condition: service_started
+      agente-db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # dentro da rede do compose a Evolution é o serviço "evolution"; o webhook
+      # é configurado para http://agente:8000/webhook/evolution (scripts/configurar_evolution.py)
+      EVOLUTION_API_URL: http://evolution:8080
+      CHECKPOINT_DB_URL: postgresql://agente:${AGENTE_DB_PASSWORD:-agente}@agente-db:5432/agente
+    ports:
+      - '${AGENTE_PORT:-8000}:8000'
+
+volumes:
+  agente-db-data:
+  evolution-db-data:
+  evolution-redis-data:
+  evolution-instances:

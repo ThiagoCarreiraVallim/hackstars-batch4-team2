@@ -1,0 +1,200 @@
+"""Modelos da frota vistos pelo agente (espelham packages/domain/src/schemas.ts).
+
+Validados com pydantic na borda (R7): tudo que vem do backend passa por aqui.
+"""
+
+import re
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+Papel = Literal["condutor", "gestor_filial", "gestao_frota"]
+ContratoTipo = Literal["proprio", "localiza", "transamerica"]
+VeiculoSituacao = Literal["ativo", "manutencao", "bloqueado", "inativo"]
+ChamadoStatus = Literal["aberto", "em_andamento", "aguardando", "resolvido", "cancelado"]
+Prioridade = Literal["baixa", "media", "alta", "critica"]
+MultaStatus = Literal["recebida", "condutor_identificado", "em_recurso", "paga", "cancelada"]
+CartaoStatus = Literal["liberado", "bloqueado"]
+Origem = Literal["whatsapp", "formulario", "web"]
+
+PLACA_REGEX = re.compile(r"^[A-Z]{3}\d[A-Z\d]\d{2}$")
+
+
+def normalizar_placa(placa: str) -> str:
+    """'abc-1d23' -> 'ABC1D23' (igual ao normalizarPlaca do domain)."""
+    return re.sub(r"[\s-]", "", placa).upper()
+
+
+def placa_valida(placa: str) -> bool:
+    return bool(PLACA_REGEX.match(normalizar_placa(placa)))
+
+
+class Filial(BaseModel):
+    id: str
+    nome: str
+    cidade: str
+    uf: str = "MT"
+    simulado: bool = False
+
+
+class Pessoa(BaseModel):
+    """Condutor ou gestor. CPF e CNH são dados pessoais: nunca saem sem máscara."""
+
+    id: str
+    nome: str
+    telefone: str
+    papel: Papel
+    filial_id: str
+    cpf: str = Field(pattern=r"^\d{11}$")
+    cnh: str | None = Field(default=None, pattern=r"^\d{11}$")
+    cnh_validade: date | None = None
+    ativo: bool = True
+    simulado: bool = False
+
+    @property
+    def gestor(self) -> bool:
+        return self.papel in ("gestor_filial", "gestao_frota")
+
+
+class CartaoPrime(BaseModel):
+    final: str
+    status: CartaoStatus
+    motivo: str | None = None
+
+
+class Veiculo(BaseModel):
+    id: str
+    placa: str
+    marca: str
+    modelo: str
+    ano: int
+    filial_id: str
+    condutor_id: str | None = None
+    contrato: ContratoTipo
+    situacao: VeiculoSituacao
+    km_atual: int = Field(ge=0)
+    capacidade_tanque_l: float | None = Field(default=None, gt=0)
+    cartao: CartaoPrime | None = None
+    simulado: bool = False
+
+    @field_validator("placa")
+    @classmethod
+    def _placa(cls, v: str) -> str:
+        v = normalizar_placa(v)
+        if not PLACA_REGEX.match(v):
+            raise ValueError("placa inválida")
+        return v
+
+
+class Checklist(BaseModel):
+    id: str
+    veiculo_id: str
+    condutor_id: str
+    realizado_em: datetime
+    km: int = Field(ge=0)
+    itens_nok: list[str] = []
+
+
+class Abastecimento(BaseModel):
+    id: str
+    veiculo_id: str
+    data: datetime
+    posto: str
+    cidade: str | None = None
+    litros: float = Field(gt=0)
+    valor: float = Field(ge=0)
+    km: int | None = Field(default=None, ge=0)
+    combustivel: str = "diesel"
+    # transação negada pelo Prime (ex.: litros acima do tanque); não entra em totais nem consumo
+    status: Literal["aprovado", "recusado"] = "aprovado"
+    motivo_recusa: str | None = None
+
+
+class Chamado(BaseModel):
+    id: str
+    veiculo_id: str | None = None
+    aberto_por: str
+    canal: Origem
+    categoria: str
+    prioridade: Prioridade
+    status: ChamadoStatus
+    descricao: str
+    aberto_em: datetime
+    responsavel: str | None = None
+    id_mensagem: str | None = None
+    tem_foto: bool = False
+
+
+class Multa(BaseModel):
+    id: str
+    veiculo_id: str
+    condutor_id: str | None = None
+    data_infracao: datetime
+    descricao: str
+    valor: float = Field(ge=0)
+    prazo_recurso: date | None = None
+    status: MultaStatus
+
+
+class Revisao(BaseModel):
+    id: str
+    veiculo_id: str
+    descricao: str
+    km_previsto: int | None = None
+    data_prevista: date | None = None
+    realizada: bool = False
+
+
+class Foto(BaseModel):
+    """Foto recebida pelo WhatsApp. R5: guarda o SHA-256 do arquivo original."""
+
+    mimetype: str = "image/jpeg"
+    base64: str
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+# --- gravações (sempre com origem e id_mensagem para idempotência) ---
+
+
+class NovoRegistroKm(BaseModel):
+    veiculo_id: str
+    condutor_id: str
+    km: int = Field(ge=0)
+    fonte: Literal["texto", "foto"] = "texto"
+    foto: Foto | None = None
+    origem: Origem = "whatsapp"
+    id_mensagem: str
+
+
+class RegistroKm(NovoRegistroKm):
+    id: str
+    registrado_em: datetime
+
+
+class NovoChamado(BaseModel):
+    veiculo_id: str | None
+    aberto_por: str
+    categoria: str = Field(min_length=1)
+    prioridade: Prioridade = "media"
+    descricao: str = Field(min_length=1)
+    foto: Foto | None = None
+    origem: Origem = "whatsapp"
+    id_mensagem: str
+
+
+class NovoComprovante(BaseModel):
+    veiculo_id: str
+    condutor_id: str
+    observacao: str = Field(min_length=1)
+    litros: float | None = Field(default=None, gt=0)
+    valor: float | None = Field(default=None, ge=0)
+    km: int | None = Field(default=None, ge=0)
+    foto: Foto | None = None
+    origem: Origem = "whatsapp"
+    id_mensagem: str
+
+
+class Comprovante(NovoComprovante):
+    id: str
+    registrado_em: datetime

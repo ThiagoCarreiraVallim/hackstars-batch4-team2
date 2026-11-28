@@ -1,0 +1,151 @@
+"""Backend em memória com dados SIMULADOS (dados_simulados.json, simulado = true)."""
+
+import json
+import uuid
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+from agente_whatsapp.backend.modelos import (
+    Abastecimento,
+    Chamado,
+    Checklist,
+    Comprovante,
+    Filial,
+    Multa,
+    NovoChamado,
+    NovoComprovante,
+    NovoRegistroKm,
+    Pessoa,
+    RegistroKm,
+    Revisao,
+    Veiculo,
+    normalizar_placa,
+)
+
+ARQUIVO_PADRAO = Path(__file__).with_name("dados_simulados.json")
+
+
+def variantes_telefone(numero: str) -> set[str]:
+    """Mesmo celular com e sem o nono dígito (o WhatsApp às vezes manda sem)."""
+    d = "".join(c for c in numero if c.isdigit())
+    variantes = {d}
+    if d.startswith("55") and len(d) == 13 and d[4] == "9":
+        variantes.add(d[:4] + d[5:])
+    if d.startswith("55") and len(d) == 12:
+        variantes.add(d[:4] + "9" + d[4:])
+    return variantes
+
+
+class MockBackend:
+    def __init__(self, dados: dict[str, Any] | None = None) -> None:
+        if dados is None:
+            dados = json.loads(ARQUIVO_PADRAO.read_text(encoding="utf-8"))
+        self.filiais_ = [Filial(**f) for f in dados["filiais"]]
+        self.pessoas = [Pessoa(**p) for p in dados["pessoas"]]
+        self.veiculos = [Veiculo(**v) for v in dados["veiculos"]]
+        self.checklists = [Checklist(**c) for c in dados["checklists"]]
+        self.abastecimentos_ = [Abastecimento(**a) for a in dados["abastecimentos"]]
+        self.chamados_ = [Chamado(**c) for c in dados["chamados"]]
+        self.multas_ = [Multa(**m) for m in dados["multas"]]
+        self.revisoes_ = [Revisao(**r) for r in dados["revisoes"]]
+        self.registros_km: list[RegistroKm] = []
+        self.comprovantes: list[Comprovante] = []
+
+    # --- consulta ---
+    async def pessoa_por_telefone(self, telefone: str) -> Pessoa | None:
+        alvo = variantes_telefone(telefone)
+        return next((p for p in self.pessoas if p.ativo and p.telefone in alvo), None)
+
+    async def filial(self, filial_id: str) -> Filial | None:
+        return next((f for f in self.filiais_ if f.id == filial_id), None)
+
+    async def filiais(self) -> list[Filial]:
+        return list(self.filiais_)
+
+    async def veiculo_do_condutor(self, condutor_id: str) -> Veiculo | None:
+        return next((v for v in self.veiculos if v.condutor_id == condutor_id), None)
+
+    async def veiculo_por_placa(self, placa: str) -> Veiculo | None:
+        p = normalizar_placa(placa)
+        return next((v for v in self.veiculos if v.placa == p), None)
+
+    async def veiculos_da_filial(self, filial_id: str) -> list[Veiculo]:
+        return [v for v in self.veiculos if v.filial_id == filial_id]
+
+    async def ultimo_checklist(self, veiculo_id: str) -> Checklist | None:
+        do_veiculo = [c for c in self.checklists if c.veiculo_id == veiculo_id]
+        return max(do_veiculo, key=lambda c: c.realizado_em, default=None)
+
+    async def abastecimentos(self, veiculo_id: str, desde: date) -> list[Abastecimento]:
+        lista = [
+            a for a in self.abastecimentos_ if a.veiculo_id == veiculo_id and a.data.date() >= desde
+        ]
+        return sorted(lista, key=lambda a: a.data)
+
+    async def chamados(
+        self, *, veiculo_id: str | None = None, aberto_por: str | None = None
+    ) -> list[Chamado]:
+        return [
+            c
+            for c in self.chamados_
+            if (veiculo_id is None or c.veiculo_id == veiculo_id)
+            and (aberto_por is None or c.aberto_por == aberto_por)
+        ]
+
+    async def multas(
+        self, *, veiculo_id: str | None = None, condutor_id: str | None = None
+    ) -> list[Multa]:
+        return [
+            m
+            for m in self.multas_
+            if (veiculo_id is None or m.veiculo_id == veiculo_id)
+            and (condutor_id is None or m.condutor_id == condutor_id)
+        ]
+
+    async def revisoes(self, veiculo_id: str) -> list[Revisao]:
+        return [r for r in self.revisoes_ if r.veiculo_id == veiculo_id]
+
+    # --- captação: mesma id_mensagem devolve o registro já gravado ---
+    async def registrar_km(self, novo: NovoRegistroKm) -> RegistroKm:
+        for r in self.registros_km:
+            if r.id_mensagem == novo.id_mensagem:
+                return r
+        reg = RegistroKm(**novo.model_dump(), id=str(uuid.uuid4()), registrado_em=_agora())
+        self.registros_km.append(reg)
+        for v in self.veiculos:
+            if v.id == novo.veiculo_id and novo.km > v.km_atual:
+                v.km_atual = novo.km
+        return reg
+
+    async def abrir_chamado(self, novo: NovoChamado) -> Chamado:
+        for c in self.chamados_:
+            if c.id_mensagem == novo.id_mensagem:
+                return c
+        chamado = Chamado(
+            id=str(uuid.uuid4()),
+            veiculo_id=novo.veiculo_id,
+            aberto_por=novo.aberto_por,
+            canal=novo.origem,
+            categoria=novo.categoria,
+            prioridade=novo.prioridade,
+            status="aberto",
+            descricao=novo.descricao,
+            aberto_em=_agora(),
+            id_mensagem=novo.id_mensagem,
+            tem_foto=novo.foto is not None,
+        )
+        self.chamados_.append(chamado)
+        return chamado
+
+    async def registrar_comprovante(self, novo: NovoComprovante) -> Comprovante:
+        for c in self.comprovantes:
+            if c.id_mensagem == novo.id_mensagem:
+                return c
+        comp = Comprovante(**novo.model_dump(), id=str(uuid.uuid4()), registrado_em=_agora())
+        self.comprovantes.append(comp)
+        return comp
+
+
+def _agora() -> datetime:
+    return datetime.now(UTC)

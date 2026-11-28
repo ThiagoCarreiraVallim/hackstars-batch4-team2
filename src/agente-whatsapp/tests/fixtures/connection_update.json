@@ -1,0 +1,14 @@
+{
+  "event": "connection.update",
+  "instance": "frota",
+  "data": {
+    "instance": "frota",
+    "state": "open",
+    "statusReason": 200
+  },
+  "destination": "http://agente:8000/webhook/evolution",
+  "date_time": "2026-11-28T10:00:00.000Z",
+  "sender": "5566900000000@s.whatsapp.net",
+  "server_url": "http://evolution:8080",
+  "apikey": "simulado"
+}

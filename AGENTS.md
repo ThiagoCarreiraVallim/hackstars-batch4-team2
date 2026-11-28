@@ -24,15 +24,16 @@ No Windows, use Git Bash: os hooks do Husky rodam em `sh`.
 
 ## Onde fica cada coisa
 
-| Pasta                   | O quê                                                           | Leia antes                        |
-| ----------------------- | --------------------------------------------------------------- | --------------------------------- |
-| `packages/domain`       | regras de negócio puras (sem I/O, sem framework) + schemas zod  | `packages/domain/CLAUDE.md`       |
-| `packages/integrations` | Prime (`PrimeClient`, HTTP e mock) e importadores CSV           | `packages/integrations/CLAUDE.md` |
-| `packages/db`           | schema Drizzle (`src/schema.ts`), migrações em `drizzle/`, seed | `packages/db/CLAUDE.md`           |
-| `packages/auth`         | papéis, escopos, `can()`, verificação de JWT do Logto           | `packages/auth/CLAUDE.md`         |
-| `packages/ui`           | componentes React e tokens da marca (Tailwind)                  | `apps/web/CLAUDE.md`              |
-| `apps/web`              | Next.js 16 App Router; `/campo` é o PWA dos condutores          | `apps/web/CLAUDE.md`              |
-| `infra`                 | docker-compose local, mock do Prime, Logto, Terraform (AWS)     | `infra/CLAUDE.md`                 |
+| Pasta                   | O quê                                                            | Leia antes                        |
+| ----------------------- | ---------------------------------------------------------------- | --------------------------------- |
+| `packages/domain`       | regras de negócio puras (sem I/O, sem framework) + schemas zod   | `packages/domain/CLAUDE.md`       |
+| `packages/integrations` | Prime (`PrimeClient`, HTTP e mock) e importadores CSV            | `packages/integrations/CLAUDE.md` |
+| `packages/db`           | schema Drizzle (`src/schema.ts`), migrações em `drizzle/`, seed  | `packages/db/CLAUDE.md`           |
+| `packages/auth`         | papéis, escopos, `can()`, verificação de JWT do Logto            | `packages/auth/CLAUDE.md`         |
+| `packages/ui`           | componentes React e tokens da marca (Tailwind)                   | `apps/web/CLAUDE.md`              |
+| `apps/web`              | Next.js 16 App Router; `/campo` é o PWA dos condutores           | `apps/web/CLAUDE.md`              |
+| `infra`                 | docker-compose local, mock do Prime, Logto, Terraform (AWS)      | `infra/CLAUDE.md`                 |
+| `src/agente-whatsapp`   | agente de WhatsApp em Python (Evolution API, FastAPI, LangGraph) | `src/agente-whatsapp/CLAUDE.md`   |
 
 Backend: **não decidido** (docs/adr/0002). Não crie `apps/api` sem ADR aceito.
 

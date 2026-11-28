@@ -1,0 +1,24 @@
+{
+  "event": "messages.upsert",
+  "instance": "frota",
+  "data": {
+    "key": {
+      "remoteJid": "123456789012345@lid",
+      "remoteJidAlt": "5566999990002@s.whatsapp.net",
+      "fromMe": false,
+      "id": "3EB0AA",
+      "addressingMode": "lid"
+    },
+    "pushName": "Condutor Lid",
+    "message": {
+      "conversation": "oi"
+    },
+    "messageType": "conversation",
+    "messageTimestamp": 1795867209
+  },
+  "destination": "http://agente:8000/webhook/evolution",
+  "date_time": "2026-11-28T10:00:00.000Z",
+  "sender": "5566900000000@s.whatsapp.net",
+  "server_url": "http://evolution:8080",
+  "apikey": "simulado"
+}
