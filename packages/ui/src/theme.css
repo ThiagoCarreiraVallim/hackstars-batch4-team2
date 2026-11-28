@@ -1,12 +1,26 @@
-/* Tokens da marca para o Tailwind v4. Uso: bg-primary, text-muted, border-border, bg-accent… */
+/* Tokens da marca para o Tailwind v4. Uso: bg-primary, text-muted, border-border, bg-accent. */
 @theme {
   --color-ink: #1a093f;
   --color-primary: #2b2173;
+  --color-primary-suave: #f1effa;
   --color-accent: #ffcc00;
   --color-background: #f5f5f8;
+  --color-surface: #ffffff;
   --color-border: #e3e2ea;
   --color-foreground: #17142b;
   --color-muted: #5d5a6e;
+
+  /* Status: sempre com texto junto (nunca só a cor). Contraste >= 4.5:1 sobre o fundo suave. */
+  --color-sucesso: #17663f;
+  --color-sucesso-suave: #e3f4ea;
+  --color-atencao: #7a4a00;
+  --color-atencao-suave: #fff1cc;
+  --color-critico: #a61e25;
+  --color-critico-suave: #fbe7e8;
+  --color-info: #1f4e9e;
+  --color-info-suave: #e6eefb;
+  /* Sugestão de IA: borda tracejada, só vale depois que uma pessoa confirma (R10). */
+  --color-ia: #8a4b00;
 
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 }

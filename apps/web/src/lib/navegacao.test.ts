@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { MENU_CAMPO, itemAtivo, menuGestao } from './navegacao';
+import { sessaoSimulada } from './sessao';
+
+const hrefs = (papel: string) => menuGestao(sessaoSimulada(papel, {})).map((i) => i.href);
+
+describe('menuGestao', () => {
+  it('gestão de frota vê tudo, inclusive Configurações', () => {
+    expect(hrefs('gestao_frota')).toContain('/configuracoes/whatsapp');
+    expect(hrefs('gestao_frota')).toContain('/fechamento');
+  });
+
+  it('admin de TI vê Configurações mas não Veículos', () => {
+    expect(hrefs('admin_ti')).toContain('/configuracoes/whatsapp');
+    expect(hrefs('admin_ti')).not.toContain('/veiculos');
+  });
+
+  it('diretoria não vê Configurações nem Chamados; sem sessão, nada', () => {
+    expect(hrefs('diretoria')).not.toContain('/configuracoes/whatsapp');
+    expect(hrefs('diretoria')).not.toContain('/chamados');
+    expect(menuGestao(null)).toEqual([]);
+  });
+});
+
+describe('itemAtivo', () => {
+  it('usa o prefixo mais longo', () => {
+    const itens = [
+      { href: '/campo', rotulo: 'a' },
+      { href: '/campo/checklist', rotulo: 'b' },
+    ];
+    expect(itemAtivo('/campo/checklist/concluir', itens)).toBe('/campo/checklist');
+    expect(itemAtivo('/campo', itens)).toBe('/campo');
+    expect(itemAtivo('/campoX', itens)).toBeUndefined();
+  });
+  it('menu do campo tem 4 itens', () => {
+    expect(MENU_CAMPO).toHaveLength(4);
+  });
+});

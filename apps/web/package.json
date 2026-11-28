@@ -14,11 +14,13 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.0",
     "@frota/auth": "workspace:*",
+    "@frota/domain": "workspace:*",
     "@frota/ui": "workspace:*",
     "@logto/next": "^5.0.0",
     "next": "^16.0.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.0"
   },
   "devDependencies": {
     "@frota/config": "workspace:*",
