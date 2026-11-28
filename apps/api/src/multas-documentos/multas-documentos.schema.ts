@@ -1,5 +1,5 @@
 // Multas (F10) e documentos com vencimento (F12/F17): listagem, cadastro e prazos.
-// GET /multas segue o contrato do agente (backend/modelos.py › Multa).
+// A leitura do agente (GET /multas) fica em consultas-agente; aqui GET /multas/gestao.
 import { DOCUMENTO_TIPOS, MULTA_STATUS } from '@frota/domain';
 import { z } from 'zod';
 import { diaSchema, paginacao, textoOpcional } from '../comum/consulta';

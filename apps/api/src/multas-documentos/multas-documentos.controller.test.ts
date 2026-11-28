@@ -8,21 +8,19 @@ const V = 'c1000000-0000-4000-8000-000000000005';
 describe('MultasDocumentosController (HTTP)', () => {
   let t: AppModulo;
   const repo = {
-    multas: vi
-      .fn()
-      .mockResolvedValue([
-        {
-          id: 'm1',
-          veiculoId: V,
-          condutorId: null,
-          dataInfracao: new Date('2026-11-01T10:00:00Z'),
-          descricao: 'x',
-          valor: 10,
-          prazoRecurso: new Date('2026-12-01T00:00:00Z'),
-          prazoIndicacao: null,
-          status: 'recebida',
-        },
-      ]),
+    multas: vi.fn().mockResolvedValue([
+      {
+        id: 'm1',
+        veiculoId: V,
+        condutorId: null,
+        dataInfracao: new Date('2026-11-01T10:00:00Z'),
+        descricao: 'x',
+        valor: 10,
+        prazoRecurso: new Date('2026-12-01T00:00:00Z'),
+        prazoIndicacao: null,
+        status: 'recebida',
+      },
+    ]),
     multaPorId: vi.fn().mockResolvedValue(null),
     criarMulta: vi.fn(async (d) => ({ id: 'm2', ...d, prazoRecurso: null, prazoIndicacao: null })),
     atualizarMulta: vi.fn(),
@@ -37,10 +35,10 @@ describe('MultasDocumentosController (HTTP)', () => {
   });
   afterAll(() => t.fechar());
 
-  it('GET /multas no contrato do agente', async () => {
+  it('GET /multas/gestao com prazo em AAAA-MM-DD', async () => {
     const r = await t
       .http()
-      .get(`/multas?veiculo_id=${V}`)
+      .get(`/multas/gestao?veiculo_id=${V}`)
       .set('Authorization', TOKEN_SERVICO)
       .expect(200);
     expect(r.body[0]).toMatchObject({
@@ -49,7 +47,11 @@ describe('MultasDocumentosController (HTTP)', () => {
       status: 'recebida',
       valor: 10,
     });
-    await t.http().get('/multas?status=perdoada').set('Authorization', TOKEN_SERVICO).expect(400);
+    await t
+      .http()
+      .get('/multas/gestao?status=perdoada')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(400);
     await t
       .http()
       .get('/multas/00000000-0000-4000-8000-000000000001')

@@ -27,8 +27,9 @@ import {
 export class MultasDocumentosController {
   constructor(private readonly servico: MultasDocumentosService) {}
 
-  @Get('multas')
-  @ApiOperation({ summary: 'Multas (filtros por veículo, condutor, status, prazo)' })
+  // GET /multas (leitura do agente) fica no módulo consultas-agente; aqui é a lista da gestão
+  @Get('multas/gestao')
+  @ApiOperation({ summary: 'Multas para a gestão (filtros por veículo, condutor, status, prazo)' })
   @ApiConsultaZod(filtrosMultasSchema)
   @ApiOkResponse(respostaLista(multaRespostaSchema))
   multas(@Query(new ZodPipe(filtrosMultasSchema)) f: FiltrosMultas) {
