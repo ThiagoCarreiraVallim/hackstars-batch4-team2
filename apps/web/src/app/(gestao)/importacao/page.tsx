@@ -108,7 +108,7 @@ export default async function ImportacaoPage({
           {p.etapas.map((e, i) => (
             <li
               key={e.rotulo}
-              aria-current={!e.feita && (i === 0 || p.etapas[i - 1]!.feita) ? 'step' : undefined}
+              aria-current={!e.feita && (i === 0 || p.etapas[i - 1]?.feita) ? 'step' : undefined}
               className={cx(
                 'flex items-center gap-2.5 text-sm font-bold',
                 e.feita ? 'text-sucesso' : 'text-ink',
