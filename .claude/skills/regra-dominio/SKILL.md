@@ -10,6 +10,7 @@ description: Cria ou altera regra de negócio pura ou schema zod em packages/dom
 - `src/regras/<nome-em-kebab>.ts` + `src/regras/<nome-em-kebab>.test.ts`; exporte em
   `src/index.ts`.
 - Nome de negócio em pt-BR sem acento: `calcularConsumoMedio`, `decidirAlertaConsumo`.
+- Nomes em inglês: app, pacote e pasta nova (`apps/agent`, `packages/integrations`); kebab-case no monorepo, snake_case em pacote Python. Funções, textos de tela e regras de negócio seguem em pt-BR. (`src/regras/` é legado e continua.)
 - Entrada explícita, inclusive o tempo (`agora: Date`) e a política com padrão exportado
   (ex.: `POLITICA_CHECKLIST_PADRAO`). Sem I/O, `Date.now()`, `Math.random()` ou `process.env`.
 - Não importe outros pacotes do projeto; só `zod`.

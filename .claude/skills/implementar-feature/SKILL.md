@@ -42,6 +42,7 @@ pacote para servir a qualquer opção.
 - [ ] R7: zod antes de gravar qualquer dado externo.
 - [ ] R10: sugestão automática só vale depois que uma pessoa confirma.
 - [ ] Dados de demo simulados (`simulado = true`); textos em pt-BR.
+- [ ] Nomes em inglês: app, pacote e pasta nova (`apps/agent`, `packages/integrations`); kebab-case no monorepo, snake_case em pacote Python. Funções, textos de tela e regras de negócio seguem em pt-BR.
 
 ## 7. Verificar e commitar
 

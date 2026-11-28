@@ -5,12 +5,12 @@ O que o repositório oferece para agentes e como usar. As regras do projeto est�
 
 ## Contexto em camadas
 
-| Camada     | Fonte (edite aqui)                                                                                  | Claude Code                       | Kiro                                           |
-| ---------- | --------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------- |
-| Geral      | `AGENTS.md`                                                                                         | `@AGENTS.md` no `CLAUDE.md`       | lê `AGENTS.md` direto                          |
-| Área       | `CLAUDE.md` em `apps/web`, `packages/{domain,db,integrations,auth}`, `infra`, `src/agente-whatsapp` | carrega ao mexer na pasta         | steering `area-*` (`fileMatch`)                |
-| Skills     | `.claude/skills/<nome>/SKILL.md`                                                                    | skill (pela descrição ou `/nome`) | steering `skill-*` (`auto` ou `/skill-<nome>`) |
-| Subagentes | `.claude/agents/<nome>.md`                                                                          | subagente                         | steering `agente-*` (manual: `#agente-<nome>`) |
+| Camada     | Fonte (edite aqui)                                                                         | Claude Code                       | Kiro                                           |
+| ---------- | ------------------------------------------------------------------------------------------ | --------------------------------- | ---------------------------------------------- |
+| Geral      | `AGENTS.md`                                                                                | `@AGENTS.md` no `CLAUDE.md`       | lê `AGENTS.md` direto                          |
+| Área       | `CLAUDE.md` em `apps/web`, `packages/{domain,db,integrations,auth}`, `infra`, `apps/agent` | carrega ao mexer na pasta         | steering `area-*` (`fileMatch`)                |
+| Skills     | `.claude/skills/<nome>/SKILL.md`                                                           | skill (pela descrição ou `/nome`) | steering `skill-*` (`auto` ou `/skill-<nome>`) |
+| Subagentes | `.claude/agents/<nome>.md`                                                                 | subagente                         | steering `agente-*` (manual: `#agente-<nome>`) |
 
 O steering em `.kiro/steering/` é **gerado** e só contém frontmatter e uma referência
 `#[[file:...]]` para a fonte, então não há texto copiado. Não edite esses arquivos. Mexeu numa
