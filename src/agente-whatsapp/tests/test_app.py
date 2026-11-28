@@ -37,13 +37,18 @@ def montar(**config):
         recebidas.append(msg)
         return f"eco: {msg.texto}"
 
+    config.setdefault("agente_ambiente", "producao")  # sem allowlist: aceita todos
     app = criar_app(settings=Settings(**config), cliente=cliente, responder=responder)
     return TestClient(app), cliente, recebidas
 
 
 def test_saude():
     http, _, _ = montar()
-    assert http.get("/saude").json() == {"status": "ok"}
+    assert http.get("/saude").json() == {
+        "status": "ok",
+        "ambiente": "producao",
+        "numeros_aceitos": "todos",
+    }
 
 
 def test_fluxo_completo_e_dedupe():
@@ -127,3 +132,35 @@ def test_cliente_evolution_real_fecha_no_lifespan():
     app = criar_app(settings=Settings())
     with TestClient(app) as http:
         assert http.get("/saude").status_code == 200
+
+
+def _evento(numero: str, id_: str) -> dict:
+    return {
+        "event": "messages.upsert",
+        "instance": "frota",
+        "data": {
+            "key": {"remoteJid": f"{numero}@s.whatsapp.net", "fromMe": False, "id": id_},
+            "pushName": "Teste",
+            "message": {"conversation": "oi"},
+            "messageTimestamp": 1764331200,
+        },
+    }
+
+
+def test_ambiente_teste_so_responde_aos_numeros_de_teste():
+    http, _, recebidas = montar(agente_ambiente="teste", mock_telefones="5565988887777=p-thiago")
+    saude = http.get("/saude").json()
+    assert saude["ambiente"] == "teste" and saude["numeros_aceitos"] == 7  # 1 real + 6 do mock
+    r1 = http.post("/webhook/evolution", json=_evento("5565988887777", "t1")).json()
+    r2 = http.post("/webhook/evolution", json=_evento("5511912345678", "t2")).json()
+    r3 = http.post("/webhook/evolution", json=_evento("5566999990004", "t3")).json()
+    assert (r1["aceitas"], r2["aceitas"], r3["aceitas"]) == (1, 0, 1)
+    assert {m.numero for m in recebidas} == {"5565988887777", "5566999990004"}
+
+
+def test_producao_com_allowlist():
+    http, _, recebidas = montar(numeros_permitidos="5565988887777")
+    assert http.get("/saude").json()["numeros_aceitos"] == 1
+    assert (
+        http.post("/webhook/evolution", json=_evento("5511912345678", "p1")).json()["aceitas"] == 0
+    )

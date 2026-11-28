@@ -71,7 +71,9 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `EVOLUTION_API_KEY`                                      | chave global da Evolution (header `apikey`)                        |
 | `EVOLUTION_INSTANCE`                                     | nome da instância (padrão `frota`)                                 |
 | `WEBHOOK_TOKEN`                                          | se definido, o webhook exige `x-webhook-token` ou `?token=`        |
-| `NUMEROS_PERMITIDOS`                                     | allowlist (DDI+DDD+número, vírgula); vazio aceita todos (dev)      |
+| `AGENTE_AMBIENTE`                                        | `teste` (padrão): só responde aos números de teste; `producao`     |
+| `NUMEROS_PERMITIDOS`                                     | números de teste extras; em `producao`, allowlist opcional         |
+| `MOCK_TELEFONES`                                         | `telefone=pessoa_id`: seu número real fala como pessoa do mock     |
 | `OPENROUTER_*`, `BACKEND_*`                              | usados pelo agente                                                 |
 | `CHECKPOINT_DB_URL`                                      | Postgres da memória da conversa; vazio = só em memória             |
 | `EVOLUTION_PORT`, `AGENTE_PORT`, `EVOLUTION_DB_PASSWORD` | só no `docker-compose.yml`                                         |
@@ -99,7 +101,9 @@ precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Dock
 - Ignora `fromMe`, grupos (`@g.us`), status/broadcast, canais e eventos que não são
   `messages.upsert`. Trata texto, legenda de imagem/documento, áudio, vídeo e localização.
 - Endereçamento `@lid`: usa `remoteJidAlt`/`senderPn`; sem eles a mensagem é ignorada.
-- Allowlist aceita o número com ou sem o nono dígito.
+- Números: com `AGENTE_AMBIENTE=teste` (padrão) só os números de teste recebem resposta
+  (`NUMEROS_PERMITIDOS` + `MOCK_TELEFONES` + telefones fictícios do mock); os outros são
+  ignorados em silêncio. Em `producao` responde a todos. Aceita com ou sem o nono dígito.
 - Dedupe por `id_mensagem` (memória, TTL de 10 min).
 - Erro na mídia, no agente ou no envio: loga só id, etapa e tipo do erro e manda uma desculpa.
 
