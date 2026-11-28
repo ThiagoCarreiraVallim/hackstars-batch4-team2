@@ -135,7 +135,16 @@ export default async function FichaPage({
             <div>
               <dt className="text-muted">Com</dt>
               <dd className="font-semibold">
-                {ficha.condutor ?? USO_ROTULOS.coletivo}
+                {ficha.condutor && ficha.condutorId ? (
+                  <Link
+                    href={`/pessoas/${ficha.condutorId}`}
+                    className="text-primary hover:underline"
+                  >
+                    {ficha.condutor}
+                  </Link>
+                ) : (
+                  (ficha.condutor ?? USO_ROTULOS.coletivo)
+                )}
                 {ficha.condutorDocumento && (
                   <span className="block text-xs font-normal text-muted">
                     {ficha.posseDesde && `desde ${ficha.posseDesde} · `}CNH{' '}

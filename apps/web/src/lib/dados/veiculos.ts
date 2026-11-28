@@ -245,6 +245,8 @@ export interface RegraContrato {
 }
 
 export interface FichaVeiculo extends VeiculoResumo {
+  /** Id da pessoa condutora (link para a ficha da pessoa). */
+  condutorId: string | null;
   condutorDocumento: { cpf: string; cnh: string } | null;
   contratoFim: Date | null;
   franquiaPneus: number | null;
@@ -296,6 +298,7 @@ export async function obterFicha360(
 
   return {
     ...r,
+    condutorId: condutor?.id ?? null,
     condutorDocumento,
     contratoFim: contrato.fim,
     franquiaPneus: pneusTotal,
@@ -321,6 +324,19 @@ export async function obterFicha360(
       usoMes: { kmPorLitro: 9.4, custoKm: 1.84, rodado: 0, emOs: 0 },
     },
     sugestaoDano: demo?.sugestaoDano ?? null,
+  };
+}
+
+/** Cadastro bruto de um condutor (validado), com filial e veículo atual. Uso: pessoas.ts. */
+export async function obterCadastroCondutor(id: string) {
+  const b = base();
+  const condutor = b.condutores.find((c) => c.id === id);
+  if (!condutor) return null;
+  const veiculo = b.veiculos.find((v) => v.condutorId === id) ?? null;
+  return {
+    condutor,
+    filial: b.filialPorId.get(condutor.filialId)?.cidade ?? null,
+    placa: veiculo?.placa ?? null,
   };
 }
 
