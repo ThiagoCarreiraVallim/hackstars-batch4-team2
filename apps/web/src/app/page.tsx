@@ -1,19 +1,9 @@
 import { redirect } from 'next/navigation';
-// import Link from 'next/link';
+import { inicioPorSessao } from '@/lib/navegacao';
+import { obterSessao } from '@/lib/sessao';
 
-// const MODULOS = [
-//   {
-//     href: '/conta',
-//     titulo: 'Minha conta',
-//     texto: 'Entre e veja seus perfis e permissões.',
-//   },
-//   {
-//     href: '/campo',
-//     titulo: 'Campo (PWA)',
-//     texto: 'Checklist semanal e chamados pelo celular. Em construção (F03, F08).',
-//   },
-// ];
+export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  redirect('/painel');
+export default async function HomePage() {
+  redirect(inicioPorSessao(await obterSessao()));
 }
