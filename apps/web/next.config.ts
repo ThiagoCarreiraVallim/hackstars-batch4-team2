@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@frota/ui', '@frota/auth', '@frota/domain'],
   poweredByHeader: false,
   ...standalone,
+  experimental: {
+    // chamado do /campo envia foto (até 8 MB) e áudio (até 1 min) pela Server Action
+    serverActions: { bodySizeLimit: '10mb' },
+  },
 };
 
 export default nextConfig;

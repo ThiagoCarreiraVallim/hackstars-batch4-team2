@@ -41,11 +41,57 @@ function carregar() {
 
 const base = () => (cache ??= carregar());
 
-export const CONTRATO_ROTULOS: Record<ContratoTipo, string> = {
+/**
+ * Tipo de contrato na tela. A planilha do cliente (28/11) traz "Locação das Américas" como o
+ * mais comum; o enum do domínio/banco ainda não tem esse valor (fica para a API/db). Até lá,
+ * o mock marca metade dos próprios como `locacao_americas` só aqui, depois de validar.
+ */
+export type ContratoTipoWeb = ContratoTipo | 'locacao_americas';
+export const CONTRATOS_WEB: ContratoTipoWeb[] = [
+  'locacao_americas',
+  'localiza',
+  'transamerica',
+  'proprio',
+];
+
+export const CONTRATO_ROTULOS: Record<ContratoTipoWeb, string> = {
   proprio: 'Próprio',
   localiza: 'Localiza',
   transamerica: 'Transamérica',
   locacao_americas: 'Locação das Américas',
+};
+
+/** Empresas do grupo (planilha "Relação de veículos" tem uma aba por empresa). */
+export const EMPRESAS_GRUPO = [
+  { id: 'amazonia', nome: 'Amazônia Máquinas' },
+  { id: 'araguaia', nome: 'Araguaia' },
+  { id: 'tratormaq', nome: 'Tratormáq' },
+] as const;
+export type EmpresaGrupo = (typeof EMPRESAS_GRUPO)[number]['id'];
+
+/** Distribuição SIMULADA das filiais entre as empresas do grupo. */
+const EMPRESA_POR_CIDADE: Record<string, EmpresaGrupo> = Object.fromEntries([
+  ...['Sinop', 'Sorriso', 'Lucas do Rio Verde', 'Nova Mutum', 'Tapurah'].map((c) => [
+    c,
+    'amazonia',
+  ]),
+  ...[
+    'Alta Floresta',
+    'Matupá',
+    'Porto dos Gaúchos',
+    'Querência',
+    'Juína',
+    'Canarana',
+    'Colíder',
+  ].map((c) => [c, 'tratormaq']),
+]);
+export const empresaDaCidade = (cidade: string): EmpresaGrupo =>
+  EMPRESA_POR_CIDADE[cidade] ?? 'araguaia';
+
+export type UsoVeiculo = 'individual' | 'coletivo';
+export const USO_ROTULOS: Record<UsoVeiculo, string> = {
+  individual: 'Condutor fixo',
+  coletivo: 'Uso coletivo · sem condutor fixo',
 };
 
 export const SITUACAO_ROTULOS: Record<VeiculoSituacao, { rotulo: string; tom: Tom }> = {
@@ -59,6 +105,7 @@ export const SITUACAO_ROTULOS: Record<VeiculoSituacao, { rotulo: string; tom: To
 export interface FilialResumo {
   id: string;
   cidade: string;
+  empresa: EmpresaGrupo;
   veiculos: number;
 }
 
@@ -70,9 +117,13 @@ export interface VeiculoResumo {
   ano: number;
   filialId: string;
   filial: string;
+  empresa: EmpresaGrupo;
+  empresaNome: string;
   departamento: DepartamentoCodigo;
   departamentoNome: string;
-  contrato: ContratoTipo;
+  contrato: ContratoTipoWeb;
+  /** Sem condutor fixo = uso coletivo (planilha: "SEM CONDUTOR FIXO" / "USO COLETIVO"). */
+  uso: UsoVeiculo;
   situacao: VeiculoSituacao;
   kmAtual: number;
   condutor: string | null;
@@ -80,7 +131,9 @@ export interface VeiculoResumo {
 }
 
 export interface FiltroVeiculos {
+  empresa?: string;
   filialId?: string;
+  uso?: string;
   departamento?: string;
   situacao?: string;
   contrato?: string;
@@ -88,10 +141,25 @@ export interface FiltroVeiculos {
   busca?: string;
 }
 
+let americas: Set<string> | undefined;
+/** Metade dos próprios (fora os da demo) vira Locação das Américas no mock. */
+function tipoContrato(veiculoId: string, tipo: ContratoTipo): ContratoTipoWeb {
+  americas ??= new Set(
+    base()
+      .veiculos.filter(
+        (v) => base().contratoPorVeiculo.get(v.id)!.tipo === 'proprio' && v.placa !== 'QCT7H44',
+      )
+      .filter((_, i) => i % 2 === 0)
+      .map((v) => v.id),
+  );
+  return americas.has(veiculoId) ? 'locacao_americas' : tipo;
+}
+
 function resumo(v: ReturnType<typeof base>['veiculos'][number]): VeiculoResumo {
   const b = base();
   const filial = b.filialPorId.get(v.filialId)!;
   const depto = b.deptoPorId.get(v.departamentoId)!;
+  const empresa = empresaDaCidade(filial.cidade);
   return {
     id: v.id,
     placa: v.placa,
@@ -100,9 +168,12 @@ function resumo(v: ReturnType<typeof base>['veiculos'][number]): VeiculoResumo {
     ano: v.ano,
     filialId: v.filialId,
     filial: filial.cidade,
+    empresa,
+    empresaNome: EMPRESAS_GRUPO.find((e) => e.id === empresa)!.nome,
     departamento: depto.codigo,
     departamentoNome: depto.nome,
-    contrato: b.contratoPorVeiculo.get(v.id)!.tipo,
+    contrato: tipoContrato(v.id, b.contratoPorVeiculo.get(v.id)!.tipo),
+    uso: v.condutorId ? 'individual' : 'coletivo',
     situacao: v.situacao,
     kmAtual: v.kmAtual,
     condutor: v.condutorId ? (b.condutorPorId.get(v.condutorId)?.nome ?? null) : null,
@@ -115,6 +186,7 @@ export async function listarFiliais(): Promise<FilialResumo[]> {
   return b.filiais.map((f) => ({
     id: f.id,
     cidade: f.cidade,
+    empresa: empresaDaCidade(f.cidade),
     veiculos: b.veiculos.filter((v) => v.filialId === f.id).length,
   }));
 }
@@ -125,7 +197,9 @@ export async function listarVeiculos(filtro: FiltroVeiculos = {}): Promise<Veicu
     .veiculos.map(resumo)
     .filter(
       (v) =>
+        (!filtro.empresa || v.empresa === filtro.empresa) &&
         (!filtro.filialId || v.filialId === filtro.filialId) &&
+        (!filtro.uso || v.uso === filtro.uso) &&
         (!filtro.departamento || v.departamento === filtro.departamento) &&
         (!filtro.situacao || v.situacao === filtro.situacao) &&
         (!filtro.contrato || v.contrato === filtro.contrato) &&
@@ -172,6 +246,8 @@ export interface RegraContrato {
 }
 
 export interface FichaVeiculo extends VeiculoResumo {
+  /** Id da pessoa condutora (link para a ficha da pessoa). */
+  condutorId: string | null;
   condutorDocumento: { cpf: string; cnh: string } | null;
   contratoFim: Date | null;
   franquiaPneus: number | null;
@@ -223,6 +299,7 @@ export async function obterFicha360(
 
   return {
     ...r,
+    condutorId: condutor?.id ?? null,
     condutorDocumento,
     contratoFim: contrato.fim,
     franquiaPneus: pneusTotal,
@@ -231,12 +308,15 @@ export async function obterFicha360(
     periodos: demo?.periodos ?? [],
     eventos: demo?.eventos ?? eventosGenericos(r),
     manutencoes: demo?.manutencoes ?? [],
-    regras: r.contrato === 'proprio' ? [] : (demo?.regras ?? FICHA_DEMO.regras),
+    regras:
+      r.contrato === 'localiza' || r.contrato === 'transamerica'
+        ? (demo?.regras ?? FICHA_DEMO.regras)
+        : [],
     indicadores: demo?.indicadores ?? {
       proximaRevisao: {
         km: Math.ceil((v.kmAtual + 1) / 10_000) * 10_000,
         faltam: Math.ceil((v.kmAtual + 1) / 10_000) * 10_000 - v.kmAtual,
-        quemPaga: r.contrato === 'proprio' ? 'Amazônia Máquinas' : CONTRATO_ROTULOS[r.contrato],
+        quemPaga: r.contrato === 'proprio' ? r.empresaNome : CONTRATO_ROTULOS[r.contrato],
       },
       pneus: pneusTotal
         ? { restantes: pneusTotal, total: pneusTotal, prazo: 'fim do contrato' }
@@ -248,6 +328,19 @@ export async function obterFicha360(
   };
 }
 
+/** Cadastro bruto de um condutor (validado), com filial e veículo atual. Uso: pessoas.ts. */
+export async function obterCadastroCondutor(id: string) {
+  const b = base();
+  const condutor = b.condutores.find((c) => c.id === id);
+  if (!condutor) return null;
+  const veiculo = b.veiculos.find((v) => v.condutorId === id) ?? null;
+  return {
+    condutor,
+    filial: b.filialPorId.get(condutor.filialId)?.cidade ?? null,
+    placa: veiculo?.placa ?? null,
+  };
+}
+
 function eventosGenericos(v: VeiculoResumo): EventoFicha[] {
   return [
     {
@@ -256,7 +349,7 @@ function eventosGenericos(v: VeiculoResumo): EventoFicha[] {
       quando: '21/11 07:50',
       titulo: 'Checklist semanal concluído',
       tipo: 'F03',
-      detalhe: `8 fotos, 14 itens OK, hodômetro ${v.kmAtual.toLocaleString('pt-BR')} km`,
+      detalhe: `5 fotos, nenhum item com problema, hodômetro ${v.kmAtual.toLocaleString('pt-BR')} km`,
       origem: 'checklist',
       origemTexto: 'hash verificado',
       tom: 'sucesso',
