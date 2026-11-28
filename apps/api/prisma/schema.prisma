@@ -1,0 +1,51 @@
+// Somente leitura: o schema e as migrações são do Drizzle (packages/db).
+// Nunca rode `prisma migrate` nem `prisma db push`. Para atualizar este arquivo
+// depois de uma migração do Drizzle: `pnpm --filter @frota/api prisma:pull`.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum veiculo_situacao {
+  ativo
+  manutencao
+  bloqueado
+  inativo
+}
+
+model veiculos {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  placa           String           @unique
+  marca           String
+  modelo          String
+  ano             Int
+  filial_id       String           @db.Uuid
+  departamento_id String           @db.Uuid
+  condutor_id     String?          @db.Uuid
+  situacao        veiculo_situacao @default(ativo)
+  km_atual        Int              @default(0)
+  simulado        Boolean          @default(false)
+  criado_em       DateTime         @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@index([filial_id], map: "veiculos_filial_idx")
+}
+
+// Única escrita permitida a partir daqui: INSERT (a tabela é append-only por trigger).
+model audit_log {
+  id          BigInt   @id @default(autoincrement())
+  ocorrido_em DateTime @default(now()) @db.Timestamptz(6)
+  ator_id     String
+  acao        String
+  entidade    String
+  entidade_id String?
+  origem      String
+  dados       Json?
+
+  @@index([entidade, entidade_id], map: "audit_log_entidade_idx")
+  @@index([ocorrido_em], map: "audit_log_ocorrido_idx")
+}
