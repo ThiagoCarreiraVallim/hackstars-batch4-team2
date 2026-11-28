@@ -1,77 +1,96 @@
-import { Card, SelectField, StatusBadge, TextAreaField, buttonClassName } from '@frota/ui';
+import { Card, EmptyState, StatusBadge, buttonClassName } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { STATUS_CHAMADO, listarChamados } from '@/lib/dados';
+import { ChamadoCampoForm } from '@/components/chamado-campo-form';
+import { acaoAbrirChamado } from '@/lib/acoes-campo';
+import {
+  CATEGORIAS_CAMPO,
+  STATUS_CHAMADO,
+  listarChamados,
+  obterChamadoCampo,
+  obterInicioCampo,
+  textoPrioridade,
+} from '@/lib/dados';
 import { formatarPlaca } from '@/lib/formatar';
+import { exigirEscopo } from '@/lib/permissao';
 
-export const metadata: Metadata = { title: 'Chamado' };
+export const metadata: Metadata = { title: 'Abrir chamado' };
+export const dynamic = 'force-dynamic';
 
 export default async function ChamadoCampoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ enviado?: string }>;
+  searchParams: Promise<{ aberto?: string }>;
 }) {
-  const { enviado } = await searchParams;
-  const meus = (await listarChamados()).filter((c) => c.placa === 'QBX4F21');
+  const { permitido } = await exigirEscopo('chamados:criar');
+  if (!permitido) return <EmptyState titulo="Sem permissão para abrir chamados" />;
+  const { aberto } = await searchParams;
+  const [inicio, confirmado] = await Promise.all([
+    obterInicioCampo(),
+    aberto ? obterChamadoCampo(Number(aberto)) : null,
+  ]);
+  const placa = inicio.veiculo.placa.replace('-', '');
+  const meus = (await listarChamados()).filter((c) => c.placa === placa);
 
   return (
     <>
       <h1 className="text-xl font-bold text-ink">Abrir chamado</h1>
-      {enviado ? (
-        <Card className="flex flex-col gap-2 p-4" role="status">
-          <StatusBadge tom="sucesso">Chamado #321 aberto</StatusBadge>
-          <p className="text-sm">
-            A gestão da frota recebeu. Você acompanha por aqui e pelo WhatsApp.
-          </p>
-          <Link href="/campo" className={buttonClassName('primary', 'w-full')}>
+      {confirmado ? (
+        <section role="status" className="flex flex-col gap-4">
+          <div className="flex flex-col items-center gap-2 pt-4 text-center">
+            <span
+              aria-hidden="true"
+              className="flex size-18 items-center justify-center rounded-full bg-sucesso-suave text-3xl font-bold text-sucesso"
+            >
+              ✓
+            </span>
+            <h2 className="text-2xl font-extrabold text-ink">Chamado {confirmado.codigo} aberto</h2>
+            <p className="text-[15px] text-foreground">
+              A gestão de frota responde em até {confirmado.categoria.prazo}. Você recebe a resposta
+              também no WhatsApp.
+            </p>
+          </div>
+          <Card className="flex flex-col gap-2 p-4 text-sm">
+            {[
+              ['Categoria', confirmado.categoria.rotulo],
+              ['Veículo', formatarPlaca(confirmado.placa)],
+              ['Responsável', confirmado.responsavel],
+              ['Aviso das respostas', confirmado.avisoRespostas],
+              [
+                'Anexos',
+                [confirmado.foto && 'foto', confirmado.audio && 'áudio']
+                  .filter(Boolean)
+                  .join(' e ') || 'nenhum',
+              ],
+              ['Local', confirmado.gps === 'ok' ? 'GPS gravado' : 'sem GPS'],
+            ].map(([rotulo, valor]) => (
+              <div key={rotulo} className="flex justify-between gap-3">
+                <span className="text-muted">{rotulo}</span>
+                <strong className="text-right text-ink">{valor}</strong>
+              </div>
+            ))}
+          </Card>
+          <Link href="/campo" className={buttonClassName('primary', 'min-h-13 w-full text-base')}>
             Voltar ao início
           </Link>
-        </Card>
+          <Link href="/campo/chamado" className={buttonClassName('ghost', 'w-full')}>
+            Abrir outro chamado
+          </Link>
+        </section>
       ) : (
-        <Card className="p-4">
-          <form action="/campo/chamado" method="get" className="flex flex-col gap-4">
-            <input type="hidden" name="enviado" value="1" />
-            <p className="text-sm text-muted">
-              Veículo: <strong className="text-ink">QBX-4F21</strong> (pelo QR)
-            </p>
-            <SelectField
-              id="categoria"
-              name="categoria"
-              rotulo="O que aconteceu?"
-              opcoes={[
-                { valor: 'luz', rotulo: 'Luz acesa no painel' },
-                { valor: 'pneu', rotulo: 'Pneu' },
-                { valor: 'barulho', rotulo: 'Barulho ou vibração' },
-                { valor: 'batida', rotulo: 'Batida ou dano' },
-                { valor: 'outro', rotulo: 'Outro' },
-              ]}
-            />
-            <SelectField
-              id="urgencia"
-              name="urgencia"
-              rotulo="Dá para rodar?"
-              opcoes={[
-                { valor: 'sim', rotulo: 'Sim, dá para rodar' },
-                { valor: 'nao', rotulo: 'Não, estou parado' },
-              ]}
-            />
-            <TextAreaField
-              id="descricao"
-              name="descricao"
-              rotulo="Conte em poucas palavras"
-              ajuda="Pode mandar áudio pelo WhatsApp também."
-            />
-            <button type="button" className={buttonClassName('ghost', 'w-full')}>
-              Adicionar foto
-            </button>
-            <button
-              type="submit"
-              className={buttonClassName('accent', 'min-h-14 w-full text-base')}
-            >
-              Enviar chamado
-            </button>
-          </form>
-        </Card>
+        <ChamadoCampoForm
+          acao={acaoAbrirChamado}
+          categorias={CATEGORIAS_CAMPO.map((c) => ({
+            id: c.id,
+            rotulo: c.rotulo,
+            prioridade: textoPrioridade(c),
+          }))}
+          veiculo={{
+            placa,
+            placaTexto: inicio.veiculo.placa,
+            filial: inicio.condutor.filial,
+          }}
+        />
       )}
       <Card className="p-4">
         <h2 className="mb-2 font-bold text-ink">Seus chamados</h2>
@@ -79,9 +98,9 @@ export default async function ChamadoCampoPage({
           {meus.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               <span>
-                #{c.numero} · {c.categoria}
+                #{c.numero} · {c.titulo}
                 <span className="block text-xs text-muted">
-                  {c.placa && formatarPlaca(c.placa)}
+                  {c.placa && formatarPlaca(c.placa)} · {c.categoria}
                 </span>
               </span>
               <StatusBadge tom={STATUS_CHAMADO[c.status].tom}>

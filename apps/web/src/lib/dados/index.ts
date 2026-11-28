@@ -2,6 +2,7 @@
 // zod de @frota/domain, todas marcadas como simuladas). AMANHÃ: quando o backend existir
 // (ADR 0002), troque o corpo de cada função por uma chamada à API (validando a resposta com
 // o mesmo schema zod) e mantenha as assinaturas: as telas não mudam.
+export * from './chamados-campo';
 export * from './configuracoes';
 export * from './financeiro';
 export * from './operacao';

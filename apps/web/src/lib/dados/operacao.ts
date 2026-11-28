@@ -242,6 +242,22 @@ export async function listarChamados(
   );
 }
 
+/** Inclui um chamado novo no quadro (mock em memória). A API fará o POST /chamados. */
+export async function incluirChamado(chamado: ChamadoLinha): Promise<void> {
+  await listarChamados();
+  chamadosCache!.unshift(chamado);
+}
+
+/** Próximo número de chamado (o maior existente + 1). */
+export async function proximoNumeroChamado(): Promise<number> {
+  return Math.max(...(await listarChamados()).map((c) => c.numero)) + 1;
+}
+
+/** Só para testes: volta o quadro para os chamados de exemplo. */
+export function reiniciarChamados(): void {
+  chamadosCache = undefined;
+}
+
 export interface ResumoChamados {
   abertos: number;
   primeiraResposta: string;
