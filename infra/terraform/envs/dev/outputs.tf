@@ -119,3 +119,13 @@ output "app_host_ssh" {
   description = "Comando SSH de manutenção (porta 22 só de admin_allow_cidrs)."
   value       = var.enable_app_host ? "ssh -i frota-dev.pem ec2-user@${local.host_ip}" : null
 }
+
+output "rpa_prime_ecr_repository_url" {
+  description = "ECR para enviar a imagem do RPA do Prime."
+  value       = module.rpa_prime.ecr_repository_url
+}
+
+output "rpa_prime_secret_name" {
+  description = "Segredo do RPA do Prime (login e empresas) que se preenche à mão."
+  value       = module.rpa_prime.secret_name
+}

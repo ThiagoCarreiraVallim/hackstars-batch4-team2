@@ -287,3 +287,9 @@ variable "openrouter_api_key" {
   default     = ""
   sensitive   = true
 }
+
+variable "rpa_prime_image_uri" {
+  description = "Imagem do RPA do Prime no ECR (repositório:tag). Null = cria só o ECR e o segredo."
+  type        = string
+  default     = null
+}
