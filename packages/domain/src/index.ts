@@ -5,5 +5,7 @@ export * from './regras/codigo-os';
 export * from './regras/conciliacao-km';
 export * from './regras/consumo';
 export * from './regras/lgpd';
+export * from './regras/nota-frota';
 export * from './regras/orcamento';
+export * from './regras/regra-abastecimento';
 export * from './regras/vencimentos';
