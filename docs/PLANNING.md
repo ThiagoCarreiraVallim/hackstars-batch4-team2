@@ -119,7 +119,7 @@ Este documento é a referência única do time. Cada funcionalidade tem um ID es
 | Banco | **PostgreSQL** | ✅ definido |
 | Front | **Next.js** (App Router) + Tailwind | ✅ definido |
 | Auth | **Logto** auto-hospedado (OIDC + RBAC) | ✅ definido |
-| Backend | — | ⏳ **a definir** (ver `docs/adr/`) — regras de negócio ficam em pacotes agnósticos para não travar a escolha |
+| Backend | — | NestJS 11 em `apps/api` ([ADR 0005](./adr/0005-backend-nestjs.md)); regras de negócio seguem em pacotes agnósticos |
 | Storage de evidências | compatível com S3 (ex.: MinIO local) | proposta |
 
 ## 9. Cronograma (48 h)

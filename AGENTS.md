@@ -17,6 +17,7 @@ pnpm typecheck
 pnpm test             # Vitest; domain/integrations/auth exigem 80 % de cobertura
 pnpm build
 pnpm --filter @frota/domain test    # um pacote só
+pnpm api:dev                         # API em http://localhost:4000 (Swagger em /docs)
 pnpm agents:sync      # depois de mexer em CLAUDE.md, skill ou subagente
 ```
 
@@ -24,18 +25,19 @@ No Windows, use Git Bash: os hooks do Husky rodam em `sh`.
 
 ## Onde fica cada coisa
 
-| Pasta                   | O quê                                                            | Leia antes                        |
-| ----------------------- | ---------------------------------------------------------------- | --------------------------------- |
-| `packages/domain`       | regras de negócio puras (sem I/O, sem framework) + schemas zod   | `packages/domain/CLAUDE.md`       |
-| `packages/integrations` | Prime (`PrimeClient`, HTTP e mock) e importadores CSV            | `packages/integrations/CLAUDE.md` |
-| `packages/db`           | schema Drizzle (`src/schema.ts`), migrações em `drizzle/`, seed  | `packages/db/CLAUDE.md`           |
-| `packages/auth`         | papéis, escopos, `can()`, verificação de JWT do Logto            | `packages/auth/CLAUDE.md`         |
-| `packages/ui`           | componentes React e tokens da marca (Tailwind)                   | `apps/web/CLAUDE.md`              |
-| `apps/web`              | Next.js 16 App Router; `/campo` é o PWA dos condutores           | `apps/web/CLAUDE.md`              |
-| `infra`                 | docker-compose local, mock do Prime, Logto, Terraform (AWS)      | `infra/CLAUDE.md`                 |
-| `apps/agent`            | agente de WhatsApp em Python (Evolution API, FastAPI, LangGraph) | `apps/agent/CLAUDE.md`            |
+| Pasta                   | O quê                                                                | Leia antes                        |
+| ----------------------- | -------------------------------------------------------------------- | --------------------------------- |
+| `packages/domain`       | regras de negócio puras (sem I/O, sem framework) + schemas zod       | `packages/domain/CLAUDE.md`       |
+| `packages/integrations` | Prime (`PrimeClient`, HTTP e mock) e importadores CSV                | `packages/integrations/CLAUDE.md` |
+| `packages/db`           | schema Drizzle (`src/schema.ts`), migrações em `drizzle/`, seed      | `packages/db/CLAUDE.md`           |
+| `packages/auth`         | papéis, escopos, `can()`, verificação de JWT do Logto                | `packages/auth/CLAUDE.md`         |
+| `packages/ui`           | componentes React e tokens da marca (Tailwind)                       | `apps/web/CLAUDE.md`              |
+| `apps/web`              | Next.js 16 App Router; `/campo` é o PWA dos condutores               | `apps/web/CLAUDE.md`              |
+| `infra`                 | docker-compose local, mock do Prime, Logto, Terraform (AWS)          | `infra/CLAUDE.md`                 |
+| `apps/agent`            | agente de WhatsApp em Python (Evolution API, FastAPI, LangGraph)     | `apps/agent/CLAUDE.md`            |
+| `apps/api`              | API REST NestJS 11 (porta 4000, Swagger em `/docs`, JSON snake_case) | `apps/api/CLAUDE.md`              |
 
-Backend: **não decidido** (docs/adr/0002). Não crie `apps/api` sem ADR aceito.
+Backend: NestJS em `apps/api` (docs/adr/0005), Postgres via `@frota/db`, auth pelo Logto.
 
 ## Regras
 
