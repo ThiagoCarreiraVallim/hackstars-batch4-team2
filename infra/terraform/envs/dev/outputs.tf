@@ -1,5 +1,5 @@
 # Como o app usa cada saída: infra/terraform/README.md › Variáveis do app.
-# Nenhuma saída contém segredo.
+# Segredo só em ssh_private_key (sensitive).
 
 output "s3_bucket" {
   description = "S3_BUCKET do app."
@@ -12,19 +12,15 @@ output "s3_region" {
 }
 
 output "app_iam_user_name" {
-  description = "Usuário IAM do app: crie a chave de acesso à mão (S3_ACCESS_KEY_ID e S3_SECRET_ACCESS_KEY)."
-  value       = module.app_iam.user_name
+  description = "Usuário IAM do app (a access key do host é criada em app.tf, create_app_access_key)."
+  value       = one(module.app_iam[*].user_name)
 }
 
 output "app_role_arn" {
   description = "Role do app na AWS (null enquanto app_role_trusted_services estiver vazio)."
-  value       = module.app_iam.role_arn
+  value       = one(module.app_iam[*].role_arn)
 }
 
-output "ssm_parameter_prefix" {
-  description = "Prefixo dos segredos do app no SSM Parameter Store."
-  value       = local.ssm_prefix
-}
 
 output "database_host" {
   description = "Host do Postgres (privado: só conecta de dentro da VPC)."
@@ -89,7 +85,7 @@ output "app_host_ip" {
 }
 
 output "app_host_instance_id" {
-  description = "Instância do host: variável DEPLOY_INSTANCE_ID do repo e alvo do SSM."
+  description = "Instância do host."
   value       = one(module.app_host[*].instance_id)
 }
 
@@ -106,4 +102,20 @@ output "ecr_repository_urls" {
 output "github_deploy_role_arn" {
   description = "Variável AWS_DEPLOY_ROLE_ARN do repo no GitHub."
   value       = one(module.github_deploy[*].role_arn)
+}
+
+output "app_storage_driver" {
+  description = "Onde a API grava as fotos: s3 (access key criada) ou local (volume Docker no host)."
+  value       = var.enable_app_host ? local.s3_driver : null
+}
+
+output "app_host_ssh_private_key" {
+  description = "Chave privada SSH do host: terraform output -raw app_host_ssh_private_key > frota-dev.pem"
+  value       = one(module.app_host[*].ssh_private_key)
+  sensitive   = true
+}
+
+output "app_host_ssh" {
+  description = "Comando SSH de manutenção (porta 22 só de admin_allow_cidrs)."
+  value       = var.enable_app_host ? "ssh -i frota-dev.pem ec2-user@${local.host_ip}" : null
 }

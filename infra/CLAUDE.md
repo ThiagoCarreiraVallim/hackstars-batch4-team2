@@ -23,19 +23,22 @@
 - Agentes rodam só `terraform fmt`, `init -backend=false`, `validate` e `plan`. `apply` e
   `destroy` ficam com uma pessoa (bloqueados em `.claude/settings.json`).
 - Um módulo pequeno por recurso em `terraform/modules/`; ambientes em `terraform/envs/<env>`.
-- Segredo nunca em `.tf` nem `.tfvars`: a senha do RDS fica no Secrets Manager (gerada pela
-  AWS); segredos do app no SSM Parameter Store, em `/frota/<env>/`.
+- Segredo nunca em `.tf` nem `.tfvars` versionado: segredos internos do host saem de
+  `random_password`; os de fora entram por variável `sensitive` (`terraform.tfvars` local,
+  ignorado pelo git, ou `TF_VAR_`). A conta do hackathon não tem SSM.
 - Antes de commitar: `terraform fmt -recursive infra/terraform` e `validate` em cada env.
 
 ## Deploy (`deploy/`, ADR 0006)
 
-- 1 EC2 com `deploy/docker-compose.prod.yml` e Caddy (HTTPS, `<ip>.sslip.io`); acesso só
-  por SSM, sem SSH. O `.env` do host é montado do SSM (`scripts/render-env.sh`): nunca
-  escreva segredo em arquivo do repo nem no compose.
+- 1 EC2 com `deploy/docker-compose.prod.yml` e Caddy (HTTPS, `<ip>.sslip.io`); o host clona
+  a `main`, builda as imagens e se atualiza por timer (deploy a cada push). Acesso por SSH
+  só de `admin_allow_cidrs`. O `.env` do host vem do user-data (Terraform) e de
+  `/opt/frota/.env.local`: nunca escreva segredo em arquivo do repo nem no compose.
 - Serviço novo no compose: variáveis explícitas em `environment:` e o nome em
-  `deploy/.env.example`. Imagem nova: repositório em `app.tf` (módulo `ecr`) e na matriz
-  de `.github/workflows/images.yml`.
-- Agentes não disparam o deploy nem mexem em parâmetros do SSM: isso fica com uma pessoa.
+  `deploy/.env.example`. Imagem nova: `build:` no compose, o nome no laço de
+  `deploy/scripts/deploy.sh` e na matriz de `.github/workflows/images.yml`.
+- Agentes não disparam o deploy, não fazem push direto na `main` para "testar" o host e não
+  rodam `apply`: isso fica com uma pessoa.
 
 Skill: `infra-local`. Passo a passo da nuvem: `infra/terraform/README.md` e
 `infra/deploy/README.md`.

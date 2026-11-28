@@ -1,5 +1,5 @@
 # Valores reais em terraform.tfvars (ignorado pelo git); modelo em terraform.tfvars.example.
-# Nenhuma variável aqui é segredo.
+# Segredo só em openrouter_api_key (sensitive): no terraform.tfvars local ou em TF_VAR_.
 
 variable "aws_region" {
   description = "Região AWS."
@@ -103,9 +103,9 @@ variable "evidencias_retention_days" {
 # --- Postgres (RDS) -----------------------------------------------------------------
 
 variable "enable_rds" {
-  description = "Cria o Postgres gerenciado. false = só S3 e IAM (sem o maior custo fixo)."
+  description = "Cria o Postgres gerenciado. false (padrão) = Postgres em container no host, mais barato."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "db_instance_class" {
@@ -141,9 +141,9 @@ variable "db_deletion_protection" {
 # --- IAM do app ---------------------------------------------------------------------
 
 variable "create_app_user" {
-  description = "Cria o usuário IAM do app (para dev e para hospedagem fora da AWS)."
+  description = "Cria o usuário IAM do app e a política do bucket. false (padrão): a conta do hackathon nega as leituras do IAM (GetUser, GetPolicy) que o Terraform faz depois de criar."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "app_role_trusted_services" {
@@ -155,7 +155,7 @@ variable "app_role_trusted_services" {
 # --- hospedagem (ADR 0006, app.tf) ---------------------------------------------------
 
 variable "enable_app_host" {
-  description = "Cria ECR, o host EC2 (Docker Compose + Caddy) e a role de deploy do GitHub."
+  description = "Cria o host EC2 (Docker Compose + Caddy), que builda as imagens a partir da main."
   type        = bool
   default     = true
 }
@@ -207,10 +207,16 @@ variable "route53_zone_name" {
   default     = null
 }
 
+variable "enable_ecr" {
+  description = "Cria os repositórios do ECR (web, api, agent). Opcional: o host builda as imagens."
+  type        = bool
+  default     = false
+}
+
 variable "github_repository" {
-  description = "Repositório do GitHub que publica imagens e faz deploy (dono/nome). null = sem role de deploy."
+  description = "Repositório do GitHub com role OIDC de deploy (dono/nome). null = sem role (precisa de enable_ecr e de OIDC na conta)."
   type        = string
-  default     = "ThiagoCarreiraVallim/hackstars-batch4-team2"
+  default     = null
 }
 
 variable "create_github_oidc_provider" {
@@ -226,7 +232,7 @@ variable "deploy_repo_url" {
 }
 
 variable "deploy_repo_ref" {
-  description = "Branch clonada no primeiro boot."
+  description = "Branch que o host clona, builda e acompanha (deploy a cada mudança, timer de 2 min)."
   type        = string
   default     = "main"
 }
@@ -235,4 +241,49 @@ variable "docker_compose_version" {
   description = "Versão do plugin docker compose instalada no host."
   type        = string
   default     = "2.40.3"
+}
+
+variable "deploy_poll_interval" {
+  description = "Intervalo do timer do host que faz git fetch e, se a branch mudou, rebuild + up."
+  type        = string
+  default     = "2min"
+}
+
+variable "swap_size_mb" {
+  description = "Swap do host em MiB (folga para o build do Next numa t4g.medium)."
+  type        = number
+  default     = 4096
+}
+
+variable "seed_simulado" {
+  description = "O one-shot migrate grava os dados simulados da demo a cada deploy (idempotente)."
+  type        = bool
+  default     = true
+}
+
+variable "create_app_access_key" {
+  description = "Com create_app_user, cria a access key do usuário do app para o S3 das fotos."
+  type        = bool
+  default     = true
+}
+
+variable "s3_access_key_id" {
+  description = "Access key criada fora do Terraform (console) com acesso ao bucket. Vazia e sem create_app_user = STORAGE_DRIVER=local num volume Docker."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "s3_secret_access_key" {
+  description = "Segredo da s3_access_key_id."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "openrouter_api_key" {
+  description = "Chave do OpenRouter do agente de WhatsApp. Vazia = o agente sobe sem LLM."
+  type        = string
+  default     = ""
+  sensitive   = true
 }

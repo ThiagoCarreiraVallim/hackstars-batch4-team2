@@ -1,6 +1,6 @@
 # Ambiente dev: rede mínima, bucket de evidências, Postgres privado e IAM do app.
-# Hospedagem (ADR 0006): 1 EC2 com Docker Compose e Caddy (app.tf), imagens no ECR e deploy
-# pelo GitHub Actions via SSM.
+# Hospedagem (ADR 0006): 1 EC2 com Docker Compose e Caddy (app.tf), que clona a main,
+# builda as imagens e se atualiza sozinho (sem ECR nem SSM).
 
 data "aws_caller_identity" "current" {}
 
@@ -9,11 +9,8 @@ locals {
   evidencias_bucket = coalesce(var.evidencias_bucket_name, "${local.name}-evidencias-${data.aws_caller_identity.current.account_id}")
   ssm_prefix        = "/${var.project}/${var.environment}/"
 
-  # o host assume a role do app (S3, parâmetros do SSM e segredo do RDS)
-  app_role_trusted_services = distinct(concat(
-    var.app_role_trusted_services,
-    var.enable_app_host ? ["ec2.amazonaws.com"] : [],
-  ))
+  # o host não tem role (conta sem instance profile): usa a access key do usuário do app
+  app_role_trusted_services = var.app_role_trusted_services
 }
 
 module "network" {
@@ -53,8 +50,11 @@ module "rds" {
   apply_immediately          = true
 }
 
+# IAM do app só quando pedido: na conta do hackathon o Terraform cria, mas não consegue ler
+# (GetUser, GetPolicy negados) e o apply falha.
 module "app_iam" {
   source = "../../modules/iam-app"
+  count  = var.create_app_user || length(local.app_role_trusted_services) > 0 ? 1 : 0
 
   name                 = local.name
   bucket_arn           = module.evidencias.bucket_arn

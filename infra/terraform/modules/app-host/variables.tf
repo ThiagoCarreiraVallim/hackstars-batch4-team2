@@ -13,9 +13,10 @@ variable "subnet_id" {
   type        = string
 }
 
-variable "role_name" {
-  description = "Role IAM do app (modules/iam-app) que vira instance profile."
-  type        = string
+variable "ssh_allow_cidrs" {
+  description = "Origens (IPv4 ou IPv6) liberadas na porta 22 (SSH de manutenção)."
+  type        = list(string)
+  default     = []
 }
 
 variable "extra_security_group_ids" {
@@ -60,5 +61,10 @@ variable "root_volume_size" {
 
 variable "user_data" {
   description = "Script de primeiro boot (instala Docker e prepara o deploy)."
+  type        = string
+}
+
+variable "eip_allocation_id" {
+  description = "Elastic IP (allocation id) associado à instância."
   type        = string
 }

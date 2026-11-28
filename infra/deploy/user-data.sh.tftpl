@@ -1,31 +1,50 @@
 #!/bin/bash
 # Primeiro boot do host (Amazon Linux 2023). Gerado pelo Terraform (envs/dev/app.tf) com
 # templatefile: variáveis do bash vão sem chaves ($VAR) para não colidir com o template.
-# Log: /var/log/cloud-init-output.log. Não sobe o app: o primeiro deploy faz isso
-# (infra/deploy/README.md).
-set -euxo pipefail
+# Log: /var/log/cloud-init-output.log. Conta restrita: sem SSM e sem role na instância.
+#   1. Docker, compose e buildx, swap, rotação de logs
+#   2. /opt/frota/.env com a config e os segredos gerados pelo Terraform (este user-data é
+#      legível para quem tem ec2:DescribeInstanceAttribute; ver infra/deploy/README.md)
+#   3. clone do repo e o timer frota-deploy: git fetch a cada ${poll_interval}; se a branch
+#      mudou, builda as imagens no host e sobe o compose (infra/deploy/scripts/deploy.sh)
+set -euo pipefail
 
 dnf install -y docker git jq
 systemctl enable --now docker
 
-# plugin docker compose (o AL2023 não empacota), com checksum
-ARCH=$(uname -m)
+case $(uname -m) in
+  aarch64) GOARCH=arm64 ;;
+  x86_64) GOARCH=amd64 ;;
+  *) echo "arquitetura sem suporte: $(uname -m)" >&2; exit 1 ;;
+esac
 PLUGINS=/usr/local/lib/docker/cli-plugins
-COMPOSE_URL=https://github.com/docker/compose/releases/download/v${compose_version}/docker-compose-linux-$ARCH
 mkdir -p "$PLUGINS"
+
+# plugin docker compose (o AL2023 não empacota), com checksum
+COMPOSE_URL=https://github.com/docker/compose/releases/download/v${compose_version}/docker-compose-linux-$(uname -m)
 curl -fsSL "$COMPOSE_URL" -o /tmp/docker-compose
 echo "$(curl -fsSL "$COMPOSE_URL.sha256" | cut -d' ' -f1)  /tmp/docker-compose" | sha256sum -c -
 install -m 0755 /tmp/docker-compose "$PLUGINS/docker-compose"
-docker compose version
 
-# 2 GiB de swap: folga para os picos de memória (Logto, Evolution, Next) numa máquina de 4 GiB
+# buildx (o compose builda por ele), com checksum
+BUILDX_VERSION=0.19.3
+BUILDX_FILE=buildx-v$BUILDX_VERSION.linux-$GOARCH
+BUILDX_URL=https://github.com/docker/buildx/releases/download/v$BUILDX_VERSION
+curl -fsSL "$BUILDX_URL/$BUILDX_FILE" -o /tmp/docker-buildx
+BUILDX_SHA=$(curl -fsSL "$BUILDX_URL/checksums.txt" | awk -v f="$BUILDX_FILE" '$2 == f || $2 == "*"f { print $1 }')
+echo "$BUILDX_SHA  /tmp/docker-buildx" | sha256sum -c -
+install -m 0755 /tmp/docker-buildx "$PLUGINS/docker-buildx"
+docker compose version
+docker buildx version
+
+# swap: o build do Next e os picos do Logto/Evolution numa máquina de 4 GiB
 if [ ! -f /swapfile ]; then
-  dd if=/dev/zero of=/swapfile bs=1M count=2048
+  dd if=/dev/zero of=/swapfile bs=1M count=${swap_size_mb}
   chmod 600 /swapfile
   mkswap /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
-swapon -a
+swapon -a || true
 
 # logs dos containers com rotação
 cat > /etc/docker/daemon.json <<'JSON'
@@ -33,58 +52,82 @@ cat > /etc/docker/daemon.json <<'JSON'
 JSON
 systemctl restart docker
 
-# configuração do host (sem segredo; os segredos ficam no SSM Parameter Store)
 cat > /etc/frota.env <<'CONF'
-AWS_REGION=${aws_region}
-SSM_PREFIX=${ssm_prefix}
 REPO_URL=${repo_url}
 REPO_REF=${repo_ref}
 CONF
 
+# .env do compose (Terraform). Ajustes à mão (Logto depois do bootstrap etc.) vão em
+# /opt/frota/.env.local, que o deploy lê depois deste e que o Terraform não toca.
 install -d -m 0750 /opt/frota
+umask 077
+cat > /opt/frota/.env <<'ENV'
+# Gerado pelo Terraform no primeiro boot (user-data). Não edite: use /opt/frota/.env.local.
+%{ for key, value in env ~}
+${key}='${value}'
+%{ endfor ~}
+ENV
+umask 022
+touch /opt/frota/.env.local
+chmod 600 /opt/frota/.env.local
+
 if [ ! -d /opt/frota/repo/.git ]; then
   git clone --depth 1 --branch "${repo_ref}" "${repo_url}" /opt/frota/repo
 fi
 
-# frota-deploy [ref] [tag]: atualiza infra/deploy no commit pedido e sobe as imagens da tag.
-# O GitHub Actions chama isto pelo SSM Run Command.
+# frota-deploy [--force]: busca a branch; se mudou desde o último deploy (ou com --force),
+# faz checkout e roda infra/deploy/scripts/deploy.sh (build no host + up). Um commit que
+# falhou não é tentado de novo a cada ciclo: só com um commit novo ou --force.
 cat > /usr/local/bin/frota-deploy <<'SCRIPT'
 #!/bin/bash
 set -euo pipefail
 . /etc/frota.env
-REF=$${1:-$REPO_REF}
-TAG=$${2:-$REF}
+exec 9>/run/frota-deploy.lock
+flock -n 9 || { echo "frota-deploy: outro deploy em andamento"; exit 0; }
 cd /opt/frota/repo
-git fetch --depth 1 origin "$REF"
+git fetch -q --depth 1 origin "$REPO_REF"
+NOVO=$(git rev-parse FETCH_HEAD)
+if [ "$${1:-}" != "--force" ]; then
+  [ "$NOVO" != "$(cat /opt/frota/deployed-sha 2>/dev/null || true)" ] || exit 0
+  [ "$NOVO" != "$(cat /opt/frota/failed-sha 2>/dev/null || true)" ] || exit 0
+fi
 git checkout -q --detach FETCH_HEAD
-exec /opt/frota/repo/infra/deploy/scripts/deploy.sh "$TAG"
+echo "frota-deploy: $NOVO"
+if /opt/frota/repo/infra/deploy/scripts/deploy.sh "$NOVO"; then
+  echo "$NOVO" > /opt/frota/deployed-sha
+  rm -f /opt/frota/failed-sha
+else
+  echo "$NOVO" > /opt/frota/failed-sha
+  exit 1
+fi
 SCRIPT
 chmod 0755 /usr/local/bin/frota-deploy
 
-# Todo dia: relê o SSM (a senha do RDS gira a cada 7 dias) e recria só o que mudou.
-cat > /etc/systemd/system/frota-refresh.service <<'UNIT'
+cat > /etc/systemd/system/frota-deploy.service <<'UNIT'
 [Unit]
-Description=Frota: rele os parametros do SSM e atualiza os containers
-After=docker.service
-ConditionPathExists=/opt/frota/.env
+Description=Frota: deploy da branch se ela mudou (build no host + compose up)
+After=docker.service network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/frota/repo/infra/deploy/scripts/deploy.sh --refresh
+ExecStart=/usr/local/bin/frota-deploy
+TimeoutStartSec=1h
 UNIT
 
-cat > /etc/systemd/system/frota-refresh.timer <<'UNIT'
+cat > /etc/systemd/system/frota-deploy.timer <<'UNIT'
 [Unit]
-Description=Frota: refresh diario do .env
+Description=Frota: confere a branch e faz deploy quando ela muda
 
 [Timer]
-OnCalendar=*-*-* 09:00:00
-RandomizedDelaySec=15m
-Persistent=true
+OnBootSec=2min
+OnUnitInactiveSec=${poll_interval}
 
 [Install]
 WantedBy=timers.target
 UNIT
 
 systemctl daemon-reload
-systemctl enable --now frota-refresh.timer
+systemctl enable --now frota-deploy.timer
+# primeiro deploy já (o build leva uns 10 a 15 min na t4g.medium)
+systemctl start --no-block frota-deploy.service

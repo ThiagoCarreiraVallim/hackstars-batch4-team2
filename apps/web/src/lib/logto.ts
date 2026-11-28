@@ -45,6 +45,21 @@ export function getLogtoConfig(
   };
 }
 
+/**
+ * Config do Logto ou null quando falta variável (ex.: primeiro deploy, antes do bootstrap).
+ * Outros erros propagam.
+ */
+export function logtoConfigOuNull(
+  env: Record<string, string | undefined> = process.env,
+): LogtoNextConfig | null {
+  try {
+    return getLogtoConfig(env);
+  } catch (error) {
+    if (error instanceof LogtoConfigError) return null;
+    throw error;
+  }
+}
+
 /** Papéis da claim `roles` do ID token (ignora valores que não são string). */
 export function rolesFromClaims(claims: unknown): string[] {
   const roles = (claims as { roles?: unknown } | null | undefined)?.roles;
