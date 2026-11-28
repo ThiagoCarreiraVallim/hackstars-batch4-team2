@@ -110,6 +110,11 @@ Condutor / mecânico / vendedor ──WhatsApp──▶ Agente de IA ──rascu
 - **Impacto:** F08 deixa de ser "entrada simples" e vira o **núcleo** do MVP. Nova **F15** (fila de validação do gestor). F03, F14 e F05 passam a ser alimentadas pela conversa.
 - **Riscos para confirmar com os devs:** número e API do WhatsApp no evento (conta de teste); custo da Meta (o cliente já sabe); plano B: tela de conversa simulada na demo. LGPD: a IA só guarda o necessário e registra auditoria.
 
+## 3.5 Decisões do time (28/11, 10:01)
+
+- **Regra de abastecimento fora do normal é personalizável na plataforma** (F14): limites por veículo, filial ou tipo, editáveis pelo gestor sem novo deploy. Os valores iniciais ainda saem do cliente.
+- **Cada pessoa tem cadastro único** (F01): é a chave do vínculo veículo × utilizador e do reconhecimento pelo WhatsApp (F08).
+
 ## 4. Decisões que dependem do time
 
 1. Criar a F14, subir a F08 para Must e mover F06, F07, F09, F10, F12, F13 para "Evolução"? (muda `PLANNING.md` §7)
@@ -125,7 +130,7 @@ Condutor / mecânico / vendedor ──WhatsApp──▶ Agente de IA ──rascu
 ## 6. Perguntas abertas para o cliente
 
 1. Itens exatos do checklist (odômetro, pneus, óleo, dano) e quando ele é exigido.
-2. Qual é a regra de "divergência de abastecimento" hoje (limite em litros? km/L?).
+2. Valores iniciais da regra de "divergência de abastecimento" (limite em litros? km/L?). A regra é personalizável.
 3. Exemplos anonimizados: fatura, nota fiscal, relatório de consumo, export Mobi7/SigaSul.
 4. Qual número de WhatsApp usar no teste.
 5. Quem aprova o piloto.
