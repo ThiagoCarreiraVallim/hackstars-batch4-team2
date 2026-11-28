@@ -7,6 +7,7 @@
 | `postgres`   | 5432        | `POSTGRES_PORT`                   |
 | `logto`      | 3001 / 3002 | `LOGTO_PORT` / `LOGTO_ADMIN_PORT` |
 | `prime-mock` | 4010        | `PRIME_MOCK_PORT`                 |
+| `api`        | 4000        | `API_PORT` (perfil `api`)         |
 
 - `pnpm infra:up` / `pnpm infra:down` (os volumes continuam). Estado:
   `docker compose -f infra/docker-compose.yml ps`; logs: o mesmo com `logs <serviço>`.
@@ -26,4 +27,15 @@
   AWS); segredos do app no SSM Parameter Store, em `/frota/<env>/`.
 - Antes de commitar: `terraform fmt -recursive infra/terraform` e `validate` em cada env.
 
-Skill: `infra-local`. Passo a passo da nuvem: `infra/terraform/README.md`.
+## Deploy (`deploy/`, ADR 0006)
+
+- 1 EC2 com `deploy/docker-compose.prod.yml` e Caddy (HTTPS, `<ip>.sslip.io`); acesso só
+  por SSM, sem SSH. O `.env` do host é montado do SSM (`scripts/render-env.sh`): nunca
+  escreva segredo em arquivo do repo nem no compose.
+- Serviço novo no compose: variáveis explícitas em `environment:` e o nome em
+  `deploy/.env.example`. Imagem nova: repositório em `app.tf` (módulo `ecr`) e na matriz
+  de `.github/workflows/images.yml`.
+- Agentes não disparam o deploy nem mexem em parâmetros do SSM: isso fica com uma pessoa.
+
+Skill: `infra-local`. Passo a passo da nuvem: `infra/terraform/README.md` e
+`infra/deploy/README.md`.

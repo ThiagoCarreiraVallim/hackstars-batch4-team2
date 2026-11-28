@@ -1,16 +1,26 @@
 import { Card, OrigemBadge, StatusBadge, buttonClassName, cx } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { obterConclusao } from '@/lib/dados';
+import { alternarProblema, lerProblemas, obterConclusao } from '@/lib/dados';
 import { formatarKm } from '@/lib/formatar';
 
 export const metadata: Metadata = { title: 'Concluir checklist' };
 
-type Busca = { km?: string; dano?: string; feito?: string; marcadas?: string; refeitas?: string };
+type Busca = {
+  km?: string;
+  dano?: string;
+  feito?: string;
+  marcadas?: string;
+  refeitas?: string;
+  problema?: string;
+};
 
 export default async function ConcluirPage({ searchParams }: { searchParams: Promise<Busca> }) {
   const b = await searchParams;
   const c = await obterConclusao();
+  const problemas = lerProblemas(b.problema);
+  const comProblema = c.itens.filter((i) => problemas.includes(i.id)).map((i) => i.rotulo);
+  const refeitas = Number(b.refeitas ?? 0);
   const url = (mais: Partial<Busca>) =>
     `/campo/checklist/concluir?${new URLSearchParams(Object.entries({ ...b, ...mais }).filter(([, v]) => v) as [string, string][])}`;
 
@@ -42,26 +52,31 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
             ))}
           </ol>
         </Card>
-        <Card className="grid grid-cols-3 gap-2 p-4 text-center text-sm">
-          <div>
-            <span className="block text-muted">Km</span>
-            <span className="font-bold">
-              {formatarKm(b.km === 'digitado' ? c.km.digitado : c.km.foto)}
-            </span>
-          </div>
-          <div>
-            <span className="block text-muted">Refeitas</span>
-            <span className="font-bold">{b.refeitas ?? 0}</span>
-          </div>
-          <div>
-            <span className="block text-muted">Para revisão</span>
-            <span className="font-bold">{b.marcadas ?? 0}</span>
-          </div>
-        </Card>
+        <Card className="p-4">
+          <dl className="flex flex-col divide-y divide-border text-sm">
+            {[
+              ['Fotos', `5 · ${refeitas} ${refeitas === 1 ? 'refeita' : 'refeitas'} no celular`],
+              [
+                'Hodômetro',
+                b.km === 'digitado'
+                  ? `${formatarKm(c.km.digitado)} · gestão confere`
+                  : `${formatarKm(c.km.foto)} · da foto`,
+              ],
+              ['Luz de injeção', `foto no chamado ${c.luzes.chamado}`],
+              ['Itens com problema', comProblema.length ? comProblema.join(', ') : 'nenhum'],
+              ['Dano informado', b.dano === 'sim' ? 'sim · vai para a gestão' : 'não'],
+              ['Próximo checklist', c.proximoChecklist],
+            ].map(([k, v]) => (
+              <div key={k} className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-muted">{k}</dt>
+                <dd className="text-right font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>{' '}
         <p className="text-center text-xs text-muted">
           Enviado às 07:44 · fotos com hash SHA-256 · registrado na auditoria
         </p>
-        <p className="text-center text-sm font-semibold text-ink">{c.proximoAviso}</p>
         <Link href="/campo" className={buttonClassName('primary', 'w-full')}>
           Voltar ao início
         </Link>
@@ -145,25 +160,35 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
       </Card>
 
       <Card className="p-4">
-        <h2 className="mb-2 font-bold text-ink">Itens</h2>
+        <h2 className="font-bold text-ink">Algum item com problema?</h2>
+        <p className="mb-2 text-sm text-muted">Toque só no que tiver problema. O resto fica OK.</p>
         <ul className="grid grid-cols-2 gap-2">
-          {c.itens.map((i) => (
-            <li
-              key={i.rotulo}
-              className={cx(
-                'flex min-h-11 items-center justify-between rounded-lg border px-3 text-sm',
-                i.ok ? 'border-border' : 'border-critico',
-              )}
-            >
-              {i.rotulo}
-              <span className={cx('text-xs font-bold', i.ok ? 'text-sucesso' : 'text-critico')}>
-                {i.ok ? 'OK' : 'Problema'}
-              </span>
-            </li>
-          ))}
+          {c.itens.map((i) => {
+            const ruim = problemas.includes(i.id);
+            return (
+              <li key={i.id}>
+                <Link
+                  href={url({ problema: alternarProblema(problemas, i.id) })}
+                  scroll={false}
+                  aria-pressed={ruim}
+                  aria-label={`${i.rotulo}: ${ruim ? 'problema' : 'ok'}. Toque para mudar`}
+                  className={cx(
+                    'flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm',
+                    ruim
+                      ? 'border-critico bg-critico-suave font-bold text-critico'
+                      : 'border-border bg-white font-semibold',
+                  )}
+                >
+                  {i.rotulo}
+                  <span className={cx('text-xs font-bold', ruim ? 'text-critico' : 'text-sucesso')}>
+                    {ruim ? 'Problema' : 'OK'}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </Card>
-
       <div className="flex flex-wrap gap-1.5">
         <OrigemBadge origem="prime" atualizado="27/11" />
         <OrigemBadge origem="mobi7" atualizado="hoje 06:00" />

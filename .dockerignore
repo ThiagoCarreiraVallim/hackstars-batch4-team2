@@ -1,0 +1,28 @@
+# Contexto de build das imagens que partem da raiz (apps/web/Dockerfile, apps/api/Dockerfile).
+# O agente (apps/agent) usa a própria pasta como contexto e tem .dockerignore próprio.
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/.storage
+**/*.tsbuildinfo
+**/next-env.d.ts
+.git
+.github
+.husky
+.claude
+.kiro
+.vscode
+.pnpm-store
+
+# segredos: nunca entram na imagem
+**/.env
+**/.env.*
+!**/.env.example
+
+# fora das imagens Node
+apps/agent
+infra
+docs
+*.md

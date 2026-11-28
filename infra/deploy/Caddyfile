@@ -1,0 +1,48 @@
+# Proxy com HTTPS automático (Let's Encrypt, ZeroSSL de reserva) por HTTP-01.
+# DOMAIN vem do SSM (/frota/<env>/domain): <ip-com-tracos>.sslip.io por padrão ou um domínio
+# próprio. ADMIN_ALLOW_CIDRS limita o console do Logto e a Evolution (separe com espaço).
+{
+	email {$ACME_EMAIL}
+}
+
+(comum) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+(so_admin) {
+	@fora not remote_ip {$ADMIN_ALLOW_CIDRS}
+	respond @fora "Acesso restrito" 403
+}
+
+app.{$DOMAIN} {
+	import comum
+	reverse_proxy web:3000
+}
+
+api.{$DOMAIN} {
+	import comum
+	reverse_proxy api:4000
+}
+
+auth.{$DOMAIN} {
+	import comum
+	reverse_proxy logto:3001
+}
+
+auth-admin.{$DOMAIN} {
+	import comum
+	import so_admin
+	reverse_proxy logto:3002
+}
+
+wa.{$DOMAIN} {
+	import comum
+	import so_admin
+	reverse_proxy evolution:8080
+}

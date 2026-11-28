@@ -2,7 +2,31 @@
 // 130 veículos (próprios + Localiza + Transamérica), condutores e contratos.
 // Determinístico: mesma semente → mesmos dados (IDs inclusive), então o seed é idempotente.
 import { fakerPT_BR } from '@faker-js/faker';
-import type { condutores, contratos, departamentos, filiais, veiculos } from './schema';
+import { normalizarTelefoneE164 } from '@frota/domain';
+import type {
+  abastecimentos,
+  checklistBlocos,
+  checklistFotosExigidas,
+  checklistItens,
+  checklistModelos,
+  checklists,
+  chamados,
+  condutores,
+  contratos,
+  departamentos,
+  empresas,
+  filiais,
+  multas,
+  orcamentos,
+  regrasAbastecimento,
+  revisoesProgramadas,
+  subunidades,
+  tanquesModelo,
+  telefonesPessoa,
+  veiculos,
+} from './schema';
+import { anexarCenario, gerarCenarioDemo } from './seed-cenario';
+import { gerarChecklistPadrao } from './seed-checklist';
 
 export const SEMENTE_PADRAO = 20_260_401;
 /** Data de referência fixa para o seed não depender do relógio. */
@@ -106,11 +130,27 @@ const MES_MS = 30 * 24 * 60 * 60 * 1000;
 const deslocarMeses = (data: Date, meses: number) => new Date(data.getTime() + meses * MES_MS);
 
 export interface DadosSeed {
+  empresas: (typeof empresas.$inferInsert)[];
+  subunidades: (typeof subunidades.$inferInsert)[];
+  orcamentos: (typeof orcamentos.$inferInsert)[];
   filiais: (typeof filiais.$inferInsert)[];
   departamentos: (typeof departamentos.$inferInsert)[];
   condutores: (typeof condutores.$inferInsert)[];
   veiculos: (typeof veiculos.$inferInsert)[];
   contratos: (typeof contratos.$inferInsert)[];
+  tanquesModelo: (typeof tanquesModelo.$inferInsert)[];
+  regrasAbastecimento: (typeof regrasAbastecimento.$inferInsert)[];
+  checklistModelos: (typeof checklistModelos.$inferInsert)[];
+  checklistBlocos: (typeof checklistBlocos.$inferInsert)[];
+  checklistItens: (typeof checklistItens.$inferInsert)[];
+  checklistFotosExigidas: (typeof checklistFotosExigidas.$inferInsert)[];
+  checklists: (typeof checklists.$inferInsert)[];
+  abastecimentos: (typeof abastecimentos.$inferInsert)[];
+  chamados: (typeof chamados.$inferInsert)[];
+  multas: (typeof multas.$inferInsert)[];
+  revisoesProgramadas: (typeof revisoesProgramadas.$inferInsert)[];
+  /** Principal de cada pessoa (igual a condutores.telefone) + extras do cenário. */
+  telefonesPessoa: (typeof telefonesPessoa.$inferInsert)[];
 }
 
 export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
@@ -141,11 +181,26 @@ export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
   const placas = new Set<string>();
   const cpfs = new Set<string>();
   const dados: DadosSeed = {
+    empresas: [],
+    subunidades: [],
+    orcamentos: [],
     filiais: filiaisRows,
     departamentos: departamentosRows,
     condutores: [],
     veiculos: [],
     contratos: [],
+    tanquesModelo: [],
+    regrasAbastecimento: [],
+    checklistModelos: [],
+    checklistBlocos: [],
+    checklistItens: [],
+    checklistFotosExigidas: [],
+    checklists: [],
+    abastecimentos: [],
+    chamados: [],
+    multas: [],
+    revisoesProgramadas: [],
+    telefonesPessoa: [],
   };
 
   FILIAIS_SEED.forEach(({ veiculos: quantidade }, filialIndex) => {
@@ -215,5 +270,177 @@ export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
     }
   });
 
+  completarFrota(faker, dados);
+  dados.tanquesModelo = TANQUES_MODELO.map(([marca, modelo, capacidadeL], i) => ({
+    id: idFixo('7a', i + 1),
+    marca,
+    modelo,
+    capacidadeL,
+    simulado: true,
+  }));
+  dados.regrasAbastecimento = [REGRA_PADRAO];
+  gerarOrcamento(faker, dados);
+  Object.assign(dados, gerarChecklistPadrao());
+  anexarCenario(dados, gerarCenarioDemo(dados));
+  dados.telefonesPessoa.unshift(...telefonesPrincipais(dados));
+  for (const v of dados.veiculos) {
+    v.empresaId ??= dados.empresas[0]!.id!;
+    v.uso ??= v.condutorId ? 'individual' : 'coletivo';
+    v.tipo ??= MODELOS_CARRO.has(v.modelo) ? 'carro' : 'caminhonete';
+  }
   return dados;
+}
+
+/** Telefone de cada cadastro vira o principal em E.164 (a migração 0003 faz o mesmo). */
+function telefonesPrincipais(dados: DadosSeed): DadosSeed['telefonesPessoa'] {
+  return dados.condutores.flatMap((c, i) => {
+    const telefone = c.telefone ? normalizarTelefoneE164(c.telefone) : null;
+    return telefone
+      ? [{ id: idFixo('7e', i + 1), condutorId: c.id!, telefone, principal: true, simulado: true }]
+      : [];
+  });
+}
+
+/** UUID v4 fixo e legível para linhas de referência do seed (ex.: idFixo('7a', 1)). */
+export function idFixo(prefixo: string, n: number): string {
+  return `${prefixo.padEnd(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+}
+
+/** Tanque por modelo (regra 2). Strada, Oroch, Uno e Polo vêm do cliente (28/11). */
+export const TANQUES_MODELO: [marca: string, modelo: string, litros: number][] = [
+  ['Toyota', 'Hilux', 80],
+  ['Chevrolet', 'S10', 76],
+  ['Ford', 'Ranger', 80],
+  ['Mitsubishi', 'L200 Triton', 75],
+  ['Volkswagen', 'Amarok', 80],
+  ['Fiat', 'Toro', 60],
+  ['Volkswagen', 'T-Cross', 52],
+  ['Jeep', 'Compass', 60],
+  ['Fiat', 'Strada', 58],
+  ['Volkswagen', 'Saveiro', 55],
+  ['Fiat', 'Fiorino', 50],
+  ['Renault', 'Oroch', 45],
+  ['Fiat', 'Mobi', 47],
+  ['Renault', 'Kwid', 38],
+  ['Chevrolet', 'Onix', 44],
+  ['Hyundai', 'HB20', 50],
+  ['Fiat', 'Uno', 48],
+  ['Volkswagen', 'Polo', 52],
+];
+
+const MODELOS_DIESEL = new Set(['Hilux', 'S10', 'Ranger', 'L200 Triton', 'Amarok', 'Toro']);
+
+/** F14: as 6 regras do manual de bloqueios como padrão geral (CONHECIMENTO-CLIENTE.md). */
+export const REGRA_PADRAO: typeof regrasAbastecimento.$inferInsert = {
+  id: idFixo('7b', 1),
+  escopo: 'geral',
+  horaInicio: '05:00',
+  horaFim: '21:00',
+  fusoHorario: 'America/Cuiaba',
+  intervaloMinimoMin: 120,
+  maxPorDia: 3,
+  faixasKmL: {
+    etanol: { min: 6, max: 12 },
+    gasolina: { min: 9, max: 13 },
+    diesel: { min: 5, max: 13 },
+  },
+  atualizadoPor: 'seed',
+  simulado: true,
+};
+
+/**
+ * Campos novos (combustível, cartão Prime, telefone) preenchidos depois do laço principal,
+ * para não mudar a sequência do faker e manter os IDs dos seeds anteriores.
+ */
+function completarFrota(faker: Faker, dados: DadosSeed) {
+  dados.empresas = EMPRESAS_SEED.map(([codigo, nome], i) => ({
+    id: idFixo('e1', i + 1),
+    codigo,
+    nome,
+    simulado: true,
+  }));
+  const amazonia = dados.empresas[0]!.id!;
+  for (const f of dados.filiais) f.empresaId = amazonia;
+  dados.subunidades = AREAS_SEED.map(([codigo, nome], i) => ({
+    id: idFixo('e2', i + 1),
+    tipo: 'centro_custo' as const,
+    codigo,
+    nome,
+    simulado: true,
+  }));
+  for (const v of dados.veiculos) {
+    v.combustivel = MODELOS_DIESEL.has(v.modelo) ? 'diesel' : 'flex';
+    v.cartaoFinal = faker.string.numeric(4);
+    v.cartaoStatus = 'liberado';
+  }
+  dados.condutores.forEach((c, i) => {
+    c.telefone = `556698${String(i + 1).padStart(7, '0')}`;
+    c.papel = 'condutor';
+  });
+}
+
+/** Empresas do grupo (nomes públicos do grupo; dados das planilhas reais NÃO entram aqui). */
+export const EMPRESAS_SEED = [
+  ['amazonia', 'Amazônia Máquinas'],
+  ['araguaia', 'Araguaia'],
+  ['tratormaq', 'Tratormáq'],
+] as const;
+
+/** Áreas / centros de custo do orçamento (planilha Custo Operacional). */
+export const AREAS_SEED = [
+  ['adm', 'ADM'],
+  ['corporativo', 'Corporativo'],
+  ['negocios_digitais', 'Negócios Digitais'],
+  ['maquinas', 'Máquinas'],
+  ['pecas', 'Peças'],
+  ['servicos', 'Serviços'],
+] as const;
+
+const MODELOS_CARRO = new Set([
+  'T-Cross',
+  'Compass',
+  'Fiorino',
+  'Mobi',
+  'Kwid',
+  'Onix',
+  'HB20',
+  'Uno',
+  'Polo',
+]);
+
+/**
+ * Orçamento 2026 SIMULADO de uma unidade (Lucas do Rio Verde): Serviços e Peças, combustível
+ * no cartão e locação de automóvel; realizado até outubro.
+ */
+function gerarOrcamento(faker: Faker, dados: DadosSeed) {
+  const filialId = dados.filiais.find((f) => f.cidade === 'Lucas do Rio Verde')!.id!;
+  const areas = dados.subunidades.filter((s) => s.codigo === 'servicos' || s.codigo === 'pecas');
+  const linhas = [
+    ['combustivel_diesel', 'cartao_prime', 9_000],
+    ['combustivel_gasolina', 'cartao_prime', 2_500],
+    ['locacao_automovel', 'locadora', 18_000],
+  ] as const;
+  let n = 0;
+  for (const area of areas) {
+    const peso = area.codigo === 'servicos' ? 1 : 0.35;
+    for (const [categoria, origem, base] of linhas) {
+      for (let mes = 0; mes < 12; mes++) {
+        const previsto = Math.round(base * peso);
+        dados.orcamentos.push({
+          id: idFixo('e3', ++n),
+          empresaId: dados.empresas[0]!.id!,
+          filialId,
+          centroCustoId: area.id!,
+          categoria,
+          origem,
+          competencia: new Date(Date.UTC(2026, mes, 1, 12)),
+          previsto,
+          realizado:
+            mes < 10 ? Math.round(previsto * faker.number.float({ min: 0.8, max: 1.2 })) : null,
+          atualizadoPor: 'seed',
+          simulado: true,
+        });
+      }
+    }
+  }
 }

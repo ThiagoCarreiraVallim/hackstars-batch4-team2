@@ -1,0 +1,76 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { TOKEN_SERVICO, criarAppModulo, tokenPessoa, type AppModulo } from '../__fixtures__/modulo';
+import { ImportacoesModule } from './importacoes.module';
+import { ImportacoesRepositorio } from './importacoes.repositorio';
+import { RELACAO, planilha } from './importacoes.service.test';
+
+describe('ImportacoesController (HTTP)', () => {
+  let t: AppModulo;
+  const repo = {
+    listar: vi.fn().mockResolvedValue([]),
+    porId: vi.fn().mockResolvedValue(null),
+    jaImportado: vi.fn().mockResolvedValue(null),
+    registrar: vi.fn(async (d) => ({ id: 'i1', ...d })),
+    filialExiste: vi.fn().mockResolvedValue(true),
+    aplicarRelacaoVeiculos: vi.fn().mockResolvedValue({ criados: 2, atualizados: 0, avisos: [] }),
+    aplicarOrcamento: vi.fn(),
+  };
+
+  beforeAll(async () => {
+    t = await criarAppModulo(ImportacoesModule, [[ImportacoesRepositorio, repo]]);
+  });
+  afterAll(() => t.fechar());
+
+  it('POST multipart: prévia e aplicação, em snake_case', async () => {
+    const xlsx = await planilha(RELACAO);
+    const previa = await t
+      .http()
+      .post('/importacoes')
+      .set('Authorization', tokenPessoa('sub-g'))
+      .field('fonte', 'planilha_frota')
+      .attach('arquivo', xlsx, 'relacao.xlsx')
+      .expect(201);
+    expect(previa.body).toMatchObject({
+      aplicada: false,
+      importacao: { linhas_validas: 2, enviado_por: 'sub-g' },
+      previa: [
+        { placa: 'TST1A11', cidade: 'Sinop', departamento: 'servicos' },
+        { uso: 'coletivo' },
+      ],
+    });
+    const aplicada = await t
+      .http()
+      .post('/importacoes')
+      .set('Authorization', TOKEN_SERVICO)
+      .field('fonte', 'planilha_frota')
+      .field('aplicar', 'true')
+      .attach('arquivo', xlsx, 'relacao.xlsx')
+      .expect(201);
+    expect(aplicada.body.aplicacao).toEqual({ criados: 2, atualizados: 0, avisos: [] });
+  });
+
+  it('valida a fonte, exige arquivo e 404 do detalhe', async () => {
+    await t
+      .http()
+      .post('/importacoes')
+      .set('Authorization', TOKEN_SERVICO)
+      .field('fonte', 'outra')
+      .expect(400);
+    await t
+      .http()
+      .post('/importacoes')
+      .set('Authorization', TOKEN_SERVICO)
+      .field('fonte', 'planilha_frota')
+      .expect(400);
+    await t
+      .http()
+      .get('/importacoes?fonte=planilha_frota')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(200);
+    await t
+      .http()
+      .get('/importacoes/00000000-0000-4000-8000-000000000001')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(404);
+  });
+});

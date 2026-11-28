@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { ENV_TESTE } from '../__fixtures__/config';
+import { authDesativada, carregarConfig, logtoInterno } from './config';
+
+describe('carregarConfig', () => {
+  it('aplica os padrões', () => {
+    const config = carregarConfig(ENV_TESTE);
+    expect(config.PORT).toBe(4000);
+    expect(config.CORS_ORIGIN).toEqual(['http://localhost:3000']);
+    expect(config.STORAGE_DIR).toBe('./.storage');
+    expect(config.LOGTO_M2M_APP_ID).toBeUndefined();
+  });
+
+  it('trata variável vazia como não informada e separa o CORS', () => {
+    const config = carregarConfig({
+      ...ENV_TESTE,
+      LOGTO_M2M_APP_ID: '',
+      S3_ENDPOINT: '',
+      CORS_ORIGIN: 'http://a.local, http://b.local',
+      PORT: '4100',
+    });
+    expect(config.LOGTO_M2M_APP_ID).toBeUndefined();
+    expect(config.S3_ENDPOINT).toBeUndefined();
+    expect(config.CORS_ORIGIN).toEqual(['http://a.local', 'http://b.local']);
+    expect(config.PORT).toBe(4100);
+  });
+
+  it('falha com mensagem legível quando falta variável', () => {
+    expect(() => carregarConfig({ ...ENV_TESTE, API_SERVICE_TOKEN: 'curto' })).toThrow(
+      /API_SERVICE_TOKEN/,
+    );
+    expect(() => carregarConfig({ ...ENV_TESTE, DATABASE_URL: 'mysql://x' })).toThrow(
+      /DATABASE_URL/,
+    );
+  });
+
+  it('storage: local por padrão; s3 exige bucket e credencial completa ou nenhuma', () => {
+    const local = carregarConfig(ENV_TESTE);
+    expect(local.STORAGE_DRIVER).toBe('local');
+    expect(local.LIMITE_CORPO_JSON).toBe('25mb');
+    expect(() => carregarConfig({ ...ENV_TESTE, STORAGE_DRIVER: 's3' })).toThrow(/S3_BUCKET/);
+    const role = carregarConfig({
+      ...ENV_TESTE,
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'frota-evidencias',
+      S3_ACCESS_KEY_ID: '',
+      S3_SECRET_ACCESS_KEY: '',
+    });
+    expect(role.S3_ACCESS_KEY_ID).toBeUndefined();
+    expect(() =>
+      carregarConfig({ ...ENV_TESTE, S3_BUCKET: 'b', S3_ACCESS_KEY_ID: 'AKIA' }),
+    ).toThrow(/S3_SECRET_ACCESS_KEY/);
+  });
+
+  it('Prime: URL e token juntos', () => {
+    expect(() => carregarConfig({ ...ENV_TESTE, PRIME_API_URL: 'http://prime' })).toThrow(
+      /PRIME_API_TOKEN/,
+    );
+    expect(
+      carregarConfig({ ...ENV_TESTE, PRIME_API_URL: 'http://prime', PRIME_API_TOKEN: 't' })
+        .PRIME_API_URL,
+    ).toBe('http://prime');
+  });
+
+  it('usa o endpoint interno do Logto quando existe', () => {
+    expect(logtoInterno(carregarConfig(ENV_TESTE))).toBe('http://localhost:3001');
+    expect(
+      logtoInterno(carregarConfig({ ...ENV_TESTE, LOGTO_ENDPOINT_INTERNO: 'http://logto:3001/' })),
+    ).toBe('http://logto:3001');
+  });
+
+  it('AUTH_DISABLED=1 só vale fora de produção', () => {
+    expect(authDesativada(carregarConfig(ENV_TESTE))).toBe(false);
+    expect(authDesativada(carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: '' }))).toBe(false);
+    expect(authDesativada(carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: '1' }))).toBe(true);
+    expect(
+      authDesativada(carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: '1', NODE_ENV: 'production' })),
+    ).toBe(false);
+    expect(() => carregarConfig({ ...ENV_TESTE, AUTH_DISABLED: 'sim' })).toThrow(/AUTH_DISABLED/);
+  });
+});

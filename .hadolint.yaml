@@ -1,0 +1,7 @@
+# hadolint (CI: .github/workflows/images.yml). Falha a partir de warning.
+failure-threshold: warning
+ignored:
+  # versão exata no apk add: o Alpine remove versões antigas do índice e quebra o build
+  - DL3018
+  # falso positivo: o hadolint lê o "CMD" de `HEALTHCHECK ... CMD` (forma shell) como CMD
+  - DL3025

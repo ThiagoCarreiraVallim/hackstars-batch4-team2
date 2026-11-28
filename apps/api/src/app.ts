@@ -1,46 +1,41 @@
-import express, { type ErrorRequestHandler } from 'express';
-import { UsuarioController } from './controllers/usuario.controller';
-import { VeiculoController } from './controllers/veiculo.controller';
-import { HttpError } from './lib/errors';
-import type { AuthMiddleware } from './middlewares/auth.middleware';
-import type { AuditoriaRepository } from './repositories/auditoria.repository';
-import type { VeiculoRepository } from './repositories/veiculo.repository';
-import { createRoutes } from './routes';
-import { UsuarioService } from './services/usuario.service';
-import { VeiculoService } from './services/veiculo.service';
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppModule } from './app.module';
+import { PgErrosFilter } from './comum/pg-erros.filter';
+import type { Config } from './config/config';
+import type { OpcoesCore } from './core/core.module';
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-  if (err instanceof HttpError) {
-    res.status(err.status).json({ erro: err.message });
-    return;
-  }
-  // corpo JSON malformado (express.json)
-  if (err?.type === 'entity.parse.failed') {
-    res.status(400).json({ erro: 'JSON inválido' });
-    return;
-  }
-  console.error(err);
-  res.status(500).json({ erro: 'Erro interno' });
-};
+/** CORS, corpo JSON, filtro de erros do Postgres, Swagger em /docs e shutdown limpo. */
+export function configurarApp(app: INestApplication, config: Config): INestApplication {
+  app.enableCors({ origin: config.CORS_ORIGIN, credentials: true });
+  // fotos do agente chegam em base64 no JSON: o padrão de 100 kb do Express não basta
+  (app as NestExpressApplication).useBodyParser('json', { limit: config.LIMITE_CORPO_JSON });
+  app.useGlobalFilters(new PgErrosFilter(app.get(HttpAdapterHost).httpAdapter));
+  app.enableShutdownHooks();
 
-/** Monta o app com as dependências injetadas (repositories), o que facilita os testes. */
-export function createApp(deps: {
-  veiculoRepository: Pick<VeiculoRepository, 'listar' | 'buscarPorId'>;
-  usuarioRepository: ConstructorParameters<typeof UsuarioService>[0];
-  auditoriaRepository: Pick<AuditoriaRepository, 'registrar'>;
-  auth: Pick<AuthMiddleware, 'exigir'>;
-}) {
-  const app = express();
-  app.use(express.json());
-  app.use(
-    createRoutes({
-      veiculos: new VeiculoController(new VeiculoService(deps.veiculoRepository)),
-      usuarios: new UsuarioController(
-        new UsuarioService(deps.usuarioRepository, deps.auditoriaRepository),
-      ),
-      auth: deps.auth,
-    }),
+  const documento = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder()
+      .setTitle('Frota API')
+      .setDescription(
+        'API da gestão de frota (Amazônia Máquinas). JSON em snake_case. ' +
+          'Autenticação: access token do Logto ou API_SERVICE_TOKEN em Authorization: Bearer.',
+      )
+      .setVersion('0.1.0')
+      .addBearerAuth()
+      .addSecurityRequirements('bearer')
+      .build(),
   );
-  app.use(errorHandler);
+  SwaggerModule.setup('docs', app, documento, { jsonDocumentUrl: 'docs/json' });
   return app;
+}
+
+export async function criarApp(opcoes: OpcoesCore): Promise<INestApplication> {
+  const app = await NestFactory.create(AppModule.forRoot(opcoes), {
+    logger: opcoes.config.NODE_ENV === 'test' ? false : undefined,
+  });
+  return configurarApp(app, opcoes.config);
 }

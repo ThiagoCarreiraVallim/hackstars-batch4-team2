@@ -1,22 +1,29 @@
 // Cliente da API de usuários (apps/api). Roda só no servidor: o token do Logto não vai ao
-// navegador. A resposta é validada com zod antes de ser usada (R7).
+// navegador. A resposta é validada com zod antes de ser usada (R7). A API NestJS fala JSON em
+// snake_case (ADR 0005); o mapeamento para camelCase fica aqui.
 import { ROLES } from '@frota/auth';
 import { z } from 'zod';
 
-export const usuarioSchema = z.object({
-  id: z.string(),
-  username: z.string().nullable(),
-  nome: z.string().nullable(),
-  email: z.string().nullable(),
-  suspenso: z.boolean(),
-  papeis: z.array(z.enum(ROLES)),
-  ultimoAcessoEm: z.string().nullable(),
-  criadoEm: z.string(),
-});
-export type Usuario = z.infer<typeof usuarioSchema>;
+export const usuarioSchema = z
+  .object({
+    id: z.string(),
+    username: z.string().nullable(),
+    nome: z.string().nullable(),
+    email: z.string().nullable(),
+    suspenso: z.boolean(),
+    papeis: z.array(z.enum(ROLES)),
+    ultimo_acesso_em: z.string().nullable(),
+    criado_em: z.string().nullable(),
+  })
+  .transform(({ ultimo_acesso_em, criado_em, ...resto }) => ({
+    ...resto,
+    ultimoAcessoEm: ultimo_acesso_em,
+    criadoEm: criado_em,
+  }));
+export type Usuario = z.output<typeof usuarioSchema>;
 
 const listaSchema = z.object({ itens: z.array(usuarioSchema), total: z.number() });
-export type ListaUsuarios = z.infer<typeof listaSchema>;
+export type ListaUsuarios = z.output<typeof listaSchema>;
 
 export interface NovoUsuarioDados {
   username: string;
@@ -44,6 +51,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Erro do NestJS: `{ message }` (texto ou lista) e, na validação, `erros: [{ campo, mensagem }]`. */
+function mensagemDeErro(corpo: unknown): string | undefined {
+  const { message, erros } = (corpo ?? {}) as {
+    message?: string | string[];
+    erros?: { campo: string; mensagem: string }[];
+  };
+  if (Array.isArray(erros) && erros.length > 0) {
+    return erros.map((e) => `${e.campo}: ${e.mensagem}`).join('; ');
+  }
+  if (Array.isArray(message)) return message.join('; ');
+  return typeof message === 'string' ? message : undefined;
+}
+
 export class UsuariosApi {
   constructor(
     private readonly baseUrl: string,
@@ -57,7 +77,7 @@ export class UsuariosApi {
     const query = new URLSearchParams();
     if (opts.busca) query.set('busca', opts.busca);
     if (opts.pagina) query.set('pagina', String(opts.pagina));
-    if (opts.porPagina) query.set('porPagina', String(opts.porPagina));
+    if (opts.porPagina) query.set('por_pagina', String(opts.porPagina));
     const texto = query.toString();
     return listaSchema.parse(await this.chamar('GET', `/usuarios${texto ? `?${texto}` : ''}`));
   }
@@ -92,8 +112,9 @@ export class UsuariosApi {
     } catch {
       throw new ApiError(502, 'Não foi possível falar com a API. Ela está no ar?');
     }
-    const json = (await res.json().catch(() => ({}))) as { erro?: string };
-    if (!res.ok) throw new ApiError(res.status, json.erro ?? `Falha na API (${res.status})`);
+    const json: unknown = await res.json().catch(() => ({}));
+    if (!res.ok)
+      throw new ApiError(res.status, mensagemDeErro(json) ?? `Falha na API (${res.status})`);
     return json;
   }
 }

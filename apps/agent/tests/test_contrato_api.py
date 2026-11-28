@@ -1,0 +1,149 @@
+"""Contrato HttpBackend × apps/api: respostas no formato real da API (snake_case, CPF/CNH
+mascarados, enums novos). Se a API mudar o formato, este teste quebra antes da demo."""
+
+import json
+from datetime import date
+from pathlib import Path
+
+import respx
+
+from agent.backend import HttpBackend, criar_backend
+from agent.backend.modelos import (
+    AtualizacaoAtendimento,
+    NovaUtilizacao,
+    NovoAtendimento,
+    NovoChamado,
+    NovoChecklist,
+    NovoComprovante,
+    NovoRegistroKm,
+)
+from agent.config import Settings
+from agent.core.formato import mascarar_cnh, mascarar_cpf
+
+BASE = "http://api.test"
+API = json.loads(
+    (Path(__file__).parent / "fixtures" / "api_respostas.json").read_text(encoding="utf-8")
+)
+P = API["pessoa"]["id"]
+V = API["veiculo"]["id"]
+
+
+@respx.mock
+async def test_consultas_no_formato_da_api():
+    respx.get(f"{BASE}/pessoas", params={"telefone": "5566999990004"}).respond(json=API["pessoa"])
+    respx.get(f"{BASE}/veiculos", params={"condutor_id": P}).respond(json=[API["veiculo"]])
+    respx.get(f"{BASE}/veiculos/placa/ABC1D23").respond(json=API["veiculo_sem_contrato"])
+    respx.get(f"{BASE}/veiculos/{V}/checklists/ultimo").respond(json=API["checklist"])
+    respx.get(f"{BASE}/veiculos/{V}/abastecimentos", params={"desde": "2026-11-01"}).respond(
+        json=API["abastecimentos"]
+    )
+    respx.get(f"{BASE}/veiculos/{V}/revisoes").respond(json=API["revisoes"])
+    respx.get(f"{BASE}/chamados", params={"aberto_por": P}).respond(json=[API["chamado"]])
+    respx.get(f"{BASE}/multas", params={"condutor_id": P}).respond(json=API["multas"])
+
+    b = HttpBackend(BASE, token="token-de-servico")
+    pessoa = await b.pessoa_por_telefone("+55 66 99999-0004")
+    assert pessoa is not None and pessoa.cpf == "***.995.350-**" and pessoa.cnh == "*******9900"
+    # máscara da API passa direto pelo formato do agente (não vira "***********")
+    assert mascarar_cpf(pessoa.cpf) == "***.995.350-**"
+    assert mascarar_cnh(pessoa.cnh) == "*******9900"
+    assert pessoa.cnh_validade == date(2030, 8, 15)
+
+    veiculo = await b.veiculo_do_condutor(P)
+    assert veiculo.contrato == "locacao_americas" and veiculo.situacao == "sinistrado"
+    assert veiculo.cartao.final == "5093"
+    sem_contrato = await b.veiculo_por_placa("abc-1d23")
+    assert sem_contrato.contrato is None and sem_contrato.capacidade_tanque_l is None
+
+    ck = await b.ultimo_checklist(V)
+    assert ck.km == 17890 and ck.itens_nok == []
+    [ab] = await b.abastecimentos(V, date(2026, 11, 1))
+    assert ab.status == "recusado" and ab.codigo_bloqueio == "capacidade_tanque"
+    [rev] = await b.revisoes(V)
+    assert rev.data_prevista == date(2026, 12, 15)
+    [ch] = await b.chamados(aberto_por=P)
+    assert ch.tem_foto and ch.canal == "whatsapp"
+    [multa] = await b.multas(condutor_id=P)
+    assert multa.valor == 130.16 and multa.prazo_recurso == date(2026, 12, 20)
+    await b.aclose()
+
+
+@respx.mock
+async def test_gravacoes_no_formato_da_api():
+    rotas = {
+        "atendimentos": respx.post(f"{BASE}/atendimentos").respond(201, json=API["atendimento"]),
+        "km": respx.post(f"{BASE}/km-registros").respond(201, json=API["registro_km"]),
+        "chamados": respx.post(f"{BASE}/chamados").respond(201, json=API["chamado"]),
+        "comprovantes": respx.post(f"{BASE}/abastecimentos/comprovantes").respond(
+            201, json=API["comprovante"]
+        ),
+        "checklists": respx.post(f"{BASE}/checklists").respond(201, json=API["checklist"]),
+        "utilizacoes": respx.post(f"{BASE}/utilizacoes").respond(201, json=API["utilizacao"]),
+    }
+    patch = respx.patch(f"{BASE}/atendimentos/{API['atendimento']['id']}").respond(
+        json={**API["atendimento"], "situacao": "encaminhado", "prioridade": "alta"}
+    )
+    b = HttpBackend(BASE, token="token-de-servico")
+
+    os_ = await b.abrir_atendimento(NovoAtendimento(pessoa_id=P, veiculo_id=V, id_mensagem="w1"))
+    assert os_.codigo == "OS-20261128-0001"
+    at = await b.atualizar_atendimento(
+        os_.id, AtualizacaoAtendimento(situacao="encaminhado", prioridade="alta")
+    )
+    assert at.situacao == "encaminhado" and at.prioridade == "alta"
+    assert json.loads(patch.calls.last.request.content) == {
+        "prioridade": "alta",
+        "situacao": "encaminhado",
+    }
+
+    km = await b.registrar_km(
+        NovoRegistroKm(veiculo_id=V, condutor_id=P, km=18300, id_mensagem="wamid.3")
+    )
+    assert km.fonte == "foto" and km.foto is None
+    ch = await b.abrir_chamado(
+        NovoChamado(
+            veiculo_id=V,
+            aberto_por=P,
+            categoria="pneus",
+            descricao="pneu furado",
+            id_mensagem="wamid.2",
+        )
+    )
+    assert ch.tem_foto
+    co = await b.registrar_comprovante(
+        NovoComprovante(veiculo_id=V, condutor_id=P, observacao="nota", id_mensagem="wamid.4")
+    )
+    assert co.valor == 250.5
+    ck = await b.registrar_checklist(
+        NovoChecklist(veiculo_id=V, condutor_id=P, id_mensagem="wamid.6")
+    )
+    assert ck.km == 17890
+    ut = await b.registrar_utilizacao(
+        NovaUtilizacao(
+            veiculo_id=V,
+            condutor_id=P,
+            tipo="saida",
+            km=18300,
+            combustivel="C",
+            itinerario="Sinop → Cláudia",
+            finalidade="entrega de peça",
+            id_mensagem="wamid.5",
+        )
+    )
+    assert ut.tipo == "saida"
+
+    for nome, rota in rotas.items():
+        pedido = rota.calls.last.request
+        assert pedido.headers["Authorization"] == "Bearer token-de-servico", nome
+        corpo = json.loads(pedido.content)
+        # a API exige id_mensagem igual à Idempotency-Key
+        assert pedido.headers["Idempotency-Key"] == corpo["id_mensagem"], nome
+    await b.aclose()
+
+
+def test_criar_backend_api_com_token():
+    b = criar_backend(Settings(backend_modo="api", backend_url=BASE, backend_token="tk"))
+    assert isinstance(b, HttpBackend)
+    assert b._client.headers["Authorization"] == "Bearer tk"
+    sem_token = criar_backend(Settings(backend_modo="http", backend_url=BASE, backend_token=""))
+    assert "Authorization" not in sem_token._client.headers

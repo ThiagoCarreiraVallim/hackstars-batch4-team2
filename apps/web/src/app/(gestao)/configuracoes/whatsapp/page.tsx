@@ -1,3 +1,4 @@
+import { can } from '@frota/auth';
 import { Card, CardHeader, EmptyState, PageHeader, Tabs, type LinkComponent } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -34,7 +35,19 @@ export default async function WhatsappPage() {
         rotulo="Seções de configurações"
         ativo="whatsapp"
         Link={Link as LinkComponent}
-        itens={[{ id: 'whatsapp', rotulo: 'WhatsApp', href: '/configuracoes/whatsapp' }]}
+        itens={[
+          ...(can(sessao, 'veiculos:editar')
+            ? [
+                { id: 'regras', rotulo: 'Regras de abastecimento', href: '/configuracoes' },
+                {
+                  id: 'subunidades',
+                  rotulo: 'Subunidades',
+                  href: '/configuracoes?aba=subunidades',
+                },
+              ]
+            : []),
+          { id: 'whatsapp', rotulo: 'WhatsApp', href: '/configuracoes/whatsapp' },
+        ]}
       />
       <Card>
         <CardHeader

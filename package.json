@@ -20,6 +20,7 @@
     "db:migrate": "pnpm --filter @frota/db db:migrate",
     "db:seed": "pnpm --filter @frota/db db:seed",
     "lembretes:checklist": "pnpm --filter @frota/api lembretes:checklist",
+    "api:dev": "pnpm --filter @frota/api dev",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down",
     "logto:bootstrap": "node --env-file-if-exists=infra/.env --import tsx infra/logto/bootstrap.ts",

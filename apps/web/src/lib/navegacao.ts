@@ -19,13 +19,20 @@ const MENU_GESTAO: ItemMenu[] = [
   { href: '/chamados', rotulo: 'Chamados', icone: '✉', escopo: 'chamados:gerir' },
   { href: '/antes-depois', rotulo: 'Antes × Depois', icone: '◐', escopo: 'painel:ler' },
   { href: '/telao', rotulo: 'Telão da demo', icone: '▣', escopo: 'painel:ler' },
-  { href: '/configuracoes/whatsapp', rotulo: 'Configurações', icone: '⚙', whatsapp: true },
+  { href: '/configuracoes', rotulo: 'Configurações', icone: '⚙', whatsapp: true },
 ];
 
+/** Configurações: regras e cadastros (veiculos:editar) e/ou WhatsApp (TI e gestão de frota). */
+export function hrefConfiguracoes(sessao: Sessao | null): string | null {
+  if (can(sessao, 'veiculos:editar')) return '/configuracoes';
+  return podeGerirWhatsapp(sessao) ? '/configuracoes/whatsapp' : null;
+}
+
 export function menuGestao(sessao: Sessao | null): NavItem[] {
-  return MENU_GESTAO.filter((i) =>
-    i.whatsapp ? podeGerirWhatsapp(sessao) : !i.escopo || can(sessao, i.escopo),
-  ).map(({ href, rotulo, icone }) => ({ href, rotulo, icone }));
+  const config = hrefConfiguracoes(sessao);
+  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : !i.escopo || can(sessao, i.escopo))).map(
+    ({ href, rotulo, icone, whatsapp }) => ({ href: whatsapp ? config! : href, rotulo, icone }),
+  );
 }
 
 /** href do menu que corresponde ao caminho atual (prefixo mais longo). */
@@ -38,6 +45,6 @@ export function itemAtivo(caminho: string, itens: NavItem[]): string | undefined
 export const MENU_CAMPO: NavItem[] = [
   { href: '/campo', rotulo: 'Início', icone: '⌂' },
   { href: '/campo/checklist', rotulo: 'Checklist', icone: '✓' },
-  { href: '/campo/passagem', rotulo: 'Passagem', icone: '⇆' },
+  { href: '/campo/passagem', rotulo: 'Peguei/devolvi', icone: '⇆' },
   { href: '/campo/chamado', rotulo: 'Chamados', icone: '✉' },
 ];

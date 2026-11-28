@@ -15,6 +15,20 @@
       "when": 1795843993353,
       "tag": "0001_audit_log_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795889064195,
+      "tag": "0002_api_fundacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795892851639,
+      "tag": "0003_telefones_pessoa",
+      "breakpoints": true
     }
   ]
 }

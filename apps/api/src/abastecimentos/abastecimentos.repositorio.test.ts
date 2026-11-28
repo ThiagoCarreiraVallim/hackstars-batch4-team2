@@ -1,0 +1,39 @@
+// Postgres real (DATABASE_URL_TESTE, banco migrado e com `pnpm db:seed`). Sem a variável: skipped.
+import { afterAll, expect, it } from 'vitest';
+import { conectarTeste, describeComBanco } from '../__fixtures__/banco';
+import { AbastecimentosRepositorioDrizzle } from './abastecimentos.repositorio';
+import { filtrosAbastecimentosSchema } from './abastecimentos.schema';
+
+describeComBanco('AbastecimentosRepositorioDrizzle (Postgres real)', () => {
+  const conexao = conectarTeste();
+  const repo = new AbastecimentosRepositorioDrizzle(conexao.db);
+  afterAll(() => conexao.sql.end());
+  const f = (x: Record<string, unknown> = {}) => filtrosAbastecimentosSchema.parse(x);
+
+  it('lista do seed com placa, recusas e filtro por código de bloqueio', async () => {
+    const todos = await repo.listar(f());
+    expect(todos.length).toBeGreaterThan(0);
+    expect(todos[0]!.placa).toMatch(/^[A-Z]{3}/);
+    const recusados = await repo.listar(f({ status: 'recusado' }));
+    expect(recusados.every((a) => a.status === 'recusado')).toBe(true);
+    const codigo = recusados.find((a) => a.codigoBloqueio)?.codigoBloqueio;
+    if (codigo) {
+      const porCodigo = await repo.listar(f({ codigoBloqueio: codigo }));
+      expect(porCodigo.every((a) => a.codigoBloqueio === codigo)).toBe(true);
+    }
+    const veiculo = todos[0]!;
+    const doVeiculo = await repo.listar(
+      f({ veiculoId: veiculo.veiculoId, filialId: veiculo.filialId }),
+    );
+    expect(doVeiculo.every((a) => a.veiculoId === veiculo.veiculoId)).toBe(true);
+    expect(await repo.listar(f({ desde: '2000-01-01', ate: '2000-01-02' }))).toEqual([]);
+  });
+
+  it('linhas de consumo em ordem e regras ativas', async () => {
+    const linhas = await repo.paraConsumo({});
+    expect(linhas.length).toBeGreaterThan(0);
+    expect(typeof linhas[0]!.litros).toBe('number');
+    const regras = await repo.regrasAtivas();
+    expect(regras.some((r) => r.escopo === 'geral')).toBe(true);
+  });
+});

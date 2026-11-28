@@ -13,6 +13,8 @@ export const base = [
       '**/.turbo/**',
       '**/dist/**',
       '**/coverage/**',
+      // ambiente Python do agente (uv sync / uv run em apps/agent)
+      '**/.venv/**',
       '**/next-env.d.ts',
       'packages/db/drizzle/**',
     ],

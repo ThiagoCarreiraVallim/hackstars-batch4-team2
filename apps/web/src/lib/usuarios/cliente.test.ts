@@ -3,8 +3,8 @@ import { criarUsuariosApi, urlDaApi } from './cliente';
 
 describe('cliente da API de usuários', () => {
   it('usa a URL local por padrão e tira a barra final', () => {
-    expect(urlDaApi({})).toBe('http://localhost:3333');
-    expect(urlDaApi({ API_URL: 'http://api:3333/' })).toBe('http://api:3333');
+    expect(urlDaApi({})).toBe('http://localhost:4000');
+    expect(urlDaApi({ API_URL: 'http://api:4000/' })).toBe('http://api:4000');
   });
   it('monta o cliente com a URL e o token informados', async () => {
     const http = vi

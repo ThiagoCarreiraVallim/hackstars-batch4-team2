@@ -16,12 +16,12 @@ corepack enable                      # ativa o pnpm fixado em package.json
 pnpm install                         # instala e liga os hooks do Husky
 pnpm infra:up                        # Postgres, Logto e mock do Prime
 pnpm db:migrate && pnpm db:seed      # schema + 20 filiais / 130 veículos simulados
-pnpm dev                             # web em http://localhost:3000 e API em http://localhost:3333
+pnpm dev                             # web em http://localhost:3000 e API em http://localhost:4000
 ```
 
 Login com Logto (primeira vez, ~5 min): crie o app M2M no console e rode
 `pnpm logto:bootstrap`. Passo a passo em [infra/logto/README.md](infra/logto/README.md).
-A API (`apps/api`) precisa de um `.env` próprio: veja [apps/api/README.md](apps/api/README.md).
+A API (`apps/api`, NestJS) precisa de um `.env` próprio: veja [apps/api/README.md](apps/api/README.md).
 
 ## Scripts
 
@@ -43,7 +43,7 @@ A API (`apps/api`) precisa de um `.env` próprio: veja [apps/api/README.md](apps
 
 ```
 apps/web               Next.js 16: gestão (desktop) + /campo (PWA dos condutores) + login Logto
-apps/api               API Express + Prisma (usuários via Logto, veículos)
+apps/api               API REST NestJS 11 + Drizzle (veículos, usuários via Logto), Swagger em /docs
 packages/domain        entidades, schemas zod e regras puras (F04, F06, LGPD)
 packages/db            Drizzle: schema, migrações, audit_log append-only, seed
 packages/integrations  Prime (HTTP + mock em memória) e importador CSV Mobi7/SigaSul
@@ -56,7 +56,7 @@ docs/                  planejamento, ADRs, arquitetura, demo, LGPD
 .claude/, .kiro/       skills, subagentes, permissões e steering dos agentes de IA
 ```
 
-O backend ainda não foi escolhido ([ADR 0002](docs/adr/0002-backend-pendente.md)); a regra de
+O backend é NestJS em `apps/api` ([ADR 0005](docs/adr/0005-backend-nestjs.md)); a regra de
 negócio fica nos pacotes, sem depender de framework.
 
 ## Documentação
@@ -64,9 +64,11 @@ negócio fica nos pacotes, sem depender de framework.
 - [PLANNING.md](docs/PLANNING.md): escopo, funcionalidades, perfis, cronograma
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): visão dos pacotes e fluxos
 - ADRs: [0001 monorepo e stack](docs/adr/0001-monorepo-e-stack.md) ·
-  [0002 backend (pendente)](docs/adr/0002-backend-pendente.md) ·
+  [0002 backend (substituído)](docs/adr/0002-backend-pendente.md) ·
   [0003 Logto](docs/adr/0003-logto-auth.md) ·
-  [0004 Terraform na AWS](docs/adr/0004-infra-terraform-aws.md)
+  [0004 Terraform na AWS](docs/adr/0004-infra-terraform-aws.md) ·
+  [0005 backend NestJS](docs/adr/0005-backend-nestjs.md) ·
+  [0007 Express + Prisma (substituído)](docs/adr/0007-api-express-prisma.md)
 - [DEMO.md](docs/DEMO.md): roteiro da demo e Antes × Depois
 - [LGPD.md](docs/LGPD.md): checklist de dados pessoais
 - [CONTRIBUTING.md](CONTRIBUTING.md): branches, commits, PRs e a regra de testes

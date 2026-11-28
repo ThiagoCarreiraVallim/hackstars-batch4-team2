@@ -1,4 +1,4 @@
-import { CONTRATO_TIPOS, DEPARTAMENTOS, VEICULO_SITUACOES } from '@frota/domain';
+import { DEPARTAMENTOS, VEICULO_SITUACOES } from '@frota/domain';
 import {
   AvisoSimulado,
   Button,
@@ -15,8 +15,11 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
+  CONTRATOS_WEB,
   CONTRATO_ROTULOS,
+  EMPRESAS_GRUPO,
   SITUACAO_ROTULOS,
+  USO_ROTULOS,
   listarFiliais,
   listarVeiculos,
   type VeiculoResumo,
@@ -32,6 +35,10 @@ const DEPTO_ROTULOS: Record<string, string> = {
   comercial: 'Comercial',
   pecas: 'Peças',
   administrativo: 'Administrativo',
+  oficina: 'Oficina',
+  corporativo: 'Corporativo',
+  estoque: 'Estoque',
+  consorcio: 'Consórcio',
 };
 
 export default async function VeiculosPage({
@@ -51,11 +58,11 @@ export default async function VeiculosPage({
     <>
       <PageHeader
         titulo="Veículos"
-        subtitulo={`${veiculos.length} de 130 veículos · próprios e locados (Localiza, Transamérica)`}
+        subtitulo={`${veiculos.length} de 130 veículos · 3 empresas do grupo · próprios e locados`}
         acoes={<AvisoSimulado />}
       />
       <Card>
-        <form method="get" className="grid gap-4 md:grid-cols-3 xl:grid-cols-6 xl:items-end">
+        <form method="get" className="grid gap-4 md:grid-cols-4 xl:grid-cols-8 xl:items-end">
           <TextField
             id="busca"
             name="busca"
@@ -64,13 +71,22 @@ export default async function VeiculosPage({
             defaultValue={filtro.busca}
           />
           <SelectField
+            id="empresa"
+            name="empresa"
+            rotulo="Empresa do grupo"
+            defaultValue={filtro.empresa ?? ''}
+            opcoes={[todas, ...EMPRESAS_GRUPO.map((e) => ({ valor: e.id, rotulo: e.nome }))]}
+          />
+          <SelectField
             id="filialId"
             name="filialId"
             rotulo="Filial"
             defaultValue={filtro.filialId ?? ''}
             opcoes={[
               todas,
-              ...filiais.map((f) => ({ valor: f.id, rotulo: `${f.cidade} (${f.veiculos})` })),
+              ...filiais
+                .filter((f) => !filtro.empresa || f.empresa === filtro.empresa)
+                .map((f) => ({ valor: f.id, rotulo: `${f.cidade} (${f.veiculos})` })),
             ]}
           />
           <SelectField
@@ -97,7 +113,18 @@ export default async function VeiculosPage({
             defaultValue={filtro.contrato ?? ''}
             opcoes={[
               todas,
-              ...CONTRATO_TIPOS.map((c) => ({ valor: c, rotulo: CONTRATO_ROTULOS[c] })),
+              ...CONTRATOS_WEB.map((c) => ({ valor: c, rotulo: CONTRATO_ROTULOS[c] })),
+            ]}
+          />
+          <SelectField
+            id="uso"
+            name="uso"
+            rotulo="Uso"
+            defaultValue={filtro.uso ?? ''}
+            opcoes={[
+              todas,
+              { valor: 'individual', rotulo: USO_ROTULOS.individual },
+              { valor: 'coletivo', rotulo: 'Uso coletivo' },
             ]}
           />
           <div className="flex gap-2">
@@ -132,13 +159,23 @@ export default async function VeiculosPage({
               titulo: 'Modelo',
               render: (v) => `${v.marca} ${v.modelo} · ${v.ano}`,
             },
-            { chave: 'filial', titulo: 'Filial', render: (v) => v.filial },
+            {
+              chave: 'filial',
+              titulo: 'Empresa · filial',
+              render: (v) => (
+                <span className="flex flex-col">
+                  <span>{v.filial}</span>
+                  <span className="text-xs text-muted">{v.empresaNome}</span>
+                </span>
+              ),
+            },
             { chave: 'depto', titulo: 'Departamento', render: (v) => v.departamentoNome },
             { chave: 'contrato', titulo: 'Contrato', render: (v) => CONTRATO_ROTULOS[v.contrato] },
             {
               chave: 'condutor',
               titulo: 'Condutor',
-              render: (v) => v.condutor ?? <span className="text-muted">sem condutor</span>,
+              render: (v) =>
+                v.condutor ?? <StatusBadge tom="info">{USO_ROTULOS.coletivo}</StatusBadge>,
             },
             {
               chave: 'situacao',

@@ -1,8 +1,9 @@
 import { Card, StatusBadge, buttonClassName, cx } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { acoes, lerPasso } from '@/lib/campo-checklist';
-import { PASSOS_FOTO, avaliarFoto } from '@/lib/dados';
+import { acoes, lerPasso, textoRefeitas } from '@/lib/campo-checklist';
+import { VisorCamera } from '@/components/visor-camera';
+import { PASSOS_FOTO, avaliarFoto, obterFotoAnterior } from '@/lib/dados';
 
 export const metadata: Metadata = { title: 'Checklist' };
 
@@ -16,6 +17,7 @@ export default async function ChecklistPage({
   const atual = PASSOS_FOTO[p.passo - 1]!;
   const avaliacao =
     p.estado === 'captura' ? null : avaliarFoto(p.estado === 'tremida' ? 'tremida' : 'boa');
+  const anterior = await obterFotoAnterior('QBX4F21', atual.posicao);
 
   return (
     <>
@@ -51,19 +53,13 @@ export default async function ChecklistPage({
         <p className="text-sm text-muted">{atual.dica}</p>
       </div>
 
-      <div
-        aria-hidden="true"
-        className={cx(
-          'flex aspect-[4/3] items-center justify-center rounded-xl text-sm',
-          p.estado === 'captura' ? 'bg-ink text-white/80' : 'bg-background text-muted',
-          p.estado === 'tremida' && 'blur-[1px]',
-        )}
-      >
-        {p.estado === 'captura'
-          ? 'Câmera do app · enquadre o veículo'
-          : `Foto · ${atual.titulo.toLowerCase()}`}
-      </div>
-      <p className="text-xs text-muted">GPS ok · 28/11 07:42 · câmera do app, sem galeria</p>
+      <VisorCamera
+        estado={p.estado}
+        titulo={atual.titulo}
+        painel={atual.posicao === 'painel_hodometro'}
+        anterior={anterior}
+        gps="GPS ok · 28/11 07:42 · câmera do app, sem galeria"
+      />
 
       {avaliacao && (
         <Card className="flex flex-col gap-2 p-4" aria-live="polite">
@@ -85,6 +81,37 @@ export default async function ChecklistPage({
           </ul>
         </Card>
       )}
+
+      <div className="flex flex-col gap-2">
+        <ol aria-label="Fotos obrigatórias" className="flex gap-2">
+          {PASSOS_FOTO.map((f, i) => {
+            const feita = i + 1 < p.passo;
+            const atual = i + 1 === p.passo;
+            return (
+              <li
+                key={f.posicao}
+                title={f.titulo}
+                aria-current={atual ? 'step' : undefined}
+                className={cx(
+                  'flex size-11 items-center justify-center rounded-full text-sm font-bold',
+                  feita
+                    ? 'bg-sucesso-suave text-sucesso'
+                    : atual
+                      ? 'bg-accent text-ink'
+                      : 'bg-background text-muted',
+                )}
+              >
+                <span aria-hidden="true">{feita ? '✓' : i + 1}</span>
+                <span className="sr-only">
+                  {f.titulo}
+                  {feita ? ' · feita' : ''}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="text-xs text-muted">{textoRefeitas(p)}</p>
+      </div>
 
       <div className="flex flex-col gap-2">
         {p.estado === 'captura' && (
@@ -127,9 +154,6 @@ export default async function ChecklistPage({
           </Link>
         )}
       </div>
-      <p className="text-xs text-muted">
-        Refeitas: {p.refeitas} · marcadas para revisão: {p.marcadas}
-      </p>
     </>
   );
 }

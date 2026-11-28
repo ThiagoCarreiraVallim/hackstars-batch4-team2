@@ -1,16 +1,44 @@
-# apps/api · Express + Prisma (ADR 0005, proposto)
+# apps/api · API REST (NestJS 11)
 
-- Camadas: `routes` → `controllers` (HTTP e zod) → `services` (regra) → `repositories` (Prisma).
-  Cada camada é uma classe e recebe a anterior pelo construtor (`createApp` monta tudo), então os testes usam repositórios falsos.
-- Prisma é **somente leitura**: o schema é do Drizzle (`packages/db`). Depois de uma migração,
-  rode `pnpm --filter @frota/api prisma:pull`. Nunca `prisma migrate` nem `db push`.
-- Entrypoint em `src/server.cli.ts`. `DATABASE_URL` e `PORT` em `apps/api/.env` (modelo: `.env.example`).
-- `/usuarios` (CRUD) usa a Management API do Logto: `LogtoManagementClient` (token M2M em
-  cache) → `UsuarioRepository` → `UsuarioService` → `UsuarioController`. Exige token do Logto
-  com `usuarios:gerir` (`AuthMiddleware`). Credenciais M2M em `apps/api/.env` (mesmas de
-  `infra/.env`). Em dev sem Logto logado (sessão simulada do web): `AUTH_DISABLED=1`.
-- Alterações de usuário vão para o `audit_log` (`usuario.criado|atualizado|excluido`), nunca com senha.
-- `pnpm lembretes:checklist` (`src/lembrete-checklist.cli.ts`): `LembreteChecklistService` →
-  `ChecklistPendenteRepository` (mock, `TODO(F03)`) + `AgenteClient` (`POST /lembretes/checklist`
-  do `apps/agent`, token `AGENTE_LEMBRETE_TOKEN`). Agendamento diário é externo (crontab/EventBridge).
-- Prisma só lê, exceto INSERT em `audit_log`. `/veiculos` ainda não tem autenticação: não exponha rotas de escrita nem dados pessoais nela.
+Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/docs`
+(JSON em `/docs/json`), health em `GET /saude`.
+
+- Comandos: `pnpm api:dev` (raiz), `pnpm --filter @frota/api test|typecheck|build`.
+  Config validada com zod em `src/config/config.ts`; variável nova vai lá e no `.env.example`.
+- **Módulo novo = copie `src/veiculos/`**: `x.schema.ts` (DTOs zod, partindo de
+  `@frota/domain`), `x.repositorio.ts` (classe abstrata + implementação Drizzle),
+  `x.service.ts` (regra de aplicação + auditoria), `x.controller.ts` (fino), `x.module.ts`;
+  registre o módulo em `src/app.module.ts`. Teste cada arquivo (guarda do pre-commit).
+- **Banco:** só Drizzle de `@frota/db` (injete `@Inject(DB) db: Db`). Mudou tabela: skill
+  `schema-banco`. Erros do Postgres viram 409/400 no `PgErrosFilter`.
+- **JSON em snake_case** na entrada e na saída (contrato do agente em
+  `apps/agent/agent/backend/http.py`). Dentro do código tudo é camelCase: o `ZodPipe`
+  converte a entrada e o `SnakeCaseInterceptor` converte a saída. Não converta à mão.
+- **Validação (R7):** `@Body(new ZodPipe(schema))`, `@Query(new ZodPipe(schema))` e
+  `@Param('id', new ZodPipe(z.uuid()))`; documente com `@ApiCorpoZod` / `@ApiConsultaZod`.
+- **Auth:** toda rota exige `Authorization: Bearer` (access token do Logto ou
+  `API_SERVICE_TOKEN` do agente/MCP); rota aberta só com `@Publico()`. Quem chamou:
+  `@UsuarioAtual() usuario: Autenticado`. RBAC geral ainda é TODO no `AuthGuard`; rota que
+  precisa de permissão usa `@ExigeEscopo('recurso:acao')` (checado com `can()` de
+  `@frota/auth`; o token de serviço não tem escopos). `AUTH_DISABLED=1` (só fora de produção)
+  aceita requisição sem token como `DESENVOLVIMENTO` (todos os escopos, ator `dev`).
+- **Auditoria (R4):** alteração relevante chama `AuditoriaService.registrar` com
+  `atorId(usuario)` e `acao` no formato `entidade.verbo`, sem CPF/CNH em claro.
+- **LGPD:** resposta com pessoa passa por `mascararDadosPessoais` (`src/comum/lgpd.ts`).
+- **Idempotência:** gravação do agente manda `Idempotency-Key` = `id_mensagem`; as tabelas
+  têm `id_mensagem` único. Se a chave já existe, devolva o registro existente (200).
+- **DI:** classe injetada no construtor é import de valor (não `import type`): o SWC gera
+  os metadados a partir dela.
+- **Logto (Management API):** um cliente só, `src/auth/logto-management.ts` (token M2M em
+  cache, erros do Logto viram 404/409/422/502/503). Serve ao JIT, ao `POST /auth/sincronizar`
+  e à gestão de usuários.
+- **Gestão de usuários** (`src/gestao-usuarios/`, rotas `/usuarios`, escopo `usuarios:gerir`):
+  os usuários vivem no Logto; o repositório abstrato tem implementação sobre o
+  `LogtoManagement` e um falso em `src/__fixtures__/gestao-usuarios.ts`. Auditoria
+  `usuario.criado|atualizado|excluido` (nunca com senha); depois de criar ou alterar,
+  `UsuariosService.sincronizarUm` atualiza a tabela `usuarios`. Sem M2M, `/usuarios` dá 503.
+- Teste HTTP de um módulo só: `criarAppModulo(Modulo, [[Repositorio, dublê]])` em
+  `src/__fixtures__/modulo.ts` (token `jwt:sub:papel:escopos`). Colunas `date` saem como
+  `AAAA-MM-DD` (`dataIso`); subconsulta correlacionada sem join: nomes por extenso.
+- Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
+  Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.

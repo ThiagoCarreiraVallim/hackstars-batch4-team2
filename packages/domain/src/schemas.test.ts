@@ -13,4 +13,20 @@ describe('schemas', () => {
     const campos = r.error?.issues.map((i) => i.path[0]);
     expect(campos).toEqual(expect.arrayContaining(['id', 'placa', 'ano', 'situacao']));
   });
+
+  it('veiculoSchema aceita veículo sem departamento fixo (como o banco)', () => {
+    const r = veiculoSchema.safeParse({
+      id: '00000000-0000-4000-8000-000000000001',
+      placa: 'ABC1D23',
+      marca: 'Fiat',
+      modelo: 'Strada',
+      ano: 2024,
+      filialId: '00000000-0000-4000-8000-000000000002',
+      departamentoId: null,
+      condutorId: null,
+      situacao: 'ativo',
+      kmAtual: 0,
+    });
+    expect(r.success).toBe(true);
+  });
 });

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_CAMPO, itemAtivo, menuGestao } from './navegacao';
+import { MENU_CAMPO, hrefConfiguracoes, itemAtivo, menuGestao } from './navegacao';
 import { sessaoSimulada } from './sessao';
 
 const hrefs = (papel: string) => menuGestao(sessaoSimulada(papel, {})).map((i) => i.href);
 
 describe('menuGestao', () => {
-  it('gestão de frota vê tudo, inclusive Configurações', () => {
-    expect(hrefs('gestao_frota')).toContain('/configuracoes/whatsapp');
+  it('gestão de frota vê tudo, inclusive Configurações (regras e cadastros)', () => {
+    expect(hrefs('gestao_frota')).toContain('/configuracoes');
     expect(hrefs('gestao_frota')).toContain('/fechamento');
   });
 
@@ -20,8 +20,14 @@ describe('menuGestao', () => {
     expect(hrefs('gestao_frota')).not.toContain('/usuarios');
     expect(hrefs('diretoria')).not.toContain('/usuarios');
   });
+  it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
+    expect(hrefConfiguracoes(sessaoSimulada('gestao_frota', {}))).toBe('/configuracoes');
+    expect(hrefConfiguracoes(sessaoSimulada('admin_ti', {}))).toBe('/configuracoes/whatsapp');
+    expect(hrefConfiguracoes(null)).toBeNull();
+  });
+
   it('diretoria não vê Configurações nem Chamados; sem sessão, nada', () => {
-    expect(hrefs('diretoria')).not.toContain('/configuracoes/whatsapp');
+    expect(hrefs('diretoria').some((h) => h.startsWith('/configuracoes'))).toBe(false);
     expect(hrefs('diretoria')).not.toContain('/chamados');
     expect(menuGestao(null)).toEqual([]);
   });

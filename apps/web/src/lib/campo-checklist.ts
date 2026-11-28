@@ -1,4 +1,4 @@
-// Fluxo do checklist do /campo (M2) por URL: ?passo=1..8&estado=captura|tremida|boa&marcadas=n
+// Fluxo do checklist do /campo (M2) por URL: ?passo=1..5&estado=captura|tremida|boa&marcadas=n
 // Sem JS no cliente: cada botão é um link para o próximo estado. A câmera é simulada na demo.
 import { PASSOS_FOTO } from './dados/operacao';
 
@@ -50,4 +50,14 @@ export function acoes(p: PassoChecklist) {
     usarMarcada: seguir(true),
     voltar: p.passo > 1 ? href({ ...p, passo: p.passo - 1, estado: 'boa' }) : null,
   };
+}
+
+/** Rodapé das fotos, como no artboard: "1 foto refeita no celular · nenhuma foto ruim enviada". */
+export function textoRefeitas(p: Pick<PassoChecklist, 'refeitas' | 'marcadas'>): string {
+  const refeitas = `${p.refeitas} ${p.refeitas === 1 ? 'foto refeita' : 'fotos refeitas'} no celular`;
+  const marcadas =
+    p.marcadas === 0
+      ? 'nenhuma foto ruim enviada'
+      : `${p.marcadas} ${p.marcadas === 1 ? 'marcada' : 'marcadas'} para revisão da gestão`;
+  return `${refeitas} · ${marcadas}`;
 }

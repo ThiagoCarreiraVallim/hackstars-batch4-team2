@@ -10,6 +10,10 @@ daqui (R7). Este pacote não grava no banco; quem grava é o backend (ADR 0002).
   é liberado automaticamente.
 - CSV sem API (Mobi7, SigaSul): `MAPEAMENTOS` em `src/csv/telemetria.ts`. Rastreador novo =
   item novo no mapeamento + fixture em `__fixtures__/` + testes. Os layouts são provisórios.
+- Planilhas do cliente (.xlsx, `exceljs`) em `src/planilhas/`: `lerXlsx` vira matriz por aba
+  e cada layout (`relacao-veiculos.ts`, `custo-operacional.ts`) valida a matriz, com erro por
+  aba e linha. Grafia nova (cidade, departamento, tipo de frota) = linha em `normalizar.ts`.
+  Testes geram o .xlsx sintético em `__fixtures__/xlsx.ts`; a planilha real nunca entra.
 - Importação devolve `{ validos, erros: [{ linha, mensagens }], totalLinhas }` para a prévia de
   erros na tela; linha inválida nunca é gravada.
 - Data sem fuso é de Mato Grosso (`FUSO_MT`, -04:00); número em formato pt-BR ou en conforme o
