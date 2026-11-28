@@ -69,6 +69,8 @@ export function rolesFromClaims(claims: unknown): string[] {
 }
 
 export const CONTA_PATH = '/conta';
+/** Depois do login: a raiz decide entre o painel e o /campo pelo papel. */
+export const INICIO_PATH = '/';
 export const LOGIN_PATH = '/login';
 export const LOGIN_ERRO_PATH = `${CONTA_PATH}?erro=login`;
 
@@ -90,7 +92,7 @@ export async function concluirLogin(
 ): Promise<string> {
   try {
     await handleSignIn();
-    return CONTA_PATH;
+    return INICIO_PATH;
   } catch (error) {
     log('Falha ao concluir login no Logto', error);
     return LOGIN_ERRO_PATH;

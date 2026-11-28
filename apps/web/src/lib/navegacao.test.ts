@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_CAMPO, hrefConfiguracoes, itemAtivo, menuGestao } from './navegacao';
+import { MENU_CAMPO, hrefConfiguracoes, inicioPorSessao, itemAtivo, menuGestao } from './navegacao';
 import { sessaoSimulada } from './sessao';
 
 const hrefs = (papel: string) => menuGestao(sessaoSimulada(papel, {})).map((i) => i.href);
@@ -45,5 +45,15 @@ describe('itemAtivo', () => {
   });
   it('menu do campo tem 4 itens', () => {
     expect(MENU_CAMPO).toHaveLength(4);
+  });
+});
+
+describe('inicioPorSessao', () => {
+  it('só condutor vai para o /campo; gestão e mistos vão para o painel', () => {
+    expect(inicioPorSessao({ papeis: ['condutor'] })).toBe('/campo');
+    expect(inicioPorSessao({ papeis: ['gestao_frota'] })).toBe('/painel');
+    expect(inicioPorSessao({ papeis: ['condutor', 'gestor_filial'] })).toBe('/painel');
+    expect(inicioPorSessao({ papeis: [] })).toBe('/painel');
+    expect(inicioPorSessao(null)).toBe('/conta');
   });
 });

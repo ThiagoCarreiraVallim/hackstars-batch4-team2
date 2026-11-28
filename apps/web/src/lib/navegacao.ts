@@ -48,3 +48,11 @@ export const MENU_CAMPO: NavItem[] = [
   { href: '/campo/passagem', rotulo: 'Peguei/devolvi', icone: '⇆' },
   { href: '/campo/chamado', rotulo: 'Chamados', icone: '✉' },
 ];
+
+/** Tela inicial pelo papel: só condutor vai para o PWA (/campo); o resto, para o painel. */
+export function inicioPorSessao(sessao: Pick<Sessao, 'papeis'> | null): string {
+  if (!sessao) return '/conta';
+  return sessao.papeis.length > 0 && sessao.papeis.every((p) => p === 'condutor')
+    ? '/campo'
+    : '/painel';
+}

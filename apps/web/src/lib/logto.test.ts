@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  CONTA_PATH,
+  INICIO_PATH,
   LOGIN_ERRO_PATH,
   LogtoConfigError,
   LOGIN_PATH,
@@ -77,9 +77,9 @@ describe('rolesFromClaims', () => {
 });
 
 describe('concluirLogin', () => {
-  it('com login concluído vai para /conta', async () => {
+  it('com login concluído vai para a raiz (painel ou campo)', async () => {
     const log = vi.fn();
-    await expect(concluirLogin(async () => {}, log)).resolves.toBe(CONTA_PATH);
+    await expect(concluirLogin(async () => {}, log)).resolves.toBe(INICIO_PATH);
     expect(log).not.toHaveBeenCalled();
   });
 
