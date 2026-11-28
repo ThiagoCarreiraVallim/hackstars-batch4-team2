@@ -72,3 +72,11 @@ linhas e funções; abaixo disso o teste falha no hook e na CI.
   `.env.example` correspondente, sem valor real.
 - CPF/CNH sempre mascarados na tela (`mascararCpf`, `mascararCnh`), ver [docs/LGPD.md](docs/LGPD.md).
 - Alterações, importações e aprovações gravam em `audit_log` (R4).
+- Nuvem: `terraform apply`/`destroy` só por uma pessoa, depois de revisar o `plan`
+  ([infra/terraform/README.md](infra/terraform/README.md)).
+
+## Agentes de IA
+
+Claude Code e Kiro seguem as mesmas regras deste arquivo. Contexto, skills, subagentes e
+permissões: [docs/AGENTES.md](docs/AGENTES.md). Mexeu em `AGENTS.md`, num `CLAUDE.md`, numa
+skill ou num subagente: rode `pnpm agents:sync`.

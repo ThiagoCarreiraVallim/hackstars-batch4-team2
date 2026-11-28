@@ -49,7 +49,9 @@ packages/auth          papéis/escopos, can(user, action), verificação de JWT 
 packages/ui            componentes React e tema Tailwind da marca
 packages/config        tsconfig, ESLint, Prettier, Vitest e o guarda de testes do pre-commit
 infra/                 docker-compose, mock do Prime, bootstrap do Logto
+infra/terraform        AWS (sa-east-1): bucket de evidências, IAM do app, RDS, rede mínima
 docs/                  planejamento, ADRs, arquitetura, demo, LGPD
+.claude/, .kiro/       skills, subagentes, permissões e steering dos agentes de IA
 ```
 
 O backend ainda não foi escolhido ([ADR 0002](docs/adr/0002-backend-pendente.md)); a regra de
@@ -61,15 +63,18 @@ negócio fica nos pacotes, sem depender de framework.
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): visão dos pacotes e fluxos
 - ADRs: [0001 monorepo e stack](docs/adr/0001-monorepo-e-stack.md) ·
   [0002 backend (pendente)](docs/adr/0002-backend-pendente.md) ·
-  [0003 Logto](docs/adr/0003-logto-auth.md)
+  [0003 Logto](docs/adr/0003-logto-auth.md) ·
+  [0004 Terraform na AWS](docs/adr/0004-infra-terraform-aws.md)
 - [DEMO.md](docs/DEMO.md): roteiro da demo e Antes × Depois
 - [LGPD.md](docs/LGPD.md): checklist de dados pessoais
 - [CONTRIBUTING.md](CONTRIBUTING.md): branches, commits, PRs e a regra de testes
+- [AGENTES.md](docs/AGENTES.md): Claude Code e Kiro (contexto, skills, subagentes, permissões)
+- [infra/terraform](infra/terraform/README.md): nuvem AWS, custos e como o app usa os outputs
 
 ## Pendências conhecidas
 
 - PWA offline (service worker, ícones) entra com F03.
-- Bucket S3 de desenvolvimento: alguém do time precisa criar e distribuir as credenciais
-  (variáveis `S3_*` em `apps/web/.env.example`).
+- Bucket S3 de desenvolvimento: definido em `infra/terraform`; falta uma pessoa do time
+  aplicar e distribuir as credenciais (variáveis `S3_*` em `apps/web/.env.example`).
 - API real do Prime: aguardando documentação; o mock segue o contrato de
   `packages/integrations/src/prime/prime.schema.ts`.
