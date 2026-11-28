@@ -7,8 +7,8 @@ Cálculo da média: KM rodados desde o último abastecimento ÷ litros abastecid
 | # | Bloqueio | Regra |
 |---|---|---|
 | 1 | Média km/l fora da faixa | Etanol 6 a 12 km/l. Gasolina 9 a 13 km/l. Diesel 5 a 13 km/l |
-| 2 | Capacidade do tanque excedida | Por modelo. Manual de Bloqueios: Uno 48 L, Polo 52 L, Strada 55 L. Guia "Abasteça certo": Oroch 45 L, Uno 48 L, Polo 52 L, Strada 58 L |
-| 3 | Período, data e hora restritos | Manual de Bloqueios: 05:00 às 20:00. (O guia mostra 06:00 a 21:00 num slide e 05:00/20:00 em outros) |
+| 2 | Capacidade do tanque excedida | Por modelo, **editável pelo gestor de frota** (ele informa e altera). Valores a usar agora (cliente, 28/11): Strada 58 L e Oroch 45 L. Dos documentos: Uno 48 L, Polo 52 L |
+| 3 | Período, data e hora restritos | **05:00 às 21:00, horário de Cuiabá** (confirmado pelo cliente em 28/11; os documentos divergiam). Editável pelo gestor |
 | 4 | Intervalo do condutor | Mínimo de 120 minutos entre abastecimentos (mesmo condutor e veículo) |
 | 5 | KM incorreto | O KM informado não pode ser menor que o do abastecimento anterior |
 | 6 | Quantidade de abastecimentos | Máximo de 3 por dia |
@@ -22,16 +22,18 @@ Cálculo da média: KM rodados desde o último abastecimento ÷ litros abastecid
 - Ao pedir ajuda, informar: placa, posto (nome e município) e a mensagem exata do bloqueio.
 - Emergência fora do horário: contatar o setor responsável.
 
-## A. Conflitos a confirmar com o cliente
-1. Horário permitido: 05:00 a 20:00 ou 06:00 a 21:00?
-2. Capacidade da Strada: 55 L ou 58 L? E o Oroch (45 L) entra?
-3. As faixas de média são por combustível (como no manual) ou também por veículo?
+## A. Conflitos resolvidos com o cliente (28/11)
+1. Horário permitido: **05:00 às 21:00 (Cuiabá)**.
+2. Tanque: informação **editável** pelo gestor de frota. Usar agora Strada **58 L** e Oroch **45 L**.
+
+## A. Ainda a confirmar
+- As faixas de média são por combustível (como no manual) ou também por veículo?
 
 ## A. Uso no produto
 - F14: estas 6 regras são o PADRÃO. O gestor de frota edita os valores na plataforma.
 - A IA do WhatsApp avisa ANTES do bloqueio e explica o que fazer, usando este conhecimento.
 
-Fonte: "CHECK_LIST_arag.pdf", enviado pelo usuário em 28/11/2026. O cabeçalho do formulário traz outra marca (Case IH Araguaia Agrícola) e "Veículo IFPR". CONFIRMAR com o cliente se é o formulário que usam.
+Fonte: "CHECK_LIST_arag.pdf", enviado pelo usuário em 28/11/2026. Cliente confirmou em 28/11: é o formulário que usam. O cabeçalho traz outra marca (Case IH Araguaia Agrícola) porque é um grupo de empresas, mas tudo é Amazônia Máquinas.
 
 ## B. Parte A · Inspeção visual (semanal obrigatória)
 1. Fotos externas obrigatórias: frente, lateral direita, lateral esquerda e traseira.
@@ -50,7 +52,7 @@ Filial, gestor, itinerário, finalidade, servidor responsável (pelo cadastro ú
 - No produto: o "peguei" e o "devolvi" no WhatsApp preenchem a Parte B e o vínculo veículo x pessoa.
 
 ## B. Como o gestor gerencia (padrão editável)
-Liga ou desliga blocos e itens, muda a instrução de cada foto, as perguntas e os níveis, e define quais respostas pedem foto extra ou liberam o próximo passo.
+Cria categorias de checklist (obrigatórios, situacionais) e define se cada categoria é obrigatória ou não. Liga ou desliga blocos e itens, muda a instrução de cada foto, as perguntas e os níveis, e define quais respostas pedem foto extra ou liberam o próximo passo.
 
 ## B. Depois do MVP
 O próprio cliente cria novos checklists (manutenção, devolução, outros) e adiciona ou retira itens na plataforma.
