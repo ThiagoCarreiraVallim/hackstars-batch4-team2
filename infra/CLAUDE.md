@@ -1,0 +1,29 @@
+# infra · ambiente local e nuvem
+
+## Local (docker compose)
+
+| Serviço      | Porta       | Variável em `infra/.env`          |
+| ------------ | ----------- | --------------------------------- |
+| `postgres`   | 5432        | `POSTGRES_PORT`                   |
+| `logto`      | 3001 / 3002 | `LOGTO_PORT` / `LOGTO_ADMIN_PORT` |
+| `prime-mock` | 4010        | `PRIME_MOCK_PORT`                 |
+
+- `pnpm infra:up` / `pnpm infra:down` (os volumes continuam). Estado:
+  `docker compose -f infra/docker-compose.yml ps`; logs: o mesmo com `logs <serviço>`.
+- `down -v` apaga os bancos e a configuração do Logto: só com pedido explícito.
+- Trocou uma porta: ajuste quem consome (`DATABASE_URL` em `packages/db/.env`;
+  `LOGTO_ENDPOINT` e `PRIME_API_URL` em `apps/web/.env.local` e `infra/.env`).
+- Não há storage local: evidências vão para o bucket S3 (ADR 0001).
+- Logto na primeira vez: `infra/logto/README.md`. O mock do Prime (`prime-mock/server.mjs`)
+  segue o contrato de `packages/integrations`.
+
+## Nuvem (`terraform/`, AWS)
+
+- Agentes rodam só `terraform fmt`, `init -backend=false`, `validate` e `plan`. `apply` e
+  `destroy` ficam com uma pessoa (bloqueados em `.claude/settings.json`).
+- Um módulo pequeno por recurso em `terraform/modules/`; ambientes em `terraform/envs/<env>`.
+- Segredo nunca em `.tf` nem `.tfvars`: a senha do RDS fica no Secrets Manager (gerada pela
+  AWS); segredos do app no SSM Parameter Store, em `/frota/<env>/`.
+- Antes de commitar: `terraform fmt -recursive infra/terraform` e `validate` em cada env.
+
+Skill: `infra-local`. Passo a passo da nuvem: `infra/terraform/README.md`.

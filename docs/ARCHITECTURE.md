@@ -46,7 +46,8 @@ Novo rastreador = novo item em `MAPEAMENTOS`.
 
 - Postgres da aplicação: tabelas em `packages/db/src/schema.ts`, colunas em snake_case.
 - `audit_log` append-only: triggers bloqueiam UPDATE/DELETE/TRUNCATE (migração 0001).
-- Evidências no bucket S3 de dev; o banco guarda chave do objeto + SHA-256 (R5).
+- Evidências no bucket S3 de dev; o banco guarda chave do objeto + SHA-256 (R5). Bucket, IAM
+  e RDS da nuvem: `infra/terraform` (ADR 0004).
 - Seed: 20 filiais, 130 veículos, ~120 condutores, contratos; tudo `simulado = true`.
 
 ## Infra local (`infra/docker-compose.yml`)
