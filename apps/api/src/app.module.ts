@@ -1,9 +1,12 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
 import { AuthModule } from './auth/auth.module';
 import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
+import { CondutoresModule } from './condutores/condutores.module';
 import { CoreModule, type OpcoesCore } from './core/core.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
+import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastecimento.module';
 import { SaudeController } from './saude/saude.controller';
 import { VeiculosModule } from './veiculos/veiculos.module';
 
@@ -13,7 +16,15 @@ export class AppModule {
   static forRoot(opcoes: OpcoesCore): DynamicModule {
     return {
       module: AppModule,
-      imports: [CoreModule.forRoot(opcoes), AuthModule, VeiculosModule, EstruturaModule],
+      imports: [
+        CoreModule.forRoot(opcoes),
+        AuthModule,
+        VeiculosModule,
+        EstruturaModule,
+        CondutoresModule,
+        AbastecimentosModule,
+        RegrasAbastecimentoModule,
+      ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],
     };

@@ -70,3 +70,11 @@ export async function criarAppModulo(
     fechar: () => app.close(),
   };
 }
+
+/** Compila o módulo com um Db falso (sem conexão) para conferir a ligação dos providers. */
+export async function compilarModulo(modulo: Type) {
+  const conexao = { db: {}, sql: { end: async () => {} } } as unknown as Conexao;
+  return Test.createTestingModule({
+    imports: [CoreModule.forRoot({ config: configTeste(), conexao }), modulo],
+  }).compile();
+}

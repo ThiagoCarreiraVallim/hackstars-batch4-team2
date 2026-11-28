@@ -40,3 +40,15 @@ export function mesAtual(agora: Date): Date {
 
 /** Campo de texto opcional que aceita null para limpar. */
 export const textoOpcional = (max = 500) => z.string().trim().min(1).max(max).nullable();
+
+const FUSO_MT_MS = 4 * 60 * 60 * 1000;
+
+/** 00:00 em MT do dia (Date 00:00 UTC vindo de `diaSchema`) como instante UTC. */
+export function inicioDiaMt(dia: Date): Date {
+  return new Date(dia.getTime() + FUSO_MT_MS);
+}
+
+/** Fim exclusivo do dia em MT: 00:00 do dia seguinte. */
+export function fimDiaMt(dia: Date): Date {
+  return new Date(dia.getTime() + 86_400_000 + FUSO_MT_MS);
+}
