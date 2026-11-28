@@ -2,19 +2,52 @@ import { describe, expect, it } from 'vitest';
 import {
   barrasConciliacao,
   filtrarConciliacao,
+  hashCurto,
   obterConciliacao,
   obterFechamento,
+  obterFechamentoFilial,
+  sha256,
   tomDesvio,
+  verificarArquivoDemo,
 } from './financeiro';
 
 describe('financeiro (mock)', () => {
-  it('fechamento: contadores batem com os documentos de exemplo', async () => {
+  it('fechamento: filiais com XML × PDF, situação e resumo das 20 filiais', async () => {
     const f = await obterFechamento();
-    expect(f.contadores.xml).toBe(41);
-    expect(f.documentos.some((d) => d.metodo === 'ia')).toBe(true);
-    expect(f.pacote.arquivos.length).toBeGreaterThan(0);
+    expect(f.contadores).toEqual({ xml: 41, pdf: 23 });
+    expect(f.filiais).toHaveLength(12);
+    const r = f.resumoFiliais;
+    expect(r.pronto + r.divergencia + r.falta_nf).toBe(f.totalFiliais);
+    expect(f.etapas.filter((e) => e.estado === 'atual')).toHaveLength(1);
   });
 
+  it('detalhe da filial: documentos, rateio por centro de custo e hashes sha256', async () => {
+    const sorriso = (await obterFechamentoFilial('Sorriso'))!;
+    expect(sorriso.situacao).toBe('divergencia');
+    expect(sorriso.documentos.map((d) => d.metodo)).toEqual(['xml', 'api', 'xml', 'pdf']);
+    expect(sorriso.rateio.linhas).toHaveLength(2);
+    expect(sorriso.rateio.linhas.reduce((s, l) => s + l.valor, 0)).toBeCloseTo(1312.4, 2);
+    expect(sorriso.rateio.linhas[0]!.centroCusto).toMatch(/ · Sorriso$/);
+    for (const a of sorriso.pacote.arquivos) expect(a.sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(new Set(sorriso.pacote.arquivos.map((a) => a.sha256)).size).toBe(
+      sorriso.pacote.arquivos.length,
+    );
+    expect((await obterFechamentoFilial('Sinop'))!.documentos).toHaveLength(3);
+    expect((await obterFechamentoFilial('Alta Floresta'))!.documentos[0]!.conferencia.tom).toBe(
+      'critico',
+    );
+    expect(await obterFechamentoFilial('Marte')).toBeNull();
+  });
+
+  it('verificação: original confere, alterado não; hash curto para a tela', async () => {
+    const [a] = (await obterFechamentoFilial('Sinop'))!.pacote.arquivos;
+    expect(verificarArquivoDemo(a!, false)).toBe(true);
+    expect(verificarArquivoDemo(a!, true)).toBe(false);
+    expect(sha256('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    expect(hashCurto('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')).toBe(
+      'ba78…15ad',
+    );
+  });
   it('conciliação usa a regra do domínio e ordena pelo maior desvio', async () => {
     const c = await obterConciliacao();
     expect(c.linhas[0]!.placa).toBe('QCT7H44');
