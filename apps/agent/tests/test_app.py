@@ -19,7 +19,7 @@ class ClienteFalso:
     def __init__(self) -> None:
         self.textos: list[tuple[str, str]] = []
 
-    async def enviar_texto(self, numero, texto):
+    async def enviar_texto(self, numero, texto, delay_ms=0):
         self.textos.append((numero, texto))
 
     async def enviar_presenca(self, numero):
@@ -164,3 +164,17 @@ def test_producao_com_allowlist():
     assert (
         http.post("/webhook/evolution", json=_evento("5511912345678", "p1")).json()["aceitas"] == 0
     )
+
+
+def test_configurar_logs_e_app_sob_demanda(monkeypatch):
+    import logging
+
+    import agent.app as modulo
+
+    monkeypatch.setenv("LOG_LEVEL", "debug")
+    monkeypatch.setattr(modulo, "criar_app", lambda: "app-criado")
+    monkeypatch.delattr(modulo, "app", raising=False)
+    assert modulo.app == "app-criado"
+    assert logging.getLogger("httpx").level == logging.WARNING
+    with pytest.raises(AttributeError):
+        modulo.nao_existe  # noqa: B018

@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     checkpoint_db_url: str = ""
     checkpoint_db_pool: int = 5
 
+    # regras do Prime e atendimento (padrões do cliente, docs/CONHECIMENTO-CLIENTE.md)
+    abastecimento_janela: str = "05:00-21:00"  # horário de Cuiabá
+    setor_frota_contato: str = ""  # telefone do setor de frotas (não vai para o repositório)
+    setor_frota_horario: str = "07:00-11:30,13:00-17:00"  # seg a sex
+    # sem mensagem por esse tempo, a próxima conversa abre uma OS nova
+    atendimento_inatividade_h: float = 6
+
     @property
     def mapa_mock_telefones(self) -> dict[str, str]:
         pares = (item.split("=", 1) for item in self.mock_telefones.split(",") if "=" in item)

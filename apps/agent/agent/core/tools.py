@@ -10,7 +10,8 @@ Regras aplicadas aqui (não só no prompt):
 """
 
 import unicodedata
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from typing import Literal
 
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool, tool
@@ -18,19 +19,40 @@ from pydantic import BaseModel, Field
 
 from agent.backend.base import BackendFrota
 from agent.backend.modelos import (
+    Abastecimento,
+    AtualizacaoAtendimento,
     Checklist,
+    NovaUtilizacao,
     NovoChamado,
+    NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
     Veiculo,
     placa_valida,
 )
-from agent.core.contexto import Contexto, Pendente
+from agent.core.contexto import FUSO_MT, Contexto, Pendente
 from agent.core.formato import data_br, km_br, mascarar_cnh, reais
+from agent.core.regras import (
+    MENSAGEM_PRIME,
+    PADRAO,
+    Anterior,
+    Parametros,
+    SetorFrota,
+    Tentativa,
+    Violacao,
+    checar,
+    codigo_do_texto,
+    faixa_litros,
+    hora,
+    hora_local_fmt,
+    ultimo,
+)
 
 PRAZO_CHECKLIST = timedelta(days=7)
 SALTO_KM_MAXIMO = 5_000
+FOTOS_CHECKLIST = 5  # frente, lateral direita, lateral esquerda, traseira e painel
+COMBUSTIVEIS_REGRA = {"gasolina", "etanol", "diesel"}
 CONTRATOS = {"proprio": "próprio", "localiza": "Localiza", "transamerica": "Transamérica"}
 STATUS_ABERTOS = {"aberto", "em_andamento", "aguardando"}
 
@@ -118,10 +140,97 @@ class ArgVazio(BaseModel):
     pass
 
 
+class ArgChecarAbastecimento(ArgPlaca):
+    litros: float | None = Field(default=None, gt=0, description="Litros que pretende abastecer")
+    km: int | None = Field(default=None, ge=0, description="Km do painel agora, se a pessoa disse")
+    combustivel: str | None = Field(
+        default=None, description="gasolina, etanol ou diesel (vazio = o do cadastro)"
+    )
+
+
+class ArgEncaminhar(ArgPlaca):
+    motivo: str = Field(min_length=3, description="O que o setor precisa resolver, em uma frase")
+    posto: str | None = Field(default=None, description="Nome do posto onde a pessoa está")
+    cidade: str | None = Field(default=None, description="Município do posto")
+    mensagem_maquininha: str | None = Field(
+        default=None, description="Mensagem do bloqueio, se não veio do Prime"
+    )
+    urgente: bool = Field(default=False, description="true = veículo parado / sem combustível")
+
+
+class ArgAtendimento(BaseModel):
+    assunto: str | None = Field(default=None, description="Assunto curto (ex. bloqueio no posto)")
+    categoria: str | None = Field(
+        default=None,
+        description="abastecimento, bloqueio, checklist, utilizacao, manutencao, dano, multa, "
+        "documentacao, consulta ou outro",
+    )
+    prioridade: str | None = Field(default=None, description="baixa, media, alta ou critica")
+    resumo: str | None = Field(default=None, description="Resumo do caso em 1 ou 2 frases")
+    resolvido: bool = Field(default=False, description="true quando o assunto foi resolvido")
+
+
+class ArgChecklist(ArgPlaca):
+    itens_com_problema: list[str] = Field(
+        default_factory=list,
+        description="Só os itens COM problema, com o lado quando houver (ex. 'farol esquerdo', "
+        "'pneu dianteiro direito careca'). Vazio = tudo ok.",
+    )
+    observacoes: str | None = Field(default=None, description="Avarias e observações livres")
+    km: int | None = Field(default=None, ge=0, description="Km lido na foto do painel")
+
+
+class ArgUtilizacao(ArgPlaca):
+    tipo: Literal["saida", "retorno"] = Field(description="saida = peguei; retorno = devolvi")
+    km: int = Field(ge=0, description="Km do hodômetro")
+    combustivel: Literal["R", "1/4", "1/2", "3/4", "C"] = Field(
+        description="Nível do tanque: R (reserva), 1/4, 1/2, 3/4 ou C (cheio)"
+    )
+    itinerario: str | None = Field(default=None, description="Para onde vai (só na saída)")
+    finalidade: str | None = Field(default=None, description="Para quê (só na saída)")
+    passageiros: int | None = Field(default=None, ge=0, le=8, description="Nº de passageiros")
+
+
+def _mt(dt: datetime) -> datetime:
+    return dt.astimezone(FUSO_MT)
+
+
+def _anteriores(lista: list[Abastecimento]) -> list[Anterior]:
+    return [Anterior(_mt(a.data), a.litros, a.km) for a in lista if a.status == "aprovado"]
+
+
+def _quando(dt: datetime, agora: datetime) -> str:
+    dt = _mt(dt)
+    if dt.date() == agora.date():
+        return f"hoje às {hora(dt)}"
+    if dt.date() == agora.date() + timedelta(days=1):
+        return f"amanhã às {hora(dt)}"
+    return f"{data_br(dt)} às {hora(dt)}"
+
+
+def _violacoes_texto(vs: list[Violacao], agora: datetime) -> list[str]:
+    linhas = []
+    for v in vs:
+        linhas.append(f"- {v.mensagem_prime}: {v.explicacao} O que fazer: {v.o_que_fazer}")
+        if v.libera_em:
+            linhas.append(f"  Libera sozinho {_quando(v.libera_em, agora)}.")
+        if v.acionar_frota:
+            linhas.append(
+                "  Se a pessoa confirmar que os dados estão certos: encaminhar_setor_frota."
+            )
+    return linhas
+
+
 # ---------- fábrica ----------
 
 
-def criar_tools(backend: BackendFrota) -> list[BaseTool]:
+def criar_tools(
+    backend: BackendFrota,
+    parametros: Parametros = PADRAO,
+    setor: SetorFrota | None = None,
+) -> list[BaseTool]:
+    setor = setor or SetorFrota()
+
     async def veiculo_alvo(ctx: Contexto, placa: str | None) -> Veiculo | str:
         pessoa = ctx.pessoa
         if not placa:
@@ -145,8 +254,11 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
     async def descrever_situacao(v: Veiculo, ctx: Contexto) -> str:
         ok, texto_ck = situacao_checklist(await backend.ultimo_checklist(v.id), ctx.hoje)
         linhas = [cabecalho(v), f"Km atual: {km_br(v.km_atual)}", f"Situação: {v.situacao}"]
-        if v.capacidade_tanque_l:
-            linhas.append(f"Capacidade do tanque: {v.capacidade_tanque_l:.0f} L")
+        tanque = parametros.tanque(v.modelo, v.capacidade_tanque_l)
+        if tanque:
+            linhas.append(f"Capacidade do tanque: {tanque:.0f} L")
+        if v.combustivel:
+            linhas.append(f"Combustível: {v.combustivel}")
         if v.cartao:
             cartao = f"Cartão Prime final {v.cartao.final}: {v.cartao.status.upper()}"
             if v.cartao.motivo:
@@ -236,7 +348,8 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
                 f" {a.combustivel} · {reais(a.valor)} · {km_br(a.km)}"
             )
             if a.status == "recusado":
-                linha += f" · RECUSADO pelo Prime (motivo: {a.motivo_recusa or 'não informado'})"
+                motivo = a.mensagem_prime or a.motivo_recusa or "não informado"
+                linha += f" · RECUSADO pelo Prime ({motivo})"
             linhas.append(linha)
         recusados = [a for a in lista if a.status == "recusado"]
         lista = [a for a in lista if a.status == "aprovado"]
@@ -351,6 +464,235 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
                 f"Chamados em aberto: {abertos}",
             ]
         )
+
+    # ----- abastecimento: regras do Prime -----
+
+    async def historico(v: Veiculo, ctx: Contexto) -> list[Abastecimento]:
+        return await backend.abastecimentos(v.id, ctx.hoje - timedelta(days=30))
+
+    @tool("diagnosticar_bloqueio", args_schema=ArgPlaca)
+    async def diagnosticar_bloqueio(config: RunnableConfig, placa: str | None = None) -> str:
+        """Explica por que o abastecimento foi barrado: lê a última transação recusada no
+        Prime (com a mensagem da maquininha), recalcula as 6 regras com os números e diz o
+        que fazer. Use quando a pessoa disser que deu bloqueio, recusou ou não passou."""
+        ctx = contexto_de(config)
+        v = await veiculo_alvo(ctx, placa)
+        if isinstance(v, str):
+            return v
+        agora = ctx.momento
+        lista = await historico(v, ctx)
+        tanque = parametros.tanque(v.modelo, v.capacidade_tanque_l)
+        recentes = [
+            a for a in lista if a.status == "recusado" and _mt(a.data) >= agora - timedelta(days=2)
+        ]
+        cartao = ""
+        if v.cartao and v.cartao.status == "bloqueado":
+            cartao = f"Cartão final {v.cartao.final} BLOQUEADO (motivo: {v.cartao.motivo or '-'})."
+        if not recentes:
+            linhas = [
+                f"{cabecalho(v)}",
+                "Nenhuma transação recusada no Prime nas últimas 48 h para este veículo.",
+            ]
+            if cartao:
+                linhas.append(cartao)
+                if "checklist" in (v.cartao.motivo or ""):  # type: ignore[union-attr]
+                    linhas.append(
+                        "Fazer o checklist semanal pelo WhatsApp libera o cartão na hora."
+                    )
+            else:
+                linhas.append(
+                    "Pergunte o que apareceu na maquininha e confira com checar_antes_de_abastecer."
+                )
+            return "\n".join(linhas)
+
+        a = recentes[-1]
+        quando = _mt(a.data)
+        anteriores = [x for x in _anteriores(lista) if x.quando < quando]
+        combustivel = a.combustivel if a.combustivel in COMBUSTIVEIS_REGRA else v.combustivel
+        violacoes = checar(
+            Tentativa(quando, a.litros, a.km, combustivel),
+            anteriores,
+            modelo=v.modelo,
+            tanque=tanque,
+            p=parametros,
+        )
+        codigo = a.codigo_bloqueio or codigo_do_texto(a.mensagem_prime or a.motivo_recusa)
+        principal = next((x for x in violacoes if x.codigo == codigo), None)
+        outras = [x for x in violacoes if x is not principal]
+        mensagem = a.mensagem_prime or (MENSAGEM_PRIME.get(codigo, "") if codigo else "")
+        linhas = [
+            cabecalho(v),
+            f"Transação recusada {_quando(quando, agora)} · {a.posto}"
+            f"{f' ({a.cidade})' if a.cidade else ''} · {a.litros:g} L {a.combustivel}"
+            f" · km informado {km_br(a.km)}",
+            f"Mensagem na maquininha: {mensagem or 'não informada pelo Prime'}",
+        ]
+        if principal:
+            linhas.append(f"Causa: {principal.explicacao}")
+            linhas.append(f"O que fazer: {principal.o_que_fazer}")
+            if principal.libera_em:
+                linhas.append(f"Libera sozinho {_quando(principal.libera_em, agora)}.")
+        elif a.motivo_recusa:
+            linhas.append(f"Motivo informado pelo Prime: {a.motivo_recusa}")
+        ant = ultimo(anteriores, quando)
+        if ant and ant.km is not None and a.km is not None and a.km >= ant.km:
+            rodado = a.km - ant.km
+            faixa = faixa_litros(rodado, combustivel, tanque, parametros)
+            if faixa:
+                linhas.append(
+                    f"RECOMENDAÇÃO ÚNICA para a pessoa: refazer com {faixa[0]} a {faixa[1]} L "
+                    f"(desde o último abastecimento, em {km_br(ant.km)}, foram {km_br(rodado)}; "
+                    "essa faixa cabe no tanque e passa na média). Dê só esta faixa."
+                )
+        if outras:
+            linhas.append("Com esses números também travaria em:")
+            linhas.extend(_violacoes_texto(outras, agora))
+        if principal and principal.acionar_frota:
+            linhas.append(
+                "Se a pessoa confirmar que o km e os litros estão certos: encaminhar_setor_frota."
+            )
+        tentativas = len([x for x in recentes if _mt(x.data).date() == quando.date()])
+        if tentativas > 1:
+            linhas.append(f"Tentativas recusadas nesse dia: {tentativas}.")
+        if cartao:
+            linhas.append(cartao)
+        linhas.append("Lembrete: deixar pendurado/fiado no posto é proibido pela empresa.")
+        return "\n".join(linhas)
+
+    @tool("checar_antes_de_abastecer", args_schema=ArgChecarAbastecimento)
+    async def checar_antes_de_abastecer(
+        config: RunnableConfig,
+        placa: str | None = None,
+        litros: float | None = None,
+        km: int | None = None,
+        combustivel: str | None = None,
+    ) -> str:
+        """Confere AGORA as 6 regras do Prime antes de a pessoa abastecer (horário, intervalo
+        de 2 h, 3 por dia, tanque, km e média km/l) e diz o limite de litros. Use quando a
+        pessoa disser que vai abastecer ou perguntar se pode."""
+        ctx = contexto_de(config)
+        v = await veiculo_alvo(ctx, placa)
+        if isinstance(v, str):
+            return v
+        agora = ctx.momento
+        lista = await historico(v, ctx)
+        anteriores = _anteriores(lista)
+        tanque = parametros.tanque(v.modelo, v.capacidade_tanque_l)
+        comb = (combustivel or "").strip().lower() or (
+            v.combustivel if v.combustivel in COMBUSTIVEIS_REGRA else None
+        )
+        violacoes = checar(
+            Tentativa(agora, litros, km, comb),
+            anteriores,
+            modelo=v.modelo,
+            tanque=tanque,
+            p=parametros,
+        )
+        ant = ultimo(anteriores, agora)
+        hoje = [x for x in anteriores if x.quando.date() == agora.date()]
+        linhas = [cabecalho(v), f"Agora: {hora(agora)} ({data_br(agora)})"]
+        if violacoes:
+            linhas.append("NÃO passa agora:")
+            linhas.extend(_violacoes_texto(violacoes, agora))
+        else:
+            linhas.append(f"Pode abastecer (liberado até as {hora_local_fmt(parametros.fim)}).")
+        if tanque:
+            linhas.append(f"Máximo pelo tanque: {tanque:.0f} L")
+        if ant and ant.km is not None:
+            linhas.append(
+                f"Último abastecimento: {_quando(ant.quando, agora)}, {km_br(ant.km)}. "
+                "Informar o km exato do painel, sem arredondar."
+            )
+            if km is not None and km >= ant.km and litros is None:
+                faixa = faixa_litros(km - ant.km, comb, tanque, parametros)
+                if faixa:
+                    linhas.append(f"Com esse km, a média passa com {faixa[0]} a {faixa[1]} L.")
+        if v.combustivel == "flex" and not comb:
+            linhas.append(
+                "Veículo flex: a faixa de média depende do combustível (gasolina 9–13 km/l, "
+                "etanol 6–12 km/l)."
+            )
+        linhas.append(f"Abastecimentos hoje: {len(hoje)} de {parametros.max_por_dia}")
+        if v.cartao and v.cartao.status == "bloqueado":
+            linhas.append(
+                f"ATENÇÃO: cartão final {v.cartao.final} BLOQUEADO ({v.cartao.motivo or '-'})."
+            )
+        return "\n".join(linhas)
+
+    # ----- OS do atendimento (silenciosa) -----
+
+    @tool("atualizar_atendimento", args_schema=ArgAtendimento)
+    async def atualizar_atendimento(
+        config: RunnableConfig,
+        assunto: str | None = None,
+        categoria: str | None = None,
+        prioridade: str | None = None,
+        resumo: str | None = None,
+        resolvido: bool = False,
+    ) -> str:
+        """Atualiza em silêncio a OS deste atendimento (assunto, categoria, prioridade,
+        resumo, resolvido). Chame assim que entender o assunto e quando ele for resolvido.
+        Não comente isso com a pessoa."""
+        ctx = contexto_de(config)
+        if ctx.atendimento_id is None:
+            return "Sem OS ativa neste atendimento; siga a conversa normalmente."
+        mudanca = AtualizacaoAtendimento(
+            assunto=assunto,
+            categoria=categoria.strip().lower() if categoria else None,
+            prioridade=prioridade if prioridade in ("baixa", "media", "alta", "critica") else None,
+            resumo=resumo,
+            situacao="resolvido" if resolvido else "em_andamento",
+        )
+        await backend.atualizar_atendimento(ctx.atendimento_id, mudanca)
+        return "OS atualizada. Não mencione isso à pessoa."
+
+    @tool("encaminhar_setor_frota", args_schema=ArgEncaminhar)
+    async def encaminhar_setor_frota(
+        motivo: str,
+        config: RunnableConfig,
+        placa: str | None = None,
+        posto: str | None = None,
+        cidade: str | None = None,
+        mensagem_maquininha: str | None = None,
+        urgente: bool = False,
+    ) -> str:
+        """Passa o caso para o setor de frotas (fila do gestor) com placa, posto e mensagem
+        do bloqueio. Use quando só o setor resolve: média travada com km certo, necessidade
+        da operação, emergência fora do horário."""
+        ctx = contexto_de(config)
+        v = await veiculo_alvo(ctx, placa)
+        if isinstance(v, str):
+            return v
+        agora = ctx.momento
+        partes = [f"Placa {v.placa}", motivo.strip()]
+        if posto:
+            partes.append(f"posto {posto}{f' ({cidade})' if cidade else ''}")
+        if mensagem_maquininha:
+            partes.append(f"maquininha: {mensagem_maquininha}")
+        resumo = " · ".join(partes)
+        if ctx.atendimento_id:
+            await backend.atualizar_atendimento(
+                ctx.atendimento_id,
+                AtualizacaoAtendimento(
+                    situacao="encaminhado",
+                    prioridade="critica" if urgente else "alta",
+                    resumo=resumo,
+                    categoria="bloqueio" if mensagem_maquininha or "bloq" in motivo else None,
+                ),
+            )
+        linhas = [f"Encaminhado ao setor de frotas: {resumo}"]
+        if setor.atendendo(agora):
+            linhas.append("O setor está em horário de atendimento agora.")
+        else:
+            linhas.append(
+                f"O setor está fora do horário ({setor.horario_texto()}); volta "
+                f"{_quando(setor.proximo_turno(agora), agora)}."
+            )
+        if setor.contato:
+            linhas.append(f"Contato direto do setor de frotas (para urgência): {setor.contato}")
+        if not posto:
+            linhas.append("Falta o posto (nome e município): pergunte e encaminhe de novo.")
+        return "\n".join(linhas)
 
     # ----- captação (prévia + confirmação) -----
 
@@ -469,6 +811,95 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
             partes.append("com foto")
         return preparar(ctx, "comprovante", dados, " · ".join(partes))
 
+    @tool("registrar_checklist", args_schema=ArgChecklist)
+    async def registrar_checklist(
+        config: RunnableConfig,
+        placa: str | None = None,
+        itens_com_problema: list[str] | None = None,
+        observacoes: str | None = None,
+        km: int | None = None,
+    ) -> str:
+        """Prepara o checklist semanal (Parte A) com as fotos já recebidas nesta conversa
+        (frente, lateral direita, lateral esquerda, traseira e painel) e os itens com
+        problema. Não grava: devolve a prévia para a pessoa confirmar."""
+        ctx = contexto_de(config)
+        v = await veiculo_alvo(ctx, placa)
+        if isinstance(v, str):
+            return v
+        fotos = len(ctx.sessao.fotos)
+        if fotos < FOTOS_CHECKLIST:
+            return (
+                f"Recebi {fotos} de {FOTOS_CHECKLIST} fotos. Faltam fotos: o checklist pede "
+                "frente, lateral direita, lateral esquerda, traseira e painel (hodômetro e "
+                "combustível). Peça as que faltam, uma de cada vez."
+            )
+        if km is not None and km < v.km_atual:
+            return (
+                f"Km {km_br(km)} é menor que o último registrado ({km_br(v.km_atual)}). "
+                "Peça para a pessoa conferir o painel."
+            )
+        itens = [i.strip() for i in (itens_com_problema or []) if i.strip()]
+        dados = {
+            "veiculo_id": v.id,
+            "condutor_id": ctx.pessoa.id,
+            "km": km,
+            "itens_nok": itens,
+            "observacoes": (observacoes or "").strip() or None,
+            "qtd_fotos": min(fotos, 8),
+        }
+        resumo = (
+            f"Checklist semanal do {v.modelo} {v.placa}: {fotos} fotos"
+            + (f" · {km_br(km)}" if km is not None else "")
+            + (f" · com problema: {', '.join(itens)}" if itens else " · tudo ok")
+            + (f" · obs.: {dados['observacoes']}" if dados["observacoes"] else "")
+        )
+        return preparar(ctx, "checklist", dados, resumo)
+
+    @tool("registrar_utilizacao", args_schema=ArgUtilizacao)
+    async def registrar_utilizacao(
+        tipo: Literal["saida", "retorno"],
+        km: int,
+        combustivel: Literal["R", "1/4", "1/2", "3/4", "C"],
+        config: RunnableConfig,
+        placa: str | None = None,
+        itinerario: str | None = None,
+        finalidade: str | None = None,
+        passageiros: int | None = None,
+    ) -> str:
+        """Prepara o "peguei" (saída) ou "devolvi" (retorno) do veículo: km, nível de
+        combustível e, na saída, itinerário, finalidade e passageiros. Não grava: devolve a
+        prévia para a pessoa confirmar."""
+        ctx = contexto_de(config)
+        v = await veiculo_alvo(ctx, placa)
+        if isinstance(v, str):
+            return v
+        if km < v.km_atual or km - v.km_atual > SALTO_KM_MAXIMO:
+            return (
+                f"Km {km_br(km)} não bate com o último registrado ({km_br(v.km_atual)}). "
+                "Peça para a pessoa conferir o painel."
+            )
+        if tipo == "saida" and not (itinerario and finalidade):
+            return "Na saída falta itinerário e/ou finalidade: pergunte (um de cada vez)."
+        dados = {
+            "veiculo_id": v.id,
+            "condutor_id": ctx.pessoa.id,
+            "tipo": tipo,
+            "km": km,
+            "combustivel": combustivel,
+            "itinerario": itinerario,
+            "finalidade": finalidade,
+            "passageiros": passageiros,
+        }
+        rotulo = "Saída (peguei)" if tipo == "saida" else "Retorno (devolvi)"
+        partes = [f"{rotulo} do {v.modelo} {v.placa}", km_br(km), f"tanque {combustivel}"]
+        if itinerario:
+            partes.append(f"destino {itinerario}")
+        if finalidade:
+            partes.append(finalidade)
+        if passageiros is not None:
+            partes.append(f"{passageiros} passageiro(s)")
+        return preparar(ctx, "utilizacao", dados, " · ".join(partes))
+
     @tool("confirmar_registro", args_schema=ArgVazio)
     async def confirmar_registro(config: RunnableConfig) -> str:
         """Grava o registro pendente. Use SOMENTE depois que a pessoa respondeu que confirma
@@ -482,13 +913,40 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
                 "A pessoa ainda não confirmou. Mostre a prévia e espere a resposta dela "
                 "antes de chamar confirmar_registro."
             )
-        comum = {"origem": "whatsapp", "id_mensagem": ctx.id_mensagem}
+        comum = {
+            "origem": "whatsapp",
+            "id_mensagem": ctx.id_mensagem,
+            "atendimento_id": ctx.atendimento_id,
+        }
         if pend.tipo == "km":
             reg = await backend.registrar_km(NovoRegistroKm(**pend.dados, **comum))
             feito = f"Km {km_br(reg.km)} registrado."
         elif pend.tipo == "chamado":
             ch = await backend.abrir_chamado(NovoChamado(**pend.dados, **comum))
             feito = f"Chamado aberto (protocolo {ch.id[:8].upper()}), status {ch.status}."
+        elif pend.tipo == "checklist":
+            dados = dict(pend.dados)
+            qtd = dados.pop("qtd_fotos", 0)
+            fotos = ctx.sessao.fotos[-qtd:] if qtd else []
+            if len(fotos) < qtd:
+                ctx.sessao.pendente = None
+                return (
+                    "As fotos do checklist se perderam (o sistema reiniciou). Peça desculpas e "
+                    "peça as 5 fotos de novo."
+                )
+            await backend.registrar_checklist(NovoChecklist(**dados, fotos=fotos, **comum))
+            ctx.sessao.fotos = []
+            feito = (
+                "Checklist semanal registrado e liberado na hora (se o cartão estava travado "
+                "por checklist vencido, já foi liberado)."
+            )
+            if dados.get("itens_nok"):
+                feito += " Itens com problema: ofereça abrir chamado para cada um."
+        elif pend.tipo == "utilizacao":
+            await backend.registrar_utilizacao(NovaUtilizacao(**pend.dados, **comum))
+            feito = (
+                "Saída registrada." if pend.dados.get("tipo") == "saida" else "Retorno registrado."
+            )
         else:
             await backend.registrar_comprovante(NovoComprovante(**pend.dados, **comum))
             feito = "Comprovante de abastecimento registrado."
@@ -512,9 +970,15 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
         meus_chamados,
         minhas_multas,
         resumo_filial,
+        diagnosticar_bloqueio,
+        checar_antes_de_abastecer,
+        atualizar_atendimento,
+        encaminhar_setor_frota,
         registrar_km,
         abrir_chamado,
         registrar_abastecimento,
+        registrar_checklist,
+        registrar_utilizacao,
         confirmar_registro,
         cancelar_registro,
     ]

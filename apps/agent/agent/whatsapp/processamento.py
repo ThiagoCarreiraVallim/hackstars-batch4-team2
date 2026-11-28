@@ -1,8 +1,10 @@
-"""Fluxo de uma mensagem: digitando → mídia → agente → resposta (em partes)."""
+"""Fluxo de uma mensagem: digitando → mídia → agente → resposta (em balões, com
+"digitando..." proporcional ao tamanho de cada um, como uma pessoa)."""
 
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections import OrderedDict
 from collections.abc import Callable
@@ -14,14 +16,16 @@ from agent.whatsapp.webhook import MensagemEvolution
 log = logging.getLogger(__name__)
 
 LIMITE_PARTE = 3500
+MAX_BALOES = 3
 DESCULPA = (
-    "Desculpe, tive um problema para processar sua mensagem agora. Tente de novo em alguns minutos."
+    "Desculpe, tive uma instabilidade para responder agora. Pode enviar de novo em alguns minutos?"
 )
+
 MIDIAS_BAIXAVEIS = {"imagem", "audio", "documento", "video"}
 
 
 class ClienteWhatsApp(Protocol):
-    async def enviar_texto(self, numero: str, texto: str) -> Any: ...
+    async def enviar_texto(self, numero: str, texto: str, delay_ms: int = 0) -> Any: ...
     async def enviar_presenca(self, numero: str) -> Any: ...
     async def baixar_midia_base64(self, mensagem: dict[str, Any]) -> dict[str, Any]: ...
 
@@ -73,6 +77,22 @@ def dividir_texto(texto: str, limite: int = LIMITE_PARTE) -> list[str]:
     return partes
 
 
+def baloes(texto: str, maximo: int = MAX_BALOES) -> list[str]:
+    """Blocos separados por linha em branco viram balões (no máx. `maximo`; o excesso
+    junta no último). Balão grande demais ainda é quebrado em partes de LIMITE_PARTE."""
+    blocos = [b.strip() for b in re.split(r"\n\s*\n", texto.strip()) if b.strip()]
+    if len(blocos) > maximo:
+        blocos = [*blocos[: maximo - 1], "\n\n".join(blocos[maximo - 1 :])]
+    return [parte for b in blocos for parte in dividir_texto(b)]
+
+
+def tempo_digitando(texto: str, primeiro: bool = False) -> int:
+    """ms de "digitando...": ~30 ms por caractere, entre 0,8 s e 3,5 s. O 1º balão espera
+    menos porque o agente já levou um tempo pensando."""
+    ms = min(3500, max(800, 30 * len(texto)))
+    return min(ms, 1200) if primeiro else ms
+
+
 async def _com_midia(cliente: ClienteWhatsApp, ev: MensagemEvolution) -> MensagemRecebida:
     msg = ev.msg
     if not msg.midia or msg.midia.tipo not in MIDIAS_BAIXAVEIS or msg.midia.base64:
@@ -102,8 +122,8 @@ async def processar(ev: MensagemEvolution, cliente: ClienteWhatsApp, responder: 
         etapa = "agente"
         resposta = await responder(msg)
         etapa = "envio"
-        for parte in dividir_texto(resposta or ""):
-            await cliente.enviar_texto(numero, parte)
+        for i, parte in enumerate(baloes(resposta or "")):
+            await cliente.enviar_texto(numero, parte, delay_ms=tempo_digitando(parte, i == 0))
         log.info("mensagem respondida id=%s", id_msg)
     except Exception as exc:
         log.error("falha id=%s etapa=%s erro=%s", id_msg, etapa, type(exc).__name__)

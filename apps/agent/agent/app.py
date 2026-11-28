@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -87,6 +88,7 @@ def criar_app(
             if dedupe.ja_visto(ev.msg.id_mensagem):
                 ignoradas += 1
                 continue
+            log.info("mensagem aceita id=%s midia=%s", ev.msg.id_mensagem, ev.msg.midia is not None)
             tarefas.add_task(processar, ev, evolution, responder)
             aceitas += 1
         return {"aceitas": aceitas, "ignoradas": ignoradas}
@@ -94,10 +96,22 @@ def criar_app(
     return app
 
 
+def configurar_logs() -> None:
+    """Logs do agente no stdout do container (o uvicorn só configura os dele). LGPD: as
+    mensagens de log levam id e etapa, nunca número, nome ou texto."""
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    for barulhento in ("httpx", "httpcore", "openai"):
+        logging.getLogger(barulhento).setLevel(logging.WARNING)
+
+
 def __getattr__(nome: str) -> FastAPI:
     # `agent.app:app` criado sob demanda (importar o módulo não lê o .env)
     if nome == "app":
         global app
+        configurar_logs()
         app = criar_app()
         return app
     raise AttributeError(nome)

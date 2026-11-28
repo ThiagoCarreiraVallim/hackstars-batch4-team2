@@ -16,6 +16,10 @@ Rotas assumidas (JSON, campos iguais a `backend/modelos.py`):
     POST /km-registros                              <- NovoRegistroKm  -> RegistroKm
     POST /chamados                                  <- NovoChamado     -> Chamado
     POST /abastecimentos/comprovantes               <- NovoComprovante -> Comprovante
+    POST /checklists                                <- NovoChecklist   -> Checklist
+    POST /utilizacoes                               <- NovaUtilizacao  -> Utilizacao
+    POST /atendimentos                              <- NovoAtendimento -> Atendimento (OS)
+    PATCH /atendimentos/{id}                        <- AtualizacaoAtendimento -> Atendimento
 
 Toda gravação manda o header `Idempotency-Key: {id_mensagem}`; o backend deve devolver
 o mesmo registro se a chave se repetir.
@@ -29,17 +33,23 @@ from pydantic import BaseModel, TypeAdapter
 
 from agent.backend.modelos import (
     Abastecimento,
+    Atendimento,
+    AtualizacaoAtendimento,
     Chamado,
     Checklist,
     Comprovante,
     Filial,
     Multa,
+    NovaUtilizacao,
+    NovoAtendimento,
     NovoChamado,
+    NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
     RegistroKm,
     Revisao,
+    Utilizacao,
     Veiculo,
     normalizar_placa,
 )
@@ -69,6 +79,11 @@ class HttpBackend:
             json=corpo.model_dump(mode="json"),
             headers={"Idempotency-Key": corpo.id_mensagem},  # type: ignore[attr-defined]
         )
+        r.raise_for_status()
+        return r.json()
+
+    async def _patch(self, url: str, corpo: BaseModel) -> Any:
+        r = await self._client.patch(url, json=corpo.model_dump(mode="json", exclude_none=True))
         r.raise_for_status()
         return r.json()
 
@@ -132,3 +147,18 @@ class HttpBackend:
 
     async def registrar_comprovante(self, novo: NovoComprovante) -> Comprovante:
         return Comprovante.model_validate(await self._post("/abastecimentos/comprovantes", novo))
+
+    async def registrar_checklist(self, novo: NovoChecklist) -> Checklist:
+        return Checklist.model_validate(await self._post("/checklists", novo))
+
+    async def registrar_utilizacao(self, novo: NovaUtilizacao) -> Utilizacao:
+        return Utilizacao.model_validate(await self._post("/utilizacoes", novo))
+
+    async def abrir_atendimento(self, novo: NovoAtendimento) -> Atendimento:
+        return Atendimento.model_validate(await self._post("/atendimentos", novo))
+
+    async def atualizar_atendimento(
+        self, atendimento_id: str, mudanca: AtualizacaoAtendimento
+    ) -> Atendimento:
+        dados = await self._patch(f"/atendimentos/{atendimento_id}", mudanca)
+        return Atendimento.model_validate(dados)

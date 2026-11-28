@@ -8,17 +8,23 @@ from typing import Any
 
 from agent.backend.modelos import (
     Abastecimento,
+    Atendimento,
+    AtualizacaoAtendimento,
     Chamado,
     Checklist,
     Comprovante,
     Filial,
     Multa,
+    NovaUtilizacao,
+    NovoAtendimento,
     NovoChamado,
+    NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
     RegistroKm,
     Revisao,
+    Utilizacao,
     Veiculo,
     normalizar_placa,
 )
@@ -59,6 +65,8 @@ class MockBackend:
         self.revisoes_ = [Revisao(**r) for r in dados["revisoes"]]
         self.registros_km: list[RegistroKm] = []
         self.comprovantes: list[Comprovante] = []
+        self.utilizacoes: list[Utilizacao] = []
+        self.atendimentos: list[Atendimento] = []
 
     # --- consulta ---
     async def pessoa_por_telefone(self, telefone: str) -> Pessoa | None:
@@ -157,6 +165,69 @@ class MockBackend:
         comp = Comprovante(**novo.model_dump(), id=str(uuid.uuid4()), registrado_em=_agora())
         self.comprovantes.append(comp)
         return comp
+
+    async def registrar_checklist(self, novo: NovoChecklist) -> Checklist:
+        for c in self.checklists:
+            if c.id == f"ck-{novo.id_mensagem}":
+                return c
+        veiculo = next((v for v in self.veiculos if v.id == novo.veiculo_id), None)
+        ck = Checklist(
+            id=f"ck-{novo.id_mensagem}",
+            veiculo_id=novo.veiculo_id,
+            condutor_id=novo.condutor_id,
+            realizado_em=_agora(),
+            km=novo.km if novo.km is not None else (veiculo.km_atual if veiculo else 0),
+            itens_nok=novo.itens_nok,
+        )
+        self.checklists.append(ck)
+        if veiculo is not None:
+            # checklist em dia libera na hora o cartão travado por checklist vencido
+            cartao = veiculo.cartao
+            if cartao and "checklist" in (cartao.motivo or ""):
+                veiculo.cartao = cartao.model_copy(update={"status": "liberado", "motivo": None})
+            if novo.km and novo.km > veiculo.km_atual:
+                veiculo.km_atual = novo.km
+        return ck
+
+    async def registrar_utilizacao(self, novo: NovaUtilizacao) -> Utilizacao:
+        for u in self.utilizacoes:
+            if u.id_mensagem == novo.id_mensagem:
+                return u
+        reg = Utilizacao(**novo.model_dump(), id=str(uuid.uuid4()), registrado_em=_agora())
+        self.utilizacoes.append(reg)
+        for v in self.veiculos:
+            if v.id == novo.veiculo_id and novo.km > v.km_atual:
+                v.km_atual = novo.km
+        return reg
+
+    # --- OS do atendimento ---
+    async def abrir_atendimento(self, novo: NovoAtendimento) -> Atendimento:
+        for a in self.atendimentos:
+            if a.id_mensagem == novo.id_mensagem:
+                return a
+        agora = _agora()
+        do_dia = sum(1 for a in self.atendimentos if a.aberto_em.date() == agora.date())
+        at = Atendimento(
+            id=str(uuid.uuid4()),
+            codigo=f"OS-{agora:%Y%m%d}-{do_dia + 1:04d}",
+            pessoa_id=novo.pessoa_id,
+            veiculo_id=novo.veiculo_id,
+            canal=novo.canal,
+            aberto_em=agora,
+            id_mensagem=novo.id_mensagem,
+        )
+        self.atendimentos.append(at)
+        return at
+
+    async def atualizar_atendimento(
+        self, atendimento_id: str, mudanca: AtualizacaoAtendimento
+    ) -> Atendimento:
+        for i, a in enumerate(self.atendimentos):
+            if a.id == atendimento_id:
+                campos = mudanca.model_dump(exclude_none=True)
+                self.atendimentos[i] = a.model_copy(update={**campos, "atualizado_em": _agora()})
+                return self.atendimentos[i]
+        raise KeyError(atendimento_id)
 
 
 def _agora() -> datetime:

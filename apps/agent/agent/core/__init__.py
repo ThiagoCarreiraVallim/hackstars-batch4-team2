@@ -12,7 +12,7 @@ import hashlib
 import logging
 from collections import OrderedDict
 from collections.abc import Callable
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
@@ -20,23 +20,25 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 
 from agent.backend import BackendFrota, criar_backend
-from agent.backend.modelos import Foto
+from agent.backend.modelos import Foto, NovoAtendimento, Pessoa
 from agent.config import Settings, get_settings
 from agent.contrato import MensagemRecebida, Midia
-from agent.core.contexto import Contexto, Pendente, Sessao
+from agent.core.contexto import FUSO_MT, AtendimentoAtivo, Contexto, Pendente, Sessao
 from agent.core.formato import para_whatsapp
 from agent.core.grafo import construir_grafo
 from agent.core.memoria import Fechar, criar_checkpointer
+from agent.core.regras import PADRAO, Parametros, SetorFrota
 from agent.core.tools import criar_tools
 
 log = logging.getLogger(__name__)
 
-FUSO_MT = timezone(timedelta(hours=-4))  # Cuiabá, sem horário de verão
 MSG_DESCONHECIDO = (
     "Olá! Este número não está cadastrado na frota da Amazônia Máquinas. "
     "Se você é colaborador, peça ao gestor da sua filial para cadastrar seu celular."
 )
-MSG_ERRO = "Desculpe, tive um problema para responder agora. Tente de novo em alguns minutos."
+MSG_ERRO = (
+    "Desculpe, tive uma instabilidade para responder agora. Pode enviar de novo em alguns minutos?"
+)
 
 
 def criar_modelo(settings: Settings) -> BaseChatModel:
@@ -57,6 +59,10 @@ def criar_modelo(settings: Settings) -> BaseChatModel:
 
 def _hoje_mt() -> date:
     return datetime.now(FUSO_MT).date()
+
+
+def _agora_mt() -> datetime:
+    return datetime.now(FUSO_MT)
 
 
 def foto_de(midia: Midia | None) -> Foto | None:
@@ -114,12 +120,19 @@ class Agente:
         *,
         checkpointer: BaseCheckpointSaver | None = None,
         hoje: Callable[[], date] = _hoje_mt,
+        agora: Callable[[], datetime] = _agora_mt,
         limite_passos: int = 12,
+        parametros: Parametros = PADRAO,
+        setor: SetorFrota | None = None,
+        inatividade: timedelta = timedelta(hours=6),
     ) -> None:
         self.backend = backend
         self.hoje = hoje
+        self.agora = agora
         self.limite_passos = limite_passos
-        self.grafo = construir_grafo(modelo, criar_tools(backend), checkpointer or MemorySaver())
+        self.inatividade = inatividade
+        tools = criar_tools(backend, parametros, setor)
+        self.grafo = construir_grafo(modelo, tools, checkpointer or MemorySaver())
         self.sessoes: dict[str, Sessao] = {}
         self._respondidas: OrderedDict[str, str] = OrderedDict()
         self._fechar: Fechar | None = None
@@ -133,14 +146,21 @@ class Agente:
     @classmethod
     def de_settings(cls, settings: Settings) -> "Agente":
         """Versão síncrona, sempre com memória local (MemorySaver)."""
-        return cls(backend=criar_backend(settings), modelo=criar_modelo(settings))
+        return cls(
+            backend=criar_backend(settings), modelo=criar_modelo(settings), **_opcoes(settings)
+        )
 
     @classmethod
     async def criar(cls, settings: Settings) -> "Agente":
         """Monta o agente com o checkpointer de CHECKPOINT_DB_URL (Postgres) se houver."""
         modelo = criar_modelo(settings)
         checkpointer, fechar = await criar_checkpointer(settings)
-        agente = cls(backend=criar_backend(settings), modelo=modelo, checkpointer=checkpointer)
+        agente = cls(
+            backend=criar_backend(settings),
+            modelo=modelo,
+            checkpointer=checkpointer,
+            **_opcoes(settings),
+        )
         agente._fechar = fechar
         return agente
 
@@ -151,11 +171,42 @@ class Agente:
             return self.sessoes[pessoa_id]
         sessao = Sessao()
         snap = await self.grafo.aget_state({"configurable": {"thread_id": telefone}})
-        salvo = (snap.values or {}).get("pendente")
-        if salvo:
-            sessao.pendente = Pendente(**salvo)
+        valores = snap.values or {}
+        if valores.get("pendente"):
+            sessao.pendente = Pendente(**valores["pendente"])
+        if valores.get("atendimento"):
+            sessao.atendimento = AtendimentoAtivo(**valores["atendimento"])
         self.sessoes[pessoa_id] = sessao
         return sessao
+
+    async def _garantir_atendimento(
+        self, pessoa: Pessoa, sessao: Sessao, msg: MensagemRecebida, agora: datetime
+    ) -> None:
+        """Toda conversa tem uma OS desde a 1ª mensagem, aberta em silêncio. Sem mensagem
+        pelo tempo de inatividade, a próxima abre outra. Falha aqui não trava a resposta."""
+        at = sessao.atendimento
+        if at is not None and agora - datetime.fromisoformat(at.ultima_atividade) <= (
+            self.inatividade
+        ):
+            at.ultima_atividade = agora.isoformat()
+            return
+        try:
+            veiculo = await self.backend.veiculo_do_condutor(pessoa.id)
+            nova = await self.backend.abrir_atendimento(
+                NovoAtendimento(
+                    pessoa_id=pessoa.id,
+                    veiculo_id=veiculo.id if veiculo else None,
+                    id_mensagem=msg.id_mensagem,
+                )
+            )
+        except Exception as exc:
+            log.warning("os nao aberta id=%s erro=%s", msg.id_mensagem, type(exc).__name__)
+            sessao.atendimento = None
+            return
+        sessao.atendimento = AtendimentoAtivo(
+            id=nova.id, codigo=nova.codigo, ultima_atividade=agora.isoformat()
+        )
+        log.info("os aberta id=%s", msg.id_mensagem)
 
     async def responder(self, msg: MensagemRecebida) -> str:
         # webhook reentregue: mesma mensagem, mesma resposta, sem rodar o modelo de novo
@@ -176,15 +227,18 @@ class Agente:
         if pessoa is None:
             return MSG_DESCONHECIDO
         sessao = await self._sessao(pessoa.id, pessoa.telefone)
+        agora = self.agora()
+        await self._garantir_atendimento(pessoa, sessao, msg, agora)
         foto = foto_de(msg.midia)
         if foto is not None:
-            sessao.ultima_foto = foto
+            sessao.guardar_foto(foto)
         ctx = Contexto(
             pessoa=pessoa,
             filial=await self.backend.filial(pessoa.filial_id),
             id_mensagem=msg.id_mensagem,
             hoje=self.hoje(),
             sessao=sessao,
+            agora=agora,
         )
         config = {
             "configurable": {"thread_id": pessoa.telefone, "contexto": ctx},
@@ -192,6 +246,14 @@ class Agente:
         }
         estado = await self.grafo.ainvoke({"messages": [mensagem_humana(msg, foto)]}, config=config)
         return para_whatsapp(texto_final(estado["messages"])) or MSG_ERRO
+
+
+def _opcoes(settings: Settings) -> dict:
+    return {
+        "parametros": Parametros.de_janela(settings.abastecimento_janela),
+        "setor": SetorFrota.de_texto(settings.setor_frota_contato, settings.setor_frota_horario),
+        "inatividade": timedelta(hours=settings.atendimento_inatividade_h),
+    }
 
 
 _agente: Agente | None = None

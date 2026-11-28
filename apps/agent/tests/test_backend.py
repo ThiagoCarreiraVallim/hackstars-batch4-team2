@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import httpx
@@ -7,7 +8,11 @@ import respx
 from agent.backend import HttpBackend, MockBackend, criar_backend
 from agent.backend.mock import variantes_telefone
 from agent.backend.modelos import (
+    AtualizacaoAtendimento,
+    NovaUtilizacao,
+    NovoAtendimento,
     NovoChamado,
+    NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
     Veiculo,
@@ -239,3 +244,61 @@ async def test_mock_apelido_de_telefone_real():
         )
         is None
     )
+
+
+@respx.mock
+async def test_http_backend_os_checklist_utilizacao():
+    base = "http://api.test"
+    agora = "2026-11-28T08:20:00-04:00"
+    os_json = {"id": "a1", "codigo": "OS-1", "pessoa_id": "p1", "aberto_em": agora}
+    rota_os = respx.post(f"{base}/atendimentos").respond(json=os_json)
+    rota_patch = respx.patch(f"{base}/atendimentos/a1").respond(
+        json={**os_json, "situacao": "resolvido"}
+    )
+    respx.post(f"{base}/checklists").respond(
+        json={"id": "ck1", "veiculo_id": "v1", "condutor_id": "p1", "realizado_em": agora, "km": 1}
+    )
+    respx.post(f"{base}/utilizacoes").respond(
+        json={
+            "id": "u1",
+            "veiculo_id": "v1",
+            "condutor_id": "p1",
+            "tipo": "saida",
+            "km": 5,
+            "combustivel": "C",
+            "id_mensagem": "w3",
+            "registrado_em": agora,
+        }
+    )
+    b = HttpBackend(base)
+    at = await b.abrir_atendimento(NovoAtendimento(pessoa_id="p1", id_mensagem="w1"))
+    assert at.codigo == "OS-1" and rota_os.calls.last.request.headers["Idempotency-Key"] == "w1"
+    at = await b.atualizar_atendimento("a1", AtualizacaoAtendimento(situacao="resolvido"))
+    assert at.situacao == "resolvido"
+    assert json.loads(rota_patch.calls.last.request.content) == {"situacao": "resolvido"}
+    ck = await b.registrar_checklist(
+        NovoChecklist(veiculo_id="v1", condutor_id="p1", id_mensagem="w2")
+    )
+    assert ck.id == "ck1"
+    u = await b.registrar_utilizacao(
+        NovaUtilizacao(
+            veiculo_id="v1",
+            condutor_id="p1",
+            tipo="saida",
+            km=5,
+            combustivel="C",
+            id_mensagem="w3",
+        )
+    )
+    assert u.id == "u1"
+    await b.aclose()
+
+
+async def test_mock_os_numeracao_e_erro():
+    b = MockBackend()
+    a1 = await b.abrir_atendimento(NovoAtendimento(pessoa_id="p-joao", id_mensagem="x1"))
+    a2 = await b.abrir_atendimento(NovoAtendimento(pessoa_id="p-joao", id_mensagem="x2"))
+    assert a1.codigo.endswith("-0001") and a2.codigo.endswith("-0002")
+    assert (await b.abrir_atendimento(NovoAtendimento(pessoa_id="p", id_mensagem="x1"))).id == a1.id
+    with pytest.raises(KeyError):
+        await b.atualizar_atendimento("nao-existe", AtualizacaoAtendimento())

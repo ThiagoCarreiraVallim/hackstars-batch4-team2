@@ -59,10 +59,12 @@ class EvolutionClient:
             return {}
         return resp.json()
 
-    async def enviar_texto(self, numero: str, texto: str) -> dict[str, Any]:
-        return await self._req(
-            "POST", f"/message/sendText/{self.instancia}", {"number": numero, "text": texto}
-        )
+    async def enviar_texto(self, numero: str, texto: str, delay_ms: int = 0) -> dict[str, Any]:
+        """`delay_ms` > 0: o WhatsApp mostra "digitando..." por esse tempo antes do texto."""
+        corpo: dict[str, Any] = {"number": numero, "text": texto}
+        if delay_ms > 0:
+            corpo["delay"] = delay_ms
+        return await self._req("POST", f"/message/sendText/{self.instancia}", corpo)
 
     async def enviar_presenca(
         self, numero: str, presenca: str = "composing", delay_ms: int = 1200
