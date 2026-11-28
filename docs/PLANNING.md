@@ -99,7 +99,7 @@ Este documento é a referência única do time. Cada funcionalidade tem um ID es
 ```
 [PWA Condutor]   [Web Gestor/Diretoria]   [WhatsApp]
         \               |                   /
-         ─────────  API / BFF  ──────────────
+         ────────  Backend/API  ─────────────
          |  Auth: Logto (OIDC, RBAC)        |
          |  Auditoria append-only           |
          ────────────────────────────────────

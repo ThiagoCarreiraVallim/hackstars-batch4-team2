@@ -1,6 +1,6 @@
 # ADR 0002 · Backend
 
-- **Status:** Proposto (decisão pendente do time)
+- **Status:** Em aberto (Proposed): nenhuma opção escolhida; decisão do time
 - **Data:** 2026-11-28
 
 ## Contexto
@@ -21,14 +21,7 @@ autenticação e agendamento.
 | **D. NestJS**                                     | estrutura e DI prontas                                                   | muito boilerplate para 48 h                                                    |
 | **E. FastAPI (Python)**                           | bom para IA/PDF                                                          | não reaproveita os pacotes TypeScript; duas linguagens                         |
 
-## Recomendação
-
-**A agora, B se precisar.** Começar com Route Handlers no `apps/web` (`app/api/...`), cada um
-chamando os pacotes. A verificação de token usa `createLogtoTokenVerifier` de `@frota/auth`,
-que funciona em qualquer servidor. Se surgir job longo ou webhook que não cabe no Next, criar
-`apps/api` com Hono e mover os handlers. Como a lógica está nos pacotes, só a camada HTTP muda.
-
 ## Para decidir
 
-- Quem cuida de back/integrações (PLANNING §9) conhece Hono ou Fastify?
+- Quem cuida de back/integrações (PLANNING §9) tem experiência com qual das opções?
 - Onde roda a demo (Vercel, VM, local)? Cron e processos longos dependem disso.
