@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HttpError } from '../lib/errors';
+import { AgenteErro } from '../lib/agente.client';
 import type { CondutorPendente } from '../repositories/checklist-pendente.repository';
 import { LembreteChecklistService, inicioDaSemana } from './lembrete-checklist.service';
 
@@ -46,6 +46,7 @@ describe('lembrete-checklist.service', () => {
       acao: 'checklist.lembrete_disparado',
       entidade: 'checklist',
       entidadeId: '2026-11-23',
+      origem: 'sistema',
       dados: { pendentes: 2, aceitos: 2, ignorados: 0 },
     });
     expect(JSON.stringify(auditoria.registrar.mock.calls)).not.toContain('5566');
@@ -61,7 +62,7 @@ describe('lembrete-checklist.service', () => {
 
   it('erro do agente sobe e não audita', async () => {
     const { service, agente, auditoria } = montar();
-    agente.enviarLembretesChecklist.mockRejectedValue(new HttpError(502, 'Agente indisponível'));
+    agente.enviarLembretesChecklist.mockRejectedValue(new AgenteErro(502, 'Agente indisponível'));
     await expect(service.executar(AGORA)).rejects.toMatchObject({ status: 502 });
     expect(auditoria.registrar).not.toHaveBeenCalled();
   });

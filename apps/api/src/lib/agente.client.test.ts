@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AgenteClient } from './agente.client';
-import { HttpError } from './errors';
+import { AgenteClient, AgenteErro } from './agente.client';
 
 const condutores = [
   {
@@ -42,8 +41,8 @@ describe('agente.client', () => {
   it.each([401, 503])('HTTP %i vira 502 sem o corpo da resposta', async (status) => {
     const fetch = vi.fn().mockResolvedValue(resposta(status, { detail: '5566999990001' }));
     const p = cliente(fetch).enviarLembretesChecklist('2026-11-23', condutores);
-    const erro = (await p.catch((e: unknown) => e)) as HttpError;
-    expect(erro).toBeInstanceOf(HttpError);
+    const erro = (await p.catch((e: unknown) => e)) as AgenteErro;
+    expect(erro).toBeInstanceOf(AgenteErro);
     expect(erro.status).toBe(502);
     expect(erro.message).not.toContain('5566');
   });
@@ -65,7 +64,7 @@ describe('agente.client', () => {
   it('sem token não chama o agente', async () => {
     const fetch = vi.fn();
     const p = cliente(fetch, '').enviarLembretesChecklist('2026-11-23', condutores);
-    await expect(p).rejects.toBeInstanceOf(HttpError);
+    await expect(p).rejects.toBeInstanceOf(AgenteErro);
     await expect(p).rejects.toMatchObject({ status: 503 });
     expect(fetch).not.toHaveBeenCalled();
   });

@@ -1,5 +1,5 @@
 import type { AgenteClient } from '../lib/agente.client';
-import type { AuditoriaRepository } from '../repositories/auditoria.repository';
+import type { AuditoriaService } from '../core/auditoria.service';
 import type { ChecklistPendenteRepository } from '../repositories/checklist-pendente.repository';
 
 /** Cuiabá: UTC-4, sem horário de verão. */
@@ -28,7 +28,7 @@ export class LembreteChecklistService {
   constructor(
     private readonly pendentes: Pick<ChecklistPendenteRepository, 'listarSemChecklistNaSemana'>,
     private readonly agente: Pick<AgenteClient, 'enviarLembretesChecklist'>,
-    private readonly auditoria: Pick<AuditoriaRepository, 'registrar'>,
+    private readonly auditoria: Pick<AuditoriaService, 'registrar'>,
     private readonly log: Pick<Console, 'error'> = console,
   ) {}
 
@@ -53,6 +53,7 @@ export class LembreteChecklistService {
         acao: 'checklist.lembrete_disparado',
         entidade: 'checklist',
         entidadeId: semanaInicio,
+        origem: 'sistema',
         dados: contagens,
       });
     } catch (erro) {

@@ -1,23 +1,24 @@
 // Lembrete diário do checklist semanal: `pnpm lembretes:checklist`.
 // O agendamento é externo (crontab ou EventBridge), uma vez por dia. Sai com 1 em erro.
-import { PrismaClient } from '@prisma/client';
+// Roda fora do NestJS (sem servidor HTTP): monta as dependências à mão.
+import { createDb } from '@frota/db';
+import { carregarConfig } from './config/config';
+import { AuditoriaService } from './core/auditoria.service';
 import { AgenteClient } from './lib/agente.client';
-import { loadConfig } from './lib/config';
-import { AuditoriaRepository } from './repositories/auditoria.repository';
 import { ChecklistPendenteRepository } from './repositories/checklist-pendente.repository';
 import { LembreteChecklistService } from './services/lembrete-checklist.service';
 
-const config = loadConfig();
-const prisma = new PrismaClient();
+const config = carregarConfig();
+const { db, sql } = createDb(config.DATABASE_URL, { max: 1 });
 const service = new LembreteChecklistService(
   new ChecklistPendenteRepository(),
-  new AgenteClient(config.agente),
-  new AuditoriaRepository(prisma),
+  new AgenteClient({ url: config.AGENTE_URL, lembreteToken: config.AGENTE_LEMBRETE_TOKEN }),
+  new AuditoriaService(db),
 );
 
 try {
   const r = await service.executar();
-  console.log(
+  console.info(
     `lembretes do checklist · semana ${r.semanaInicio}: ${r.pendentes} pendentes, ` +
       `${r.aceitos} aceitos, ${r.ignorados} ignorados`,
   );
@@ -25,5 +26,5 @@ try {
   console.error('lembretes do checklist falharam:', (erro as Error).message);
   process.exitCode = 1;
 } finally {
-  await prisma.$disconnect();
+  await sql.end({ timeout: 5 });
 }

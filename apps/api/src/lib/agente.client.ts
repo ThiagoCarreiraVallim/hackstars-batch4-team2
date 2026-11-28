@@ -1,12 +1,22 @@
 import { z } from 'zod';
 import type { CondutorPendente } from '../repositories/checklist-pendente.repository';
-import { HttpError } from './errors';
+
+/** Falha ao falar com o agente. `status` segue a semântica HTTP (502 ou 503); sem dado pessoal. */
+export class AgenteErro extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'AgenteErro';
+  }
+}
 
 export interface AgenteClientOptions {
   /** URL base do agente, sem barra final (ex.: http://localhost:8000). */
   url: string;
-  /** Mesmo valor de LEMBRETE_TOKEN no agente. */
-  lembreteToken: string;
+  /** Mesmo valor de LEMBRETE_TOKEN no agente. Vazio = erro 503 sem chamar o agente. */
+  lembreteToken?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
@@ -32,7 +42,7 @@ export class AgenteClient {
     condutores: CondutorPendente[],
   ): Promise<ResultadoLembretes> {
     if (!this.options.lembreteToken) {
-      throw new HttpError(503, 'Agente não configurado: defina AGENTE_LEMBRETE_TOKEN');
+      throw new AgenteErro(503, 'Agente não configurado: defina AGENTE_LEMBRETE_TOKEN');
     }
     let res: Response;
     try {
@@ -53,11 +63,11 @@ export class AgenteClient {
         signal: AbortSignal.timeout(this.options.timeoutMs ?? 30_000),
       });
     } catch {
-      throw new HttpError(502, 'Agente indisponível');
+      throw new AgenteErro(502, 'Agente indisponível');
     }
-    if (!res.ok) throw new HttpError(502, `Agente recusou os lembretes (HTTP ${res.status})`);
+    if (!res.ok) throw new AgenteErro(502, `Agente recusou os lembretes (HTTP ${res.status})`);
     const dados = respostaLembretes.safeParse(await res.json().catch(() => null));
-    if (!dados.success) throw new HttpError(502, 'Resposta inválida do agente');
+    if (!dados.success) throw new AgenteErro(502, 'Resposta inválida do agente');
     return dados.data;
   }
 }

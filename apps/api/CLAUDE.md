@@ -40,5 +40,9 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
 - Teste HTTP de um módulo só: `criarAppModulo(Modulo, [[Repositorio, dublê]])` em
   `src/__fixtures__/modulo.ts` (token `jwt:sub:papel:escopos`). Colunas `date` saem como
   `AAAA-MM-DD` (`dataIso`); subconsulta correlacionada sem join: nomes por extenso.
+- **Lembrete do checklist** (`pnpm lembretes:checklist`, `src/lembrete-checklist.cli.ts`, fora
+  do NestJS): `LembreteChecklistService` → `ChecklistPendenteRepository` (mock, `TODO(F03)`) +
+  `AgenteClient` (`POST /lembretes/checklist` do `apps/agent`, `AGENTE_URL` e
+  `AGENTE_LEMBRETE_TOKEN`) + `AuditoriaService`. Agendamento diário externo (crontab/EventBridge).
 - Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
   Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.
