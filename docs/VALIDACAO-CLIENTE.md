@@ -32,7 +32,7 @@
 | Divergência de abastecimento | Não existe | **Nova F14** (litros × consumo esperado; usa dados do Prime) |
 | Unificação fatura + NF + consumo | F05 | Incluir "por subunidade" e relatório mensal único |
 | Painel do gestor | F11 | Incluir meta por filial |
-| Entrada pelo WhatsApp | F08 (Should) | Subir para **Must**: é o diferencial citado |
+| Entrada pelo WhatsApp | F08 (Should) | Subir para **Must** e virar o **núcleo**: agente de IA que coleta (ver §3.4) |
 | Pré-bloqueio e bloqueio | F04 | Estender para 4 níveis (condutor, veículo, cartão, abastecimento). No MVP: simulado/mock |
 | Cerca virtual com rastreio | Não existe | Fase 2 |
 | Previsão de manutenção | F09 (parcial) | Fase 2 |
@@ -51,7 +51,8 @@ Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MV
 | F14 · Divergência de abastecimento (nova) | Prioridade 1 do cliente |
 | F05 · Fechamento mensal unificado | Prioridade 2 do cliente |
 | F11 · Painel do gestor + antes × depois | Pedido do cliente e exigido pelo caderno |
-| F08 · Entrada pelo WhatsApp | Pedido do cliente (diferencial) |
+| F08 · Agente de IA no WhatsApp | Ideia central do time (§3.4) |
+| F15 · Fila de validação do gestor | Ideia central do time: o gestor só valida (§3.4) |
 | F04 · Avisos e bloqueio multinível (simulado no mock) | Pedido do cliente |
 
 | Vai para Evolução do aplicativo | Origem |
@@ -65,6 +66,7 @@ Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MV
 | Cerca virtual com rastreio | Cliente: fase 2 |
 | Previsão de manutenção e km | Cliente: fase 2 |
 | Wiki e perguntas e respostas por WhatsApp | Cliente: fase 2 |
+| F16 · Diretoria consulta pelo WhatsApp (IA responde por perfil) | Time: futuro |
 | Relatórios personalizados por IA | Cliente: fase 2 |
 | Bloqueio real (não simulado) | Cliente: fase 2 |
 
@@ -91,6 +93,22 @@ Time: **FrotAI**. O app é modular. O MVP começa com um checklist inicial, mas 
 - **MVP:** configuração por arquivo ou tabela, com validação (zod). Tela visual para montar o checklist: **F03b**, fase seguinte (Could).
 - **Por quê:** a banca avalia escopo viável (CP1) e o cliente quer evoluir. Receita recorrente depende de a mesma base servir a outros clientes.
 - **Impacto no plano:** F03 passa a usar o modelo configurável. F04 usa as mesmas regras de permissão. Nova tarefa de fundação: **M0 · núcleo modular**.
+
+## 3.4 Ideia central: WhatsApp na frente, IA coleta, gestor valida (decisão do time, 28/11)
+
+```
+Condutor / mecânico / vendedor ──WhatsApp──▶ Agente de IA ──rascunho──▶ Fila de validação ──▶ Registro oficial ──▶ Painéis e alertas
+                                          (pergunta o que falta)        (gestor de frota:
+                                                                         confere, ajusta,
+                                                                         aprova, ordena)
+```
+
+- A **frente é o WhatsApp**. A IA conversa, pede o que falta (fotos, km, litros, placa), estrutura os dados e cria um **rascunho** no sistema.
+- O **gestor de frota só valida e define a sequência** (fila de prioridade). Revisão humana obrigatória (R10). Nada vira registro oficial sem aprovação.
+- O **app (PWA)** dá a cada perfil as visões e informações relevantes. A troca de informação acontece, em geral, pelo WhatsApp; também pode ser feita no app.
+- **Futuro (F16):** a **diretoria** pergunta no WhatsApp e recebe informação personalizada, com permissão por perfil. O app é opcional.
+- **Impacto:** F08 deixa de ser "entrada simples" e vira o **núcleo** do MVP. Nova **F15** (fila de validação do gestor). F03, F14 e F05 passam a ser alimentadas pela conversa.
+- **Riscos para confirmar com os devs:** número e API do WhatsApp no evento (conta de teste); custo da Meta (o cliente já sabe); plano B: tela de conversa simulada na demo. LGPD: a IA só guarda o necessário e registra auditoria.
 
 ## 4. Decisões que dependem do time
 
