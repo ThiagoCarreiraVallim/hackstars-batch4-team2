@@ -1,22 +1,43 @@
-import { Card, SelectField, StatusBadge, buttonClassName, cx } from '@frota/ui';
+import { Card, SelectField, StatusBadge, buttonClassName, cx, type LinkComponent } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { obterInicioCampo } from '@/lib/dados';
+import { ModalQrVeiculo } from '@/components/modal-qr';
+import { lerModalQr, urlInicio } from '@/lib/campo-inicio';
+import { lerQrVeiculo, obterInicioCampo } from '@/lib/dados';
 import { formatarKm } from '@/lib/formatar';
 
 export const metadata: Metadata = { title: 'Início do condutor' };
 
-type Busca = { demo?: string; emergencia?: string };
+type Busca = { demo?: string; emergencia?: string; qr?: string; placa?: string };
+
+const NextLink = Link as LinkComponent;
 
 export default async function CampoPage({ searchParams }: { searchParams: Promise<Busca> }) {
   const busca = await searchParams;
   const cenario = busca.demo === 'bloqueio' ? 'bloqueio' : 'vespera';
   const d = await obterInicioCampo(cenario);
   const emergencia = d.bloqueado ? busca.emergencia : undefined;
-  const base = `/campo?demo=${cenario}`;
+  const base = urlInicio(cenario);
+  const modal = lerModalQr(busca, d.veiculo.placa);
+  const leitura = modal?.etapa === 'lido' ? await lerQrVeiculo(modal.placa) : null;
 
   return (
     <>
+      {modal && (
+        <ModalQrVeiculo
+          modal={modal}
+          leitura={leitura}
+          ocultos={{ demo: cenario }}
+          urls={{
+            fechar: base,
+            mirar: urlInicio(cenario, { qr: 'mirar' }),
+            lido: urlInicio(cenario, { qr: 'lido' }),
+            placa: urlInicio(cenario, { qr: 'placa' }),
+            acao: '/campo',
+          }}
+          Link={NextLink}
+        />
+      )}
       <nav aria-label="Cenário da demonstração" className="flex items-center gap-2 text-sm">
         <span className="text-muted">Demo</span>
         {(['vespera', 'bloqueio'] as const).map((c) => (
@@ -66,7 +87,8 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
       </Card>
 
       <Link
-        href="/campo/checklist"
+        href={urlInicio(cenario, { qr: 'mirar' })}
+        scroll={false}
         className={buttonClassName('accent', 'min-h-16 w-full flex-col gap-0 text-base')}
       >
         Escanear QR e fazer checklist

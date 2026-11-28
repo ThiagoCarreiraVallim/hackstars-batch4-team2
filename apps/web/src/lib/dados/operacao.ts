@@ -3,7 +3,7 @@
 import { chamadoSchema, mascararCnh, type Chamado, type POSICOES_FOTO } from '@frota/domain';
 import type { Tom } from '@frota/ui';
 import { AGORA, JOAO_ID } from './__fixtures__/frota';
-import { listarVeiculos } from './veiculos';
+import { CONTRATO_ROTULOS, listarVeiculos } from './veiculos';
 
 const h = (horasAtras: number) => new Date(AGORA.getTime() - horasAtras * 3_600_000);
 
@@ -325,6 +325,52 @@ export async function obterInicioCampo(cenario: CenarioDemo = 'vespera'): Promis
     chamadoAberto: '#312 em andamento',
     simulado: true,
   };
+}
+
+/** Veículo identificado pelo QR (ou pela placa digitada) no início do /campo (V2-M1). */
+export interface LeituraQr {
+  placa: string;
+  descricao: string;
+  /** O condutor da sessão é o condutor desta semana? */
+  condutorDaSemana: boolean;
+  lidoEm: string;
+  ultimoChecklist: string;
+  simulado: true;
+}
+
+/**
+ * GET /veiculos/qr/:codigo. Na demo o "código" é a placa (o QR real é dinâmico, muda a cada
+ * leitura, para foto do adesivo não servir). Placa fora da frota devolve null.
+ */
+export async function lerQrVeiculo(codigo: string): Promise<LeituraQr | null> {
+  const placa = codigo.replace(/[\s-]/g, '').toUpperCase();
+  const v = (await listarVeiculos()).find((x) => x.placa === placa);
+  if (!v) return null;
+  return {
+    placa: v.placa,
+    descricao: `${v.marca} ${v.modelo} · ${CONTRATO_ROTULOS[v.contrato]} · filial ${v.filial}`,
+    condutorDaSemana: v.placa === 'QBX4F21',
+    lidoEm: '07:41 · GPS gravado',
+    ultimoChecklist: '21/11 · 5 fotos',
+    simulado: true,
+  };
+}
+
+/** Foto da mesma posição no checklist anterior, mostrada ao fundo da moldura (V2-M2). */
+export interface FotoAnterior {
+  data: string;
+  /** URL da foto; null no mock (a tela desenha o contorno do veículo). */
+  url: string | null;
+  simulado: true;
+}
+
+/** GET /veiculos/:placa/checklists/anterior/fotos/:posicao. */
+export async function obterFotoAnterior(
+  placa: string,
+  posicao: (typeof POSICOES_FOTO)[number],
+): Promise<FotoAnterior | null> {
+  if (!placa || !posicao) return null;
+  return { data: '21/11', url: null, simulado: true };
 }
 
 export interface PassoFoto {
