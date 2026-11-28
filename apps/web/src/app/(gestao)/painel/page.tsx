@@ -12,7 +12,8 @@ import {
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { filtrosAlerta, obterPainel } from '@/lib/dados';
+import { OrcadoRealizadoCard } from '@/components/orcado-realizado';
+import { filtrosAlerta, obterOrcadoRealizado, obterPainel } from '@/lib/dados';
 import { formatarMoeda, formatarPercentual } from '@/lib/formatar';
 import { exigirEscopo } from '@/lib/permissao';
 
@@ -22,14 +23,17 @@ export const dynamic = 'force-dynamic';
 export default async function PainelPage({
   searchParams,
 }: {
-  searchParams: Promise<{ item?: string; alerta?: string }>;
+  searchParams: Promise<{ item?: string; alerta?: string; orc?: string }>;
 }) {
   const { permitido } = await exigirEscopo('painel:ler');
   if (!permitido)
     return <EmptyState titulo="Sem permissão" descricao="Seu perfil não vê o painel." />;
 
-  const { item, alerta } = await searchParams;
-  const p = await obterPainel();
+  const { item, alerta, orc } = await searchParams;
+  const periodoOrc = orc === 'ano' ? 'ano' : 'mes';
+  const [p, orcado] = await Promise.all([obterPainel(), obterOrcadoRealizado(periodoOrc)]);
+  const hrefPainel = (mais: Record<string, string>) =>
+    `/painel?${new URLSearchParams(Object.entries({ item: item ?? '', alerta: alerta ?? '', orc: orc ?? '', ...mais }).filter(([, v]) => v))}`;
   const sel = p.naMesa.find((i) => i.id === item) ?? p.naMesa.find((i) => i.id === 'pneus')!;
   const alertas = p.alertas.filter((a) => !alerta || a.grupo === alerta);
 
@@ -253,6 +257,11 @@ export default async function PainelPage({
           </Link>
         </Card>
       </div>
+      <OrcadoRealizadoCard
+        dados={orcado}
+        hrefMes={hrefPainel({ orc: '' })}
+        hrefAno={hrefPainel({ orc: 'ano' })}
+      />
     </>
   );
 }
