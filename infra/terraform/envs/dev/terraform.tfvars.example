@@ -1,0 +1,16 @@
+# Copie para terraform.tfvars (ignorado pelo git) e ajuste.
+# Nada de segredo aqui: a senha do banco fica no Secrets Manager e os segredos do app no
+# SSM Parameter Store (infra/terraform/README.md).
+
+# Conta AWS do time: com este valor, o plan falha se as credenciais forem de outra conta.
+aws_account_id = "123456789012"
+aws_region     = "sa-east-1"
+
+# Origens do app que fazem upload direto de fotos ao bucket.
+app_origins = ["http://localhost:3000"]
+
+# Sem banco gerenciado por enquanto (só S3 e IAM, quase sem custo):
+# enable_rds = false
+
+# Antes de um destroy:
+# db_deletion_protection = false

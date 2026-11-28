@@ -4,6 +4,7 @@
     "esbenp.prettier-vscode",
     "bradlc.vscode-tailwindcss",
     "vitest.explorer",
-    "editorconfig.editorconfig"
+    "editorconfig.editorconfig",
+    "hashicorp.terraform"
   ]
 }
