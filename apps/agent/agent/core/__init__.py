@@ -15,7 +15,7 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 
@@ -27,6 +27,7 @@ from agent.core.contexto import FUSO_MT, AtendimentoAtivo, Contexto, Pendente, S
 from agent.core.formato import para_whatsapp
 from agent.core.grafo import construir_grafo
 from agent.core.memoria import Fechar, criar_checkpointer
+from agent.core.prompt import MARCA_LEMBRETE, lembrete_reserva, prompt_lembrete_checklist
 from agent.core.regras import PADRAO, Parametros, SetorFrota
 from agent.core.tools import criar_tools
 
@@ -127,6 +128,7 @@ class Agente:
         inatividade: timedelta = timedelta(hours=6),
     ) -> None:
         self.backend = backend
+        self.modelo = modelo
         self.hoje = hoje
         self.agora = agora
         self.limite_passos = limite_passos
@@ -246,6 +248,37 @@ class Agente:
         }
         estado = await self.grafo.ainvoke({"messages": [mensagem_humana(msg, foto)]}, config=config)
         return para_whatsapp(texto_final(estado["messages"])) or MSG_ERRO
+
+    async def cobrar_checklist(
+        self, pessoa: Pessoa, placa: str, ultimo_checklist_em: datetime | None
+    ) -> str:
+        """Redige com a LLM o lembrete do checklist semanal. Sem tools: os dados vêm do
+        pedido. Se o modelo falhar ou não devolver texto, usa o texto fixo de reserva."""
+        nome = pessoa.nome.split()[0]
+        dias = None
+        if ultimo_checklist_em is not None:
+            dias = max(0, (self.hoje() - ultimo_checklist_em.astimezone(FUSO_MT).date()).days)
+        try:
+            resposta = await self.modelo.ainvoke(
+                [
+                    SystemMessage(prompt_lembrete_checklist(nome, placa, dias)),
+                    HumanMessage("Escreva a mensagem de lembrete."),
+                ]
+            )
+            texto = para_whatsapp(texto_final([resposta]))
+        except Exception as exc:
+            log.warning("lembrete sem llm erro=%s", type(exc).__name__)
+            texto = ""
+        return texto or lembrete_reserva(nome, placa)
+
+    async def registrar_lembrete(self, telefone: str, texto: str) -> None:
+        """Grava o lembrete enviado no histórico do número (thread_id = telefone), para o
+        agente saber do que se trata quando a pessoa responder."""
+        await self.grafo.aupdate_state(
+            {"configurable": {"thread_id": telefone}},
+            {"messages": [HumanMessage(MARCA_LEMBRETE), AIMessage(texto)]},
+            as_node="agente",
+        )
 
 
 def _opcoes(settings: Settings) -> dict:

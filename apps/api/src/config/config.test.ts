@@ -11,6 +11,19 @@ describe('carregarConfig', () => {
     expect(config.LOGTO_M2M_APP_ID).toBeUndefined();
   });
 
+  it('agente do lembrete: padrão local, sem barra final e token vazio = ausente', () => {
+    const padrao = carregarConfig(ENV_TESTE);
+    expect(padrao.AGENTE_URL).toBe('http://localhost:8000');
+    expect(padrao.AGENTE_LEMBRETE_TOKEN).toBeUndefined();
+    const lido = carregarConfig({
+      ...ENV_TESTE,
+      AGENTE_URL: 'http://agente:8000/',
+      AGENTE_LEMBRETE_TOKEN: '',
+    });
+    expect(lido.AGENTE_URL).toBe('http://agente:8000');
+    expect(lido.AGENTE_LEMBRETE_TOKEN).toBeUndefined();
+  });
+
   it('trata variável vazia como não informada e separa o CORS', () => {
     const config = carregarConfig({
       ...ENV_TESTE,

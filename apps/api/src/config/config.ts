@@ -61,6 +61,13 @@ export const configSchema = z
     /** API do Prime para liberar o cartão quando o checklist chega. Vazio = só no banco. */
     PRIME_API_URL: opcional(z.url()),
     PRIME_API_TOKEN: opcional(z.string().min(1)),
+    /** Agente de WhatsApp (apps/agent): recebe o lembrete diário do checklist semanal. */
+    AGENTE_URL: z
+      .url()
+      .default('http://localhost:8000')
+      .transform((v) => v.replace(/\/+$/, '')),
+    /** Igual ao LEMBRETE_TOKEN do agente. Vazio = `pnpm lembretes:checklist` falha com 503. */
+    AGENTE_LEMBRETE_TOKEN: opcional(z.string().min(1)),
   })
   .superRefine((c, ctx) => {
     if (c.STORAGE_DRIVER === 's3' && !c.S3_BUCKET) {

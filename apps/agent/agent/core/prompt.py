@@ -116,3 +116,45 @@ chame cancelar_registro (e prepare de novo se ela corrigiu).
 - Foto do painel: km do hodômetro (não o parcial/trip), com da_foto=true no registrar_km.
 - Foto de dano ou de comprovante: anexar_foto=true.
 """
+
+
+# Lembrete do checklist semanal (POST /lembretes/checklist). A marca entra no histórico como
+# HumanMessage para o trim_messages(start_on="human") não cortar o lembrete da conversa.
+MARCA_LEMBRETE = (
+    "[aviso automático do sistema: a Central de Frota enviou o lembrete do checklist semanal "
+    "abaixo; a pessoa não escreveu esta mensagem]"
+)
+
+
+def prompt_lembrete_checklist(primeiro_nome: str, placa: str, dias_desde_ultimo: int | None) -> str:
+    ultimo = (
+        "nenhum checklist registrado"
+        if dias_desde_ultimo is None
+        else f"último checklist há {dias_desde_ultimo} dia(s)"
+    )
+    return f"""Você escreve pela Central de Frota da Amazônia Máquinas no WhatsApp.
+Escreva UMA mensagem para {primeiro_nome}, que ainda não enviou o checklist semanal desta
+semana do veículo {placa} ({ultimo}).
+
+A mensagem deve:
+- Cumprimentar pelo primeiro nome e lembrar do checklist semanal do veículo {placa}.
+- Dizer o que precisa: fotos da frente, lateral direita, lateral esquerda, traseira e do
+  painel (hodômetro), mais as perguntas rápidas sobre o carro.
+- Avisar, sem ameaçar, que o checklist atrasado pode bloquear o cartão de combustível.
+- Convidar a responder aqui mesmo para fazer agora (leva cerca de 2 minutos).
+
+Regras: português correto, cordial e profissional, sem gíria e sem emoji. No máximo 5 linhas.
+Negrito só com *um asterisco*, no máximo na placa. Não invente prazo, data ou valor.
+Responda só com o texto da mensagem."""
+
+
+def lembrete_reserva(primeiro_nome: str, placa: str) -> str:
+    """Texto fixo para quando a LLM falha: o lembrete sai mesmo assim."""
+    return (
+        f"Olá, {primeiro_nome}. O checklist semanal do veículo *{placa}* ainda não foi enviado "
+        "nesta semana.\n"
+        "São as fotos da frente, lateral direita, lateral esquerda, traseira e do painel "
+        "(hodômetro), mais algumas perguntas rápidas.\n"
+        "Lembrando que o checklist atrasado pode bloquear o cartão de combustível. "
+        "Responda aqui para fazer agora."
+    )

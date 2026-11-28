@@ -51,6 +51,27 @@ curl -X POST http://localhost:4000/usuarios -H 'content-type: application/json' 
   -d '{"username":"maria","nome":"Maria","senha":"senha-forte-1","papeis":["gestao_frota"]}'
 ```
 
+## Lembrete diário do checklist semanal
+
+```bash
+pnpm lembretes:checklist     # na raiz (ou pnpm --filter @frota/api lembretes:checklist)
+```
+
+`LembreteChecklistService` lista quem não enviou o checklist da semana (segunda 00:00 em
+Cuiabá), chama `POST /lembretes/checklist` do agente, que redige com a LLM e manda pelo
+WhatsApp, e grava `checklist.lembrete_disparado` no `audit_log` (só contagens). Sai com
+código 1 em erro. Roda fora do NestJS (`src/lembrete-checklist.cli.ts`) com o mesmo `.env`
+da API (validado por `carregarConfig`), mais `AGENTE_URL` e `AGENTE_LEMBRETE_TOKEN`. Precisa
+do agente no ar com `LEMBRETE_TOKEN` e do Postgres (auditoria).
+
+- **Dados simulados:** `ChecklistPendenteRepository` devolve João e Maria do mock do agente.
+  O checklist semanal ainda não existe no banco (`TODO(F03)` no repositório).
+- **Agendamento:** fora do processo da API, uma vez por dia. Exemplo de crontab (08:00 em
+  Cuiabá = 12:00 UTC): `0 12 * * * cd /app && pnpm lembretes:checklist`. Na AWS, uma regra
+  do EventBridge rodando a mesma tarefa.
+- O agente manda no máximo um lembrete por número por dia: rodar de novo no mesmo dia
+  devolve os números como `ignorados`.
+
 ## Problemas comuns
 
 - **A API não sobe:** alguma variável do `.env` falta ou é inválida; a mensagem diz qual.
