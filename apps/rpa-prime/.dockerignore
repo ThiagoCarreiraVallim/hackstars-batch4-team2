@@ -1,0 +1,7 @@
+.venv/
+.env
+saida/
+screenshots/
+logs/
+__pycache__/
+*.bat
