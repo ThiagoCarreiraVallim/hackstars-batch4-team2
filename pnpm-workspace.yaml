@@ -8,6 +8,7 @@ minimumReleaseAge: 1440
 # pnpm 10 bloqueia scripts de instalação por padrão; libere só o necessário.
 onlyBuiltDependencies:
   - esbuild
+  - '@swc/core'
   - sharp
   - '@tailwindcss/oxide'
   - unrs-resolver

@@ -1,0 +1,10 @@
+{
+  "extends": "@frota/config/tsconfig/base.json",
+  "compilerOptions": {
+    // NestJS: injeção de dependência lê os tipos do construtor (reflect-metadata)
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strictPropertyInitialization": false
+  },
+  "include": ["src", "tsup.config.ts"]
+}

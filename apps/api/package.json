@@ -1,0 +1,42 @@
+{
+  "name": "@frota/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API REST da frota (NestJS 11): Postgres via @frota/db, auth pelo Logto, Swagger em /docs.",
+  "scripts": {
+    "dev": "tsup --watch --onSuccess \"node --env-file-if-exists=.env --enable-source-maps dist/main.js\"",
+    "build": "tsup",
+    "start": "node --enable-source-maps dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.6",
+    "@nestjs/core": "^11.1.6",
+    "@nestjs/platform-express": "^11.1.6",
+    "@nestjs/swagger": "^11.2.0",
+    "drizzle-orm": "^0.45.0",
+    "jose": "^6.1.0",
+    "postgres": "^3.4.7",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@frota/auth": "workspace:*",
+    "@frota/config": "workspace:*",
+    "@frota/db": "workspace:*",
+    "@frota/domain": "workspace:*",
+    "@nestjs/testing": "^11.1.6",
+    "@swc/core": "^1.13.5",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.0",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.1.4",
+    "tsup": "^8.5.0",
+    "typescript": "~5.9.2",
+    "unplugin-swc": "^1.5.7",
+    "vitest": "^3.2.4"
+  }
+}

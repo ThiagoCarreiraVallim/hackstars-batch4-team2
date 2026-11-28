@@ -1,0 +1,59 @@
+import type { DadosUsuario, Usuario } from '../auth/usuarios.repositorio';
+import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
+
+/** Repositório em memória para testes de service e de e2e sem banco. */
+export class UsuariosRepositorioFalso extends UsuariosRepositorio {
+  readonly linhas: Usuario[] = [];
+  readonly condutores: { id: string; filialId: string; email?: string; telefone?: string }[] = [];
+  acessos = 0;
+
+  async porLogtoId(logtoId: string) {
+    return this.linhas.find((u) => u.logtoId === logtoId) ?? null;
+  }
+
+  async salvarDoLogto(dados: DadosUsuario, acessoEm?: Date) {
+    const existente = this.linhas.find((u) => u.logtoId === dados.logtoId);
+    const agora = new Date();
+    if (existente) {
+      Object.assign(existente, { ...dados, condutorId: existente.condutorId ?? dados.condutorId });
+      return existente;
+    }
+    const novo: Usuario = {
+      id: `00000000-0000-4000-8000-${String(this.linhas.length + 1).padStart(12, '0')}`,
+      logtoId: dados.logtoId,
+      email: dados.email ?? null,
+      nome: dados.nome ?? null,
+      telefone: dados.telefone ?? null,
+      papel: dados.papel ?? null,
+      papeisLogto: dados.papeisLogto ?? [],
+      condutorId: dados.condutorId ?? null,
+      filialId: dados.filialId ?? null,
+      ativo: true,
+      ultimoAcessoEm: acessoEm ?? null,
+      sincronizadoEm: dados.sincronizadoEm ?? null,
+      criadoEm: agora,
+      atualizadoEm: agora,
+    };
+    this.linhas.push(novo);
+    return novo;
+  }
+
+  async registrarAcesso(id: string, quando: Date) {
+    this.acessos++;
+    const u = this.linhas.find((x) => x.id === id);
+    if (u) u.ultimoAcessoEm = quando;
+  }
+
+  async condutorPorContato({
+    email,
+    telefone,
+  }: {
+    email?: string | null;
+    telefone?: string | null;
+  }) {
+    const c = this.condutores.find(
+      (x) => (email && x.email === email) || (telefone && x.telefone === telefone),
+    );
+    return c ? { id: c.id, filialId: c.filialId } : null;
+  }
+}

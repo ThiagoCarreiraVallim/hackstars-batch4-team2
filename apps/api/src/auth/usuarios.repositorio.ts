@@ -1,0 +1,83 @@
+import { condutores, usuarios, type Db } from '@frota/db';
+import { Inject, Injectable } from '@nestjs/common';
+import { eq, or, sql } from 'drizzle-orm';
+import { DB } from '../core/tokens';
+
+export type Usuario = typeof usuarios.$inferSelect;
+export type DadosUsuario = Omit<
+  typeof usuarios.$inferInsert,
+  'id' | 'criadoEm' | 'atualizadoEm' | 'ultimoAcessoEm'
+>;
+
+/** Acesso a `usuarios`. O service depende desta abstração; nos testes, use um falso. */
+export abstract class UsuariosRepositorio {
+  abstract porLogtoId(logtoId: string): Promise<Usuario | null>;
+  /** Insere ou, se o logtoId já existe, atualiza os dados vindos do Logto. */
+  abstract salvarDoLogto(dados: DadosUsuario, acessoEm?: Date): Promise<Usuario>;
+  abstract registrarAcesso(id: string, quando: Date): Promise<void>;
+  /** Cadastro único (condutores) com o mesmo e-mail ou telefone. */
+  abstract condutorPorContato(contato: {
+    email?: string | null;
+    telefone?: string | null;
+  }): Promise<{ id: string; filialId: string } | null>;
+}
+
+@Injectable()
+export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
+  constructor(@Inject(DB) private readonly db: Db) {
+    super();
+  }
+
+  async porLogtoId(logtoId: string) {
+    const [u] = await this.db.select().from(usuarios).where(eq(usuarios.logtoId, logtoId));
+    return u ?? null;
+  }
+
+  async salvarDoLogto(dados: DadosUsuario, acessoEm?: Date) {
+    const agora = new Date();
+    const [u] = await this.db
+      .insert(usuarios)
+      .values({ ...dados, ultimoAcessoEm: acessoEm ?? null })
+      .onConflictDoUpdate({
+        target: usuarios.logtoId,
+        set: {
+          email: dados.email,
+          nome: dados.nome,
+          telefone: dados.telefone,
+          papel: dados.papel,
+          papeisLogto: dados.papeisLogto,
+          sincronizadoEm: dados.sincronizadoEm,
+          // não desfaz o vínculo com o cadastro feito antes
+          condutorId: sql`coalesce(${usuarios.condutorId}, excluded.condutor_id)`,
+          filialId: sql`coalesce(${usuarios.filialId}, excluded.filial_id)`,
+          atualizadoEm: agora,
+        },
+      })
+      .returning();
+    return u!;
+  }
+
+  async registrarAcesso(id: string, quando: Date) {
+    await this.db.update(usuarios).set({ ultimoAcessoEm: quando }).where(eq(usuarios.id, id));
+  }
+
+  async condutorPorContato({
+    email,
+    telefone,
+  }: {
+    email?: string | null;
+    telefone?: string | null;
+  }) {
+    const filtros = [
+      email ? eq(condutores.email, email) : undefined,
+      telefone ? eq(condutores.telefone, telefone) : undefined,
+    ].filter((f) => f !== undefined);
+    if (!filtros.length) return null;
+    const [c] = await this.db
+      .select({ id: condutores.id, filialId: condutores.filialId })
+      .from(condutores)
+      .where(or(...filtros))
+      .limit(1);
+    return c ?? null;
+  }
+}
