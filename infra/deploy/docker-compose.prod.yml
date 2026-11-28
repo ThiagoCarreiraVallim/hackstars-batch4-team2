@@ -1,0 +1,305 @@
+# Produção do MVP num host só (ADR 0006). Sobe com infra/deploy/scripts/deploy.sh, que monta
+# o --env-file a partir do SSM Parameter Store; não rode com um .env escrito à mão.
+#
+# Entrada pública só pelo Caddy (80/443, HTTPS automático):
+#   app.<DOMAIN>         web (Next.js, PWA em /campo)      -> web:3000
+#   api.<DOMAIN>         api (NestJS)                      -> api:4000
+#   auth.<DOMAIN>        Logto OIDC                        -> logto:3001
+#   auth-admin.<DOMAIN>  console do Logto (ADMIN_ALLOW_CIDRS) -> logto:3002
+#   wa.<DOMAIN>          Evolution API e /manager (ADMIN_ALLOW_CIDRS) -> evolution:8080
+# O agente, os bancos, o Redis e o mock do Prime ficam só na rede interna. A Evolution chama
+# o webhook em http://agente:8000/webhook/evolution.
+#
+# Perfis: web, api e agent (o deploy liga quem tem imagem no ECR) e db-local (Postgres do app
+# em container, quando não há RDS). Variáveis de cada serviço são explícitas: nenhum
+# container recebe o .env inteiro.
+name: frota
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  caddy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+      ADMIN_ALLOW_CIDRS: ${ADMIN_ALLOW_CIDRS:-0.0.0.0/0 ::/0}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        # quem está dentro da rede (web, api) fala com o Logto pelo nome público, com o
+        # mesmo issuer do token, sem sair pela internet
+        aliases:
+          - app.${DOMAIN}
+          - api.${DOMAIN}
+          - auth.${DOMAIN}
+
+  web:
+    <<: *restart
+    profiles: [web]
+    image: ${ECR_REGISTRY}/${ECR_PREFIX}/web:${IMAGE_TAG:?}
+    environment:
+      LOGTO_ENDPOINT: https://auth.${DOMAIN}
+      LOGTO_BASE_URL: https://app.${DOMAIN}
+      LOGTO_APP_ID: ${LOGTO_APP_ID:-}
+      LOGTO_APP_SECRET: ${LOGTO_APP_SECRET:-}
+      LOGTO_COOKIE_SECRET: ${LOGTO_COOKIE_SECRET:-}
+      LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://api.frota.local}
+      API_URL: http://api:4000
+      API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:-}
+      PRIME_API_URL: ${PRIME_API_URL:-http://prime-mock:4010}
+      PRIME_API_TOKEN: ${PRIME_API_TOKEN:-dev-token}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-sa-east-1}
+      EVOLUTION_MODO: ${EVOLUTION_MODO:-mock}
+      EVOLUTION_API_URL: http://evolution:8080
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:?}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-frota}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    <<: *restart
+    profiles: [api]
+    image: ${ECR_REGISTRY}/${ECR_PREFIX}/api:${IMAGE_TAG:?}
+    environment:
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:?}
+      LOGTO_ENDPOINT: https://auth.${DOMAIN}
+      LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://api.frota.local}
+      API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:-}
+      WEB_ORIGIN: https://app.${DOMAIN}
+      PRIME_API_URL: ${PRIME_API_URL:-http://prime-mock:4010}
+      PRIME_API_TOKEN: ${PRIME_API_TOKEN:-dev-token}
+      # sem chave: o SDK usa a role da instância (IMDSv2, hop limit 2)
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-sa-east-1}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:4000/saude').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  agent:
+    <<: *restart
+    profiles: [agent]
+    image: ${ECR_REGISTRY}/${ECR_PREFIX}/agent:${IMAGE_TAG:?}
+    depends_on:
+      agente-db:
+        condition: service_healthy
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-anthropic/claude-sonnet-4.5}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      EVOLUTION_API_URL: http://evolution:8080
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:?}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-frota}
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
+      AGENTE_AMBIENTE: ${AGENTE_AMBIENTE:-teste}
+      NUMEROS_PERMITIDOS: ${NUMEROS_PERMITIDOS:-}
+      MOCK_TELEFONES: ${MOCK_TELEFONES:-}
+      BACKEND_MODO: ${BACKEND_MODO:-mock}
+      BACKEND_URL: ${BACKEND_URL:-http://api:4000}
+      CHECKPOINT_DB_URL: postgresql://agente:${AGENTE_DB_PASSWORD:?}@agente-db:5432/agente
+      ABASTECIMENTO_JANELA: ${ABASTECIMENTO_JANELA:-05:00-21:00}
+      SETOR_FROTA_CONTATO: ${SETOR_FROTA_CONTATO:-}
+      SETOR_FROTA_HORARIO: ${SETOR_FROTA_HORARIO:-07:00-11:30,13:00-17:00}
+      ATENDIMENTO_INATIVIDADE_H: ${ATENDIMENTO_INATIVIDADE_H:-6}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    networks:
+      default:
+        # nome padrão do webhook em apps/agent/scripts/configurar_evolution.py
+        aliases: [agente]
+
+  agente-db:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agente
+      POSTGRES_PASSWORD: ${AGENTE_DB_PASSWORD:?}
+      POSTGRES_DB: agente
+    volumes:
+      - agente-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agente -d agente']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  evolution:
+    <<: *restart
+    image: evoapicloud/evolution-api:v2.3.8
+    depends_on:
+      evolution-db:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
+    environment:
+      SERVER_URL: https://wa.${DOMAIN}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: 'true'
+      DEL_INSTANCE: 'false'
+      DATABASE_ENABLED: 'true'
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:?}@evolution-db:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: frota_whatsapp
+      DATABASE_SAVE_DATA_INSTANCE: 'true'
+      DATABASE_SAVE_DATA_NEW_MESSAGE: 'true'
+      DATABASE_SAVE_MESSAGE_UPDATE: 'false'
+      DATABASE_SAVE_DATA_CONTACTS: 'true'
+      DATABASE_SAVE_DATA_CHATS: 'true'
+      CACHE_REDIS_ENABLED: 'true'
+      CACHE_REDIS_URI: redis://evolution-redis:6379/6
+      CACHE_REDIS_PREFIX_KEY: evolution
+      CACHE_REDIS_SAVE_INSTANCES: 'false'
+      CACHE_LOCAL_ENABLED: 'false'
+      CONFIG_SESSION_PHONE_CLIENT: Frota Amazonia
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      QRCODE_LIMIT: '30'
+      LOG_LEVEL: ERROR,WARN,INFO
+      TELEMETRY_ENABLED: 'false'
+    volumes:
+      - evolution-instances:/evolution/instances
+
+  evolution-db:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD:?}
+      POSTGRES_DB: evolution
+    volumes:
+      - evolution-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U evolution -d evolution']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  evolution-redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - evolution-redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  logto:
+    <<: *restart
+    image: svhd/logto:1.46
+    depends_on:
+      logto-db:
+        condition: service_healthy
+    # cria o schema na primeira subida (--swe = pula se já existe)
+    entrypoint: ['sh', '-c', 'npm run cli db seed -- --swe && npm start']
+    environment:
+      TRUST_PROXY_HEADER: 1
+      DB_URL: postgres://logto:${LOGTO_DB_PASSWORD:?}@logto-db:5432/logto
+      ENDPOINT: https://auth.${DOMAIN}
+      ADMIN_ENDPOINT: https://auth-admin.${DOMAIN}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3001/api/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  logto-db:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: logto
+      POSTGRES_PASSWORD: ${LOGTO_DB_PASSWORD:?}
+      POSTGRES_DB: logto
+    volumes:
+      - logto-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U logto -d logto']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Postgres do app quando não há RDS (enable_rds = false)
+  postgres:
+    <<: *restart
+    profiles: [db-local]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: frota
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: frota
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U frota -d frota']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # dados simulados do Prime (troque PRIME_API_URL no SSM para a API real)
+  prime-mock:
+    <<: *restart
+    image: node:22-alpine
+    command: ['node', '/app/server.mjs']
+    environment:
+      PORT: 4010
+      PRIME_API_TOKEN: ${PRIME_API_TOKEN:-dev-token}
+    volumes:
+      - ../prime-mock:/app:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:4010/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  caddy-data:
+  caddy-config:
+  agente-db-data:
+  evolution-db-data:
+  evolution-redis-data:
+  evolution-instances:
+  logto-db-data:
+  postgres-data:

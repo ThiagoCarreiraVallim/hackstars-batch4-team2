@@ -17,6 +17,18 @@ export const POLITICA_CHECKLIST_PADRAO: PoliticaChecklist = {
 /** Estado atual do veículo no Prime, do ponto de vista desta regra. */
 export type EstadoBloqueio = 'livre' | 'bloqueado_checklist' | 'bloqueado_outro_motivo';
 
+/**
+ * Estado a partir do cartão gravado no banco. Bloqueio por checklist = motivo que cita
+ * "checklist" (o prefixo `[checklist]` da sincronização ou o texto do gestor).
+ */
+export function estadoBloqueioCartao(cartao: {
+  status: 'liberado' | 'bloqueado';
+  motivo: string | null;
+}): EstadoBloqueio {
+  if (cartao.status === 'liberado') return 'livre';
+  return /checklist/i.test(cartao.motivo ?? '') ? 'bloqueado_checklist' : 'bloqueado_outro_motivo';
+}
+
 export type DecisaoBloqueio =
   | { acao: 'bloquear'; motivo: string; venceuEm: Date }
   | { acao: 'liberar'; motivo: string }

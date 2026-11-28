@@ -25,6 +25,7 @@ export const AREAS = [
   { dir: 'packages/auth', slug: 'auth', patterns: ['packages/auth/**', 'infra/logto/**'] },
   { dir: 'infra', slug: 'infra', patterns: ['infra/**', '.github/workflows/terraform.yml'] },
   { dir: 'apps/agent', slug: 'agent', patterns: ['apps/agent/**'] },
+  { dir: 'apps/api', slug: 'api', patterns: ['apps/api/**'] },
 ];
 
 /**

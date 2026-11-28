@@ -8,7 +8,7 @@ import { UsuariosApi } from './api';
 type Env = Record<string, string | undefined>;
 
 export function urlDaApi(env: Env = process.env): string {
-  return (env.API_URL || 'http://localhost:3333').replace(/\/+$/, '');
+  return (env.API_URL || 'http://localhost:4000').replace(/\/+$/, '');
 }
 
 export function criarUsuariosApi(

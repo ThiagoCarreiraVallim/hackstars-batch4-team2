@@ -70,3 +70,40 @@ output "app_security_group_id" {
   description = "Grupo de segurança de quem roda o app (único com acesso ao Postgres)."
   value       = module.network.app_security_group_id
 }
+
+# --- hospedagem (ADR 0006) -----------------------------------------------------------
+
+output "app_urls" {
+  description = "URLs públicas (HTTPS pelo Caddy) do app, da API, do Logto e da Evolution."
+  value       = local.urls
+}
+
+output "app_domain" {
+  description = "Domínio base usado pelo Caddy."
+  value       = local.domain
+}
+
+output "app_host_ip" {
+  description = "Elastic IP do host."
+  value       = local.host_ip
+}
+
+output "app_host_instance_id" {
+  description = "Instância do host: variável DEPLOY_INSTANCE_ID do repo e alvo do SSM."
+  value       = one(module.app_host[*].instance_id)
+}
+
+output "ecr_registry" {
+  description = "Registry do ECR (host)."
+  value       = one(module.ecr[*].registry)
+}
+
+output "ecr_repository_urls" {
+  description = "Repositórios das imagens web, api e agent."
+  value       = one(module.ecr[*].repository_urls)
+}
+
+output "github_deploy_role_arn" {
+  description = "Variável AWS_DEPLOY_ROLE_ARN do repo no GitHub."
+  value       = one(module.github_deploy[*].role_arn)
+}

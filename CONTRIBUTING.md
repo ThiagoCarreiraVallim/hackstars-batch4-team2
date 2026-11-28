@@ -17,7 +17,7 @@ chore(repo): atualizar dependências
 ```
 
 - Tipos: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`, `style`, `revert`.
-- Escopos aceitos: `F01`…`F13`, `repo`, `infra`, `docs`, `auth`, `db`, `web`.
+- Escopos aceitos: `F01`…`F17`, `M0`, `repo`, `infra`, `docs`, `auth`, `db`, `web`, `api`, `agente`.
 - Assunto em pt-BR, minúsculo, sem ponto final.
 
 ## Pull requests

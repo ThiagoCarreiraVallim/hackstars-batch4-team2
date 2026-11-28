@@ -1,6 +1,6 @@
 # Ambiente dev: rede mínima, bucket de evidências, Postgres privado e IAM do app.
-# Hospedagem do Logto e do Next: pendente (README › Pendências), porque o backend e o deploy
-# ainda não foram decididos (docs/adr/0002).
+# Hospedagem (ADR 0006): 1 EC2 com Docker Compose e Caddy (app.tf), imagens no ECR e deploy
+# pelo GitHub Actions via SSM.
 
 data "aws_caller_identity" "current" {}
 
@@ -8,6 +8,12 @@ locals {
   name              = "${var.project}-${var.environment}"
   evidencias_bucket = coalesce(var.evidencias_bucket_name, "${local.name}-evidencias-${data.aws_caller_identity.current.account_id}")
   ssm_prefix        = "/${var.project}/${var.environment}/"
+
+  # o host assume a role do app (S3, parâmetros do SSM e segredo do RDS)
+  app_role_trusted_services = distinct(concat(
+    var.app_role_trusted_services,
+    var.enable_app_host ? ["ec2.amazonaws.com"] : [],
+  ))
 }
 
 module "network" {
@@ -22,7 +28,7 @@ module "evidencias" {
   source = "../../modules/s3-evidencias"
 
   bucket_name             = local.evidencias_bucket
-  cors_allowed_origins    = var.app_origins
+  cors_allowed_origins    = local.app_origins
   object_lock_enabled     = var.evidencias_object_lock_enabled
   object_lock_mode        = var.evidencias_object_lock_mode
   object_lock_days        = var.evidencias_object_lock_days
@@ -53,7 +59,7 @@ module "app_iam" {
   name                 = local.name
   bucket_arn           = module.evidencias.bucket_arn
   create_user          = var.create_app_user
-  trusted_services     = var.app_role_trusted_services
+  trusted_services     = local.app_role_trusted_services
   ssm_parameter_prefix = local.ssm_prefix
   secret_arns          = module.rds[*].master_user_secret_arn
 }

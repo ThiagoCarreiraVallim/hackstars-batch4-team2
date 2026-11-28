@@ -1,0 +1,62 @@
+import { Module, type DynamicModule } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
+import { AtendimentosModule } from './atendimentos/atendimentos.module';
+import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
+import { AuthModule } from './auth/auth.module';
+import { ChecklistsModule } from './checklists/checklists.module';
+import { ChamadosModule } from './chamados/chamados.module';
+import { ComprovantesModule } from './comprovantes/comprovantes.module';
+import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
+import { CondutoresModule } from './condutores/condutores.module';
+import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.module';
+import { CoreModule, type OpcoesCore } from './core/core.module';
+import { EstruturaModule } from './estrutura/estrutura.module';
+import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
+import { ImportacoesModule } from './importacoes/importacoes.module';
+import { KmRegistrosModule } from './km-registros/km-registros.module';
+import { ManutencaoModule } from './manutencao/manutencao.module';
+import { MultasDocumentosModule } from './multas-documentos/multas-documentos.module';
+import { OrcamentosModule } from './orcamentos/orcamentos.module';
+import { PainelModule } from './painel/painel.module';
+import { PessoasModule } from './pessoas/pessoas.module';
+import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastecimento.module';
+import { SaudeController } from './saude/saude.controller';
+import { UtilizacoesModule } from './utilizacoes/utilizacoes.module';
+import { VeiculosModule } from './veiculos/veiculos.module';
+
+/** Módulo raiz. Módulo novo: importe aqui (um por recurso, como VeiculosModule). */
+@Module({})
+export class AppModule {
+  static forRoot(opcoes: OpcoesCore): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        CoreModule.forRoot(opcoes),
+        AuthModule,
+        VeiculosModule,
+        ArmazenamentoModule,
+        PessoasModule,
+        AtendimentosModule,
+        ChamadosModule,
+        KmRegistrosModule,
+        ComprovantesModule,
+        ConsultasAgenteModule,
+        UtilizacoesModule,
+        ChecklistsModule,
+        GestaoUsuariosModule,
+        EstruturaModule,
+        CondutoresModule,
+        AbastecimentosModule,
+        RegrasAbastecimentoModule,
+        PainelModule,
+        ImportacoesModule,
+        OrcamentosModule,
+        ManutencaoModule,
+        MultasDocumentosModule,
+      ],
+      controllers: [SaudeController],
+      providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],
+    };
+  }
+}

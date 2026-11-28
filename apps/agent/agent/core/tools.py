@@ -53,7 +53,12 @@ PRAZO_CHECKLIST = timedelta(days=7)
 SALTO_KM_MAXIMO = 5_000
 FOTOS_CHECKLIST = 5  # frente, lateral direita, lateral esquerda, traseira e painel
 COMBUSTIVEIS_REGRA = {"gasolina", "etanol", "diesel"}
-CONTRATOS = {"proprio": "próprio", "localiza": "Localiza", "transamerica": "Transamérica"}
+CONTRATOS = {
+    "proprio": "próprio",
+    "localiza": "Localiza",
+    "transamerica": "Transamérica",
+    "locacao_americas": "Locação Américas",
+}
 STATUS_ABERTOS = {"aberto", "em_andamento", "aguardando"}
 
 
@@ -249,7 +254,8 @@ def criar_tools(
         return v
 
     def cabecalho(v: Veiculo) -> str:
-        return f"{v.marca} {v.modelo} {v.ano} · placa {v.placa} · {CONTRATOS[v.contrato]}"
+        contrato = CONTRATOS.get(v.contrato or "", "contrato não informado")
+        return f"{v.marca} {v.modelo} {v.ano} · placa {v.placa} · {contrato}"
 
     async def descrever_situacao(v: Veiculo, ctx: Contexto) -> str:
         ok, texto_ck = situacao_checklist(await backend.ultimo_checklist(v.id), ctx.hoje)

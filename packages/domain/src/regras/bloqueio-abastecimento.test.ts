@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checklistVencido,
   decidirBloqueioAbastecimento,
+  estadoBloqueioCartao,
   limiteChecklist,
 } from './bloqueio-abastecimento';
 
@@ -78,5 +79,23 @@ describe('F04 · bloqueio de abastecimento por checklist', () => {
         estado: 'livre',
       }).acao,
     ).toBe('nenhuma');
+  });
+});
+
+describe('estadoBloqueioCartao', () => {
+  it('liberado, bloqueado por checklist e por outro motivo', () => {
+    expect(estadoBloqueioCartao({ status: 'liberado', motivo: null })).toBe('livre');
+    expect(estadoBloqueioCartao({ status: 'bloqueado', motivo: 'checklist semanal vencido' })).toBe(
+      'bloqueado_checklist',
+    );
+    expect(estadoBloqueioCartao({ status: 'bloqueado', motivo: '[checklist] vencido' })).toBe(
+      'bloqueado_checklist',
+    );
+    expect(estadoBloqueioCartao({ status: 'bloqueado', motivo: 'multa' })).toBe(
+      'bloqueado_outro_motivo',
+    );
+    expect(estadoBloqueioCartao({ status: 'bloqueado', motivo: null })).toBe(
+      'bloqueado_outro_motivo',
+    );
   });
 });

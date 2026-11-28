@@ -1,6 +1,6 @@
 # ADR 0002 · Backend
 
-- **Status:** Em aberto (Proposed): nenhuma opção escolhida; decisão do time
+- **Status:** Substituído por [0005](./0005-backend-nestjs.md) (NestJS em `apps/api`)
 - **Data:** 2026-11-28
 
 ## Contexto

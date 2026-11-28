@@ -8,8 +8,8 @@ const usuario = {
   email: null,
   suspenso: false,
   papeis: ['admin_ti'],
-  ultimoAcessoEm: null,
-  criadoEm: '2026-01-01T00:00:00.000Z',
+  ultimo_acesso_em: null,
+  criado_em: '2026-01-01T00:00:00.000Z',
 };
 
 function montar(resposta: Response | Error, token: string | null = 'tok') {
@@ -31,8 +31,13 @@ describe('UsuariosApi', () => {
     const { api, http } = montar(json({ itens: [usuario], total: 1 }));
     const r = await api.listar({ busca: 'ana', pagina: 2, porPagina: 20 });
     expect(r.total).toBe(1);
+    // snake_case da API vira camelCase aqui
+    expect(r.itens[0]).toMatchObject({
+      ultimoAcessoEm: null,
+      criadoEm: '2026-01-01T00:00:00.000Z',
+    });
     const [url, init] = http.mock.calls[0]!;
-    expect(url).toBe('http://api/usuarios?busca=ana&pagina=2&porPagina=20');
+    expect(url).toBe('http://api/usuarios?busca=ana&pagina=2&por_pagina=20');
     expect(init.headers.authorization).toBe('Bearer tok');
   });
   it('lista sem query e sem token (sessão simulada)', async () => {
@@ -53,10 +58,24 @@ describe('UsuariosApi', () => {
     expect(http.mock.calls[2]![1].headers['content-type']).toBe('application/json');
   });
   it('propaga a mensagem de erro da API', async () => {
-    const { api } = montar(json({ erro: 'Nome de usuário já em uso' }, 409));
+    const { api } = montar(json({ statusCode: 409, message: 'Nome de usuário já em uso' }, 409));
     await expect(api.buscar('x')).rejects.toMatchObject({
       status: 409,
       message: 'Nome de usuário já em uso',
+    });
+  });
+  it('junta os campos do erro de validação (400) e mensagens em lista', async () => {
+    const corpo = {
+      statusCode: 400,
+      message: 'Dados inválidos.',
+      erros: [{ campo: 'senha', mensagem: 'A senha precisa de 8+ caracteres' }],
+    };
+    await expect(montar(json(corpo, 400)).api.buscar('x')).rejects.toMatchObject({
+      status: 400,
+      message: 'senha: A senha precisa de 8+ caracteres',
+    });
+    await expect(montar(json({ message: ['a', 'b'] }, 422)).api.buscar('x')).rejects.toMatchObject({
+      message: 'a; b',
     });
   });
   it('usa mensagem genérica quando a resposta de erro não tem corpo', async () => {
