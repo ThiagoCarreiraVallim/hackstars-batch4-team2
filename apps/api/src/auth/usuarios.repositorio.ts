@@ -1,6 +1,7 @@
-import { condutores, usuarios, type Db } from '@frota/db';
+import { condutores, telefonesPessoa, usuarios, type Db } from '@frota/db';
+import { variantesTelefoneE164 } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, or, sql } from 'drizzle-orm';
+import { eq, inArray, or, sql } from 'drizzle-orm';
 import { DB } from '../core/tokens';
 
 export type Usuario = typeof usuarios.$inferSelect;
@@ -15,7 +16,10 @@ export abstract class UsuariosRepositorio {
   /** Insere ou, se o logtoId já existe, atualiza os dados vindos do Logto. */
   abstract salvarDoLogto(dados: DadosUsuario, acessoEm?: Date): Promise<Usuario>;
   abstract registrarAcesso(id: string, quando: Date): Promise<void>;
-  /** Cadastro único (condutores) com o mesmo e-mail ou telefone. */
+  /**
+   * Cadastro único (condutores) com o mesmo e-mail ou com o telefone entre os da pessoa
+   * (telefones_pessoa; aceita com ou sem o nono dígito).
+   */
   abstract condutorPorContato(contato: {
     email?: string | null;
     telefone?: string | null;
@@ -68,9 +72,18 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
     email?: string | null;
     telefone?: string | null;
   }) {
+    const telefones = telefone ? variantesTelefoneE164(telefone) : [];
     const filtros = [
       email ? eq(condutores.email, email) : undefined,
-      telefone ? eq(condutores.telefone, telefone) : undefined,
+      telefones.length
+        ? inArray(
+            condutores.id,
+            this.db
+              .select({ id: telefonesPessoa.condutorId })
+              .from(telefonesPessoa)
+              .where(inArray(telefonesPessoa.telefone, telefones)),
+          )
+        : undefined,
     ].filter((f) => f !== undefined);
     if (!filtros.length) return null;
     const [c] = await this.db

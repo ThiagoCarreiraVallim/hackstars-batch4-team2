@@ -6,40 +6,79 @@ import { z } from 'zod';
 const opcional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
-export const configSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
-  /** Postgres da aplicação (infra/docker-compose.yml). */
-  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'Use postgres://usuario:senha@host/banco'),
-  /** URL pública do Logto (vira o issuer dos tokens: {endpoint}/oidc). */
-  LOGTO_ENDPOINT: z.url(),
-  /** URL do Logto vista de dentro do container (JWKS e Management API). Padrão: LOGTO_ENDPOINT. */
-  LOGTO_ENDPOINT_INTERNO: opcional(z.url()),
-  /** Indicador do recurso de API no Logto (audience do token). */
-  LOGTO_API_RESOURCE: z.string().min(1),
-  /** App machine-to-machine para a Management API (POST /auth/sincronizar). */
-  LOGTO_M2M_APP_ID: opcional(z.string().min(1)),
-  LOGTO_M2M_APP_SECRET: opcional(z.string().min(1)),
-  /** Token fixo do agente de WhatsApp e do MCP (Authorization: Bearer). */
-  API_SERVICE_TOKEN: z.string().min(32, 'API_SERVICE_TOKEN precisa de pelo menos 32 caracteres'),
-  /** Origens liberadas no CORS, separadas por vírgula. */
-  CORS_ORIGIN: z
-    .string()
-    .default('http://localhost:3000')
-    .transform((v) =>
-      v
-        .split(',')
-        .map((o) => o.trim())
-        .filter(Boolean),
-    ),
-  /** Pasta local das evidências quando não há S3 (desenvolvimento). */
-  STORAGE_DIR: z.string().min(1).default('./.storage'),
-  S3_BUCKET: opcional(z.string().min(1)),
-  S3_REGION: opcional(z.string().min(1)),
-  S3_ENDPOINT: opcional(z.url()),
-  S3_ACCESS_KEY_ID: opcional(z.string().min(1)),
-  S3_SECRET_ACCESS_KEY: opcional(z.string().min(1)),
-});
+export const configSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+    /** Postgres da aplicação (infra/docker-compose.yml). */
+    DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\//, 'Use postgres://usuario:senha@host/banco'),
+    /** URL pública do Logto (vira o issuer dos tokens: {endpoint}/oidc). */
+    LOGTO_ENDPOINT: z.url(),
+    /** URL do Logto vista de dentro do container (JWKS e Management API). Padrão: LOGTO_ENDPOINT. */
+    LOGTO_ENDPOINT_INTERNO: opcional(z.url()),
+    /** Indicador do recurso de API no Logto (audience do token). */
+    LOGTO_API_RESOURCE: z.string().min(1),
+    /** App machine-to-machine para a Management API (POST /auth/sincronizar). */
+    LOGTO_M2M_APP_ID: opcional(z.string().min(1)),
+    LOGTO_M2M_APP_SECRET: opcional(z.string().min(1)),
+    /** Token fixo do agente de WhatsApp e do MCP (Authorization: Bearer). */
+    API_SERVICE_TOKEN: z.string().min(32, 'API_SERVICE_TOKEN precisa de pelo menos 32 caracteres'),
+    /** Origens liberadas no CORS, separadas por vírgula. */
+    CORS_ORIGIN: z
+      .string()
+      .default('http://localhost:3000')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      ),
+    /** Onde ficam as evidências (fotos, PDFs): `local` (disco, dev) ou `s3`. */
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    /** Pasta local das evidências quando não há S3 (desenvolvimento). */
+    STORAGE_DIR: z.string().min(1).default('./.storage'),
+    S3_BUCKET: opcional(z.string().min(1)),
+    S3_REGION: opcional(z.string().min(1)),
+    /** Só para S3 compatível (MinIO, LocalStack); vazio = AWS. */
+    S3_ENDPOINT: opcional(z.url()),
+    /** Vazios = credenciais da role da instância (cadeia padrão do SDK da AWS). */
+    S3_ACCESS_KEY_ID: opcional(z.string().min(1)),
+    S3_SECRET_ACCESS_KEY: opcional(z.string().min(1)),
+    /** Tamanho máximo do corpo JSON (fotos do agente chegam em base64). */
+    LIMITE_CORPO_JSON: z
+      .string()
+      .regex(/^\d+(kb|mb)$/, 'Use, por exemplo, 25mb')
+      .default('25mb'),
+    /** API do Prime para liberar o cartão quando o checklist chega. Vazio = só no banco. */
+    PRIME_API_URL: opcional(z.url()),
+    PRIME_API_TOKEN: opcional(z.string().min(1)),
+  })
+  .superRefine((c, ctx) => {
+    if (c.STORAGE_DRIVER === 's3' && !c.S3_BUCKET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_BUCKET'],
+        message: 'STORAGE_DRIVER=s3 exige S3_BUCKET',
+      });
+    }
+    if (Boolean(c.S3_ACCESS_KEY_ID) !== Boolean(c.S3_SECRET_ACCESS_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_SECRET_ACCESS_KEY'],
+        message:
+          'Informe S3_ACCESS_KEY_ID e S3_SECRET_ACCESS_KEY juntos (ou nenhum, para usar a role)',
+      });
+    }
+    if (Boolean(c.PRIME_API_URL) !== Boolean(c.PRIME_API_TOKEN)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PRIME_API_TOKEN'],
+        message: 'Informe PRIME_API_URL e PRIME_API_TOKEN juntos',
+      });
+    }
+  });
 
 export type Config = z.output<typeof configSchema>;
 

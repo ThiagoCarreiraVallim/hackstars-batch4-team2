@@ -8,11 +8,13 @@ import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { configurarApp } from '../app';
 import { AppModule } from '../app.module';
+import { Armazenamento } from '../armazenamento/armazenamento';
 import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
 import { VERIFICADOR } from '../auth/verificador';
 import { AuditoriaService } from '../core/auditoria.service';
 import type { Conexao } from '../core/tokens';
 import { VeiculosRepositorio } from '../veiculos/veiculos.repositorio';
+import { ArmazenamentoMemoria } from './armazenamento';
 import { configTeste, ENV_TESTE } from './config';
 import { UsuariosRepositorioFalso } from './usuarios';
 import { VeiculosRepositorioFalso } from './veiculos';
@@ -34,17 +36,27 @@ export interface AppTeste {
   auditoria: { registrar: ReturnType<typeof vi.fn> };
   /** `db.execute` falso usado pelo /saude. */
   db: { execute: ReturnType<typeof vi.fn> };
+  /** Storage em memória (fotos gravadas pelos testes). */
+  armazenamento: ArmazenamentoMemoria;
 }
 
-export async function criarAppTeste(): Promise<AppTeste> {
+export interface OpcoesAppTeste {
+  /** Troca providers (ex.: repositório Drizzle → falso): [[Token, valor], ...]. */
+  provedores?: [token: unknown, valor: unknown][];
+  /** Variáveis extras de ambiente. */
+  env?: Record<string, string>;
+}
+
+export async function criarAppTeste(opcoes: OpcoesAppTeste = {}): Promise<AppTeste> {
   const veiculos = new VeiculosRepositorioFalso();
   const usuarios = new UsuariosRepositorioFalso();
   const auditoria = { registrar: vi.fn().mockResolvedValue(undefined) };
   const db = { execute: vi.fn().mockResolvedValue([]) };
+  const armazenamento = new ArmazenamentoMemoria();
   const conexao = { db, sql: { end: async () => {} } } as unknown as Conexao;
-  const config = configTeste({ NODE_ENV: 'test' });
+  const config = configTeste({ NODE_ENV: 'test', ...opcoes.env });
 
-  const modulo = await Test.createTestingModule({
+  let construtor = Test.createTestingModule({
     imports: [AppModule.forRoot({ config, conexao })],
   })
     .overrideProvider(VeiculosRepositorio)
@@ -55,9 +67,14 @@ export async function criarAppTeste(): Promise<AppTeste> {
     .useValue(auditoria)
     .overrideProvider(VERIFICADOR)
     .useValue(verificarFalso)
-    .compile();
+    .overrideProvider(Armazenamento)
+    .useValue(armazenamento);
+  for (const [token, valor] of opcoes.provedores ?? []) {
+    construtor = construtor.overrideProvider(token).useValue(valor);
+  }
+  const modulo = await construtor.compile();
 
   const app = configurarApp(modulo.createNestApplication({ logger: false }), config);
   await app.init();
-  return { app, veiculos, usuarios, auditoria, db };
+  return { app, veiculos, usuarios, auditoria, db, armazenamento };
 }

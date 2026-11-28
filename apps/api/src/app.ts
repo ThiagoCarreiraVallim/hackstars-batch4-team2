@@ -1,15 +1,18 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { PgErrosFilter } from './comum/pg-erros.filter';
 import type { Config } from './config/config';
 import type { OpcoesCore } from './core/core.module';
 
-/** CORS, filtro de erros do Postgres, Swagger em /docs e shutdown limpo. */
+/** CORS, corpo JSON, filtro de erros do Postgres, Swagger em /docs e shutdown limpo. */
 export function configurarApp(app: INestApplication, config: Config): INestApplication {
   app.enableCors({ origin: config.CORS_ORIGIN, credentials: true });
+  // fotos do agente chegam em base64 no JSON: o padrão de 100 kb do Express não basta
+  (app as NestExpressApplication).useBodyParser('json', { limit: config.LIMITE_CORPO_JSON });
   app.useGlobalFilters(new PgErrosFilter(app.get(HttpAdapterHost).httpAdapter));
   app.enableShutdownHooks();
 

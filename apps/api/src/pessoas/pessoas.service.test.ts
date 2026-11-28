@@ -1,0 +1,106 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NAO_EXISTE, THIAGO } from '../__fixtures__/cenario';
+import { PessoasRepositorioFalso, TELEFONE_EXTRA_THIAGO } from '../__fixtures__/pessoas';
+import type { AuditoriaService } from '../core/auditoria.service';
+import { PessoasService, finalTelefone, paraPessoa } from './pessoas.service';
+import { consultaPessoaSchema, novoTelefoneSchema } from './pessoas.schema';
+
+const e164 = (t: string) => consultaPessoaSchema.parse({ telefone: t }).telefone;
+
+describe('PessoasService', () => {
+  let repo: PessoasRepositorioFalso;
+  let registrar: ReturnType<typeof vi.fn>;
+  let servico: PessoasService;
+
+  beforeEach(() => {
+    repo = new PessoasRepositorioFalso();
+    registrar = vi.fn().mockResolvedValue(undefined);
+    servico = new PessoasService(repo, { registrar } as unknown as AuditoriaService);
+  });
+
+  it('acha por qualquer telefone, com ou sem o nono dígito, e mascara CPF/CNH', async () => {
+    const p = await servico.porTelefone(e164('556699990004'));
+    expect(p).toMatchObject({
+      id: THIAGO.id,
+      telefone: '5566999990004',
+      papel: 'condutor',
+      cpf: '***.995.350-**',
+      cnh: '*******9900',
+      cnhValidade: '2030-08-15',
+    });
+    const pelo2o = await servico.porTelefone(e164(TELEFONE_EXTRA_THIAGO));
+    expect(pelo2o).toMatchObject({ id: THIAGO.id, telefone: TELEFONE_EXTRA_THIAGO.slice(1) });
+  });
+
+  it('404 para desconhecido ou inativo', async () => {
+    await expect(servico.porTelefone('+5511900000000')).rejects.toBeInstanceOf(NotFoundException);
+    const inativo = new PessoasService(new PessoasRepositorioFalso([{ ...THIAGO, ativo: false }]), {
+      registrar,
+    } as unknown as AuditoriaService);
+    await expect(inativo.porTelefone(`+${THIAGO.telefone}`)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('paraPessoa nunca devolve CPF/CNH completos', () => {
+    const p = paraPessoa(THIAGO);
+    expect(JSON.stringify(p)).not.toContain(THIAGO.cpf);
+    expect(JSON.stringify(p)).not.toContain(THIAGO.cnh);
+    expect(paraPessoa({ ...THIAGO, telefone: null }).telefone).toBeNull();
+  });
+
+  it('telefones: lista, adiciona como principal, troca, remove; audita só o final', async () => {
+    expect((await servico.telefones(THIAGO.id)).map((t) => t.principal)).toEqual([true, false]);
+    const novo = await servico.adicionarTelefone(
+      THIAGO.id,
+      novoTelefoneSchema.parse({ telefone: '(66) 98888-7777', principal: true }),
+      'sub-ana',
+    );
+    expect(novo).toMatchObject({ telefone: '+5566988887777', principal: true });
+    expect((await servico.telefones(THIAGO.id)).filter((t) => t.principal)).toHaveLength(1);
+    const evento = registrar.mock.calls[0]![0];
+    expect(evento).toMatchObject({
+      acao: 'pessoa.telefone_adicionado',
+      dados: { final: '***7777' },
+    });
+    expect(JSON.stringify(evento)).not.toContain('988887777');
+
+    const antigo = (await servico.telefones(THIAGO.id)).find((t) => t.telefone.endsWith('0004'))!;
+    await servico.atualizarTelefone(
+      THIAGO.id,
+      antigo.id,
+      { principal: true, verificado: true },
+      'x',
+    );
+    await expect(servico.removerTelefone(THIAGO.id, antigo.id, 'x')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    await servico.removerTelefone(THIAGO.id, novo.id, 'x');
+    expect(await servico.telefones(THIAGO.id)).toHaveLength(2);
+    expect(registrar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ acao: 'pessoa.telefone_removido' }),
+    );
+  });
+
+  it('404: pessoa ou telefone inexistentes', async () => {
+    await expect(servico.telefones(NAO_EXISTE)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      servico.adicionarTelefone(
+        NAO_EXISTE,
+        novoTelefoneSchema.parse({ telefone: '66999990000' }),
+        'x',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      servico.atualizarTelefone(THIAGO.id, NAO_EXISTE, { verificado: true }, 'x'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(servico.removerTelefone(THIAGO.id, NAO_EXISTE, 'x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('finalTelefone', () => {
+    expect(finalTelefone('+5566999990004')).toBe('***0004');
+  });
+});
