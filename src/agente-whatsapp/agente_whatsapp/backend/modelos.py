@@ -74,6 +74,7 @@ class Veiculo(BaseModel):
     contrato: ContratoTipo
     situacao: VeiculoSituacao
     km_atual: int = Field(ge=0)
+    capacidade_tanque_l: float | None = Field(default=None, gt=0)
     cartao: CartaoPrime | None = None
     simulado: bool = False
 
@@ -105,6 +106,9 @@ class Abastecimento(BaseModel):
     valor: float = Field(ge=0)
     km: int | None = Field(default=None, ge=0)
     combustivel: str = "diesel"
+    # transação negada pelo Prime (ex.: litros acima do tanque); não entra em totais nem consumo
+    status: Literal["aprovado", "recusado"] = "aprovado"
+    motivo_recusa: str | None = None
 
 
 class Chamado(BaseModel):

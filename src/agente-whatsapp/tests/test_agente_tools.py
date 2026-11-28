@@ -66,7 +66,7 @@ async def test_gestor_filial(tools, backend):
     assert "Não encontrei" in await rodar(tools, "buscar_veiculo", ctx, placa="SBR2C34")
     assert "Informe a placa" in await rodar(tools, "meu_veiculo", ctx)
     r = await rodar(tools, "resumo_filial", ctx)
-    assert "Sinop" in r and "Veículos: 2" in r and "QBF3D45" in r
+    assert "Sinop" in r and "Veículos: 3" in r and "QBF3D45" in r
     assert "Chamados em aberto: 2" in r
     assert "Acesso negado" in await rodar(tools, "resumo_filial", ctx, cidade="Sorriso")
     assert "Não encontrei filial" in await rodar(tools, "resumo_filial", ctx, cidade="Marte")
@@ -189,3 +189,13 @@ async def test_sem_veiculo(tools, backend):
     backend.veiculos = [v for v in backend.veiculos if v.condutor_id != "p-joao"]
     r = await rodar(tools, "meu_veiculo", await contexto(backend, JOAO))
     assert "Não há veículo vinculado" in r
+
+
+async def test_abastecimento_recusado_por_litros_acima_do_tanque(tools, backend):
+    ctx = await contexto(backend, "5566999990004")  # Polo com transação recusada
+    situacao = await rodar(tools, "meu_veiculo", ctx)
+    assert "BLOQUEADO" in situacao and "Capacidade do tanque: 52 L" in situacao
+    r = await rodar(tools, "abastecimentos_recentes", ctx)
+    assert "60.0 L gasolina" in r and "RECUSADO pelo Prime" in r and "52 L" in r
+    assert "Transações recusadas (fora dos totais): 1" in r
+    assert "Total: 79.7 L" in r  # só os aprovados

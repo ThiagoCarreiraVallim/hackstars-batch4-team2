@@ -145,6 +145,8 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
     async def descrever_situacao(v: Veiculo, ctx: Contexto) -> str:
         ok, texto_ck = situacao_checklist(await backend.ultimo_checklist(v.id), ctx.hoje)
         linhas = [cabecalho(v), f"Km atual: {km_br(v.km_atual)}", f"Situação: {v.situacao}"]
+        if v.capacidade_tanque_l:
+            linhas.append(f"Capacidade do tanque: {v.capacidade_tanque_l:.0f} L")
         if v.cartao:
             cartao = f"Cartão Prime final {v.cartao.final}: {v.cartao.status.upper()}"
             if v.cartao.motivo:
@@ -226,11 +228,22 @@ def criar_tools(backend: BackendFrota) -> list[BaseTool]:
         if not lista:
             return f"{cabecalho(v)}\nNenhum abastecimento nos últimos {dias} dias."
         linhas = [cabecalho(v), f"Abastecimentos nos últimos {dias} dias:"]
+        if v.capacidade_tanque_l:
+            linhas.insert(1, f"Capacidade do tanque: {v.capacidade_tanque_l:.0f} L")
         for a in lista[-8:]:
-            linhas.append(
-                f"- {data_br(a.data)} · {a.posto} · {a.litros:.1f} L · {reais(a.valor)}"
-                f" · {km_br(a.km)}"
+            linha = (
+                f"- {data_br(a.data)} {a.data:%H:%M} · {a.posto} · {a.litros:.1f} L"
+                f" {a.combustivel} · {reais(a.valor)} · {km_br(a.km)}"
             )
+            if a.status == "recusado":
+                linha += f" · RECUSADO pelo Prime (motivo: {a.motivo_recusa or 'não informado'})"
+            linhas.append(linha)
+        recusados = [a for a in lista if a.status == "recusado"]
+        lista = [a for a in lista if a.status == "aprovado"]
+        if recusados:
+            linhas.append(f"Transações recusadas (fora dos totais): {len(recusados)}")
+        if not lista:
+            return "\n".join(linhas)
         total_l = sum(a.litros for a in lista)
         linhas.append(f"Total: {total_l:.1f} L · {reais(sum(a.valor for a in lista))}")
         com_km = [a for a in lista if a.km is not None]
