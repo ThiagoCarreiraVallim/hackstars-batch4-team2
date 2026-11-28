@@ -39,6 +39,8 @@ export interface FonteDados {
   nome: string;
   origem: Origem;
   cobertura: number;
+  /** Veículos cobertos, em texto ("112 de 118"). */
+  cobre: string;
   situacao: string;
   tom: Tom;
 }
@@ -46,10 +48,31 @@ export interface FonteDados {
 export interface AlertaDados {
   id: string;
   tipo: 'rastreador_mudo' | 'abastecimento_sem_km' | 'hodometro_volta' | 'arquivo_atrasado';
+  /** Grupo do filtro da tela (Mudo, Km, Arquivo). */
+  grupo: GrupoAlerta;
   rotulo: string;
   tom: Tom;
   texto: string;
   meta: string;
+}
+
+export type GrupoAlerta = 'mudo' | 'km' | 'arquivo';
+
+export const GRUPOS_ALERTA: { id: GrupoAlerta; rotulo: string }[] = [
+  { id: 'mudo', rotulo: 'Mudo' },
+  { id: 'km', rotulo: 'Km' },
+  { id: 'arquivo', rotulo: 'Arquivo' },
+];
+
+/** Filtros de alerta com a contagem de cada um ("Todos · 5", "Mudo · 2"…). */
+export function filtrosAlerta(alertas: Pick<AlertaDados, 'grupo'>[]) {
+  return [
+    { id: '', rotulo: 'Todos', total: alertas.length },
+    ...GRUPOS_ALERTA.map((g) => ({
+      ...g,
+      total: alertas.filter((a) => a.grupo === g.id).length,
+    })),
+  ];
 }
 
 export interface Painel {
@@ -226,67 +249,64 @@ export async function obterPainel(): Promise<Painel> {
         rotulo: 'Emergência',
         tom: 'atencao',
         funcionalidade: 'F04 · I11',
-        texto: 'QBX-4F21 com liberação de emergência de 40 L até 18:00 (aprovada por Carla Mendes)',
+        texto: 'QBX-4F21 liberado para 40 L até 18:00 com checklist pendente',
         origem: 'prime',
-        origemTexto: 'auditoria',
+        origemTexto: 'aprovado por Carla Mendes (Sinop) às 07:55',
         href: '/veiculos/QBX4F21',
+      },
+      {
+        id: 'dano',
+        rotulo: 'Sugestão IA',
+        tom: 'ia',
+        funcionalidade: 'F07',
+        texto: 'Possível dano na porta traseira esquerda de QBX-4F21',
+        origem: 'ia',
+        origemTexto: 'checklist 28/11 · confirmar ou descartar',
+        href: '/veiculos/QBX4F21?aba=danos',
       },
       {
         id: 'multa',
         rotulo: 'Prazo',
         tom: 'atencao',
         funcionalidade: 'F10 · I12',
-        texto:
-          'Multa AIT 4471-22: indicar condutor até 30/11 (sugerido Marcos Lima pelo período de posse)',
+        texto: 'Indicar condutor da multa AIT 4471-22 até 30/11',
         origem: 'ia',
-        origemTexto: 'aguardando revisão',
+        origemTexto: 'período de posse sugere Marcos Lima',
         href: '/veiculos/QBX4F21',
-      },
-      {
-        id: 'cnh',
-        rotulo: 'Vencimento',
-        tom: 'info',
-        funcionalidade: 'F12',
-        texto: '4 CNHs vencem nos próximos 30 dias',
-        origem: 'manual',
-        href: '/veiculos',
       },
     ],
     semDigitacao: 0.91,
     fontes: [
       {
-        nome: 'Prime (abastecimento)',
+        nome: 'Prime API',
         origem: 'prime',
-        cobertura: 0.99,
-        situacao: 'há 12 min',
+        cobertura: 1,
+        cobre: '130 de 130',
+        situacao: 'em dia',
         tom: 'sucesso',
       },
       {
-        nome: 'Mobi7 (rastreador)',
+        nome: 'CSV Mobi7 · hoje 06:00',
         origem: 'mobi7',
-        cobertura: 0.94,
-        situacao: 'hoje 06:00',
-        tom: 'sucesso',
-      },
-      {
-        nome: 'SigaSul (rastreador)',
-        origem: 'sigasul',
-        cobertura: 0.81,
-        situacao: 'atrasado 1 dia',
+        cobertura: 112 / 118,
+        cobre: '112 de 118',
+        situacao: '6 mudos',
         tom: 'atencao',
       },
       {
-        nome: 'Faturas e NF-e',
-        origem: 'xml',
-        cobertura: 0.88,
-        situacao: '41 XML · 6 PDF',
-        tom: 'sucesso',
+        nome: 'CSV SigaSul · 25/11',
+        origem: 'sigasul',
+        cobertura: 9 / 12,
+        cobre: '9 de 12',
+        situacao: '3 dias sem',
+        tom: 'critico',
       },
       {
-        nome: 'Checklists',
+        nome: 'Checklists · hoje',
         origem: 'checklist',
-        cobertura: 0.84,
-        situacao: '109 de 130',
+        cobertura: 109 / 130,
+        cobre: '109 de 130',
+        situacao: '21 pendentes',
         tom: 'atencao',
       },
     ],
@@ -294,34 +314,47 @@ export async function obterPainel(): Promise<Painel> {
       {
         id: 'a1',
         tipo: 'rastreador_mudo',
+        grupo: 'mudo',
         rotulo: 'Rastreador mudo',
         tom: 'critico',
-        texto: 'RAC-2J09 sem posição há 3 dias (Lucas do Rio Verde)',
-        meta: 'SigaSul · desde 25/11',
+        texto: 'RAC-2J09 sem posição há 4 dias, mas abasteceu 2 vezes no Prime',
+        meta: 'Lucas do Rio Verde · SigaSul · último sinal 24/11 15:12',
       },
       {
         id: 'a2',
-        tipo: 'abastecimento_sem_km',
-        rotulo: 'Sem km',
+        tipo: 'rastreador_mudo',
+        grupo: 'mudo',
+        rotulo: 'Rastreador mudo',
         tom: 'atencao',
-        texto: 'RAA-8B13: 78 L sem km rodado no rastreador',
-        meta: 'Prime × Mobi7 · 27/11',
+        texto: 'QHT-3C58 sem posição desde 26/11; último ponto na MT-220',
+        meta: 'Sinop · Mobi7 · pode ser área sem sinal',
       },
       {
         id: 'a3',
-        tipo: 'hodometro_volta',
-        rotulo: 'Hodômetro volta',
+        tipo: 'abastecimento_sem_km',
+        grupo: 'km',
+        rotulo: 'Sem km rastreado',
         tom: 'atencao',
-        texto: 'QCT-7H44: 97.540 km depois de 97.910 km',
-        meta: 'Prime · 26/11',
+        texto: 'RAA-8B13 abasteceu 78 L (tanque de 58 L) sem km rodado no rastreador',
+        meta: 'Sorriso · Prime × Mobi7 · 27/11',
       },
       {
         id: 'a4',
+        tipo: 'hodometro_volta',
+        grupo: 'km',
+        rotulo: 'Hodômetro voltou',
+        tom: 'atencao',
+        texto: 'QCT-7H44 informou 97.540 km depois de 97.910 km',
+        meta: 'Cuiabá · checklist 27/11 × Prime',
+      },
+      {
+        id: 'a5',
         tipo: 'arquivo_atrasado',
+        grupo: 'arquivo',
         rotulo: 'Arquivo atrasado',
-        tom: 'info',
-        texto: 'CSV SigaSul de 27/11 não chegou',
-        meta: 'esperado 06:00',
+        tom: 'critico',
+        texto: 'SigaSul sem CSV há 3 dias: 12 veículos sem rota',
+        meta: 'última importação 25/11 06:00',
       },
     ],
     simulado: true,

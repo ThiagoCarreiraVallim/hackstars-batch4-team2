@@ -12,7 +12,7 @@ import {
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { obterPainel } from '@/lib/dados';
+import { filtrosAlerta, obterPainel } from '@/lib/dados';
 import { formatarMoeda, formatarPercentual } from '@/lib/formatar';
 import { exigirEscopo } from '@/lib/permissao';
 
@@ -31,7 +31,7 @@ export default async function PainelPage({
   const { item, alerta } = await searchParams;
   const p = await obterPainel();
   const sel = p.naMesa.find((i) => i.id === item) ?? p.naMesa.find((i) => i.id === 'pneus')!;
-  const alertas = p.alertas.filter((a) => !alerta || a.tipo === alerta);
+  const alertas = p.alertas.filter((a) => !alerta || a.grupo === alerta);
 
   return (
     <>
@@ -162,15 +162,22 @@ export default async function PainelPage({
                 </Link>
               }
             />
-            <ul className="flex flex-col divide-y divide-border">
+            <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
               {p.excecoes.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <StatusBadge tom={e.tom}>{e.rotulo}</StatusBadge>
-                  <span className="text-xs font-semibold text-muted">{e.funcionalidade}</span>
-                  <Link href={e.href} className="min-w-0 flex-1 text-sm hover:underline">
-                    {e.texto}
+                <li key={e.id}>
+                  <Link
+                    href={e.href}
+                    className="flex h-full min-h-11 flex-col gap-1.5 rounded-xl border border-border p-3 hover:border-primary"
+                  >
+                    <span className="flex flex-wrap items-center gap-2">
+                      <StatusBadge tom={e.tom}>{e.rotulo}</StatusBadge>
+                      <span className="text-xs text-muted">{e.funcionalidade}</span>
+                    </span>
+                    <span className="text-sm font-semibold">{e.texto}</span>
+                    <span className="mt-auto text-xs text-muted">
+                      <OrigemBadge origem={e.origem} /> {e.origemTexto}
+                    </span>
                   </Link>
-                  <OrigemBadge origem={e.origem} atualizado={e.origemTexto} />
                 </li>
               ))}
             </ul>
@@ -189,8 +196,14 @@ export default async function PainelPage({
             {p.fontes.map((f) => (
               <li key={f.nome} className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold">{f.nome}</span>
-                  <StatusBadge tom={f.tom}>{f.situacao}</StatusBadge>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <OrigemBadge origem={f.origem} />
+                    {f.nome}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-muted tabular-nums">{f.cobre}</span>
+                    <StatusBadge tom={f.tom}>{f.situacao}</StatusBadge>
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="h-2 flex-1 rounded-full bg-background">
@@ -209,13 +222,7 @@ export default async function PainelPage({
 
           <h3 className="mt-6 mb-2 font-bold text-ink">Alertas de dados</h3>
           <nav aria-label="Filtrar alertas" className="mb-3 flex flex-wrap gap-1.5">
-            {[
-              ['', 'Todos'],
-              ['rastreador_mudo', 'Rastreador mudo'],
-              ['abastecimento_sem_km', 'Sem km'],
-              ['hodometro_volta', 'Hodômetro'],
-              ['arquivo_atrasado', 'Arquivo'],
-            ].map(([id, rotulo]) => (
+            {filtrosAlerta(p.alertas).map(({ id, rotulo, total }) => (
               <Link
                 key={id}
                 href={id ? `/painel?item=${sel.id}&alerta=${id}` : `/painel?item=${sel.id}`}
@@ -228,7 +235,7 @@ export default async function PainelPage({
                     : 'border-border text-muted',
                 )}
               >
-                {rotulo}
+                {rotulo} · {total}
               </Link>
             ))}
           </nav>

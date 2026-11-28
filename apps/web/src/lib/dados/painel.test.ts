@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { obterAntesDepois, obterPainel, obterTelao } from './painel';
+import { filtrosAlerta, obterAntesDepois, obterPainel, obterTelao } from './painel';
 
 describe('painel (mock)', () => {
   it('soma do dinheiro na mesa bate com os itens (R$ 17.110,40)', async () => {
@@ -12,6 +12,19 @@ describe('painel (mock)', () => {
     expect(p.excecoes[0]!.texto).toContain('QBX-4F21');
     expect(p.naMesa.every((i) => i.passos.length > 0 && i.fontes.length > 0)).toBe(true);
     expect(p.simulado).toBe(true);
+    expect(p.excecoes.map((e) => e.rotulo)).toContain('Sugestão IA');
+    expect(p.fontes.every((f) => /^\d+ de \d+$/.test(f.cobre))).toBe(true);
+    expect(JSON.stringify(p)).not.toContain('55 L');
+  });
+
+  it('filtros de alerta com contagem', async () => {
+    const p = await obterPainel();
+    expect(filtrosAlerta(p.alertas).map((f) => `${f.rotulo} · ${f.total}`)).toEqual([
+      'Todos · 5',
+      'Mudo · 2',
+      'Km · 2',
+      'Arquivo · 1',
+    ]);
   });
 
   it('telão e antes × depois', async () => {
