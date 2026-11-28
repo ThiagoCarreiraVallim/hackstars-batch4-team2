@@ -64,7 +64,10 @@ O próprio cliente cria novos checklists (manutenção, devolução, outros) e a
 
 ## D. Prioridade 3 do cliente: documentação válida (28/11)
 - É parte do CADASTRO (pessoa e veículo), NÃO do checklist.
-- Opcional: o gestor liga ou desliga o módulo. Quando ligado, cada documento (CNH do condutor, CRLV do veículo) tem data de vencimento e um prazo de envio antes de vencer.
-- A IA lê o documento enviado, confere validade, nome (cadastro único) e placa (veículo), e avisa antes do prazo. O gestor confirma.
+- Opcional: o gestor liga ou desliga POR CADASTRO (por pessoa e por veículo), não de forma geral.
+- CNH do condutor e CRLV do veículo têm data de vencimento e prazo de envio antes de vencer.
+- Se vencer ou não for enviado no prazo: o CADASTRO É BLOQUEADO. A pessoa ainda pode enviar o documento para regularizar o quanto antes e liberar.
+- A IA lê o documento, confere validade, nome (cadastro único) e placa (veículo). O gestor confirma.
+- Futuro (F17b): avisar o gestor das CNHs que vencem no próximo mês e dar um aviso a mais 10 dias antes de vencer cada CNH.
 - LGPD: CNH é dado pessoal. Mostrar mascarado, guardar só o necessário, declarar a finalidade e a retenção, registrar auditoria.
 - Nível: Should (F17). O time pode subir para Must.

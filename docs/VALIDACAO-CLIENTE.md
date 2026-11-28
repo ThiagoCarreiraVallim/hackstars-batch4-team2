@@ -22,7 +22,7 @@
 | 0 | Checklist **semanal obrigatório**: no mínimo fotos externas do veículo (frente, lateral direita, lateral esquerda e traseira) e do hodômetro. Gestor de frota gerencia o modelo e a programação | Fazer |
 | 1 | Divergência de abastecimento | Fazer |
 | 2 | Unificação: fatura + nota fiscal + relatório de consumo por subunidade, mensal | Fazer |
-| 3 | (não informado) | **Não fazer** |
+| 3 | Documentação válida: a IA valida CNH e CRLV (parte cadastral, opcional por cadastro; vencido bloqueia o cadastro até regularizar) | **Should** (F17) |
 
 ## 3. Mapa: cliente × plano (F01…F13)
 
@@ -47,13 +47,15 @@ Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MV
 |---|---|
 | F01 · Ficha 360° do veículo (versão simples) + vínculo veículo × utilizador | Caderno oficial (visão por veículo e histórico) e ideia do time (§3.2) |
 | F02 · Prime (mock) + importação CSV | Exigido pelo caderno oficial (uma fonte + importação sem API) |
-| F03 · Checklist seletivo com fotos | Prioridade 0 do cliente |
+| F03 · C1: checklist semanal obrigatório (fotos externas + painel), gerenciado pelo gestor de frota | Prioridade 0 do cliente (§3.6 e §3.7) |
 | F14 · Divergência de abastecimento (nova) | Prioridade 1 do cliente |
 | F05 · Fechamento mensal unificado | Prioridade 2 do cliente |
 | F11 · Painel do gestor + antes × depois | Pedido do cliente e exigido pelo caderno |
 | F08 · Agente de IA no WhatsApp | Ideia central do time (§3.4) |
 | F15 · Fila de validação do gestor | Ideia central do time: o gestor só valida (§3.4) |
-| F04 · Avisos e bloqueio multinível (simulado no mock) | Pedido do cliente |
+| M0 · Núcleo modular e configurável (categorias de checklist, permissões, módulos) | Decisão do time (§3.3) |
+| F04 · Avisos e bloqueio multinível (simulado no mock) | Pedido do cliente (Should) |
+| F17 · Documentação válida no cadastro (CNH e CRLV; o gestor liga por cadastro; vencido bloqueia até regularizar) | Prioridade 3 do cliente (Should) |
 
 | Vai para Evolução do aplicativo | Origem |
 |---|---|
@@ -67,6 +69,9 @@ Regra do time (28/11): o que não foi falado na conversa com o cliente sai do MV
 | Previsão de manutenção e km | Cliente: fase 2 |
 | Wiki e perguntas e respostas por WhatsApp | Cliente: fase 2 |
 | F16 · Diretoria consulta pelo WhatsApp (IA responde por perfil) | Time: futuro |
+| F17b · Aviso ao gestor das CNHs que vencem no próximo mês e novo aviso 10 dias antes de cada vencimento | Cliente: futuro |
+| F03b · O cliente cria novos checklists direto na plataforma | Cliente: fase 2 |
+| F03c · Checklists situacionais (manutenção, devolução) | Cliente: adicional futuro modular |
 | Relatórios personalizados por IA | Cliente: fase 2 |
 | Bloqueio real (não simulado) | Cliente: fase 2 |
 
@@ -134,11 +139,15 @@ O gestor de frotas do cliente confirmou os itens 1, 2, 3 e 5 da proposta e corri
 - Vale para o C1 e para qualquer checklist futuro (F03c). Parte do **M0**.
 - Para os devs: modelo em configuração validada (zod), versionado, com registro de auditoria de quem mudou o quê. Tela visual: F03b (Could).
 
-## 4. Decisões que dependem do time
+## 4. Decisões e pendências do time
 
-1. Criar a F14, subir a F08 para Must e mover F06, F07, F09, F10, F12, F13 para "Evolução"? (muda `PLANNING.md` §7)
-2. F04 multinível: simular os 4 níveis no mock do Prime, ou só o nível "abastecimento"?
+**Decididas em 28/11:** criar F14, F15, F16, F17 e M0; subir a F08 para Must e torná-la o núcleo; mover F06, F07, F09, F10, F12 e F13 para Evolução; checklist C1 semanal obrigatório gerenciado pelo gestor de frota; cadastro único por pessoa.
+
+**Em aberto:**
+1. F04 multinível: simular os 4 níveis no mock do Prime ou só o nível "abastecimento"?
+2. Subir a F17 (documentação) de Should para Must?
 3. Quem é dono de cada tarefa (a banca pergunta isso no CP1).
+4. O time aprovar este PR (muda o escopo do `PLANNING.md` §7).
 
 ## 5. Critérios da banca no CP1 (slide do evento)
 
@@ -148,9 +157,11 @@ O gestor de frotas do cliente confirmou os itens 1, 2, 3 e 5 da proposta e corri
 
 ## 6. Perguntas abertas para o cliente
 
-1. Itens exatos do checklist (odômetro, pneus, óleo, dano) e quando ele é exigido.
-2. Valores iniciais da regra de "divergência de abastecimento" (limite em litros? km/L?). A regra é personalizável.
-3. Exemplos anonimizados: fatura, nota fiscal, relatório de consumo, export Mobi7/SigaSul.
-4. Qual número de WhatsApp usar no teste.
-5. Quem aprova o piloto.
-6. Financeiro e preço: depois do MVP.
+**Já respondidas (28/11):** itens do checklist (formulário de papel é o usado), valores da regra de abastecimento (manual de bloqueios), horário 05:00 às 21:00 (Cuiabá), tanque editável (Strada 58 L, Oroch 45 L), cadastro único, prioridade 3 (documentação).
+
+**Ainda abertas:**
+1. Troca de turno: há horário fixo?
+2. Exemplos anonimizados: fatura, nota fiscal, relatório de consumo, export Mobi7/SigaSul.
+3. As faixas de média km/l são por combustível ou também por veículo?
+4. Qual número de WhatsApp usar no teste. Quem aprova o piloto.
+5. Financeiro e preço: depois do MVP.
