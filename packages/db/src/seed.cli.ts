@@ -1,6 +1,28 @@
-// pnpm db:seed — insere os dados simulados (idempotente: IDs determinísticos + ON CONFLICT DO NOTHING).
+// pnpm db:seed - insere os dados simulados (idempotente: IDs determinísticos + ON CONFLICT).
+import { sql as sqlTag } from 'drizzle-orm';
 import { createDb } from './client';
-import { auditLog, condutores, contratos, departamentos, filiais, veiculos } from './schema';
+import {
+  abastecimentos,
+  auditLog,
+  chamados,
+  checklistBlocos,
+  checklistFotosExigidas,
+  checklistItens,
+  checklistModelos,
+  checklists,
+  condutores,
+  contratos,
+  departamentos,
+  empresas,
+  filiais,
+  multas,
+  orcamentos,
+  regrasAbastecimento,
+  revisoesProgramadas,
+  subunidades,
+  tanquesModelo,
+  veiculos,
+} from './schema';
 import { SEMENTE_PADRAO, gerarSeed } from './seed';
 
 // mesmo padrão do drizzle.config.ts: o Postgres do docker-compose local
@@ -8,14 +30,57 @@ const url = process.env.DATABASE_URL ?? 'postgres://frota:frota@localhost:5432/f
 
 const { db, sql } = createDb(url, { max: 1 });
 const dados = gerarSeed();
+const excluded = (coluna: string) => sqlTag.raw(`excluded."${coluna}"`);
 
 try {
   await db.transaction(async (tx) => {
-    await tx.insert(filiais).values(dados.filiais).onConflictDoNothing();
+    await tx.insert(empresas).values(dados.empresas).onConflictDoNothing();
+    await tx
+      .insert(filiais)
+      .values(dados.filiais)
+      .onConflictDoUpdate({ target: filiais.id, set: { empresaId: excluded('empresa_id') } });
     await tx.insert(departamentos).values(dados.departamentos).onConflictDoNothing();
-    await tx.insert(condutores).values(dados.condutores).onConflictDoNothing();
-    await tx.insert(veiculos).values(dados.veiculos).onConflictDoNothing();
+    await tx.insert(subunidades).values(dados.subunidades).onConflictDoNothing();
+    // condutores e veículos de seeds antigos ganham as colunas novas (telefone, cartão...)
+    await tx
+      .insert(condutores)
+      .values(dados.condutores)
+      .onConflictDoUpdate({
+        target: condutores.id,
+        set: { telefone: excluded('telefone'), papel: excluded('papel') },
+      });
+    await tx.insert(tanquesModelo).values(dados.tanquesModelo).onConflictDoNothing();
+    await tx
+      .insert(veiculos)
+      .values(dados.veiculos)
+      .onConflictDoUpdate({
+        target: veiculos.id,
+        set: {
+          combustivel: excluded('combustivel'),
+          capacidadeTanqueL: excluded('capacidade_tanque_l'),
+          cartaoFinal: excluded('cartao_final'),
+          cartaoStatus: excluded('cartao_status'),
+          cartaoMotivo: excluded('cartao_motivo'),
+          empresaId: excluded('empresa_id'),
+          uso: excluded('uso'),
+          tipo: excluded('tipo'),
+        },
+      });
     await tx.insert(contratos).values(dados.contratos).onConflictDoNothing();
+    await tx.insert(regrasAbastecimento).values(dados.regrasAbastecimento).onConflictDoNothing();
+    await tx.insert(checklistModelos).values(dados.checklistModelos).onConflictDoNothing();
+    await tx.insert(checklistBlocos).values(dados.checklistBlocos).onConflictDoNothing();
+    await tx.insert(checklistItens).values(dados.checklistItens).onConflictDoNothing();
+    await tx
+      .insert(checklistFotosExigidas)
+      .values(dados.checklistFotosExigidas)
+      .onConflictDoNothing();
+    await tx.insert(checklists).values(dados.checklists).onConflictDoNothing();
+    await tx.insert(abastecimentos).values(dados.abastecimentos).onConflictDoNothing();
+    await tx.insert(chamados).values(dados.chamados).onConflictDoNothing();
+    await tx.insert(multas).values(dados.multas).onConflictDoNothing();
+    await tx.insert(revisoesProgramadas).values(dados.revisoesProgramadas).onConflictDoNothing();
+    await tx.insert(orcamentos).values(dados.orcamentos).onConflictDoNothing();
     await tx.insert(auditLog).values({
       atorId: 'seed',
       acao: 'seed.executado',
@@ -32,7 +97,8 @@ try {
   });
   console.info(
     `Seed simulado OK: ${dados.filiais.length} filiais, ${dados.veiculos.length} veículos, ` +
-      `${dados.condutores.length} condutores, ${dados.contratos.length} contratos.`,
+      `${dados.condutores.length} pessoas, ${dados.contratos.length} contratos, ` +
+      `${dados.abastecimentos.length} abastecimentos, modelo de checklist C1.`,
   );
 } finally {
   await sql.end();

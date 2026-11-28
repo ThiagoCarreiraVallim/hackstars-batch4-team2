@@ -45,6 +45,7 @@ export const CONTRATO_ROTULOS: Record<ContratoTipo, string> = {
   proprio: 'Próprio',
   localiza: 'Localiza',
   transamerica: 'Transamérica',
+  locacao_americas: 'Locação das Américas',
 };
 
 export const SITUACAO_ROTULOS: Record<VeiculoSituacao, { rotulo: string; tom: Tom }> = {
@@ -52,6 +53,7 @@ export const SITUACAO_ROTULOS: Record<VeiculoSituacao, { rotulo: string; tom: To
   manutencao: { rotulo: 'Em manutenção', tom: 'atencao' },
   bloqueado: { rotulo: 'Bloqueado no Prime', tom: 'critico' },
   inativo: { rotulo: 'Inativo', tom: 'neutro' },
+  sinistrado: { rotulo: 'Sinistrado', tom: 'critico' },
 };
 
 export interface FilialResumo {

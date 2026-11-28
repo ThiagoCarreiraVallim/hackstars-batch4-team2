@@ -6,9 +6,30 @@ import { PLACA_REGEX, normalizarPlaca } from './placa';
 const id = z.uuid();
 const dataHora = z.coerce.date();
 
-export const CONTRATO_TIPOS = ['proprio', 'localiza', 'transamerica'] as const;
-export const VEICULO_SITUACOES = ['ativo', 'manutencao', 'bloqueado', 'inativo'] as const;
-export const DEPARTAMENTOS = ['servicos', 'comercial', 'pecas', 'administrativo'] as const;
+/** locacao_americas = Locação das Américas, o tipo mais comum na planilha do cliente. */
+export const CONTRATO_TIPOS = ['proprio', 'localiza', 'transamerica', 'locacao_americas'] as const;
+export const VEICULO_SITUACOES = [
+  'ativo',
+  'manutencao',
+  'bloqueado',
+  'inativo',
+  'sinistrado',
+] as const;
+/** Departamento dentro da filial (a planilha traz Cidade - Departamento). */
+export const DEPARTAMENTOS = [
+  'servicos',
+  'comercial',
+  'pecas',
+  'administrativo',
+  'oficina',
+  'corporativo',
+  'estoque',
+  'consorcio',
+] as const;
+/** Empresas do grupo (cada filial e veículo pertence a uma). */
+export const EMPRESAS = ['amazonia', 'araguaia', 'tratormaq'] as const;
+export const VEICULO_USOS = ['individual', 'coletivo'] as const;
+export const VEICULO_TIPOS = ['carro', 'caminhonete', 'caminhao', 'moto'] as const;
 export const CHAMADO_STATUS = [
   'aberto',
   'em_andamento',
@@ -39,7 +60,113 @@ export const DOCUMENTO_TIPOS = [
   'fatura',
   'nota_fiscal',
   'outro',
+  'cnh',
 ] as const;
+/** Papéis das pessoas (espelha ROLES de @frota/auth; teste de paridade em apps/api). */
+export const PAPEIS = [
+  'condutor',
+  'gestor_filial',
+  'gestao_frota',
+  'diretoria',
+  'financeiro',
+  'prestador',
+  'admin_ti',
+] as const;
+/** De onde veio o registro. `whatsapp`, `formulario` e `web` são os canais do agente. */
+export const ORIGENS = [
+  'whatsapp',
+  'formulario',
+  'web',
+  'pwa',
+  'prime',
+  'importacao',
+  'sistema',
+] as const;
+export const COMBUSTIVEIS = ['gasolina', 'etanol', 'diesel', 'flex'] as const;
+export const CARTAO_STATUS = ['liberado', 'bloqueado'] as const;
+export const ABASTECIMENTO_STATUS = ['aprovado', 'recusado'] as const;
+/** OS do atendimento no WhatsApp (F08). */
+export const ATENDIMENTO_SITUACOES = [
+  'aberto',
+  'em_andamento',
+  'encaminhado',
+  'resolvido',
+] as const;
+/** Nível do tanque na Parte B do checklist: reserva, 1/4, 1/2, 3/4, cheio. */
+export const NIVEIS_COMBUSTIVEL = ['R', '1/4', '1/2', '3/4', 'C'] as const;
+export const UTILIZACAO_TIPOS = ['saida', 'retorno'] as const;
+export const KM_FONTES = [
+  'texto',
+  'foto',
+  'checklist',
+  'abastecimento',
+  'rastreador',
+  'manual',
+] as const;
+export const CHECKLIST_CATEGORIAS = ['obrigatorio', 'situacional'] as const;
+export const CHECKLIST_ITEM_TIPOS = [
+  'ok_nok',
+  'sim_nao',
+  'texto',
+  'numero',
+  'nivel',
+  'foto',
+  'assinatura',
+] as const;
+/** Conferência automática da foto contra a foto-modelo. */
+export const VALIDACAO_IA_SITUACOES = ['pendente', 'aprovada', 'recusada'] as const;
+/** R10/F15: nada vira registro oficial sem a revisão de uma pessoa. */
+export const REVISAO_SITUACOES = ['pendente', 'aprovado', 'recusado'] as const;
+export const SUBUNIDADE_TIPOS = [
+  'regional',
+  'filial',
+  'departamento',
+  'centro_custo',
+  'outro',
+] as const;
+export const ORDEM_SERVICO_TIPOS = ['manutencao', 'servico_cliente', 'vistoria', 'outro'] as const;
+export const ORDEM_SERVICO_SITUACOES = [
+  'aberta',
+  'em_execucao',
+  'aguardando_peca',
+  'concluida',
+  'cancelada',
+] as const;
+export const REGRA_ESCOPOS = ['geral', 'filial', 'veiculo'] as const;
+export const IMPORTACAO_FONTES = [
+  'prime',
+  'mobi7',
+  'sigasul',
+  'localiza',
+  'transamerica',
+  'multas',
+  'outro',
+  'planilha_frota',
+  'planilha_orcamento',
+] as const;
+export const IMPORTACAO_SITUACOES = ['recebida', 'validada', 'importada', 'falhou'] as const;
+export const FECHAMENTO_SITUACOES = [
+  'coletando',
+  'em_revisao',
+  'pronto',
+  'assinado',
+  'enviado',
+] as const;
+export const CARTAO_ACOES = ['bloquear', 'liberar'] as const;
+/** Linhas de custo da frota no orçamento (planilha Custo Operacional). */
+export const ORCAMENTO_CATEGORIAS = [
+  'combustivel_gasolina',
+  'combustivel_etanol',
+  'combustivel_diesel',
+  'oleo_lubrificantes',
+  'arla',
+  'locacao_automovel',
+  'locacao_caminhao',
+  'locacao_manutencao_multa',
+  'rastreador',
+] as const;
+/** Quem lança o valor: cartão Prime (gestão de frota), financeiro local ou locadora. */
+export const ORCAMENTO_ORIGENS = ['cartao_prime', 'financeiro_local', 'locadora'] as const;
 export const POSICOES_FOTO = [
   'frente',
   'traseira',
@@ -91,6 +218,19 @@ export const veiculoSchema = z.object({
   condutorId: id.nullable(),
   situacao: z.enum(VEICULO_SITUACOES),
   kmAtual: z.number().int().nonnegative(),
+  /** Capacidade do tanque em litros (regra de bloqueio 2; editável pelo gestor). */
+  capacidadeTanqueL: z.number().positive().nullable().optional(),
+  combustivel: z.enum(COMBUSTIVEIS).nullable().optional(),
+  /** Coletivo = sem condutor fixo (planilha: "SEM CONDUTOR FIXO" / "USO COLETIVO"). */
+  uso: z.enum(VEICULO_USOS).optional(),
+  tipo: z.enum(VEICULO_TIPOS).nullable().optional(),
+});
+
+/** Cartão de abastecimento no Prime: só o final do número sai do sistema. */
+export const cartaoPrimeSchema = z.object({
+  final: z.string().regex(/^\d{4}$/),
+  status: z.enum(CARTAO_STATUS),
+  motivo: z.string().nullable(),
 });
 
 export const contratoSchema = z.object({
@@ -182,6 +322,10 @@ export const documentoSchema = z.object({
 export type ContratoTipo = (typeof CONTRATO_TIPOS)[number];
 export type VeiculoSituacao = (typeof VEICULO_SITUACOES)[number];
 export type DepartamentoCodigo = (typeof DEPARTAMENTOS)[number];
+export type EmpresaCodigo = (typeof EMPRESAS)[number];
+export type VeiculoUso = (typeof VEICULO_USOS)[number];
+export type VeiculoTipo = (typeof VEICULO_TIPOS)[number];
+export type OrcamentoCategoria = (typeof ORCAMENTO_CATEGORIAS)[number];
 export type Filial = z.infer<typeof filialSchema>;
 export type Departamento = z.infer<typeof departamentoSchema>;
 export type Condutor = z.infer<typeof condutorSchema>;
@@ -193,3 +337,10 @@ export type Chamado = z.infer<typeof chamadoSchema>;
 export type Manutencao = z.infer<typeof manutencaoSchema>;
 export type Multa = z.infer<typeof multaSchema>;
 export type Documento = z.infer<typeof documentoSchema>;
+export type CartaoPrime = z.infer<typeof cartaoPrimeSchema>;
+export type Papel = (typeof PAPEIS)[number];
+export type Origem = (typeof ORIGENS)[number];
+export type Combustivel = (typeof COMBUSTIVEIS)[number];
+export type AtendimentoSituacao = (typeof ATENDIMENTO_SITUACOES)[number];
+export type NivelCombustivel = (typeof NIVEIS_COMBUSTIVEL)[number];
+export type RevisaoSituacao = (typeof REVISAO_SITUACOES)[number];

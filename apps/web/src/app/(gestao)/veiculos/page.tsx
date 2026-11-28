@@ -32,6 +32,10 @@ const DEPTO_ROTULOS: Record<string, string> = {
   comercial: 'Comercial',
   pecas: 'Peças',
   administrativo: 'Administrativo',
+  oficina: 'Oficina',
+  corporativo: 'Corporativo',
+  estoque: 'Estoque',
+  consorcio: 'Consórcio',
 };
 
 export default async function VeiculosPage({
