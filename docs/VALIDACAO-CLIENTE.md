@@ -19,7 +19,7 @@
 
 | Nível | Pedido | Decisão do time |
 |---|---|---|
-| 0 | Checklist de ~15 min com fotos: dano, conservação, odômetro, pneus, óleo. **Seletivo**: sem dano, pula toda a parte de evidências | Fazer |
+| 0 | Checklist **semanal obrigatório**: no mínimo fotos das 4 laterais e do hodômetro. Administração controla o modelo e a programação | Fazer |
 | 1 | Divergência de abastecimento | Fazer |
 | 2 | Unificação: fatura + nota fiscal + relatório de consumo por subunidade, mensal | Fazer |
 | 3 | (não informado) | **Não fazer** |
@@ -28,7 +28,7 @@
 
 | Pedido do cliente | Onde está no plano | Ajuste proposto |
 |---|---|---|
-| Checklist seletivo com fotos | F03 | Pular evidências quando não há dano; meta ≤ 15 min |
+| Checklist semanal com fotos | F03 | Mínimo: 4 laterais + hodômetro, sempre. Modelo e programação pela administração (ver §3.6) |
 | Divergência de abastecimento | Não existe | **Nova F14** (litros × consumo esperado; usa dados do Prime) |
 | Unificação fatura + NF + consumo | F05 | Incluir "por subunidade" e relatório mensal único |
 | Painel do gestor | F11 | Incluir meta por filial |
@@ -114,6 +114,15 @@ Condutor / mecânico / vendedor ──WhatsApp──▶ Agente de IA ──rascu
 
 - **Regra de abastecimento fora do normal é personalizável na plataforma** (F14): limites por veículo, filial ou tipo, editáveis pelo gestor sem novo deploy. Os valores iniciais ainda saem do cliente.
 - **Cada pessoa tem cadastro único** (F01): é a chave do vínculo veículo × utilizador e do reconhecimento pelo WhatsApp (F08).
+
+## 3.6 Correção do cliente sobre o checklist (28/11, ~10:50)
+
+O gestor de frotas do cliente confirmou os itens 1, 2, 3 e 5 da proposta e corrigiu o item 4:
+
+- O checklist **semanal** precisa ter, **no mínimo, as fotos das quatro laterais e do hodômetro**. A ideia anterior ("sem dano, não pede fotos") **não vale mais**.
+- O checklist é **controlado pela administração**: ela define o modelo (mais fotos e perguntas) e a **programação** (ex.: semanal obrigatório). A pessoa preenche **quando estiver disponível**, dentro do prazo.
+- **Categorias:** **obrigatórios** (programados) e **esporádicos/situacionais** (quando acontece algo específico, como manutenção ou devolução). Os situacionais são **adicional futuro, modular** (F03c).
+- No MVP: só o checklist obrigatório e programável. A F04 (checklist atrasado → aviso/bloqueio) usa a mesma programação.
 
 ## 4. Decisões que dependem do time
 
