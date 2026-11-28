@@ -2,6 +2,7 @@
 // 130 veículos (próprios + Localiza + Transamérica), condutores e contratos.
 // Determinístico: mesma semente → mesmos dados (IDs inclusive), então o seed é idempotente.
 import { fakerPT_BR } from '@faker-js/faker';
+import { normalizarTelefoneE164 } from '@frota/domain';
 import type {
   abastecimentos,
   checklistBlocos,
@@ -21,6 +22,7 @@ import type {
   revisoesProgramadas,
   subunidades,
   tanquesModelo,
+  telefonesPessoa,
   veiculos,
 } from './schema';
 import { anexarCenario, gerarCenarioDemo } from './seed-cenario';
@@ -147,6 +149,8 @@ export interface DadosSeed {
   chamados: (typeof chamados.$inferInsert)[];
   multas: (typeof multas.$inferInsert)[];
   revisoesProgramadas: (typeof revisoesProgramadas.$inferInsert)[];
+  /** Principal de cada pessoa (igual a condutores.telefone) + extras do cenário. */
+  telefonesPessoa: (typeof telefonesPessoa.$inferInsert)[];
 }
 
 export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
@@ -196,6 +200,7 @@ export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
     chamados: [],
     multas: [],
     revisoesProgramadas: [],
+    telefonesPessoa: [],
   };
 
   FILIAIS_SEED.forEach(({ veiculos: quantidade }, filialIndex) => {
@@ -277,12 +282,23 @@ export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
   gerarOrcamento(faker, dados);
   Object.assign(dados, gerarChecklistPadrao());
   anexarCenario(dados, gerarCenarioDemo(dados));
+  dados.telefonesPessoa.unshift(...telefonesPrincipais(dados));
   for (const v of dados.veiculos) {
     v.empresaId ??= dados.empresas[0]!.id!;
     v.uso ??= v.condutorId ? 'individual' : 'coletivo';
     v.tipo ??= MODELOS_CARRO.has(v.modelo) ? 'carro' : 'caminhonete';
   }
   return dados;
+}
+
+/** Telefone de cada cadastro vira o principal em E.164 (a migração 0003 faz o mesmo). */
+function telefonesPrincipais(dados: DadosSeed): DadosSeed['telefonesPessoa'] {
+  return dados.condutores.flatMap((c, i) => {
+    const telefone = c.telefone ? normalizarTelefoneE164(c.telefone) : null;
+    return telefone
+      ? [{ id: idFixo('7e', i + 1), condutorId: c.id!, telefone, principal: true, simulado: true }]
+      : [];
+  });
 }
 
 /** UUID v4 fixo e legível para linhas de referência do seed (ex.: idFixo('7a', 1)). */

@@ -21,6 +21,7 @@ import {
   revisoesProgramadas,
   subunidades,
   tanquesModelo,
+  telefonesPessoa,
   veiculos,
 } from './schema';
 import { SEMENTE_PADRAO, gerarSeed } from './seed';
@@ -49,6 +50,9 @@ try {
         target: condutores.id,
         set: { telefone: excluded('telefone'), papel: excluded('papel') },
       });
+    // o trigger da migração 0003 já cria o principal a partir de condutores.telefone;
+    // aqui entram os extras (e o principal de bancos sem o trigger)
+    await tx.insert(telefonesPessoa).values(dados.telefonesPessoa).onConflictDoNothing();
     await tx.insert(tanquesModelo).values(dados.tanquesModelo).onConflictDoNothing();
     await tx
       .insert(veiculos)

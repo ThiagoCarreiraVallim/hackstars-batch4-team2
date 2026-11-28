@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   char,
+  check,
   date,
   doublePrecision,
   index,
@@ -17,9 +18,11 @@ import {
   time,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // --- enums (mesma ordem de packages/domain/src/schemas.ts) -------------------------------
 
@@ -295,7 +298,10 @@ export const condutores = pgTable(
     filialId: uuid()
       .notNull()
       .references(() => filiais.id),
-    /** WhatsApp, só dígitos com DDI (ex.: 5566999990001). */
+    /**
+     * @deprecated espelho do telefone principal (só dígitos com DDI, ex.: 5566999990001).
+     * Fonte da verdade: telefones_pessoa (um trigger sincroniza o principal).
+     */
     telefone: text().unique(),
     email: text(),
     papel: papel().notNull().default('condutor'),
@@ -308,6 +314,35 @@ export const condutores = pgTable(
     ...timestamps,
   },
   (t) => [index('condutores_filial_idx').on(t.filialId)],
+);
+
+/**
+ * Telefones da pessoa (uma pode ter vários): é por eles que ela entra no WhatsApp e no ERP.
+ * `telefone` em E.164 (+5566999990001), único no sistema; no máximo um `principal` por pessoa.
+ * `condutores.telefone` continua como espelho do principal (compatibilidade): a migração 0003
+ * copiou os existentes e um trigger mantém o principal em dia quando a coluna muda.
+ */
+export const telefonesPessoa = pgTable(
+  'telefones_pessoa',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    condutorId: uuid()
+      .notNull()
+      .references(() => condutores.id, { onDelete: 'cascade' }),
+    telefone: text().notNull().unique(),
+    principal: boolean().notNull().default(false),
+    /** true = a pessoa confirmou o número (ex.: código por SMS/WhatsApp ou login no Logto). */
+    verificado: boolean().notNull().default(false),
+    simulado,
+    criadoEm: timestamps.criadoEm,
+  },
+  (t) => [
+    index('telefones_pessoa_condutor_idx').on(t.condutorId),
+    uniqueIndex('telefones_pessoa_principal_uq')
+      .on(t.condutorId)
+      .where(sql`${t.principal}`),
+    check('telefones_pessoa_e164_ck', sql`${t.telefone} ~ '^\\+[1-9][0-9]{7,14}$'`),
+  ],
 );
 
 /** Usuários do sistema, sincronizados do Logto (JIT no primeiro acesso ou em lote). */
