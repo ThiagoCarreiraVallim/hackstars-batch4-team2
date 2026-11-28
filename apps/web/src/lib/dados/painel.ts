@@ -100,7 +100,7 @@ const NA_MESA: ItemNaMesa[] = [
     passos: [
       'Prime registrou 2.914 abastecimentos em novembro',
       '6 passaram da capacidade do tanque ou vieram sem km no rastreador',
-      'Exemplo: RAA-8B13 abasteceu 78 L num tanque de 55 L (Sorriso)',
+      'Exemplo: RAA-8B13 abasteceu 78 L num tanque de 58 L (Strada, Sorriso)',
       'Soma dos litros excedentes × preço pago no posto',
     ],
     fontes: [{ origem: 'prime', texto: 'há 12 min' }, { origem: 'mobi7' }],

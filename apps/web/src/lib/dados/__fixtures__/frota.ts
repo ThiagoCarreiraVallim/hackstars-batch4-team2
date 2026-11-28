@@ -205,7 +205,7 @@ const FIXOS: Record<string, Partial<Veiculo> & { cidade: string; contrato: Contr
   },
   RAA8B13: {
     marca: 'Fiat',
-    modelo: 'Toro',
+    modelo: 'Strada',
     ano: 2024,
     kmAtual: 38_112,
     situacao: 'ativo',
