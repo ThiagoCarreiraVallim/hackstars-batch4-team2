@@ -36,7 +36,9 @@ MSG_DESCONHECIDO = (
     "Olá! Este número não está cadastrado na frota da Amazônia Máquinas. "
     "Se você é colaborador, peça ao gestor da sua filial para cadastrar seu celular."
 )
-MSG_ERRO = "Opa, deu um problema aqui do meu lado. Me manda de novo daqui a pouquinho?"
+MSG_ERRO = (
+    "Desculpe, tive uma instabilidade para responder agora. Pode enviar de novo em alguns minutos?"
+)
 
 
 def criar_modelo(settings: Settings) -> BaseChatModel:

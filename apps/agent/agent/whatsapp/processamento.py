@@ -17,7 +17,9 @@ log = logging.getLogger(__name__)
 
 LIMITE_PARTE = 3500
 MAX_BALOES = 3
-DESCULPA = "Opa, deu um problema aqui do meu lado. Me manda de novo daqui a pouquinho?"
+DESCULPA = (
+    "Desculpe, tive uma instabilidade para responder agora. Pode enviar de novo em alguns minutos?"
+)
 
 MIDIAS_BAIXAVEIS = {"imagem", "audio", "documento", "video"}
 
