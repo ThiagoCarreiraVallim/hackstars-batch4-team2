@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx --watch src/server.cli.ts",
     "start": "node --env-file-if-exists=.env --import tsx src/server.cli.ts",
+    "lembretes:checklist": "node --env-file-if-exists=.env --import tsx src/lembrete-checklist.cli.ts",
     "prisma:pull": "prisma db pull",
     "prisma:generate": "prisma generate",
     "postinstall": "prisma generate",

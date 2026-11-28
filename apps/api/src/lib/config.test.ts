@@ -20,6 +20,13 @@ describe('loadConfig', () => {
     expect(c.port).toBe(4000);
     expect(c.logto).toEqual({ endpoint: 'http://logto:3001', appId: 'id', appSecret: 's' });
   });
+  it('agente: padrão local e leitura do ambiente', () => {
+    expect(loadConfig({}).agente).toEqual({ url: 'http://localhost:8000', lembreteToken: '' });
+    expect(
+      loadConfig({ AGENTE_URL: 'http://agente:8000/', AGENTE_LEMBRETE_TOKEN: 't' }).agente,
+    ).toEqual({ url: 'http://agente:8000', lembreteToken: 't' });
+  });
+
   it('AUTH_DISABLED só vale fora de produção', () => {
     expect(loadConfig({ AUTH_DISABLED: '1' }).authDisabled).toBe(true);
     expect(loadConfig({ AUTH_DISABLED: '1', NODE_ENV: 'production' }).authDisabled).toBe(false);

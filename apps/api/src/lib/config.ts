@@ -7,6 +7,8 @@ export interface Config {
   logto: { endpoint: string; appId: string; appSecret: string };
   /** Só desenvolvimento: dispensa o token. Nunca vale com NODE_ENV=production. */
   authDisabled: boolean;
+  /** Agente de WhatsApp (apps/agent): recebe os lembretes do checklist semanal. */
+  agente: { url: string; lembreteToken: string };
 }
 
 /** Lê o ambiente na hora do uso. As credenciais M2M podem faltar: a API sobe e responde 503. */
@@ -20,5 +22,9 @@ export function loadConfig(env: Env = process.env): Config {
       appSecret: env.LOGTO_M2M_APP_SECRET ?? '',
     },
     authDisabled: env.AUTH_DISABLED === '1' && env.NODE_ENV !== 'production',
+    agente: {
+      url: (env.AGENTE_URL || 'http://localhost:8000').replace(/\/+$/, ''),
+      lembreteToken: env.AGENTE_LEMBRETE_TOKEN ?? '',
+    },
   };
 }

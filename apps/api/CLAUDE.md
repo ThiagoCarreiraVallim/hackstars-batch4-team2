@@ -10,4 +10,7 @@
   com `usuarios:gerir` (`AuthMiddleware`). Credenciais M2M em `apps/api/.env` (mesmas de
   `infra/.env`). Em dev sem Logto logado (sessão simulada do web): `AUTH_DISABLED=1`.
 - Alterações de usuário vão para o `audit_log` (`usuario.criado|atualizado|excluido`), nunca com senha.
+- `pnpm lembretes:checklist` (`src/lembrete-checklist.cli.ts`): `LembreteChecklistService` →
+  `ChecklistPendenteRepository` (mock, `TODO(F03)`) + `AgenteClient` (`POST /lembretes/checklist`
+  do `apps/agent`, token `AGENTE_LEMBRETE_TOKEN`). Agendamento diário é externo (crontab/EventBridge).
 - Prisma só lê, exceto INSERT em `audit_log`. `/veiculos` ainda não tem autenticação: não exponha rotas de escrita nem dados pessoais nela.

@@ -26,6 +26,8 @@ Confira: `curl http://localhost:3333/health` deve responder `{"status":"ok"}`.
 | `LOGTO_API_RESOURCE`                        | Audience dos tokens; igual ao de `apps/web/.env.local`.                           |
 | `LOGTO_M2M_APP_ID` / `LOGTO_M2M_APP_SECRET` | App M2M do Logto. Mesmos valores de `infra/.env`. Sem eles `/usuarios` dá 503.    |
 | `AUTH_DISABLED`                             | `1` dispensa o token (só dev, ignorado em produção). Veja abaixo.                 |
+| `AGENTE_URL`                                | Agente de WhatsApp (`apps/agent`), padrão `http://localhost:8000`.                |
+| `AGENTE_LEMBRETE_TOKEN`                     | Igual ao `LEMBRETE_TOKEN` do agente. Sem ele o lembrete do checklist falha.       |
 
 O app M2M se cria uma vez por máquina: [infra/logto/README.md](../../infra/logto/README.md), passo 1.
 
@@ -63,6 +65,25 @@ pnpm --filter @frota/api prisma:pull     # atualiza prisma/schema.prisma após m
 ```
 
 Nunca rode `prisma migrate` nem `prisma db push`: o schema é do Drizzle (`packages/db`).
+
+## Lembrete diário do checklist semanal
+
+```bash
+pnpm lembretes:checklist     # na raiz (ou pnpm --filter @frota/api lembretes:checklist)
+```
+
+`LembreteChecklistService` lista quem não enviou o checklist da semana (segunda 00:00 em
+Cuiabá), chama `POST /lembretes/checklist` do agente, que redige com a LLM e manda pelo
+WhatsApp, e grava `checklist.lembrete_disparado` no `audit_log` (só contagens). Sai com
+código 1 em erro. Precisa do agente no ar com `LEMBRETE_TOKEN` e do Postgres (auditoria).
+
+- **Dados simulados:** `ChecklistPendenteRepository` devolve João e Maria do mock do agente.
+  O checklist semanal ainda não existe no banco (`TODO(F03)` no repositório).
+- **Agendamento:** fora do processo da API, uma vez por dia. Exemplo de crontab (08:00 em
+  Cuiabá = 12:00 UTC): `0 12 * * * cd /app && pnpm lembretes:checklist`. Na AWS, uma regra
+  do EventBridge rodando a mesma tarefa.
+- O agente manda no máximo um lembrete por número por dia: rodar de novo no mesmo dia
+  devolve os números como `ignorados`.
 
 ## Problemas comuns
 
