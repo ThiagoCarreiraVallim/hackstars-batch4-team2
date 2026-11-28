@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+node_modules
+.next
+.turbo
+coverage
+dist
+packages/db/drizzle
+# documentos de referência do desafio: não reformatar
+docs/PLANNING.md
+docs/HackaLucas*

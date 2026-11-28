@@ -1,0 +1,46 @@
+name: Funcionalidade
+description: Tarefa de uma funcionalidade do PLANNING.md (F01…F13)
+title: 'F__: '
+labels: [feature]
+body:
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Funcionalidade
+      options:
+        - F01 · Ficha 360° do veículo
+        - F02 · Camada de integração (Prime + CSV)
+        - F03 · Checklist digital PWA
+        - F04 · Checklist atrasado → bloqueio no Prime
+        - F05 · Fechamento mensal em 1 clique
+        - F06 · Conciliação de km
+        - F07 · Linha do tempo de danos + dossiê
+        - F08 · Chamados via WhatsApp
+        - F09 · Manutenção & pneus
+        - F10 · Multas & documentos
+        - F11 · Painel gerencial
+        - F12 · Copiloto em linguagem natural
+        - F13 · Ranking de conformidade
+        - Outro (fundação / infra)
+    validations:
+      required: true
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: O que o usuário consegue fazer quando isto estiver pronto?
+    validations:
+      required: true
+  - type: textarea
+    id: aceite
+    attributes:
+      label: Critérios de aceite
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    id: prioridade
+    attributes:
+      label: Prioridade (PLANNING.md §7)
+      options: [Must, Should, Could]

@@ -1,0 +1,54 @@
+import { SCOPE_NAMES } from '@frota/auth';
+import type { LogtoNextConfig } from '@logto/next';
+
+const REQUIRED = [
+  'LOGTO_ENDPOINT',
+  'LOGTO_APP_ID',
+  'LOGTO_APP_SECRET',
+  'LOGTO_BASE_URL',
+  'LOGTO_COOKIE_SECRET',
+] as const;
+
+export class LogtoConfigError extends Error {
+  constructor(readonly missing: string[]) {
+    super(`Logto não configurado. Defina em apps/web/.env.local: ${missing.join(', ')}`);
+    this.name = 'LogtoConfigError';
+  }
+}
+
+/**
+ * Config do Logto lida do ambiente na hora do uso (nunca no import), para o build
+ * funcionar sem Logto e sem rede.
+ */
+export function getLogtoConfig(
+  env: Record<string, string | undefined> = process.env,
+): LogtoNextConfig {
+  const missing: string[] = REQUIRED.filter((key) => !env[key]);
+  if (missing.length > 0) throw new LogtoConfigError(missing);
+
+  const cookieSecret = env.LOGTO_COOKIE_SECRET!;
+  if (cookieSecret.length < 32)
+    throw new LogtoConfigError(['LOGTO_COOKIE_SECRET (mínimo 32 caracteres)']);
+
+  const baseUrl = env.LOGTO_BASE_URL!.replace(/\/+$/, '');
+  const resource = env.LOGTO_API_RESOURCE;
+  return {
+    endpoint: env.LOGTO_ENDPOINT!,
+    appId: env.LOGTO_APP_ID!,
+    appSecret: env.LOGTO_APP_SECRET!,
+    baseUrl,
+    cookieSecret,
+    cookieSecure: baseUrl.startsWith('https://'),
+    // 'roles' põe os papéis no ID token; os escopos da API vão no access token do recurso.
+    scopes: ['email', 'roles', ...(resource ? SCOPE_NAMES : [])],
+    resources: resource ? [resource] : [],
+  };
+}
+
+/** Papéis da claim `roles` do ID token (ignora valores que não são string). */
+export function rolesFromClaims(claims: unknown): string[] {
+  const roles = (claims as { roles?: unknown } | null | undefined)?.roles;
+  return Array.isArray(roles)
+    ? roles.filter((role): role is string => typeof role === 'string')
+    : [];
+}

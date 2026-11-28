@@ -1,1 +1,75 @@
-# hackstars-batch4-team2
+# Frota · HackaLucas (Amazônia Máquinas)
+
+> Uma frota, uma visão, decisões no tempo certo.
+
+MVP de gestão de frota para ~130 veículos em 20 filiais de Mato Grosso, próprios e locados
+(Localiza, Transamérica): ficha 360° por veículo, checklist digital offline, integração com o
+Prime (abastecimento) e importação CSV dos rastreadores Mobi7/SigaSul. Plano completo, IDs das
+funcionalidades (F01…F13) e requisitos (R1…R10): [docs/PLANNING.md](docs/PLANNING.md).
+
+## Início rápido
+
+Pré-requisitos: Node 22 (`.nvmrc`), Docker, Git Bash no Windows.
+
+```bash
+corepack enable                      # ativa o pnpm fixado em package.json
+pnpm install                         # instala e liga os hooks do Husky
+pnpm infra:up                        # Postgres, Logto e mock do Prime
+pnpm db:migrate && pnpm db:seed      # schema + 20 filiais / 130 veículos simulados
+pnpm dev                             # http://localhost:3000
+```
+
+Login com Logto (primeira vez, ~5 min): crie o app M2M no console e rode
+`pnpm logto:bootstrap`. Passo a passo em [infra/logto/README.md](infra/logto/README.md).
+
+## Scripts
+
+| Comando                | O que faz                                                    |
+| ---------------------- | ------------------------------------------------------------ |
+| `pnpm dev`             | Next.js em modo dev                                          |
+| `pnpm lint`            | ESLint em todo o repo (zero warnings)                        |
+| `pnpm typecheck`       | `tsc` em todos os pacotes                                    |
+| `pnpm test`            | Vitest; domain, integrations e auth exigem 80 % de cobertura |
+| `pnpm build`           | build de produção do app web                                 |
+| `pnpm format`          | Prettier em tudo                                             |
+| `pnpm infra:up / down` | sobe / para o docker-compose de `infra/`                     |
+| `pnpm db:generate`     | gera migração a partir de `packages/db/src/schema.ts`        |
+| `pnpm db:migrate`      | aplica as migrações no Postgres                              |
+| `pnpm db:seed`         | insere os dados simulados (idempotente)                      |
+| `pnpm logto:bootstrap` | cria recurso de API, 7 papéis e o app web no Logto           |
+
+## Estrutura
+
+```
+apps/web               Next.js 16: gestão (desktop) + /campo (PWA dos condutores) + login Logto
+packages/domain        entidades, schemas zod e regras puras (F04, F06, LGPD)
+packages/db            Drizzle: schema, migrações, audit_log append-only, seed
+packages/integrations  Prime (HTTP + mock em memória) e importador CSV Mobi7/SigaSul
+packages/auth          papéis/escopos, can(user, action), verificação de JWT do Logto
+packages/ui            componentes React e tema Tailwind da marca
+packages/config        tsconfig, ESLint, Prettier, Vitest e o guarda de testes do pre-commit
+infra/                 docker-compose, mock do Prime, bootstrap do Logto
+docs/                  planejamento, ADRs, arquitetura, demo, LGPD
+```
+
+O backend ainda não foi escolhido ([ADR 0002](docs/adr/0002-backend-pendente.md)); a regra de
+negócio fica nos pacotes, sem depender de framework.
+
+## Documentação
+
+- [PLANNING.md](docs/PLANNING.md): escopo, funcionalidades, perfis, cronograma
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): visão dos pacotes e fluxos
+- ADRs: [0001 monorepo e stack](docs/adr/0001-monorepo-e-stack.md) ·
+  [0002 backend (pendente)](docs/adr/0002-backend-pendente.md) ·
+  [0003 Logto](docs/adr/0003-logto-auth.md)
+- [DEMO.md](docs/DEMO.md): roteiro da demo e Antes × Depois
+- [LGPD.md](docs/LGPD.md): checklist de dados pessoais
+- [CONTRIBUTING.md](CONTRIBUTING.md): branches, commits, PRs e a regra de testes
+
+## Pendências conhecidas
+
+- PWA offline (service worker, ícones) entra com F03.
+- Bucket S3 de desenvolvimento: alguém do time precisa criar e distribuir as credenciais
+  (variáveis `S3_*` em `apps/web/.env.example`).
+- API real do Prime: aguardando documentação; o mock segue o contrato de
+  `packages/integrations/src/prime/prime.schema.ts`.

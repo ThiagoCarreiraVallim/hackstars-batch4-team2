@@ -1,0 +1,12 @@
+/* Tokens da marca para o Tailwind v4. Uso: bg-primary, text-muted, border-border, bg-accent… */
+@theme {
+  --color-ink: #1a093f;
+  --color-primary: #2b2173;
+  --color-accent: #ffcc00;
+  --color-background: #f5f5f8;
+  --color-border: #e3e2ea;
+  --color-foreground: #17142b;
+  --color-muted: #5d5a6e;
+
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}

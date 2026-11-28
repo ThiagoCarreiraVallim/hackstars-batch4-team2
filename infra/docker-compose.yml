@@ -1,0 +1,101 @@
+# Infra local de desenvolvimento.
+#   pnpm infra:up    → docker compose -f infra/docker-compose.yml up -d
+#   pnpm infra:down  → para tudo (os volumes nomeados continuam)
+#
+# Portas no host (mude em infra/.env):
+#   5432  postgres     Postgres da aplicação (DATABASE_URL)
+#   3001  logto        Logto: OIDC e Management API
+#   3002  logto        Logto: console de administração
+#   4010  prime-mock   Mock da API Prime (abastecimento)
+#
+# Storage de evidências: bucket S3 real de desenvolvimento, sem container (docs/adr/0001).
+name: frota
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-frota}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-frota}
+      POSTGRES_DB: ${POSTGRES_DB:-frota}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  logto-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: logto
+      POSTGRES_PASSWORD: ${LOGTO_DB_PASSWORD:-logto}
+      POSTGRES_DB: logto
+    volumes:
+      - logto-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U logto -d logto']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  logto:
+    image: svhd/logto:1.46
+    restart: unless-stopped
+    depends_on:
+      logto-db:
+        condition: service_healthy
+    # cria o schema do Logto na primeira subida (--swe = pula se já existe)
+    entrypoint: ['sh', '-c', 'npm run cli db seed -- --swe && npm start']
+    environment:
+      TRUST_PROXY_HEADER: 1
+      DB_URL: postgres://logto:${LOGTO_DB_PASSWORD:-logto}@logto-db:5432/logto
+      ENDPOINT: http://localhost:${LOGTO_PORT:-3001}
+      ADMIN_ENDPOINT: http://localhost:${LOGTO_ADMIN_PORT:-3002}
+    ports:
+      - '${LOGTO_PORT:-3001}:3001'
+      - '${LOGTO_ADMIN_PORT:-3002}:3002'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3001/api/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  prime-mock:
+    image: node:22-alpine
+    restart: unless-stopped
+    command: ['node', '/app/server.mjs']
+    environment:
+      PORT: 4010
+      PRIME_API_TOKEN: ${PRIME_API_TOKEN:-dev-token}
+    volumes:
+      - ./prime-mock:/app:ro
+    ports:
+      - '${PRIME_MOCK_PORT:-4010}:4010'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:4010/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres-data:
+  logto-db-data:

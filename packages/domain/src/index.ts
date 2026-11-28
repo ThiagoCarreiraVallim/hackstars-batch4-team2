@@ -1,0 +1,5 @@
+export * from './placa';
+export * from './schemas';
+export * from './regras/bloqueio-abastecimento';
+export * from './regras/conciliacao-km';
+export * from './regras/lgpd';

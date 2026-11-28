@@ -1,0 +1,29 @@
+name: Bug
+description: Algo não funciona como deveria
+title: 'bug: '
+labels: [bug]
+body:
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Acesse ...
+        2. Clique em ...
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Esperado × obtido
+    validations:
+      required: true
+  - type: input
+    id: feature
+    attributes:
+      label: Funcionalidade afetada (F__)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / prints
+      description: Não cole segredos nem dados pessoais reais.
