@@ -124,6 +124,23 @@ if (!app) {
 }
 console.info(`✓ app "${APP_NAME}" (${app.id})${appCreated ? ' criado' : ' já existia'}`);
 
+// Logto ≥ 1.2x não devolve `secret` no app: o secret fica em /applications/:id/secrets.
+if (!app.secret) {
+  type Secret = { value: string; expiresAt: number | null };
+  const secrets = await api<Secret[]>('GET', `/applications/${app.id}/secrets`);
+  app.secret = secrets.find((s) => s.expiresAt === null || s.expiresAt > Date.now())?.value;
+}
+
+// 3b. Tela de login: sem marca do Logto, cor da Frota (token primary), pt-BR, sem cadastro
+// (usuários vêm do admin ou deste script). PATCH sobrescreve só estes campos.
+await api('PATCH', '/sign-in-exp', {
+  color: { primaryColor: '#2b2173', isDarkModeEnabled: false, darkPrimaryColor: '#2b2173' },
+  branding: {},
+  languageInfo: { autoDetect: false, fallbackLanguage: 'pt-BR' },
+  signInMode: 'SignIn',
+});
+console.info('✓ tela de login: marca da Frota, pt-BR, sem cadastro');
+
 // 4. Usuários de demonstração (opcional)
 if (demoPassword) {
   for (const role of ROLES) {

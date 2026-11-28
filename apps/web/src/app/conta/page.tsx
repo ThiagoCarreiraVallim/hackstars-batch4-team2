@@ -1,18 +1,21 @@
 import { ROLE_LABELS, SCOPES, isRole, scopesForRoles } from '@frota/auth';
 import { Button } from '@frota/ui';
-import { getLogtoContext, signIn, signOut } from '@logto/next/server-actions';
+import { getLogtoContext, signOut } from '@logto/next/server-actions';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { LogtoConfigError, getLogtoConfig, rolesFromClaims } from '@/lib/logto';
+import {
+  LOGIN_PATH,
+  LogtoConfigError,
+  destinoSemSessao,
+  getLogtoConfig,
+  rolesFromClaims,
+} from '@/lib/logto';
 
 export const metadata: Metadata = { title: 'Minha conta' };
 // lê o cookie de sessão: sempre dinâmica, nunca pré-renderizada no build
 export const dynamic = 'force-dynamic';
-
-async function entrar() {
-  'use server';
-  await signIn(getLogtoConfig());
-}
 
 async function sair() {
   'use server';
@@ -20,7 +23,12 @@ async function sair() {
   await signOut(config, config.baseUrl);
 }
 
-export default async function ContaPage() {
+export default async function ContaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ erro?: string }>;
+}) {
+  const { erro } = await searchParams;
   let config;
   try {
     config = getLogtoConfig();
@@ -28,7 +36,7 @@ export default async function ContaPage() {
     if (!(error instanceof LogtoConfigError)) throw error;
     return (
       <Shell>
-        <h1 className="text-2xl font-bold text-ink">Logto não configurado</h1>
+        <h1 className="text-2xl font-bold text-ink">Login não configurado</h1>
         <p className="text-muted">
           Copie <code>apps/web/.env.example</code> para <code>apps/web/.env.local</code> e preencha:
         </p>
@@ -44,13 +52,21 @@ export default async function ContaPage() {
   const { isAuthenticated, claims } = await getLogtoContext(config);
 
   if (!isAuthenticated) {
+    const destino = destinoSemSessao(erro);
+    if (destino) redirect(destino);
     return (
       <Shell>
         <h1 className="text-2xl font-bold text-ink">Entrar</h1>
-        <p className="text-muted">Acesso por perfil (R2) via Logto.</p>
-        <form action={entrar}>
-          <Button type="submit">Entrar com Logto</Button>
-        </form>
+        <p role="alert" className="rounded-lg border border-border bg-background p-3 text-sm">
+          Não foi possível concluir o login. Tente entrar de novo.
+        </p>
+        <Link
+          href={LOGIN_PATH}
+          prefetch={false}
+          className="flex min-h-11 w-fit items-center rounded-lg bg-primary px-5 font-semibold text-white"
+        >
+          Tentar de novo
+        </Link>
       </Shell>
     );
   }
@@ -69,7 +85,7 @@ export default async function ContaPage() {
         <h2 className="font-semibold">Perfis</h2>
         {roles.length === 0 ? (
           <p className="text-sm text-muted">
-            Nenhum perfil atribuído. Peça a um admin para vincular um papel no console do Logto.
+            Nenhum perfil atribuído. Peça a um administrador para vincular um perfil.
           </p>
         ) : (
           <ul className="flex flex-wrap gap-2">

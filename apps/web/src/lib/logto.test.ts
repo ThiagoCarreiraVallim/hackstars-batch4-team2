@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { LogtoConfigError, getLogtoConfig, rolesFromClaims } from './logto';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CONTA_PATH,
+  LOGIN_ERRO_PATH,
+  LogtoConfigError,
+  LOGIN_PATH,
+  concluirLogin,
+  destinoSemSessao,
+  getLogtoConfig,
+  rolesFromClaims,
+} from './logto';
 
 const env = {
   LOGTO_ENDPOINT: 'http://localhost:3001',
@@ -56,5 +65,35 @@ describe('rolesFromClaims', () => {
     expect(rolesFromClaims({ roles: ['diretoria', 3] })).toEqual(['diretoria']);
     expect(rolesFromClaims({})).toEqual([]);
     expect(rolesFromClaims(undefined)).toEqual([]);
+  });
+});
+
+describe('concluirLogin', () => {
+  it('com login concluído vai para /conta', async () => {
+    const log = vi.fn();
+    await expect(concluirLogin(async () => {}, log)).resolves.toBe(CONTA_PATH);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('com falha no Logto volta para /conta com aviso e registra o erro', async () => {
+    const log = vi.fn();
+    const erro = new Error('Sign-in session not found.');
+    await expect(
+      concluirLogin(async () => {
+        throw erro;
+      }, log),
+    ).resolves.toBe(LOGIN_ERRO_PATH);
+    expect(log).toHaveBeenCalledWith('Falha ao concluir login no Logto', erro);
+  });
+});
+
+describe('destinoSemSessao', () => {
+  it('sem sessão manda direto para o login', () => {
+    expect(destinoSemSessao(undefined)).toBe(LOGIN_PATH);
+    expect(destinoSemSessao('outro')).toBe(LOGIN_PATH);
+  });
+
+  it('depois de falha no login não redireciona (evita loop)', () => {
+    expect(destinoSemSessao('login')).toBeNull();
   });
 });

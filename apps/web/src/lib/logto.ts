@@ -52,3 +52,32 @@ export function rolesFromClaims(claims: unknown): string[] {
     ? roles.filter((role): role is string => typeof role === 'string')
     : [];
 }
+
+export const CONTA_PATH = '/conta';
+export const LOGIN_PATH = '/login';
+export const LOGIN_ERRO_PATH = `${CONTA_PATH}?erro=login`;
+
+/**
+ * Para onde mandar quem abre /conta sem sessão: direto para o login. Depois de uma falha
+ * no login (`?erro=login`) devolve null: a página mostra o aviso, sem redirect em loop.
+ */
+export function destinoSemSessao(erro: string | undefined): string | null {
+  return erro === 'login' ? null : LOGIN_PATH;
+}
+
+/**
+ * Conclui o login no /callback e devolve para onde redirecionar. Falha (sessão de login
+ * expirada, callback repetido, Logto fora do ar) volta para /conta com aviso, não 500.
+ */
+export async function concluirLogin(
+  handleSignIn: () => Promise<void>,
+  log: (message: string, error: unknown) => void = console.error,
+): Promise<string> {
+  try {
+    await handleSignIn();
+    return CONTA_PATH;
+  } catch (error) {
+    log('Falha ao concluir login no Logto', error);
+    return LOGIN_ERRO_PATH;
+  }
+}
