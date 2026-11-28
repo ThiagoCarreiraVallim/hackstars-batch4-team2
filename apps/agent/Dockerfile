@@ -16,7 +16,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY agent ./agent
 COPY scripts ./scripts
-RUN uv sync --frozen --no-dev && useradd --create-home --uid 10001 agente
+RUN uv sync --frozen --no-dev && useradd --create-home --uid 10001 agente \
+    && mkdir -p /app/dados && chown agente:agente /app/dados
 USER agente
 
 ENV PATH="/app/.venv/bin:$PATH"
