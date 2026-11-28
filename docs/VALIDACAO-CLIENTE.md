@@ -81,6 +81,17 @@ O mesmo veículo é usado por mais de uma pessoa (mecânico, gestor, vendedor e 
 - LGPD (R1, R6): declarar a finalidade (controle operacional) e limitar quem vê o histórico por pessoa.
 - A confirmar com o cliente: o utilizador tem cadastro único (matrícula/CPF mascarado)? Há troca de turno com horário fixo?
 
+## 3.3 Arquitetura modular e configurável (decisão do time, 28/11)
+
+Time: **FrotAI**. O app é modular. O MVP começa com um checklist inicial, mas ele deve crescer sem refazer o código.
+
+- **Checklist dinâmico:** o modelo (perguntas, fotos, regras do tipo "se tem dano, pede fotos") fica em configuração. Dá para incluir mais perguntas e mais fotos.
+- **Módulos ligáveis:** Checklist, Abastecimento, Fechamento, Painel, Chamados/WhatsApp, Permissões. Cada um liga ou desliga por perfil e por filial.
+- **Permissões e bloqueios configuráveis:** regras por perfil, veículo, condutor, cartão e abastecimento, sem novo deploy.
+- **MVP:** configuração por arquivo ou tabela, com validação (zod). Tela visual para montar o checklist: **F03b**, fase seguinte (Could).
+- **Por quê:** a banca avalia escopo viável (CP1) e o cliente quer evoluir. Receita recorrente depende de a mesma base servir a outros clientes.
+- **Impacto no plano:** F03 passa a usar o modelo configurável. F04 usa as mesmas regras de permissão. Nova tarefa de fundação: **M0 · núcleo modular**.
+
 ## 4. Decisões que dependem do time
 
 1. Criar a F14, subir a F08 para Must e mover F06, F07, F09, F10, F12, F13 para "Evolução"? (muda `PLANNING.md` §7)
