@@ -15,6 +15,11 @@ describe('menuGestao', () => {
     expect(hrefs('admin_ti')).not.toContain('/veiculos');
   });
 
+  it('só quem tem usuarios:gerir vê Usuários', () => {
+    expect(hrefs('admin_ti')).toContain('/usuarios');
+    expect(hrefs('gestao_frota')).not.toContain('/usuarios');
+    expect(hrefs('diretoria')).not.toContain('/usuarios');
+  });
   it('diretoria não vê Configurações nem Chamados; sem sessão, nada', () => {
     expect(hrefs('diretoria')).not.toContain('/configuracoes/whatsapp');
     expect(hrefs('diretoria')).not.toContain('/chamados');

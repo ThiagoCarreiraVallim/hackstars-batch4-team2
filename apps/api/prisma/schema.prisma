@@ -1,0 +1,260 @@
+// Somente leitura: o schema e as migrações são do Drizzle (packages/db).
+// Nunca rode `prisma migrate` nem `prisma db push`. Para atualizar este arquivo
+// depois de uma migração do Drizzle: `pnpm --filter @frota/api prisma:pull`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum contrato_tipo {
+  proprio
+  localiza
+  transamerica
+}
+
+enum veiculo_situacao {
+  ativo
+  manutencao
+  bloqueado
+  inativo
+}
+
+enum departamento_codigo {
+  servicos
+  comercial
+  pecas
+  administrativo
+}
+
+enum chamado_status {
+  aberto
+  em_andamento
+  aguardando
+  resolvido
+  cancelado
+}
+
+enum prioridade {
+  baixa
+  media
+  alta
+  critica
+}
+
+enum manutencao_tipo {
+  preventiva
+  corretiva
+  revisao
+  pneus
+  sinistro
+}
+
+enum multa_status {
+  recebida
+  condutor_identificado
+  em_recurso
+  paga
+  cancelada
+}
+
+enum documento_tipo {
+  crlv
+  ipva
+  licenciamento
+  seguro
+  fatura
+  nota_fiscal
+  outro
+}
+
+model filiais {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome          String
+  cidade        String
+  uf            String   @default("MT") @db.Char(2)
+  simulado      Boolean  @default(false)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+
+  condutores condutores[]
+  veiculos   veiculos[]
+}
+
+model departamentos {
+  id     String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codigo departamento_codigo @unique
+  nome   String
+
+  veiculos veiculos[]
+}
+
+model condutores {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome          String
+  // LGPD: só dígitos; mascarar na resposta, salvo escopo `dados_pessoais:ler`.
+  cpf           String   @unique @db.Char(11)
+  cnh           String   @db.Char(11)
+  cnh_validade  DateTime @db.Date
+  filial_id     String   @db.Uuid
+  ativo         Boolean  @default(true)
+  simulado      Boolean  @default(false)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+
+  filial     filiais      @relation(fields: [filial_id], references: [id])
+  veiculos   veiculos[]
+  checklists checklists[]
+  multas     multas[]
+}
+
+model veiculos {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  placa           String           @unique
+  marca           String
+  modelo          String
+  ano             Int
+  filial_id       String           @db.Uuid
+  departamento_id String           @db.Uuid
+  condutor_id     String?          @db.Uuid
+  situacao        veiculo_situacao @default(ativo)
+  km_atual        Int              @default(0)
+  simulado        Boolean          @default(false)
+  criado_em       DateTime         @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime         @default(now()) @db.Timestamptz(6)
+
+  filial       filiais       @relation(fields: [filial_id], references: [id])
+  departamento departamentos @relation(fields: [departamento_id], references: [id])
+  condutor     condutores?   @relation(fields: [condutor_id], references: [id])
+  contratos    contratos[]
+  checklists   checklists[]
+  chamados     chamados[]
+  manutencoes  manutencoes[]
+  multas       multas[]
+  documentos   documentos[]
+
+  @@index([filial_id], map: "veiculos_filial_idx")
+}
+
+model contratos {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  veiculo_id         String        @db.Uuid
+  tipo               contrato_tipo
+  inicio             DateTime      @db.Date
+  fim                DateTime?     @db.Date
+  valor_mensal       Decimal?      @db.Decimal(12, 2)
+  franquia_km_mensal Int?
+  franquia_pneus     Int?
+  simulado           Boolean       @default(false)
+  criado_em          DateTime      @default(now()) @db.Timestamptz(6)
+  atualizado_em      DateTime      @default(now()) @db.Timestamptz(6)
+
+  veiculo veiculos @relation(fields: [veiculo_id], references: [id])
+
+  @@index([veiculo_id], map: "contratos_veiculo_idx")
+}
+
+model checklists {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  veiculo_id     String   @db.Uuid
+  condutor_id    String   @db.Uuid
+  realizado_em   DateTime @db.Timestamptz(6)
+  km             Int
+  // [{ item, status: 'ok' | 'nok', observacao? }]
+  itens          Json
+  // [{ posicao, url, sha256, capturadaEm, latitude, longitude }] (R5)
+  fotos          Json
+  assinatura_url String?
+  latitude       Float?
+  longitude      Float?
+  criado_em      DateTime @default(now()) @db.Timestamptz(6)
+
+  veiculo  veiculos   @relation(fields: [veiculo_id], references: [id])
+  condutor condutores @relation(fields: [condutor_id], references: [id])
+
+  @@index([veiculo_id, realizado_em], map: "checklists_veiculo_realizado_idx")
+}
+
+model chamados {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  veiculo_id    String?        @db.Uuid
+  aberto_por    String
+  canal         String
+  categoria     String
+  prioridade    prioridade     @default(media)
+  status        chamado_status @default(aberto)
+  sla_horas     Int
+  responsavel   String?
+  descricao     String
+  aberto_em     DateTime       @default(now()) @db.Timestamptz(6)
+  criado_em     DateTime       @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime       @default(now()) @db.Timestamptz(6)
+
+  veiculo veiculos? @relation(fields: [veiculo_id], references: [id])
+}
+
+model manutencoes {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  veiculo_id    String          @db.Uuid
+  tipo          manutencao_tipo
+  descricao     String
+  prestador     String?
+  custo         Decimal         @db.Decimal(12, 2)
+  km            Int?
+  data          DateTime        @db.Date
+  criado_em     DateTime        @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime        @default(now()) @db.Timestamptz(6)
+
+  veiculo veiculos @relation(fields: [veiculo_id], references: [id])
+}
+
+model multas {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  veiculo_id      String       @db.Uuid
+  condutor_id     String?      @db.Uuid
+  data_infracao   DateTime     @db.Timestamptz(6)
+  codigo_infracao String?
+  descricao       String
+  valor           Decimal      @db.Decimal(12, 2)
+  prazo_recurso   DateTime?    @db.Date
+  status          multa_status @default(recebida)
+  criado_em       DateTime     @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime     @default(now()) @db.Timestamptz(6)
+
+  veiculo  veiculos    @relation(fields: [veiculo_id], references: [id])
+  condutor condutores? @relation(fields: [condutor_id], references: [id])
+}
+
+model documentos {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  veiculo_id    String?        @db.Uuid
+  tipo          documento_tipo
+  descricao     String?
+  vencimento    DateTime?      @db.Date
+  // Chave do objeto no bucket S3.
+  url           String
+  sha256        String         @db.Char(64)
+  criado_em     DateTime       @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime       @default(now()) @db.Timestamptz(6)
+
+  veiculo veiculos? @relation(fields: [veiculo_id], references: [id])
+}
+
+// Única escrita permitida a partir daqui: INSERT (a tabela é append-only por trigger).
+model audit_log {
+  id          BigInt   @id @default(autoincrement())
+  ocorrido_em DateTime @default(now()) @db.Timestamptz(6)
+  ator_id     String
+  acao        String
+  entidade    String
+  entidade_id String?
+  origem      String
+  dados       Json?
+
+  @@index([entidade, entidade_id], map: "audit_log_entidade_idx")
+  @@index([ocorrido_em], map: "audit_log_ocorrido_idx")
+}

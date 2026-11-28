@@ -1,0 +1,31 @@
+{
+  "name": "@frota/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API HTTP simples (Express + Prisma) em controllers, services e repositories. Ver ADR 0005.",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --import tsx --watch src/server.cli.ts",
+    "start": "node --env-file-if-exists=.env --import tsx src/server.cli.ts",
+    "prisma:pull": "prisma db pull",
+    "prisma:generate": "prisma generate",
+    "postinstall": "prisma generate",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@frota/auth": "workspace:*",
+    "@prisma/client": "^6.19.0",
+    "express": "^5.1.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@frota/config": "workspace:*",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.0",
+    "prisma": "^6.19.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
+  }
+}
