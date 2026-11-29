@@ -1,33 +1,45 @@
-// Quatro abas do relatório gerencial (dados fictícios). Server Components, sem estado.
-import type { ReactNode } from 'react';
+// Abas do relatório gerencial, com os dados da API (lib/relatorios/tela.ts). Server Components;
+// o gráfico é o wrapper client do @frota/ui (props serializáveis).
 import {
+  Badge,
   Card,
+  CardContent,
   CardDescription,
+  CardHeader,
   CardTitle,
+  EstadoVazio,
+  GraficoBarras,
   KpiCard,
   OrigemBadge,
-  StatusBadge,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   cx,
-  type Tom,
 } from '@frota/ui';
+import type { ReactNode } from 'react';
+import { varianteChecklist, varianteGasto } from '@/lib/metas/agregar';
+import { formatarMoeda, formatarPercentual, formatarPlaca } from '@/lib/formatar';
+import type { ResultadoFilialTela } from '@/lib/metas/agregar';
 import {
-  META_CHECKLIST,
-  tomChecklist,
-  tomMeta,
-  type Bloqueio,
+  CATEGORIAS,
+  ROTULO_CATEGORIA,
+  type DadosBloqueios,
+  type DadosGastos,
   type LinhaFilial,
-  type Relatorio,
-} from '@/lib/dados';
-import {
-  formatarDataHora,
-  formatarKm,
-  formatarMoeda,
-  formatarPercentual,
-  formatarPlaca,
-} from '@/lib/formatar';
+} from '@/lib/relatorios/tela';
 
-const moeda2 = (v: number) =>
-  v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
+const COR: Record<(typeof CATEGORIAS)[number], string> = {
+  combustivel: 'var(--chart-1)',
+  manutencao: 'var(--chart-2)',
+  locacao: 'var(--chart-3)',
+};
+const CONFIG = Object.fromEntries(
+  CATEGORIAS.map((c) => [c, { label: ROTULO_CATEGORIA[c], color: COR[c] }]),
+);
+const ORIGEM_CUSTO = { planilha: 'planilha do cliente', simulado: 'valores de exemplo' } as const;
 
 function Barra({ fracao, classe = 'bg-primary' }: { fracao: number; classe?: string }) {
   const w = Math.max(0, Math.min(1, fracao)) * 100;
@@ -38,436 +50,232 @@ function Barra({ fracao, classe = 'bg-primary' }: { fracao: number; classe?: str
   );
 }
 
-function Origens({ itens }: { itens: Parameters<typeof OrigemBadge>[0][] }) {
-  return (
-    <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
-      {itens.map((o) => (
-        <OrigemBadge key={o.origem + (o.atualizado ?? '')} {...o} />
-      ))}
-    </p>
-  );
-}
-
-function StatTile({
-  rotulo,
-  valor,
-  variacao,
-  tom,
+function Cartao({
+  titulo,
+  descricao,
+  children,
 }: {
-  rotulo: string;
-  valor: ReactNode;
-  variacao?: string;
-  tom?: Tom;
+  titulo: string;
+  descricao?: string;
+  children: ReactNode;
 }) {
-  return <KpiCard rotulo={rotulo} valor={valor} destaque={variacao} tom={tom} />;
-}
-function CardCabecalho({ titulo, descricao }: { titulo: string; descricao?: string }) {
   return (
-    <div className="flex flex-col gap-1">
-      <CardTitle>{titulo}</CardTitle>
-      {descricao && <CardDescription>{descricao}</CardDescription>}
-    </div>
+    <Card className="gap-3">
+      <CardHeader>
+        <CardTitle className="text-base text-ink">
+          <h2>{titulo}</h2>
+        </CardTitle>
+        {descricao && <CardDescription>{descricao}</CardDescription>}
+      </CardHeader>
+      <CardContent className="px-2 sm:px-6">{children}</CardContent>
+    </Card>
   );
 }
-const th = 'border-b border-border px-2 py-2.5 font-semibold';
 
-export function AbaGastos({ r }: { r: Relatorio }) {
-  const t = r.total;
-  const maxSerie = Math.max(...r.serie.map((s) => s.combustivel + s.manutencao + s.locacao));
-  const cats = [
-    { id: 'combustivel', rotulo: 'Combustível', valor: t.combustivel, classe: 'bg-primary' },
-    { id: 'manutencao', rotulo: 'Manutenção', valor: t.manutencao, classe: 'bg-accent' },
-    { id: 'locacao', rotulo: 'Locação', valor: t.locacao, classe: 'bg-info' },
-  ] as const;
+export const SemDados = () => (
+  <EstadoVazio titulo="Sem dados no período." descricao="Troque o período ou os filtros." />
+);
+
+export function AbaGastos({ dados, rotuloPeriodo }: { dados: DadosGastos; rotuloPeriodo: string }) {
+  const t = dados.total;
+  if (t.gasto === 0) return <SemDados />;
   return (
     <>
       <section
         aria-label="Gastos por categoria"
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <StatTile rotulo="Gasto total" valor={formatarMoeda(t.gasto)} variacao={r.rotuloPeriodo} />
-        {cats.map((c) => (
-          <StatTile
-            key={c.id}
-            rotulo={c.rotulo}
-            valor={formatarMoeda(c.valor)}
-            variacao={`${formatarPercentual(t.gasto ? c.valor / t.gasto : 0)} do total`}
+        <KpiCard rotulo="Gasto total" valor={formatarMoeda(t.gasto)} destaque={rotuloPeriodo} />
+        {CATEGORIAS.map((c) => (
+          <KpiCard
+            key={c}
+            rotulo={ROTULO_CATEGORIA[c]}
+            valor={formatarMoeda(t[c])}
+            destaque={`${formatarPercentual(t.gasto ? t[c] / t.gasto : 0)} do total`}
           />
         ))}
       </section>
-      <Card className="px-6">
-        <CardCabecalho
-          titulo="Evolução do gasto"
-          descricao="Combustível, manutenção e locação por faixa do período."
+      <Cartao titulo="Evolução do gasto" descricao="Combustível, manutenção e locação por mês.">
+        <GraficoBarras
+          dados={dados.serie}
+          config={CONFIG}
+          rotulo="Gasto por mês e categoria"
+          chaveX="rotulo"
+          series={[...CATEGORIAS]}
+          empilhado
+          formato="moeda"
         />
-        <ul className="grid grid-cols-6 items-end gap-3">
-          {r.serie.map((s) => {
-            const total = s.combustivel + s.manutencao + s.locacao;
-            return (
-              <li key={s.rotulo} className="flex flex-col items-center gap-2">
-                <span className="text-xs font-semibold text-ink tabular-nums">
-                  {formatarMoeda(total)}
-                </span>
-                <span
-                  className="flex h-40 w-full max-w-16 flex-col-reverse overflow-hidden rounded-t-md"
-                  role="img"
-                  aria-label={`${s.rotulo}: ${formatarMoeda(total)}`}
-                >
-                  {cats.map((c) => (
-                    <span
-                      key={c.id}
-                      className={c.classe}
-                      style={{ height: `${(s[c.id] / maxSerie) * 100}%` }}
-                    />
-                  ))}
-                </span>
-                <span className="text-xs text-muted">{s.rotulo}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
-          {cats.map((c) => (
-            <span key={c.id} className="inline-flex items-center gap-1.5">
-              <span className={cx('size-3 rounded-sm', c.classe)} aria-hidden="true" />
-              {c.rotulo}
-            </span>
-          ))}
-        </p>
-        <Origens
-          itens={[
-            { origem: 'prime', atualizado: 'combustível · cartão' },
-            { origem: 'manual', atualizado: 'manutenção · OS' },
-            { origem: 'fatura', atualizado: 'locação · locadoras' },
-          ]}
-        />
-      </Card>
-    </>
-  );
-}
-
-export function AbaFiliais({ r }: { r: Relatorio }) {
-  const max = Math.max(...r.linhas.map((l) => l.gasto), 1);
-  return (
-    <Card className="px-6">
-      <CardCabecalho
-        titulo="Comparativo por filial"
-        descricao="Ordenado pelo maior gasto. % da meta acima de 100 % = gastou mais que o previsto."
-      />
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-sm">
-          <caption className="sr-only">Gastos e indicadores por filial</caption>
-          <thead>
-            <tr className="text-left text-muted">
-              <th scope="col" className={th}>
-                Filial
-              </th>
-              {['Veículos', 'Combustível', 'Manutenção', 'Locação', 'Total', 'R$/km'].map((c) => (
-                <th key={c} scope="col" className={cx(th, 'text-right')}>
-                  {c}
-                </th>
-              ))}
-              <th scope="col" className={cx(th, 'w-40')}>
-                Gasto relativo
-              </th>
-              <th scope="col" className={cx(th, 'text-right')}>
-                % da meta
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.linhas.map((l) => (
-              <tr key={l.filial} className="border-b border-border/60 last:border-b-0">
-                <th scope="row" className="px-2 py-2.5 text-left font-semibold text-ink">
-                  {l.filial}
-                </th>
-                <td className="px-2 py-2.5 text-right tabular-nums">{l.veiculos}</td>
-                <td className="px-2 py-2.5 text-right tabular-nums">
-                  {formatarMoeda(l.combustivel)}
-                </td>
-                <td className="px-2 py-2.5 text-right tabular-nums">
-                  {formatarMoeda(l.manutencao)}
-                </td>
-                <td className="px-2 py-2.5 text-right tabular-nums">{formatarMoeda(l.locacao)}</td>
-                <td className="px-2 py-2.5 text-right font-bold tabular-nums">
-                  {formatarMoeda(l.gasto)}
-                </td>
-                <td className="px-2 py-2.5 text-right tabular-nums">{moeda2(l.custoKm)}</td>
-                <td className="px-2 py-2.5">
-                  <Barra fracao={l.gasto / max} />
-                </td>
-                <td className="px-2 py-2.5 text-right">
-                  <StatusBadge tom={l.tom}>{formatarPercentual(l.pctMeta)}</StatusBadge>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
-}
-
-function Indicador({
-  titulo,
-  realizado,
-  meta,
-  pct,
-  tom,
-  detalhe,
-}: {
-  titulo: string;
-  realizado: string;
-  meta: string;
-  pct: number;
-  tom: ReturnType<typeof tomMeta>;
-  detalhe: string;
-}) {
-  const classe = { sucesso: 'bg-sucesso', atencao: 'bg-atencao', critico: 'bg-critico' } as Record<
-    string,
-    string
-  >;
-  return (
-    <li className="flex flex-col gap-2 rounded-xl border border-border p-4">
-      <span className="flex items-center justify-between gap-2">
-        <strong className="text-ink">{titulo}</strong>
-        <StatusBadge tom={tom}>{formatarPercentual(pct)} da meta</StatusBadge>
-      </span>
-      <span className="text-2xl font-bold text-ink tabular-nums">{realizado}</span>
-      <Barra fracao={pct / 1.3} classe={classe[tom] ?? 'bg-primary'} />
-      <span className="text-xs text-muted">
-        Meta: {meta} · {detalhe}
-      </span>
-    </li>
-  );
-}
-
-export function AbaMetas({ r }: { r: Relatorio }) {
-  const t = r.total;
-  // Meta por categoria proporcional à meta total (a meta é definida pelo gasto total).
-  const parte = (v: number) => (t.gasto ? v / t.gasto : 0);
-  const pctComb = t.meta ? t.combustivel / (t.meta * parte(t.combustivel)) : 0;
-  const pctManut = t.meta ? t.manutencao / (t.meta * parte(t.manutencao)) : 0;
-  const pctKm = t.custoKm / t.metaCustoKm;
-  const pior = (campo: (l: LinhaFilial) => number, cresce: boolean) =>
-    [...r.linhas].sort((a, b) => (cresce ? campo(b) - campo(a) : campo(a) - campo(b)))[0];
-  const piorGasto = pior((l) => l.pctMeta, true);
-  const piorChk = pior((l) => l.checklistEmDia, false);
-  return (
-    <>
-      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Indicador
-          titulo="Gastos × meta"
-          realizado={formatarMoeda(t.gasto)}
-          meta={formatarMoeda(t.meta)}
-          pct={t.pctMeta}
-          tom={tomMeta(t.pctMeta)}
-          detalhe={`${formatarMoeda(t.gasto - t.meta)} de desvio`}
-        />
-        <Indicador
-          titulo="Combustível"
-          realizado={formatarMoeda(t.combustivel)}
-          meta={formatarMoeda(t.meta * parte(t.combustivel))}
-          pct={pctComb}
-          tom={tomMeta(pctComb)}
-          detalhe={`${formatarPercentual(parte(t.combustivel))} do gasto`}
-        />
-        <Indicador
-          titulo="Manutenção"
-          realizado={formatarMoeda(t.manutencao)}
-          meta={formatarMoeda(t.meta * parte(t.manutencao))}
-          pct={pctManut}
-          tom={tomMeta(pctManut)}
-          detalhe={`${formatarPercentual(parte(t.manutencao))} do gasto`}
-        />
-        <Indicador
-          titulo="Custo por km"
-          realizado={moeda2(t.custoKm)}
-          meta={moeda2(t.metaCustoKm)}
-          pct={pctKm}
-          tom={tomMeta(pctKm)}
-          detalhe={`${formatarKm(t.km)} rodados`}
-        />
-        <li className="flex flex-col gap-2 rounded-xl border border-border p-4">
-          <span className="flex items-center justify-between gap-2">
-            <strong className="text-ink">Checklist em dia</strong>
-            <StatusBadge tom={tomChecklist(t.checklistEmDia)}>
-              {t.checklistEmDia >= META_CHECKLIST ? 'Meta atingida' : 'Abaixo da meta'}
-            </StatusBadge>
-          </span>
-          <span className="text-2xl font-bold text-ink tabular-nums">
-            {formatarPercentual(t.checklistEmDia)}
-          </span>
-          <Barra
-            fracao={t.checklistEmDia}
-            classe={t.checklistEmDia >= META_CHECKLIST ? 'bg-sucesso' : 'bg-atencao'}
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <OrigemBadge origem="prime" atualizado="combustível · cartão" />
+          <OrigemBadge
+            origem="manual"
+            atualizado={`manutenção · ${ORIGEM_CUSTO[dados.origem.manutencao]}`}
           />
-          <span className="text-xs text-muted">
-            Meta: {formatarPercentual(META_CHECKLIST)} dos veículos · {t.veiculos} veículos
-          </span>
-        </li>
-        <li className="flex flex-col gap-2 rounded-xl bg-background p-4 text-sm">
-          <strong className="text-ink">Pontos de atenção</strong>
-          {piorGasto && (
-            <span>
-              Maior estouro de meta: <strong>{piorGasto.filial}</strong> (
-              {formatarPercentual(piorGasto.pctMeta)})
-            </span>
-          )}
-          {piorChk && (
-            <span>
-              Menor checklist em dia: <strong>{piorChk.filial}</strong> (
-              {formatarPercentual(piorChk.checklistEmDia)})
-            </span>
-          )}
-        </li>
-      </ul>
-      <Card className="px-6">
-        <CardCabecalho
-          titulo="Resultado por filial"
-          descricao="Gasto × meta, custo por km e checklist em dia."
-        />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-sm">
-            <caption className="sr-only">Metas e resultados por filial</caption>
-            <thead>
-              <tr className="text-left text-muted">
-                <th scope="col" className={th}>
-                  Filial
-                </th>
-                {['Gasto', 'Meta', '% da meta', 'R$/km', 'Checklist em dia'].map((c) => (
-                  <th key={c} scope="col" className={cx(th, 'text-right')}>
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {r.linhas.map((l) => (
-                <tr key={l.filial} className="border-b border-border/60 last:border-b-0">
-                  <th scope="row" className="px-2 py-2.5 text-left font-semibold text-ink">
-                    {l.filial}
-                  </th>
-                  <td className="px-2 py-2.5 text-right tabular-nums">{formatarMoeda(l.gasto)}</td>
-                  <td className="px-2 py-2.5 text-right tabular-nums">{formatarMoeda(l.meta)}</td>
-                  <td className="px-2 py-2.5 text-right">
-                    <StatusBadge tom={l.tom}>{formatarPercentual(l.pctMeta)}</StatusBadge>
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums">{moeda2(l.custoKm)}</td>
-                  <td className="px-2 py-2.5 text-right">
-                    <StatusBadge tom={tomChecklist(l.checklistEmDia)}>
-                      {formatarPercentual(l.checklistEmDia)}
-                    </StatusBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <Origens
-          itens={[
-            { origem: 'manual', atualizado: 'metas · planilha de custo operacional' },
-            { origem: 'mobi7', atualizado: 'km rodados' },
-            { origem: 'checklist', atualizado: 'F03' },
-          ]}
-        />
-      </Card>
+          <OrigemBadge
+            origem="fatura"
+            atualizado={`locação · ${ORIGEM_CUSTO[dados.origem.locacao]}`}
+          />
+        </p>
+      </Cartao>
     </>
   );
 }
 
-function LinhaBloqueio({ b }: { b: Bloqueio }) {
+export function AbaFiliais({ linhas }: { linhas: LinhaFilial[] }) {
+  if (linhas.length === 0) return <SemDados />;
+  const max = Math.max(...linhas.map((l) => l.gasto), 1);
   return (
-    <tr className="border-b border-border/60 last:border-b-0">
-      <th scope="row" className="px-2 py-2.5 text-left font-semibold text-ink">
-        {formatarPlaca(b.placa)}
-      </th>
-      <td className="px-2 py-2.5">{b.filial}</td>
-      <td className="px-2 py-2.5">{b.motivo}</td>
-      <td className="px-2 py-2.5 tabular-nums">{formatarDataHora(b.bloqueadoEm)}</td>
-      <td className="px-2 py-2.5 text-right tabular-nums">{b.horas.toLocaleString('pt-BR')} h</td>
-      <td className="px-2 py-2.5 text-right">
-        {b.liberadoEm ? (
-          <StatusBadge tom="sucesso">Liberado</StatusBadge>
-        ) : (
-          <StatusBadge tom="critico">Bloqueado</StatusBadge>
-        )}
-      </td>
-    </tr>
+    <Cartao titulo="Comparativo por filial" descricao="Ordenado pelo maior gasto no período.">
+      <Table className="min-w-[760px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Filial</TableHead>
+            {CATEGORIAS.map((c) => (
+              <TableHead key={c} className="text-right">
+                {ROTULO_CATEGORIA[c]}
+              </TableHead>
+            ))}
+            <TableHead className="text-right">Total</TableHead>
+            <TableHead className="w-40">Gasto relativo</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {linhas.map((l) => (
+            <TableRow key={l.filialId}>
+              <TableCell className="font-semibold text-ink">{l.filial}</TableCell>
+              {CATEGORIAS.map((c) => (
+                <TableCell key={c} className="text-right tabular-nums">
+                  {formatarMoeda(l[c])}
+                </TableCell>
+              ))}
+              <TableCell className="text-right font-bold tabular-nums">
+                {formatarMoeda(l.gasto)}
+              </TableCell>
+              <TableCell>
+                <Barra fracao={l.gasto / max} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Cartao>
   );
 }
 
-export function AbaBloqueios({ r }: { r: Relatorio }) {
-  const abertos = r.bloqueios.filter((b) => !b.liberadoEm).length;
-  const media = r.bloqueios.length
-    ? r.bloqueios.reduce((t, b) => t + b.horas, 0) / r.bloqueios.length
-    : 0;
-  const maxMotivo = Math.max(...r.motivosBloqueio.map((m) => m.total), 1);
+const pctTexto = (p: number | null) => (p === null ? '—' : `${p}%`);
+
+export function AbaMetas({ linhas }: { linhas: ResultadoFilialTela[] }) {
+  if (linhas.length === 0) return <SemDados />;
+  return (
+    <Cartao
+      titulo="Metas e resultados por filial"
+      descricao="Realizado em % da meta (100% = meta). Da melhor para a pior filial."
+    >
+      <Table className="min-w-[680px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Filial</TableHead>
+            <TableHead className="text-right">Combustível (L)</TableHead>
+            <TableHead className="text-right">Manutenção</TableHead>
+            <TableHead className="text-right">Custo por km</TableHead>
+            <TableHead className="text-right">Checklist em dia</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {linhas.map((l) => (
+            <TableRow key={l.filialId}>
+              <TableCell className="font-semibold text-ink">
+                {l.cidade}
+                {l.empresa && (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {l.empresa}
+                  </span>
+                )}
+              </TableCell>
+              {[l.pct.combustivel, l.pct.manutencao, l.pct.custoKm].map((p, i) => (
+                <TableCell key={i} className="text-right">
+                  <Badge variant={varianteGasto(p)}>{pctTexto(p)}</Badge>
+                </TableCell>
+              ))}
+              <TableCell className="text-right">
+                <Badge variant={varianteChecklist(l.pct.checklists, l.pct.metaChecklist)}>
+                  {pctTexto(l.pct.checklists)}
+                </Badge>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Cartao>
+  );
+}
+
+export function AbaBloqueios({
+  dados,
+  rotuloPeriodo,
+}: {
+  dados: DadosBloqueios;
+  rotuloPeriodo: string;
+}) {
+  if (dados.total === 0)
+    return (
+      <EstadoVazio
+        titulo="Nenhum bloqueio neste período."
+        descricao="Nenhuma tentativa de abastecimento recusada no Prime."
+      />
+    );
+  const maxMotivo = Math.max(...dados.porMotivo.map((m) => m.total), 1);
+  const motivo = dados.porMotivo[0];
   return (
     <>
       <section aria-label="Indicadores de bloqueio" className="grid gap-4 sm:grid-cols-3">
-        <StatTile
-          rotulo="Bloqueios no período"
-          valor={r.bloqueios.length}
-          variacao={r.rotuloPeriodo}
+        <KpiCard
+          rotulo="Tentativas recusadas"
+          valor={dados.total.toLocaleString('pt-BR')}
+          destaque={rotuloPeriodo}
         />
-        <StatTile
-          rotulo="Ainda bloqueados"
-          valor={abertos}
-          variacao={abertos ? 'aguardando checklist ou regularização' : 'nenhum'}
-          tom={abertos ? 'critico' : 'sucesso'}
-        />
-        <StatTile
-          rotulo="Tempo médio até liberar"
-          valor={`${media.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`}
+        <KpiCard rotulo="Veículos com recusa" valor={dados.veiculos.toLocaleString('pt-BR')} />
+        <KpiCard
+          rotulo="Motivo mais comum"
+          valor={motivo?.motivo ?? '—'}
+          destaque={motivo ? `${motivo.total} recusa(s)` : undefined}
         />
       </section>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card className="px-6">
-          <CardCabecalho
-            titulo="Bloqueios de abastecimento"
-            descricao="Veículos bloqueados no Prime e quando foram liberados (F04)."
-          />
-          {r.bloqueios.length === 0 ? (
-            <p className="text-sm text-muted">Nenhum bloqueio neste período.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] border-collapse text-sm">
-                <caption className="sr-only">Bloqueios no período</caption>
-                <thead>
-                  <tr className="text-left text-muted">
-                    {['Placa', 'Filial', 'Motivo', 'Bloqueado em'].map((c) => (
-                      <th key={c} scope="col" className={th}>
-                        {c}
-                      </th>
-                    ))}
-                    <th scope="col" className={cx(th, 'text-right')}>
-                      Duração
-                    </th>
-                    <th scope="col" className={cx(th, 'text-right')}>
-                      Situação
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.bloqueios.slice(0, 30).map((b) => (
-                    <LinhaBloqueio key={b.id} b={b} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {r.bloqueios.length > 30 && (
-            <p className="mt-3 text-xs text-muted">
-              Mostrando os 30 mais recentes de {r.bloqueios.length}.
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Cartao
+          titulo="Recusas por veículo"
+          descricao="Tentativas de abastecimento recusadas no Prime (F04)."
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Placa</TableHead>
+                <TableHead>Filial</TableHead>
+                <TableHead className="text-right">Recusas</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {dados.porVeiculo.slice(0, 30).map((v) => (
+                <TableRow key={`${v.placa}-${v.filial}`}>
+                  <TableCell className="font-semibold text-ink">{formatarPlaca(v.placa)}</TableCell>
+                  <TableCell>{v.filial}</TableCell>
+                  <TableCell className="text-right tabular-nums">{v.total}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {dados.porVeiculo.length > 30 && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Mostrando os 30 com mais recusas de {dados.porVeiculo.length}.
             </p>
           )}
-          <Origens itens={[{ origem: 'prime', atualizado: 'bloqueios · F04' }]} />
-        </Card>
-        <Card className="px-6">
-          <CardCabecalho titulo="Por motivo" />
+          <p className="mt-3 text-xs text-muted-foreground">
+            <OrigemBadge origem="prime" atualizado="recusas · F04" />
+          </p>
+        </Cartao>
+        <Cartao titulo="Por motivo">
           <ul className="flex flex-col gap-3">
-            {r.motivosBloqueio.map((m) => (
+            {dados.porMotivo.map((m) => (
               <li key={m.motivo} className="flex flex-col gap-1">
                 <span className="flex justify-between gap-2 text-sm">
                   <span>{m.motivo}</span>
@@ -477,7 +285,7 @@ export function AbaBloqueios({ r }: { r: Relatorio }) {
               </li>
             ))}
           </ul>
-        </Card>
+        </Cartao>
       </div>
     </>
   );
