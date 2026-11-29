@@ -63,7 +63,7 @@ describe('EscopoService', () => {
 
   it('permissão: veiculos:editar ou usuarios:gerir', () => {
     expect(podeDefinirSetores(frota)).toBe(true);
-    expect(podeDefinirSetores(pessoa(['admin_ti']))).toBe(true);
+    expect(podeDefinirSetores(pessoa(['admin_ti']))).toBe(false);
     expect(podeDefinirSetores(pessoa(['gestor_filial']))).toBe(false);
     expect(podeDefinirSetores(SERVICO)).toBe(false);
     expect(() => servico.gestoresFilial(undefined, pessoa(['diretoria']))).toThrow(

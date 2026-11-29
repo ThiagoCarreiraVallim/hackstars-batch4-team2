@@ -239,7 +239,7 @@ export function ferramentasVeiculos(deps: {
       })
       .refine(temAlvo, msgAlvo),
     artefato: 'report',
-    escopos: ['painel:ler', 'veiculos:ler'],
+    escopos: ['painel:ler', 'veiculos:ler', 'abastecimentos:ler'],
     async executar(args, { usuario, agora }) {
       const v = await resolverVeiculo(args, usuario);
       const ate = args.ate ?? diaCuiaba(agora);

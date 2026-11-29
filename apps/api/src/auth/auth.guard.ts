@@ -1,5 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { can, extractBearerToken, type Scope, type VerifiedToken } from '@frota/auth';
+import {
+  FUNCOES,
+  can,
+  extractBearerToken,
+  podeFuncao,
+  type Funcao,
+  type Scope,
+  type VerifiedToken,
+} from '@frota/auth';
 import {
   ForbiddenException,
   Inject,
@@ -14,6 +22,8 @@ import { CONFIG } from '../core/tokens';
 import {
   DESENVOLVIMENTO,
   ESCOPO,
+  ESCOPO_PESSOA,
+  FUNCAO,
   PERMITE_SENHA_TEMPORARIA,
   PUBLICO,
   SERVICO,
@@ -77,6 +87,14 @@ export class AuthGuard implements CanActivate {
     const quem = { scopes: req.usuario.escopos, roles: req.usuario.papeis };
     if (aceitos.length > 0 && !aceitos.some((e) => can(quem, e))) {
       throw new ForbiddenException(`Seu perfil não tem a permissão ${aceitos.join(' ou ')}.`);
+    }
+    const daPessoa = this.reflector.getAllAndOverride<Scope[] | undefined>(ESCOPO_PESSOA, alvos);
+    if (req.usuario.tipo === 'pessoa' && daPessoa && !daPessoa.some((e) => can(quem, e))) {
+      throw new ForbiddenException(`Seu perfil não tem a permissão ${daPessoa.join(' ou ')}.`);
+    }
+    const funcao = this.reflector.getAllAndOverride<Funcao | undefined>(FUNCAO, alvos);
+    if (funcao && req.usuario !== DESENVOLVIMENTO && !podeFuncao(req.usuario.papeis, funcao)) {
+      throw new ForbiddenException(`Seu nível de acesso não permite: ${FUNCOES[funcao]}.`);
     }
     return true;
   }

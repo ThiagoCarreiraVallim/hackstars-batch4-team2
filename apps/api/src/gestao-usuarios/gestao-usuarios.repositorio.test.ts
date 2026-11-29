@@ -13,7 +13,7 @@ const ANA: UsuarioLogto = {
   createdAt: Date.UTC(2026, 10, 1),
 };
 const CATALOGO: PapelLogto[] = [
-  { id: 'r-admin', name: 'admin_ti' },
+  { id: 'r-dir', name: 'diretoria' },
   { id: 'r-frota', name: 'gestao_frota' },
   { id: 'r-cond', name: 'condutor' },
 ];
@@ -118,9 +118,20 @@ describe('GestaoUsuariosRepositorioLogto', () => {
 
   it('papéis: adiciona e remove só a diferença', async () => {
     const { repo, logto } = montar();
-    await repo.definirPapeis('ana1', ['admin_ti', 'gestao_frota']);
-    expect(logto.atribuirPapeis).toHaveBeenCalledWith('ana1', ['r-admin']);
+    await repo.definirPapeis('ana1', ['diretoria', 'gestao_frota']);
+    expect(logto.atribuirPapeis).toHaveBeenCalledWith('ana1', ['r-dir']);
     expect(logto.removerPapel.mock.calls).toEqual([['ana1', 'r-cond']]);
+  });
+
+  it('#127: papel legado no Logto (admin_ti) sai quando o gestor de frota salva os níveis', async () => {
+    const { repo, logto } = montar({
+      papeisCompletosDoUsuario: vi
+        .fn()
+        .mockResolvedValue([{ id: 'r-ti', name: 'admin_ti' }, CATALOGO[1]]),
+    });
+    await repo.definirPapeis('ana1', ['gestao_frota']);
+    expect(logto.atribuirPapeis).not.toHaveBeenCalled();
+    expect(logto.removerPapel.mock.calls).toEqual([['ana1', 'r-ti']]);
   });
 
   it('papéis iguais não chamam o Logto; papel fora do tenant vira 503', async () => {
@@ -130,7 +141,7 @@ describe('GestaoUsuariosRepositorioLogto', () => {
     expect(logto.removerPapel).not.toHaveBeenCalled();
 
     const semCatalogo = montar({ catalogoDePapeis: vi.fn().mockResolvedValue([]) });
-    await expect(semCatalogo.repo.definirPapeis('ana1', ['admin_ti'])).rejects.toMatchObject({
+    await expect(semCatalogo.repo.definirPapeis('ana1', ['diretoria'])).rejects.toMatchObject({
       status: 503,
       message: expect.stringMatching(/logto:bootstrap/),
     });

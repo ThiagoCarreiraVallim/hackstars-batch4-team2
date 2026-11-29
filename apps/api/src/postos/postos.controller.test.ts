@@ -71,22 +71,25 @@ describe('PostosController (HTTP)', () => {
     );
   });
 
-  it('GET /postos/precos-rede: exige painel:ler, valida o produto e responde em snake_case', async () => {
+  it('GET /postos/precos-rede: exige abastecimentos:ler, valida o produto e responde em snake_case', async () => {
     await t.http().get('/postos/precos-rede').set('Authorization', TOKEN_SERVICO).expect(403);
-    await t
-      .http()
-      .get('/postos/precos-rede')
-      .set('Authorization', tokenPessoa('sub-p', 'prestador'))
-      .expect(403);
+    // #127: postos ficam fora da diretoria
+    for (const papel of ['prestador', 'diretoria']) {
+      await t
+        .http()
+        .get('/postos/precos-rede')
+        .set('Authorization', tokenPessoa('sub-p', papel))
+        .expect(403);
+    }
     await t
       .http()
       .get('/postos/precos-rede?produto=arla')
-      .set('Authorization', tokenPessoa('sub-d', 'diretoria'))
+      .set('Authorization', tokenPessoa('sub-g', 'gestor_filial'))
       .expect(400);
     const r = await t
       .http()
       .get('/postos/precos-rede?produto=diesel_s10&cidade=sinop')
-      .set('Authorization', tokenPessoa('sub-d', 'diretoria'))
+      .set('Authorization', tokenPessoa('sub-g', 'gestor_filial'))
       .expect(200);
     expect(repo.precosVigentes).toHaveBeenCalledWith({ produto: 'diesel_s10', cidade: 'sinop' });
     expect(r.body).toEqual([

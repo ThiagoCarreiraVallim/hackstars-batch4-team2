@@ -57,13 +57,14 @@ import {
   podeCancelar,
   podeVer,
   responsavelDevolucao,
+  podePedir,
   responsavelSaida,
   veTudo,
 } from './permissoes';
 
 export const MSG = {
   semLeitura: 'Seu perfil não acompanha empréstimos de veículos.',
-  soGestorPede: 'Só o gestor de departamento pede veículo emprestado.',
+  soGestorPede: 'Só o gestor de departamento ou o Gestor de Frota pede veículo emprestado.',
   semFilial: 'Seu usuário não tem filial: peça ao Gestor de Frota para ajustar.',
   foraDosSetores: 'Você só pede veículo para os seus departamentos.',
   naoEncontrado: 'Empréstimo não encontrado.',
@@ -266,7 +267,7 @@ export class EmprestimosService {
     agora = new Date(),
   ): Promise<VeiculoDisponivel[]> {
     const p = perfil(u);
-    if (!p.gestor) throw new ForbiddenException(MSG.soGestorPede);
+    if (!podePedir(p)) throw new ForbiddenException(MSG.soGestorPede);
     if (
       f.paraDepartamentoId &&
       !p.dev &&
@@ -315,8 +316,10 @@ export class EmprestimosService {
 
   async criar(u: Autenticado, d: CriarEmprestimo, agora = new Date()): Promise<EmprestimoResposta> {
     const p = perfil(u);
-    if (!p.gestor) throw new ForbiddenException(MSG.soGestorPede);
-    if (!p.dev && !u.filialId) throw new ForbiddenException(MSG.semFilial);
+    if (!podePedir(p)) throw new ForbiddenException(MSG.soGestorPede);
+    // o gestor de departamento pede para a filial dele; o gestor de frota, para a de quem vai usar
+    const gestorDoSetor = p.gestor && !p.frota && !p.dev;
+    if (gestorDoSetor && !u.filialId) throw new ForbiddenException(MSG.semFilial);
     if (!p.dev && u.departamentoIds.length && !u.departamentoIds.includes(d.paraDepartamentoId))
       throw new ForbiddenException(MSG.foraDosSetores);
 
@@ -326,7 +329,11 @@ export class EmprestimosService {
       this.repo.departamento(d.paraDepartamentoId),
     ]);
     if (!destino?.ativo) throw erroDeValidacao(['Escolha o departamento.']);
-    const filialDestinoId = u.filialId ?? veiculo?.filialId ?? null;
+    const filialDestinoId =
+      u.filialId ??
+      (gestorDoSetor || p.dev || !condutor?.ativo ? null : condutor.filialId) ??
+      veiculo?.filialId ??
+      null;
     const daEquipe =
       condutor?.ativo &&
       condutor.departamentoId === d.paraDepartamentoId &&

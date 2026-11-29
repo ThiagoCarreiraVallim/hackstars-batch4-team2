@@ -73,7 +73,7 @@ describe('FechamentosController (HTTP)', () => {
     await t
       .http()
       .post('/fechamentos/reabrir')
-      .set('Authorization', tokenPessoa('sub-fin', 'financeiro'))
+      .set('Authorization', tokenPessoa('sub-fin', 'diretoria'))
       .send(corpo)
       .expect(400);
     const salvo = await repo.salvar.mock.results[0]!.value;
@@ -81,7 +81,7 @@ describe('FechamentosController (HTTP)', () => {
     const r = await t
       .http()
       .post('/fechamentos/reabrir')
-      .set('Authorization', tokenPessoa('sub-fin', 'financeiro'))
+      .set('Authorization', tokenPessoa('sub-fin', 'diretoria'))
       .send({ ...corpo, motivo: 'Nota corrigida' })
       .expect(200);
     expect(r.body).toMatchObject({ situacao: 'em_revisao', reaberto: true });

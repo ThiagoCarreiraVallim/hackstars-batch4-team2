@@ -53,7 +53,7 @@ describe('CotasController (HTTP)', () => {
     expect((await get(`${rota()}?mes=2026-13`)).status).toBe(400);
     expect((await get('/pessoas/xyz/cota-combustivel')).status).toBe(400);
     expect((await get(rota(), 'Bearer jwt:sub-x:prestador')).status).toBe(403);
-    expect((await get(rota(), 'Bearer jwt:sub-y:financeiro')).status).toBe(200);
+    expect((await get(rota(), 'Bearer jwt:sub-y:diretoria')).status).toBe(200);
     expect((await get(`${rota()}?mes=2026-11`, LEITOR)).status).toBe(200);
   });
 

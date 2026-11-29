@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TOKEN_SERVICO, criarAppModulo, type AppModulo } from '../__fixtures__/modulo';
+import { TOKEN_SERVICO, criarAppModulo, tokenPessoa, type AppModulo } from '../__fixtures__/modulo';
 import { AbastecimentosModule } from './abastecimentos.module';
 import { AbastecimentosRepositorio } from './abastecimentos.repositorio';
 
@@ -77,6 +77,20 @@ describe('AbastecimentosController (HTTP)', () => {
       .get('/abastecimentos?status=talvez')
       .set('Authorization', TOKEN_SERVICO)
       .expect(400);
+  });
+
+  it('#127: extrato só para quem tem abastecimentos:ler; a diretoria vê o consumo (custo por km)', async () => {
+    const diretoria = tokenPessoa('sub-dir', 'diretoria');
+    const r = await t.http().get('/abastecimentos').set('Authorization', diretoria).expect(403);
+    expect(r.body.message).toContain('abastecimentos:ler');
+    await t.http().get('/abastecimentos/consumo').set('Authorization', diretoria).expect(200);
+    for (const papel of ['gestao_frota', 'condutor']) {
+      await t
+        .http()
+        .get('/abastecimentos')
+        .set('Authorization', tokenPessoa(`sub-${papel}`, papel))
+        .expect(200);
+    }
   });
 
   it('GET /abastecimentos/consumo', async () => {

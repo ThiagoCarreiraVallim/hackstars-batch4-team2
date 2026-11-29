@@ -171,6 +171,34 @@ describe('EmprestimosService', () => {
     expect(disp).toHaveLength(3);
   });
 
+  it('#127: gestor de frota pede para a filial de quem vai usar; diretoria fica de fora', async () => {
+    const ana = sessao(['gestao_frota'], { nome: 'Ana Rocha', filialId: null });
+    const e = await pedir(ana, P.carlos);
+    expect(e).toMatchObject({
+      situacao: 'solicitado',
+      filialDestino: { id: IDS.filiais.sinop },
+      departamentoDestino: { id: D.servicos },
+    });
+    expect((await s.disponiveis(ana, {})).length).toBeGreaterThan(0);
+    const diretoria = sessao(['diretoria']);
+    await expect(s.listar(diretoria, {})).rejects.toThrow(MSG.semLeitura);
+    await expect(pedir(diretoria)).rejects.toThrow(MSG.soGestorPede);
+    await expect(s.disponiveis(diretoria, {})).rejects.toThrow(MSG.soGestorPede);
+  });
+
+  it('#127: só o gestor de frota autoriza; o gestor de departamento não', async () => {
+    const e = await pedir();
+    await expect(s.autorizar(marta, e.id, { aprovado: true }, AGORA)).rejects.toThrow(
+      MSG.soFrotaAutoriza,
+    );
+    await expect(
+      s.autorizar(sessao(['diretoria']), e.id, { aprovado: true }, AGORA),
+    ).rejects.toThrow(MSG.soFrotaAutoriza);
+    await expect(s.autorizar(frota, e.id, { aprovado: true }, AGORA)).resolves.toMatchObject({
+      situacao: 'saida_pendente',
+    });
+  });
+
   it('gestor sem setor marcado não vê os veículos da própria filial como disponíveis', async () => {
     const disp = await s.disponiveis(sessao(['gestor_filial']), {});
     expect(disp).toEqual([]);

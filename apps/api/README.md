@@ -23,7 +23,7 @@ Em `apps/web/.env.local`, `API_URL=http://localhost:4000` (o servidor do Next ch
 token nunca vai ao navegador).
 
 - **Logado no Logto de verdade:** o web envia o access token do usuário. `/usuarios` exige o
-  escopo `usuarios:gerir` (perfil `admin_ti`).
+  escopo `usuarios:gerir` (nível Gestor de frota, `gestao_frota`).
 - **Sessão simulada do web (sem Logto):** não há token. Ligue `AUTH_DISABLED=1` na API (só
   vale fora de produção).
 

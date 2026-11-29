@@ -26,5 +26,5 @@ export interface VisaoSalva {
   atualizadoEm: Date;
 }
 
-/** Papéis que usam a visão personalizada (gestão de frota e diretoria). */
-export const PAPEIS_VISAO = ['gestao_frota', 'diretoria'] as const;
+/** Quem monta uma visão própria: só o gestor de frota (matriz do #127). */
+export const PAPEIS_VISAO = ['gestao_frota'] as const;

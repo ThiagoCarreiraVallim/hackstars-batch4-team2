@@ -129,16 +129,32 @@ describe('UsuariosService.sincronizarUm', () => {
       username: 'nove',
       isSuspended: true,
     });
-    const papeisDoUsuario = vi.fn().mockResolvedValue(['admin_ti']);
+    const papeisDoUsuario = vi.fn().mockResolvedValue(['diretoria']);
     const { repo, servico } = montar({ configurado: true, usuario, papeisDoUsuario });
     const t0 = new Date('2026-11-28T12:00:00Z');
     await servico.garantir(token('sub-9', ['condutor']), t0);
 
     await servico.sincronizarUm('sub-9', t0);
-    expect(repo.linhas[0]).toMatchObject({ papel: 'admin_ti', nome: 'Nove', ativo: false });
+    expect(repo.linhas[0]).toMatchObject({ papel: 'diretoria', nome: 'Nove', ativo: false });
     // o próximo acesso (token sem papéis) enxerga o papel novo
     const eu = await servico.garantir(token('sub-9'), new Date(t0.getTime() + 1000));
-    expect(eu.papel).toBe('admin_ti');
+    expect(eu.papel).toBe('diretoria');
+  });
+
+  it('papel legado do #127 (admin_ti, financeiro, prestador) não vira nível', async () => {
+    const usuario = vi.fn().mockResolvedValue({
+      id: 'sub-8',
+      primaryEmail: null,
+      primaryPhone: null,
+      name: 'Oito',
+      username: 'oito',
+      isSuspended: false,
+    });
+    const papeisDoUsuario = vi.fn().mockResolvedValue(['admin_ti', 'financeiro', 'prestador']);
+    const { repo, servico } = montar({ configurado: true, usuario, papeisDoUsuario });
+    await servico.sincronizarUm('sub-8', new Date('2026-11-28T12:00:00Z'));
+    expect(repo.linhas[0]).toMatchObject({ papel: null, papeisLogto: [] });
+    expect(papelPrincipal(['admin_ti', 'condutor'])).toBe('condutor');
   });
 });
 

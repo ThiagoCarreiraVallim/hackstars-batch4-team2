@@ -1,5 +1,5 @@
 // Gestão de usuários do Logto. Controller fino: valida a borda com ZodPipe e delega ao
-// service. Todas as rotas exigem o escopo `usuarios:gerir` (perfil admin_ti).
+// service. Todas as rotas exigem o escopo `usuarios:gerir` (gestor de frota, #127).
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   ApiBearerAuth,

@@ -21,9 +21,10 @@ function montar() {
 }
 
 describe('donoDaVisao', () => {
-  it('gestão de frota e diretoria com usuário; resto → 403', () => {
+  it('só o gestor de frota com usuário (#127); resto → 403', () => {
     expect(donoDaVisao(pessoa(['gestao_frota']))).toBe('u-1');
-    expect(donoDaVisao(pessoa(['diretoria', 'financeiro']))).toBe('u-1');
+    expect(donoDaVisao(pessoa(['diretoria', 'gestao_frota']))).toBe('u-1');
+    expect(() => donoDaVisao(pessoa(['diretoria']))).toThrow(ForbiddenException);
     expect(() => donoDaVisao(pessoa(['gestor_filial']))).toThrow(ForbiddenException);
     expect(() => donoDaVisao(pessoa(['gestao_frota'], null))).toThrow(ForbiddenException);
     expect(() => donoDaVisao(SERVICO)).toThrow('Seu perfil não usa a visão personalizada.');
@@ -61,7 +62,7 @@ describe('VisoesSalvasService', () => {
     const { repo, service } = montar();
     await repo.criar('u-1', 'Minha', CONFIG_VISAO);
     await repo.criar('u-2', 'De outro', CONFIG_VISAO);
-    const lista = await service.listar(pessoa(['diretoria']));
+    const lista = await service.listar(pessoa(['gestao_frota']));
     expect(lista.map((v) => v.nome)).toEqual(['Minha']);
   });
 });

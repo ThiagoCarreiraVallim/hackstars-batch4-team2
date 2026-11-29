@@ -54,7 +54,7 @@ export class AgenteIdentidadeRepositorioFalso extends AgenteIdentidadeRepositori
       id: IDS.suspenso,
       logtoId: 'sub-suspenso',
       nome: 'Rui',
-      papeis: ['financeiro'],
+      papeis: ['diretoria'],
       condutorId: null,
       consentimentoEm: null,
       telefone: '5566999990091',

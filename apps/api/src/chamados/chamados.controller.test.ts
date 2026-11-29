@@ -213,6 +213,22 @@ describe('ChamadosController (HTTP)', () => {
       .expect(200);
   });
 
+  it('#127: a diretoria não vê nem abre chamados; gestor de departamento e serviço seguem', async () => {
+    const diretoria = tokenPessoa('sub-dir', 'diretoria');
+    await http().get('/chamados').set('Authorization', diretoria).expect(403);
+    await http().get('/chamados/categorias').set('Authorization', diretoria).expect(403);
+    await http()
+      .post('/chamados')
+      .set('Authorization', diretoria)
+      .send({ aberto_por: PESSOAS.thiago, categoria: 'x', descricao: 'y' })
+      .expect(403);
+    await http().get('/chamados').set('Authorization', TOKEN_SERVICO).expect(200);
+    await http()
+      .get('/chamados')
+      .set('Authorization', tokenPessoa('sub-gf', 'gestor_filial'))
+      .expect(200);
+  });
+
   it('arquivo da evidência: gestão baixa; condutor que não abriu e fora da área recebe 404', async () => {
     const c = repo.linhas[0]!;
     const ev = c.evidencias[0]!;

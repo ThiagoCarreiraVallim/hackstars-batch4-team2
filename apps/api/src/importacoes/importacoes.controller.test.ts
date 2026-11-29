@@ -77,14 +77,14 @@ describe('ImportacoesController (HTTP)', () => {
       .get('/importacoes')
       .set('Authorization', tokenPessoa('sub-c', 'condutor'))
       .expect(403);
-    // TI importa (integracoes:gerir)
+    // papel legado do #127 (admin_ti) não importa mais: integrações ficam com o gestor de frota
     await t
       .http()
       .post('/importacoes')
       .set('Authorization', tokenPessoa('sub-ti', 'admin_ti'))
       .field('fonte', 'planilha_frota')
       .attach('arquivo', await planilha(RELACAO), 'relacao.xlsx')
-      .expect(201);
+      .expect(403);
   });
 
   it('base de pessoas sem a chave no servidor: 503 com a mensagem', async () => {

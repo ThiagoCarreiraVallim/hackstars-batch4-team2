@@ -1,6 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ExigeEscopo, UsuarioAtual, type Autenticado } from '../auth/usuario-atual';
+import {
+  ExigeEscopo,
+  ExigeEscopoDaPessoa,
+  UsuarioAtual,
+  type Autenticado,
+} from '../auth/usuario-atual';
 import { idPipe } from '../comum/id-pipe';
 import { Idempotente } from '../comum/idempotencia.interceptor';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe, esquemaOpenApi } from '../comum/zod';
@@ -21,6 +26,8 @@ const chamadoDoc = esquemaOpenApi(chamadoRespostaSchema, 'output');
 @ApiTags('chamados')
 @ApiBearerAuth()
 @Controller('chamados')
+// #127: quem abre ou trata chamados (a diretoria não vê chamados); o agente segue com o token de serviço
+@ExigeEscopoDaPessoa('chamados:criar', 'chamados:gerir')
 export class ChamadosController {
   constructor(private readonly chamados: ChamadosService) {}
 

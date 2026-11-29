@@ -35,7 +35,7 @@ import {
   type FontePlanilha,
 } from './importacoes.schema';
 
-// gestão de frota (veiculos:editar) e TI (integracoes:gerir); os outros perfis recebem 403
+// gestor de frota (veiculos:editar e integracoes:gerir, #127); os outros níveis recebem 403
 @ApiTags('importacoes')
 @ApiBearerAuth()
 @ExigeEscopo('veiculos:editar', 'integracoes:gerir')

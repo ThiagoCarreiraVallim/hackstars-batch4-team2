@@ -118,7 +118,12 @@ describe('EmprestimosController (HTTP)', () => {
       bloqueado: true,
       departamento: { nome: 'Comercial' },
     });
-    await http().get('/emprestimos/veiculos-disponiveis').set('Authorization', ANA).expect(403);
+    // #127: o gestor de frota também pede; a diretoria não entra em empréstimos
+    await http().get('/emprestimos/veiculos-disponiveis').set('Authorization', ANA).expect(200);
+    await http()
+      .get('/emprestimos')
+      .set('Authorization', bearer('sub-dir', 'diretoria'))
+      .expect(403);
     const equipe = await http()
       .get(`/emprestimos/equipe?departamento_id=${D.servicos}`)
       .set('Authorization', MARTA)
@@ -132,8 +137,12 @@ describe('EmprestimosController (HTTP)', () => {
       dias: 3,
       motivo: 'Atendimento em campo',
     };
-    // gestor de frota não pede
-    await http().post('/emprestimos').set('Authorization', ANA).send(pedido).expect(403);
+    // a diretoria não pede
+    await http()
+      .post('/emprestimos')
+      .set('Authorization', bearer('sub-dir', 'diretoria'))
+      .send(pedido)
+      .expect(403);
     // prazo fora de 1 a 365
     const dias = await http()
       .post('/emprestimos')

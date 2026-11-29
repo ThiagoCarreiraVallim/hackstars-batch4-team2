@@ -51,9 +51,9 @@ export function podeCorrigir(u: Autenticado): boolean {
   return can({ scopes: u.escopos, roles: u.papeis }, 'veiculos:editar');
 }
 
-/** Novo cadastro: gestão de frota e, na própria filial, o gestor de filial (v14). */
+/** Novo cadastro de pessoas e veículos: só o gestor de frota (matriz do #127). */
 export function podeCadastrar(u: Autenticado): boolean {
-  return podeCorrigir(u) || u.papel === 'gestor_filial';
+  return podeCorrigir(u);
 }
 
 /** Filiais que o ator enxerga; undefined = todas. Gestor de filial: só a dele. */
@@ -191,13 +191,8 @@ export class CadastroService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  private exigirCadastro(u: Autenticado, papel: string, filialId: string) {
+  private exigirCadastro(u: Autenticado) {
     if (!podeCadastrar(u)) throw new ForbiddenException('Seu perfil não faz cadastros.');
-    if (podeCorrigir(u)) return;
-    const filiais = filiaisDoAtor(u) ?? [];
-    if (papel !== 'condutor' || !filiais.includes(filialId)) {
-      throw new ForbiddenException('Você só cadastra condutores e veículos da sua filial.');
-    }
   }
 
   /** GET /cadastro/resumo: base de condutores importada do Prime. */
@@ -250,7 +245,7 @@ export class CadastroService {
   }
 
   async criarPessoa(d: CriarPessoa, u: Autenticado, agora = new Date()) {
-    this.exigirCadastro(u, d.papel, d.filialId);
+    this.exigirCadastro(u);
     await this.conferirCelulares(d.celulares, u);
     const gestor = d.papel === 'gestor_filial';
     // C4: setores do gestor são departamentos; `setorId` segue sendo a subunidade da pessoa
@@ -370,7 +365,7 @@ export class CadastroService {
   }
 
   async criarVeiculo(d: CriarVeiculoCadastro, u: Autenticado, agora = new Date()) {
-    this.exigirCadastro(u, 'condutor', d.filialId);
+    this.exigirCadastro(u);
     await this.conferirPlaca(d.placa);
     const id = await this.repo.criarVeiculo(d, agora);
     await this.auditoria.registrar({

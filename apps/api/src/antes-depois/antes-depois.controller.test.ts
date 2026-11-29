@@ -57,6 +57,13 @@ describe('AntesDepoisController (HTTP)', () => {
       .set('Authorization', tokenPessoa('sub-c', 'condutor'))
       .expect(403);
     await t.http().get('/antes-depois/indicadores').set('Authorization', TOKEN_SERVICO).expect(403);
+    // #127: antes x depois é do gestor de frota e da diretoria
+    const gestor = await t
+      .http()
+      .get('/antes-depois/indicadores')
+      .set('Authorization', tokenPessoa('sub-g', 'gestor_filial'))
+      .expect(403);
+    expect(gestor.body.message).toContain('antes x depois');
     await t
       .http()
       .get('/antes-depois/indicadores?filial_id=x')
