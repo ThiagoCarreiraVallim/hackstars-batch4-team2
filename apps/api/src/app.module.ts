@@ -4,6 +4,7 @@ import { AcessosModule } from './acessos/acessos.module';
 import { AgenteAssinaturasModule } from './agente-assinaturas/agente-assinaturas.module';
 import { AgenteIdentidadeModule } from './agente-identidade/agente-identidade.module';
 import { AntesDepoisModule } from './antes-depois/antes-depois.module';
+import { AssistenteModule } from './assistente/assistente.module';
 import { CadastroModule } from './cadastro/cadastro.module';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { AtendimentosModule } from './atendimentos/atendimentos.module';
@@ -96,6 +97,7 @@ export class AppModule {
         EmprestimosModule,
         VisoesSalvasModule,
         McpModule,
+        AssistenteModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

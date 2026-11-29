@@ -149,6 +149,8 @@ services:
       # C1: avisos ativos pelo agente (POST /notificacoes); sem token, nada é enviado
       AGENTE_URL: http://agent:8000
       AGENTE_NOTIFICACAO_TOKEN: ${NOTIFICACAO_TOKEN:-}
+      # chat web do assistente (#105: POST /assistente/chat → agente /chat); vazio = 503
+      AGENTE_CHAT_TOKEN: ${CHAT_TOKEN:-}
       # F04: tick do checklist semanal (lembrete, bloqueio, aprovação automática)
       CHECKLIST_TICK_INTERVALO_S: ${CHECKLIST_TICK_INTERVALO_S:-60}
       CHECKLIST_POLITICA_INICIO: ${CHECKLIST_POLITICA_INICIO:-}
@@ -189,6 +191,8 @@ services:
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
       # mesmo valor de AGENTE_NOTIFICACAO_TOKEN da api (POST /notificacoes, C1)
       NOTIFICACAO_TOKEN: ${NOTIFICACAO_TOKEN:-}
+      # mesmo valor de AGENTE_CHAT_TOKEN da api (POST /chat, chat web #105)
+      CHAT_TOKEN: ${CHAT_TOKEN:-}
       AGENTE_AMBIENTE: ${AGENTE_AMBIENTE:-producao}
       NUMEROS_PERMITIDOS: ${NUMEROS_PERMITIDOS:-}
       MOCK_TELEFONES: ${MOCK_TELEFONES:-}

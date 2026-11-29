@@ -253,7 +253,11 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
         for c in escritas_feitas:  # escrita uma por vez, depois das leituras
             e = escrita(c["name"])
             try:
-                r = await e.executar(ctx.api, c["args"], ctx.id_mensagem) if e else None
+                r = (
+                    await e.executar(ctx.api, c["args"], ctx.id_mensagem, origem=ctx.origem)
+                    if e
+                    else None
+                )
             except Exception as exc:  # noqa: BLE001
                 r = _erro(f"Não deu para gravar ({type(exc).__name__}).", "INTERNAL")
             prontas.append((c, r or _erro("Escrita desconhecida.")))
@@ -293,7 +297,7 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
         achada = ultima_ai(mensagens)
         texto = texto_de(achada[1]) if achada else ""
         revalidacoes = state.get("revalidacoes") or 0
-        if not texto.strip() or revalidacoes >= MAX_REVALIDACOES or achada is None:
+        if not texto.strip() or achada is None:
             return {"refazer": False}
         fontes = [
             q for a in state.get("artefatos") or [] for q in quantias_do_artefato(a["artefato"])
@@ -303,7 +307,12 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
         faltando = nao_conferem(texto, fontes, textos)
         catalogo = state.get("catalogo") or []
         problemas = problemas_de_forma(texto, [c["nome"] for c in catalogo], runtime.context.limite)
-        if not faltando and not problemas:
+        # canal custom do stream (o chat web vira evento `validation`); fora do stream, nada
+        runtime.stream_writer(
+            {"validacao": {"ok": not faltando and not problemas, "problemas": faltando + problemas}}
+        )
+        # depois da volta de correção, a resposta segue mesmo sem bater (o evento avisa)
+        if (not faltando and not problemas) or revalidacoes >= MAX_REVALIDACOES:
             return {"refazer": False}
         reflexoes = [*(state.get("reflexoes") or []), reflexao_da_validacao(faltando, problemas)]
         return {

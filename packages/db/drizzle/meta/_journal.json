@@ -176,6 +176,13 @@
       "when": 1795949145182,
       "tag": "0024_agente_assinaturas",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795950542074,
+      "tag": "0025_assistente_conversas",
+      "breakpoints": true
     }
   ]
 }

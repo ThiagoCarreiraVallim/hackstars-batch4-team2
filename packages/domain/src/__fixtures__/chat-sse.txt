@@ -1,0 +1,51 @@
+event: start
+data: {"conversationId":"c1","runId":"gerado-2"}
+
+event: plan
+data: {"steps":[{"id":"1","title":"Ler o gasto de outubro","status":"pending"},{"id":"2","title":"Comparar com setembro","status":"pending"}]}
+
+event: updates
+data: {"agente":{"messages":[{"type":"ai","id":"id-1","tool_calls":[{"name":"gastos_por_periodo","args":{"de":"2026-10-01","ate":"2026-10-31"},"id":"call-1","type":"tool_call"}]}]}}
+
+event: updates
+data: {"ferramentas":{"messages":[{"content":"Diesel: R$ 12.345,67.","type":"tool","name":"gastos_por_periodo","id":"id-2","tool_call_id":"call-1","status":"success"}]}}
+
+event: artifact
+data: {"toolCallId":"call-1","kind":"metric","title":"Gasto com diesel","period":{"from":"2026-10-01","to":"2026-10-31"},"value":1234567,"unit":"centavos","change":{"value":12.5,"unit":"percentual","label":"vs setembro"}}
+
+event: messages
+data: [{"content":"Em outubro de 2026, o diesel custou R$ 12.345,67 (12,5% acima de setembro).","type":"ai","id":"id-3"},{"langgraph_node":"agente"}]
+
+event: updates
+data: {"agente":{"messages":[{"content":"Em outubro de 2026, o diesel custou R$ 12.345,67 (12,5% acima de setembro).","type":"ai","id":"id-3"}]}}
+
+event: validation
+data: {"ok":true,"issues":[]}
+
+event: messages/complete
+data: [{"content":"Em outubro de 2026, o diesel custou R$ 12.345,67 (12,5% acima de setembro).","type":"ai","id":"id-3"}]
+
+event: done
+data: {"status":"completed","durationMs":42,"ttftMs":7,"ferramentas":["gastos_por_periodo"]}
+
+event: start
+data: {"conversationId":"c1","runId":"gerado-2"}
+
+event: updates
+data: {"agente":{"messages":[{"type":"ai","id":"id-4","tool_calls":[{"name":"aprovar_checklists","args":{"placas":["RQX1A23"]},"id":"call-1","type":"tool_call"}]}]}}
+
+event: updates
+data: {"__interrupt__":[{"id":"id-5","value":{"tipo":"confirmacao","acoes":[{"tool_call_id":"call-1","ferramenta":"aprovar_checklists","titulo":"Aprovar checklist","argumentos":{"placas":["RQX1A23"]},"resumo":"Aprovar o checklist de RQX1A23 (o veículo é liberado na hora)"}],"texto":"Aprovar o checklist de RQX1A23 (o veículo é liberado na hora). Confirma?"}}]}
+
+event: done
+data: {"status":"interrupted","durationMs":42,"ferramentas":[]}
+
+event: start
+data: {"conversationId":"c1","runId":"gerado-2"}
+
+event: error
+data: {"code":"API_INDISPONIVEL","message":"Não consegui consultar o sistema da frota agora. Tente de novo em alguns minutos."}
+
+event: done
+data: {"status":"error","durationMs":42,"ferramentas":[]}
+

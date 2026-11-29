@@ -92,6 +92,11 @@ export const configSchema = z
      * NOTIFICACAO_TOKEN do agente. Vazio = o aviso só vai para o log.
      */
     AGENTE_NOTIFICACAO_TOKEN: opcional(credencial()),
+    /**
+     * Chat web do assistente (#105): segredo do POST {AGENTE_URL}/chat (header x-chat-token),
+     * igual ao CHAT_TOKEN do agente. Vazio = /assistente/chat responde 503.
+     */
+    AGENTE_CHAT_TOKEN: opcional(credencial()),
     /** F03: `1` liga o worker que valida as fotos do checklist no AWS Rekognition. */
     VALIDACAO_IA_ATIVA: z
       .preprocess((v) => (v === '' ? undefined : v), z.enum(['0', '1']).default('0'))
