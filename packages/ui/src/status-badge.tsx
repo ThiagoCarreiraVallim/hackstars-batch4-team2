@@ -1,15 +1,26 @@
 import type { ReactNode } from 'react';
-import { cx } from './cx';
+import { Badge } from './components/ui/badge';
 
 export type Tom = 'sucesso' | 'atencao' | 'critico' | 'info' | 'neutro' | 'ia';
 
-export const TOM_CLASSES: Record<Tom, string> = {
-  sucesso: 'bg-sucesso-suave text-sucesso',
-  atencao: 'bg-atencao-suave text-atencao',
-  critico: 'bg-critico-suave text-critico',
-  info: 'bg-info-suave text-info',
-  neutro: 'bg-background text-muted',
-  ia: 'border border-dashed border-ia bg-white text-ia',
+/** Tom antigo → variante do `Badge` (ok, atencao, critico, info, neutro, ia). */
+export const TOM_BADGE = {
+  sucesso: 'ok',
+  atencao: 'atencao',
+  critico: 'critico',
+  info: 'info',
+  neutro: 'neutro',
+  ia: 'ia',
+} as const satisfies Record<Tom, string>;
+
+/** Classe de texto por tom (KPI, timeline). */
+export const TOM_TEXTO: Record<Tom, string> = {
+  sucesso: 'text-ok',
+  atencao: 'text-atencao',
+  critico: 'text-critico',
+  info: 'text-info',
+  neutro: 'text-muted-foreground',
+  ia: 'text-ia',
 };
 
 export interface StatusBadgeProps {
@@ -18,18 +29,15 @@ export interface StatusBadgeProps {
   className?: string;
 }
 
-/** Selo de status. O texto é obrigatório: a cor nunca é a única pista. */
+/**
+ * Selo de status sobre o `Badge` do shadcn. O texto é obrigatório: a cor nunca é a única
+ * pista. Em código novo, `<Badge variant="ok">` dá no mesmo.
+ */
 export function StatusBadge({ tom = 'neutro', children, className }: StatusBadgeProps) {
   return (
-    <span
-      className={cx(
-        'inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap',
-        TOM_CLASSES[tom],
-        className,
-      )}
-    >
+    <Badge variant={TOM_BADGE[tom]} className={className}>
       {tom === 'ia' && <span aria-hidden="true">✦</span>}
       {children}
-    </span>
+    </Badge>
   );
 }

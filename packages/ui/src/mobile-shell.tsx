@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 import { LinkPadrao, type LinkComponent } from './link';
-import type { NavItem } from './app-shell';
+
+export interface NavItem {
+  href: string;
+  rotulo: string;
+  /** Ícone decorativo (texto/emoji ou SVG); o rótulo é o nome acessível. */
+  icone?: ReactNode;
+}
 
 export interface MobileShellProps {
   titulo: ReactNode;
@@ -24,7 +30,7 @@ export function MobileShell({
 }: MobileShellProps) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background">
-      <header className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 bg-primary px-4 text-white">
+      <header className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 bg-sidebar px-4 text-sidebar-foreground">
         <span className="font-bold">{titulo}</span>
         {extra}
       </header>
@@ -34,7 +40,7 @@ export function MobileShell({
       {nav.length > 0 && (
         <nav
           aria-label="Navegação do campo"
-          className="fixed inset-x-0 bottom-0 z-10 mx-auto grid max-w-md border-t border-border bg-white"
+          className="fixed inset-x-0 bottom-0 z-10 mx-auto grid max-w-md border-t bg-card"
           style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
         >
           {nav.map((item) => {
@@ -46,7 +52,7 @@ export function MobileShell({
                 aria-current={on ? 'page' : undefined}
                 className={cx(
                   'flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold',
-                  on ? 'text-primary' : 'text-muted',
+                  on ? 'text-primary' : 'text-muted-foreground',
                 )}
               >
                 {item.icone && (

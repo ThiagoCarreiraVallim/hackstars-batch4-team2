@@ -1,4 +1,4 @@
-import { Card, StatusBadge, buttonClassName, cx } from '@frota/ui';
+import { Secao, StatusBadge, cx, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { acoes, lerPasso, textoRefeitas } from '@/lib/campo-checklist';
@@ -23,7 +23,7 @@ export default async function ChecklistPage({
     <>
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-ink">Checklist · QBX-4F21</h1>
-        <span className="text-sm font-semibold text-muted tabular-nums">
+        <span className="text-sm font-semibold text-muted-foreground tabular-nums">
           {p.passo}/{p.total}
         </span>
       </div>
@@ -50,7 +50,7 @@ export default async function ChecklistPage({
 
       <div>
         <h2 className="text-lg font-bold text-ink">{atual.titulo}</h2>
-        <p className="text-sm text-muted">{atual.dica}</p>
+        <p className="text-sm text-muted-foreground">{atual.dica}</p>
       </div>
 
       <VisorCamera
@@ -62,16 +62,16 @@ export default async function ChecklistPage({
       />
 
       {avaliacao && (
-        <Card className="flex flex-col gap-2 p-4" aria-live="polite">
+        <Secao className="flex flex-col gap-2 p-4" aria-live="polite">
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-ink">{avaliacao.titulo}</span>
-            <span className="text-xs text-muted">no celular · sem internet</span>
+            <span className="text-xs text-muted-foreground">no celular · sem internet</span>
           </div>
           <p className="text-sm">{avaliacao.texto}</p>
           <ul className="grid grid-cols-3 gap-2">
             {avaliacao.medidores.map((m) => (
               <li key={m.rotulo} className="flex flex-col rounded-lg bg-background p-2 text-center">
-                <span className="text-xs text-muted">{m.rotulo}</span>
+                <span className="text-xs text-muted-foreground">{m.rotulo}</span>
                 <span className={cx('text-sm font-bold', m.ok ? 'text-sucesso' : 'text-critico')}>
                   {m.ok ? '✓ ' : '✗ '}
                   {m.valor}
@@ -79,7 +79,7 @@ export default async function ChecklistPage({
               </li>
             ))}
           </ul>
-        </Card>
+        </Secao>
       )}
 
       <div className="flex flex-col gap-2">
@@ -97,8 +97,8 @@ export default async function ChecklistPage({
                   feita
                     ? 'bg-sucesso-suave text-sucesso'
                     : atual
-                      ? 'bg-accent text-ink'
-                      : 'bg-background text-muted',
+                      ? 'bg-ciano-claro text-ink'
+                      : 'bg-background text-muted-foreground',
                 )}
               >
                 <span aria-hidden="true">{feita ? '✓' : i + 1}</span>
@@ -110,15 +110,12 @@ export default async function ChecklistPage({
             );
           })}
         </ol>
-        <p className="text-xs text-muted">{textoRefeitas(p)}</p>
+        <p className="text-xs text-muted-foreground">{textoRefeitas(p)}</p>
       </div>
 
       <div className="flex flex-col gap-2">
         {p.estado === 'captura' && (
-          <Link
-            href={a.tirarFoto}
-            className={buttonClassName('accent', 'min-h-14 w-full text-base')}
-          >
+          <Link href={a.tirarFoto} className={cn(buttonVariants(), 'min-h-14 w-full text-base')}>
             Tirar foto
           </Link>
         )}
@@ -126,11 +123,14 @@ export default async function ChecklistPage({
           <>
             <Link
               href={a.usarESeguir}
-              className={buttonClassName('accent', 'min-h-14 w-full text-base')}
+              className={cn(buttonVariants(), 'min-h-14 w-full text-base')}
             >
               {p.passo === p.total ? 'Fotos prontas · revisar e concluir' : 'Usar foto e seguir'}
             </Link>
-            <Link href={a.tirarDeNovo} className={buttonClassName('ghost', 'w-full')}>
+            <Link
+              href={a.tirarDeNovo}
+              className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
+            >
               Tirar de novo
             </Link>
           </>
@@ -139,17 +139,20 @@ export default async function ChecklistPage({
           <>
             <Link
               href={a.tirarDeNovo}
-              className={buttonClassName('accent', 'min-h-14 w-full text-base')}
+              className={cn(buttonVariants(), 'min-h-14 w-full text-base')}
             >
               Tirar de novo
             </Link>
-            <Link href={a.usarMarcada} className={buttonClassName('ghost', 'w-full')}>
+            <Link
+              href={a.usarMarcada}
+              className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
+            >
               Usar assim · vai marcada para revisão
             </Link>
           </>
         )}
         {a.voltar && (
-          <Link href={a.voltar} className={buttonClassName('ghost', 'w-full')}>
+          <Link href={a.voltar} className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
             Voltar à foto anterior
           </Link>
         )}

@@ -104,10 +104,10 @@ export function WhatsappConexao({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-        <span className="text-sm font-semibold text-muted">Status da instância</span>
+        <span className="text-sm font-semibold text-muted-foreground">Status da instância</span>
         <StatusBadge tom={info.tom}>{info.rotulo}</StatusBadge>
         {status && (
-          <span className="text-sm text-muted">
+          <span className="text-sm text-muted-foreground">
             {status.instancia} · modo{' '}
             {status.modo === 'mock' ? 'demonstração (mock)' : 'Evolution API'}
           </span>
@@ -127,19 +127,19 @@ export function WhatsappConexao({
         <div className="flex flex-col gap-4 rounded-xl border border-border p-5">
           <dl className="grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className="text-sm text-muted">Número</dt>
+              <dt className="text-sm text-muted-foreground">Número</dt>
               <dd className="text-lg font-bold text-ink">{status?.numero ?? 'não informado'}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted">Nome no WhatsApp</dt>
+              <dt className="text-sm text-muted-foreground">Nome no WhatsApp</dt>
               <dd className="text-lg font-bold text-ink">{status?.nome ?? 'não informado'}</dd>
             </div>
           </dl>
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             O agente já pode enviar avisos de checklist e receber chamados por este número.
           </p>
           <Button
-            variant="ghost"
+            variant="outline"
             className="w-fit"
             disabled={ocupado}
             onClick={() => executar('desconectar')}
@@ -158,7 +158,7 @@ export function WhatsappConexao({
                 className="size-full"
               />
             ) : (
-              <p className="px-4 text-center text-sm text-muted">
+              <p className="px-4 text-center text-sm text-muted-foreground">
                 {expirado
                   ? 'O QR code expirou. Gere um novo.'
                   : 'Gere o QR code para conectar o número.'}
@@ -177,7 +177,7 @@ export function WhatsappConexao({
               </li>
             </ol>
             {qr && !expirado && (
-              <p className="text-sm text-muted" aria-live="polite">
+              <p className="text-sm text-muted-foreground" aria-live="polite">
                 O QR code vale por mais{' '}
                 <strong className="text-ink tabular-nums">{restante} s</strong>. O status atualiza
                 sozinho.
@@ -188,7 +188,7 @@ export function WhatsappConexao({
             </Button>
             {estado === 'aguardando_leitura' && (
               <Button
-                variant="ghost"
+                variant="outline"
                 className="w-fit"
                 disabled={ocupado}
                 onClick={() => executar('desconectar')}

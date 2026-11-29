@@ -13,7 +13,7 @@ const colunas: Coluna<L>[] = [
 ];
 
 describe('DataTable', () => {
-  it('renderiza cabeçalho, linhas e legenda escondida', () => {
+  it('usa o Table do shadcn com cabeçalho, linhas e legenda escondida', () => {
     const html = renderToStaticMarkup(
       <DataTable
         colunas={colunas}
@@ -22,7 +22,8 @@ describe('DataTable', () => {
         legenda="Veículos"
       />,
     );
-    expect(html).toContain('<caption class="text-left sr-only">Veículos</caption>');
+    expect(html).toContain('data-slot="table"');
+    expect(html).toMatch(/<caption[^>]*sr-only[^>]*>Veículos<\/caption>/);
     expect(html).toContain('scope="col"');
     expect(html).toContain('QBX4F21');
     expect(html).toContain('text-right tabular-nums');

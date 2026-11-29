@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { AvisoSimulado } from './aviso-simulado';
 
 describe('AvisoSimulado', () => {
-  it('selo padrão', () => {
+  it('selo padrão é um Badge de atenção', () => {
     const html = renderToStaticMarkup(<AvisoSimulado />);
     expect(html).toContain('protótipo · dados simulados');
-    expect(html).toContain('bg-accent');
-    expect(html).toContain('text-ink');
+    expect(html).toContain('data-slot="badge"');
+    expect(html).toContain('bg-atencao-suave');
   });
 
   it('faixa com texto próprio e role note', () => {

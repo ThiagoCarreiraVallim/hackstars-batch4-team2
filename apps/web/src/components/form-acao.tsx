@@ -2,7 +2,7 @@
 
 // Formulário ligado a uma Server Action com useActionState: mostra o resultado (sucesso ou
 // erros por campo) sem sair da página. Os campos vêm como children (renderizados no servidor).
-import { buttonClassName, cx } from '@frota/ui';
+import { cx, buttonVariants, cn } from '@frota/ui';
 import { useActionState, type ReactNode } from 'react';
 import { ESTADO_INICIAL, listarErros, type EstadoForm } from '@/lib/estado-form';
 
@@ -42,7 +42,7 @@ export function FormAcao({ acao, botao, rotulos, children, className }: FormAcao
       <button
         type="submit"
         disabled={pendente}
-        className={buttonClassName('primary', 'self-start disabled:opacity-60')}
+        className={cn(buttonVariants(), 'self-start disabled:opacity-60')}
       >
         {pendente ? 'Salvando…' : botao}
       </button>

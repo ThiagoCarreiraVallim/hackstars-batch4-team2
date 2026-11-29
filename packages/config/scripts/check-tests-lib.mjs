@@ -25,6 +25,10 @@ export const ALLOWLIST = [
     motivo: 'entrypoint de CLI: só lê env e faz I/O; lógica fica em módulo testado',
   },
   { re: /(^|\/)(__fixtures__|__mocks__)\//, motivo: 'fixture/mock de teste' },
+  {
+    re: /^packages\/ui\/src\/components\/ui\//,
+    motivo: 'código gerado pelo CLI do shadcn/ui (packages/ui/components.json)',
+  },
 ];
 
 /** @param {string} file */

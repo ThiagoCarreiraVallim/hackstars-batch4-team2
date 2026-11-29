@@ -1,6 +1,6 @@
 // Modal "Escanear o veículo" (V2-M1) em tela cheia. Server Component: cada botão é um link
 // para a próxima etapa (?qr=mirar|placa|lido). A câmera é simulada na demo.
-import { LinkPadrao, buttonClassName, cx, type LinkComponent } from '@frota/ui';
+import { LinkPadrao, cx, type LinkComponent, buttonVariants, cn } from '@frota/ui';
 import type { ModalQr } from '@/lib/campo-inicio';
 import type { LeituraQr } from '@/lib/dados';
 import { formatarPlaca } from '@/lib/formatar';
@@ -15,7 +15,7 @@ export interface ModalQrProps {
   Link?: LinkComponent;
 }
 
-const CANTO = 'absolute size-12 border-accent';
+const CANTO = 'absolute size-12 border-ciano-claro';
 
 export function ModalQrVeiculo({
   modal,
@@ -65,10 +65,7 @@ export function ModalQrVeiculo({
             foto do adesivo não serve.
           </p>
           <div className="mt-auto flex flex-col gap-2.5">
-            <Link
-              href={urls.lido}
-              className={buttonClassName('accent', 'min-h-14 w-full text-base')}
-            >
+            <Link href={urls.lido} className={cn(buttonVariants(), 'min-h-14 w-full text-base')}>
               Simular leitura do QR
             </Link>
             <Link
@@ -113,10 +110,7 @@ export function ModalQrVeiculo({
             Use só se o adesivo estiver danificado. A gestão vê que a placa foi digitada.
           </p>
           <div className="mt-auto flex flex-col gap-2.5">
-            <button
-              type="submit"
-              className={buttonClassName('accent', 'min-h-14 w-full text-base')}
-            >
+            <button type="submit" className={cn(buttonVariants(), 'min-h-14 w-full text-base')}>
               Confirmar placa
             </button>
             <Link
@@ -133,7 +127,7 @@ export function ModalQrVeiculo({
         <div className="flex flex-1 flex-col gap-4 pt-8 text-center" role="alert">
           <span className="text-2xl font-extrabold">{formatarPlaca(modal.placa)}</span>
           <p className="text-[15px] text-white/80">Esta placa não está na frota.</p>
-          <Link href={urls.placa} className={buttonClassName('accent', 'mt-auto min-h-14 w-full')}>
+          <Link href={urls.placa} className={cn(buttonVariants(), 'mt-auto min-h-14 w-full')}>
             Digitar de novo
           </Link>
         </div>
@@ -179,7 +173,7 @@ export function ModalQrVeiculo({
           <div className="mt-auto flex flex-col gap-2.5">
             <Link
               href={`/campo/checklist?veiculo=${leitura.placa}`}
-              className={buttonClassName('accent', 'min-h-14 w-full text-base')}
+              className={cn(buttonVariants(), 'min-h-14 w-full text-base')}
             >
               Começar checklist
             </Link>

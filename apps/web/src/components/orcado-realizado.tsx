@@ -1,5 +1,5 @@
 // Bloco "Orçado × realizado" do Painel: combustível e locação por área, no mês ou no ano.
-import { AvisoSimulado, Card, CardHeader, OrigemBadge, StatusBadge, cx } from '@frota/ui';
+import { AvisoSimulado, Secao, SecaoCabecalho, OrigemBadge, StatusBadge, cx } from '@frota/ui';
 import Link from 'next/link';
 import type { OrcadoRealizado, ValorOrcado } from '@/lib/dados';
 import { formatarMoeda, formatarPercentual } from '@/lib/formatar';
@@ -38,8 +38,8 @@ export function OrcadoRealizadoCard({
 }) {
   const { total } = dados;
   return (
-    <Card>
-      <CardHeader
+    <Secao>
+      <SecaoCabecalho
         titulo={`Orçado × realizado · ${dados.rotuloPeriodo}`}
         descricao="Combustível e locação por área. Desvio positivo = gastou acima do orçado."
         acao={<AvisoSimulado texto="valores simulados" />}
@@ -59,7 +59,9 @@ export function OrcadoRealizadoCard({
               aria-current={dados.periodo === id ? 'true' : undefined}
               className={cx(
                 'inline-flex min-h-11 items-center rounded-md px-4 text-sm',
-                dados.periodo === id ? 'bg-ink font-bold text-white' : 'font-semibold text-muted',
+                dados.periodo === id
+                  ? 'bg-ink font-bold text-white'
+                  : 'font-semibold text-muted-foreground',
               )}
             >
               {rotulo}
@@ -77,7 +79,7 @@ export function OrcadoRealizadoCard({
         <table className="w-full min-w-[880px] text-sm">
           <caption className="sr-only">Orçado × realizado por área</caption>
           <thead>
-            <tr className="text-xs text-muted">
+            <tr className="text-xs text-muted-foreground">
               <th scope="col" rowSpan={2} className="px-2 py-1 text-left">
                 Área
               </th>
@@ -88,7 +90,7 @@ export function OrcadoRealizadoCard({
                 Locação
               </th>
             </tr>
-            <tr className="text-xs text-muted">
+            <tr className="text-xs text-muted-foreground">
               {[
                 'Orçado',
                 'Realizado',
@@ -125,11 +127,11 @@ export function OrcadoRealizadoCard({
           </tbody>
         </table>
       </div>
-      <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+      <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         Orçado: <OrigemBadge origem="manual" atualizado="planilha de custo operacional" />
         Combustível: <OrigemBadge origem="prime" atualizado="cartão" />
         Locação: <OrigemBadge origem="fatura" atualizado="locadoras · fechamento" />
       </p>
-    </Card>
+    </Secao>
   );
 }

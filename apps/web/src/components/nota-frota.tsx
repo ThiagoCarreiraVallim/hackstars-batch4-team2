@@ -1,6 +1,6 @@
 // Nota da Frota (0 a 100) no painel da diretoria: cartão com a filial escolhida e os 4
 // componentes, e o ranking das filiais. Server Component; a escolha da filial é por URL.
-import { Card, LinkPadrao, StatusBadge, cx, type LinkComponent } from '@frota/ui';
+import { Secao, LinkPadrao, StatusBadge, cx, type LinkComponent } from '@frota/ui';
 import { COMPONENTES_NOTA, faixaNota, type NotaFilial, type NotaFrota } from '@/lib/dados';
 
 const variacaoTexto = (v: number) => (v > 0 ? `↑ ${v}` : v < 0 ? `↓ ${-v}` : '=');
@@ -8,25 +8,27 @@ const variacaoTexto = (v: number) => (v > 0 ? `↑ ${v}` : v < 0 ? `↓ ${-v}` :
 export function NotaFrotaCard({ nota, filial }: { nota: NotaFrota; filial: NotaFilial }) {
   const faixa = faixaNota(filial.nota);
   return (
-    <Card aria-labelledby="nota-frota-titulo" className="flex flex-col gap-4">
+    <Secao aria-labelledby="nota-frota-titulo" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 id="nota-frota-titulo" className="text-lg font-bold text-ink">
             Nota da Frota · {filial.filial}
           </h2>
-          <span className="text-sm text-muted">
+          <span className="text-sm text-muted-foreground">
             {filial.empresaNome} · {filial.posicao}º de {nota.ranking.length} · {nota.periodo} ·
             média do grupo {nota.mediaGrupo}
           </span>
         </div>
         <span className="flex items-baseline gap-2">
           <strong className="text-5xl font-extrabold text-ink tabular-nums">{filial.nota}</strong>
-          <span className="text-sm text-muted">/ 100</span>
+          <span className="text-sm text-muted-foreground">/ 100</span>
         </span>
       </div>
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge tom={faixa.tom}>{faixa.rotulo}</StatusBadge>
-        <span className="text-muted">{variacaoTexto(filial.variacao)} vs. mês anterior</span>
+        <span className="text-muted-foreground">
+          {variacaoTexto(filial.variacao)} vs. mês anterior
+        </span>
       </p>
       <ul className="flex flex-col gap-3">
         {filial.componentes.map((c) => {
@@ -35,7 +37,8 @@ export function NotaFrotaCard({ nota, filial }: { nota: NotaFrota; filial: NotaF
             <li key={c.id} className="flex flex-col gap-1">
               <span className="flex justify-between gap-2 text-sm">
                 <span className="font-semibold text-ink">
-                  {c.rotulo} <span className="font-normal text-muted">· peso {peso * 100}%</span>
+                  {c.rotulo}{' '}
+                  <span className="font-normal text-muted-foreground">· peso {peso * 100}%</span>
                 </span>
                 <strong className="tabular-nums">{c.pontos}</strong>
               </span>
@@ -48,16 +51,16 @@ export function NotaFrotaCard({ nota, filial }: { nota: NotaFrota; filial: NotaF
                   style={{ width: `${c.pontos}%` }}
                 />
               </span>
-              <span className="text-xs text-muted">{c.detalhe}</span>
+              <span className="text-xs text-muted-foreground">{c.detalhe}</span>
             </li>
           );
         })}
       </ul>
-      <p className="text-xs text-muted">
+      <p className="text-xs text-muted-foreground">
         Calculada com dados que o sistema já coleta (checklists, chamados e cadastro). Valores
         simulados.
       </p>
-    </Card>
+    </Secao>
   );
 }
 
@@ -73,7 +76,7 @@ export function RankingNotaFrota({
   Link?: LinkComponent;
 }) {
   return (
-    <Card aria-labelledby="ranking-titulo" className="flex flex-col gap-3 px-5">
+    <Secao aria-labelledby="ranking-titulo" className="flex flex-col gap-3 px-5">
       <h2 id="ranking-titulo" className="text-lg font-bold text-ink">
         Ranking das filiais
       </h2>
@@ -91,14 +94,16 @@ export function RankingNotaFrota({
                 aria-current={on ? 'page' : undefined}
                 className="grid min-h-11 grid-cols-[2rem_minmax(0,1fr)_3rem_5.5rem_3rem] items-center gap-2 px-2 text-sm"
               >
-                <span className="text-muted tabular-nums">{f.posicao}º</span>
+                <span className="text-muted-foreground tabular-nums">{f.posicao}º</span>
                 <span className="truncate font-semibold text-ink">
                   {f.filial}
-                  <span className="block text-xs font-normal text-muted">{f.empresaNome}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {f.empresaNome}
+                  </span>
                 </span>
                 <strong className="text-right text-base tabular-nums">{f.nota}</strong>
                 <StatusBadge tom={faixa.tom}>{faixa.rotulo}</StatusBadge>
-                <span className="text-right text-xs text-muted tabular-nums">
+                <span className="text-right text-xs text-muted-foreground tabular-nums">
                   {variacaoTexto(f.variacao)}
                 </span>
               </Link>
@@ -106,6 +111,6 @@ export function RankingNotaFrota({
           );
         })}
       </ol>
-    </Card>
+    </Secao>
   );
 }

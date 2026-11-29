@@ -32,6 +32,7 @@ describe('exemptionReason', () => {
     'packages/integrations/src/prime/prime.schema.ts',
     'packages/db/src/seed.cli.ts',
     'apps/web/src/env.config.ts',
+    'packages/ui/src/components/ui/sidebar.tsx',
   ])('isenta %s', (file) => {
     expect(exemptionReason(file)).not.toBeNull();
   });
@@ -39,6 +40,9 @@ describe('exemptionReason', () => {
   it('não isenta código comum', () => {
     expect(exemptionReason('packages/domain/src/regras/lgpd.ts')).toBeNull();
     expect(exemptionReason('apps/web/src/lib/pager.tsx')).toBeNull();
+    // só o código gerado pelo shadcn; componentes próprios do ui precisam de teste
+    expect(exemptionReason('packages/ui/src/dashboard/kpi-card.tsx')).toBeNull();
+    expect(exemptionReason('apps/web/src/components/ui/x.tsx')).toBeNull();
   });
 });
 
