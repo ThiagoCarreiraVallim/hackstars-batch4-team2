@@ -228,7 +228,11 @@ const semDados = () =>
     ancora: 'middle',
   });
 
-/** SVG do gráfico: marca, título, período e recorte em cima; fonte e data embaixo. */
+/**
+ * SVG do gráfico: marca, título, período e recorte em cima; fonte e data embaixo. O tipo pedido
+ * no artefato (`visual`, #134: pizza, radar...) não muda o PNG: `bars` sai em barras e `series`
+ * em linhas, que leem bem no WhatsApp.
+ */
 export function svgGrafico(a: ArtefatoGrafico, meta: MetaGrafico): string {
   const largura = LADO - 2 * MARGEM;
   const periodo = periodoTexto(a.period);

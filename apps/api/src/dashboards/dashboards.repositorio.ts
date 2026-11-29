@@ -4,6 +4,7 @@ import {
   type KindWidget,
   type PapelDashboard,
   type PosicaoWidget,
+  type VisualGrafico,
 } from '@frota/domain';
 import { dashboardWidgets, dashboards, type Db } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
@@ -43,7 +44,7 @@ export abstract class DashboardsRepositorio {
   abstract atualizarWidget(
     dashboardId: string,
     widgetId: string,
-    dados: { titulo?: string; posicao?: PosicaoWidget },
+    dados: { titulo?: string; posicao?: PosicaoWidget; visual?: VisualGrafico | null },
   ): Promise<Widget | null>;
   abstract apagarWidget(dashboardId: string, widgetId: string): Promise<boolean>;
   /** Grava as posições numa transação; devolve quantos widgets do dashboard mudaram. */
@@ -70,6 +71,7 @@ const colunasWidget = {
   argumentos: dashboardWidgets.argumentos,
   kind: dashboardWidgets.kind,
   titulo: dashboardWidgets.titulo,
+  visual: dashboardWidgets.visual,
   x: dashboardWidgets.x,
   y: dashboardWidgets.y,
   w: dashboardWidgets.w,
@@ -81,7 +83,10 @@ const colunasWidget = {
 type LinhaDashboard = {
   [K in keyof typeof colunasDashboard]: (typeof colunasDashboard)[K]['_']['data'];
 };
-type LinhaWidget = { [K in keyof typeof colunasWidget]: (typeof colunasWidget)[K]['_']['data'] };
+type LinhaWidget = Omit<
+  { [K in keyof typeof colunasWidget]: (typeof colunasWidget)[K]['_']['data'] },
+  'visual'
+> & { visual: string | null };
 
 export function paraDashboard(l: LinhaDashboard): Dashboard {
   const layout = layoutDashboardSchema.safeParse(l.layout);
@@ -93,8 +98,14 @@ export function paraDashboard(l: LinhaDashboard): Dashboard {
 }
 
 export function paraWidget(l: LinhaWidget): Widget {
-  const { x, y, w, h, kind, ...resto } = l;
-  return { ...resto, kind: kind as KindWidget, posicao: { x, y, w, h } };
+  const { x, y, w, h, kind, visual, ...resto } = l;
+  return {
+    ...resto,
+    kind: kind as KindWidget,
+    // o CHECK do banco garante a lista (#134)
+    visual: (visual ?? null) as VisualGrafico | null,
+    posicao: { x, y, w, h },
+  };
 }
 
 const valoresWidget = (dashboardId: string, w: WidgetParaGravar) => ({
@@ -103,6 +114,7 @@ const valoresWidget = (dashboardId: string, w: WidgetParaGravar) => ({
   argumentos: w.argumentos,
   kind: w.kind,
   titulo: w.titulo,
+  visual: w.visual,
   ...w.posicao,
 });
 
@@ -250,13 +262,14 @@ export class DashboardsRepositorioDrizzle extends DashboardsRepositorio {
   async atualizarWidget(
     dashboardId: string,
     widgetId: string,
-    dados: { titulo?: string; posicao?: PosicaoWidget },
+    dados: { titulo?: string; posicao?: PosicaoWidget; visual?: VisualGrafico | null },
   ) {
     return this.db.transaction(async (tx) => {
       const [l] = await tx
         .update(dashboardWidgets)
         .set({
           ...(dados.titulo !== undefined ? { titulo: dados.titulo } : {}),
+          ...(dados.visual !== undefined ? { visual: dados.visual } : {}),
           ...(dados.posicao ?? {}),
           atualizadoEm: new Date(),
         })

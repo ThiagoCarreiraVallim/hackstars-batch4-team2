@@ -1,5 +1,10 @@
 // Repositório de dashboards em memória e um McpService dublê com duas consultas (#107).
-import { LAYOUT_PADRAO, type PapelDashboard, type PosicaoWidget } from '@frota/domain';
+import {
+  LAYOUT_PADRAO,
+  type PapelDashboard,
+  type PosicaoWidget,
+  type VisualGrafico,
+} from '@frota/domain';
 import { z } from 'zod';
 import type { Autenticado } from '../auth/usuario-atual';
 import type { AuditoriaService } from '../core/auditoria.service';
@@ -127,7 +132,7 @@ export class DashboardsRepositorioFalso extends DashboardsRepositorio {
   async atualizarWidget(
     dashboardId: string,
     widgetId: string,
-    dados: { titulo?: string; posicao?: PosicaoWidget },
+    dados: { titulo?: string; posicao?: PosicaoWidget; visual?: VisualGrafico | null },
   ) {
     const w = this.widgets.find((x) => x.id === widgetId && x.dashboardId === dashboardId);
     if (!w) return null;

@@ -23,6 +23,7 @@ const widget = (x: number, titulo = 'Gastos'): WidgetParaGravar => ({
   argumentos: { agrupar: 'filial' },
   kind: 'bars',
   titulo,
+  visual: null,
   posicao: { x, y: 0, w: 6, h: 9 },
 });
 
@@ -53,6 +54,7 @@ describe('DashboardsRepositorioDrizzle', () => {
         argumentos: {},
         kind: 'metric',
         titulo: 'T',
+        visual: null,
         x: 1,
         y: 2,
         w: 3,
@@ -61,6 +63,23 @@ describe('DashboardsRepositorioDrizzle', () => {
         atualizadoEm: agora,
       }).posicao,
     ).toEqual({ x: 1, y: 2, w: 3, h: 4 });
+    const linha = {
+      id: 'w',
+      dashboardId: 'd',
+      ferramenta: 'f',
+      argumentos: {},
+      kind: 'bars',
+      titulo: 'T',
+      x: 0,
+      y: 0,
+      w: 6,
+      h: 9,
+      criadoEm: agora,
+      atualizadoEm: agora,
+    } as const;
+    // #134: o tipo de gráfico salvo, ou null (o padrão do cartão)
+    expect(paraWidget({ ...linha, visual: 'pizza' }).visual).toBe('pizza');
+    expect(paraWidget({ ...linha, visual: null }).visual).toBeNull();
   });
 });
 
@@ -123,6 +142,17 @@ describeComBanco('DashboardsRepositorioDrizzle (Postgres real)', () => {
         posicao: { x: 6, y: 2, w: 6, h: 4 },
       }),
     ).toMatchObject({ titulo: 'Novo', posicao: { x: 6, y: 2, w: 6, h: 4 } });
+    // #134: tipo de gráfico grava e volta ao padrão com null; fora da lista o CHECK recusa
+    expect(await repo.atualizarWidget(d.id, w.id, { visual: 'donut' })).toMatchObject({
+      visual: 'donut',
+      titulo: 'Novo',
+    });
+    expect((await repo.porId(d.id))?.widgets[0]?.visual).toBe('donut');
+    expect((await repo.atualizarWidget(d.id, w.id, { visual: null }))?.visual).toBeNull();
+    const visualTorto = await repo
+      .atualizarWidget(d.id, w.id, { visual: 'bolha' as never })
+      .catch((e: unknown) => e);
+    expect(codigoPg(visualTorto)).toBe('23514');
     const outro = await repo.criar(dono, { nome: 'Outro', compartilhadoCom: [] }, []);
     expect(await repo.atualizarWidget(outro.id, w.id, { titulo: 'X' })).toBeNull();
     expect(

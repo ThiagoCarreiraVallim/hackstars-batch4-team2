@@ -98,6 +98,10 @@ describe('svgGrafico', () => {
 });
 
 describe('gruposDasBarras', () => {
+  it('tipo pedido (#134) não muda o PNG: pizza sai nas mesmas barras', () => {
+    expect(svgGrafico({ ...GASTOS, visual: 'pizza' }, META)).toBe(svgGrafico(GASTOS, META));
+  });
+
   it('mais de 10 grupos: 9 maiores e "Outros"', () => {
     const bars = Array.from({ length: 14 }, (_, i) => ({ label: `Placa ${i}`, value: i + 1 }));
     const grupos = gruposDasBarras({ kind: 'bars', title: 'x', unit: 'quantidade', bars });
