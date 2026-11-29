@@ -279,7 +279,7 @@ class Agente:
     async def _responder(self, msg: MensagemRecebida) -> str:
         pessoa = await self.backend.pessoa_por_telefone(msg.numero)
         if pessoa is None:
-            # não é condutor: talvez um usuário do sistema (gestor, diretoria, TI...)
+            # não é condutor: talvez um usuário do sistema (gestor ou diretoria)
             return await self.gestores.responder(msg) or MSG_DESCONHECIDO
         por_modo = await self._por_modo(pessoa, msg)
         if por_modo is not None:

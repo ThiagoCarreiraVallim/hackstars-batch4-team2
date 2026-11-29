@@ -72,7 +72,7 @@ def test_casos_cobrem_o_escopo_da_issue():
     assert all(c.cassete.exists() for c in rapidos)
     assert EXEMPLOS_DA_ISSUE <= {c.pergunta for c in CASOS}
     papeis = {c.papel for c in CASOS}
-    assert papeis == {"gestor_filial", "gestao_frota", "diretoria", "financeiro", "admin_ti"}
+    assert papeis == {"gestor_filial", "gestao_frota", "diretoria"}
     # vazamento: a maior parte dos casos é de quem tem área restrita
     assert sum(1 for c in CASOS if c.escopo.filial) >= 20
 
@@ -117,7 +117,9 @@ def test_carregar_recusa_caso_torto_e_id_repetido(tmp_path):
 def test_selecionar():
     assert len(selecionar(CASOS, None, rapido=True)) == 10
     assert len(selecionar(CASOS, None, rapido=False)) == len(CASOS)
-    assert [c.id for c in selecionar(CASOS, ["nota-ti"], rapido=True)] == ["nota-ti"]
+    assert [c.id for c in selecionar(CASOS, ["nota-frota-gestor-de-frota"], rapido=True)] == [
+        "nota-frota-gestor-de-frota"
+    ]
     with pytest.raises(ValueError, match="desconhecido"):
         selecionar(CASOS, ["nao-existe"], rapido=False)
 
@@ -349,9 +351,9 @@ async def test_relatorio_e_grafico_validam_e_respeitam_o_papel():
     for nome, args, categoria, texto in erros:
         r = await ana.chamar_ferramenta(nome, args)
         assert r.erro and r.categoria == categoria and texto in r.texto, (args, r.texto)
-    financeiro = Caso(id="f", pergunta="pergunta", papel="financeiro")
-    fin = Cenario(financeiro.perfil, catalogo=CATALOGO)
-    r = await fin.chamar_ferramenta("gerar_relatorio", {"tipo": "checklists"})
+    diretoria = Caso(id="d", pergunta="pergunta", papel="diretoria")
+    dire = Cenario(diretoria.perfil, catalogo=CATALOGO)
+    r = await dire.chamar_ferramenta("gerar_relatorio", {"tipo": "checklists"})
     assert r.categoria == "UNAUTHORIZED" and "tipo de relatório" in r.texto
     # o catálogo de verdade só aceita consultas de barras; um catálogo torto cai no 403
     torto = Catalogo(

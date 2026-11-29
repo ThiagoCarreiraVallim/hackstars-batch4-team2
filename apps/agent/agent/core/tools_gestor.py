@@ -30,6 +30,8 @@ from agent.core.formato import data_br, reais
 NEGADO = "Acesso negado: isto é só para gestores."
 SO_QUEM_APROVA = "A aprovação de checklist é feita pelo gestor da filial ou pela gestão de frota."
 NADA_EM_APROVACAO = "Não há checklist esperando aprovação."
+# #127: chamados ficam com os gestores (a diretoria vê o resumo do painel, sem chamados)
+SEM_CHAMADOS = "Chamados ficam com o gestor de departamento e o gestor de frota."
 MAX_PLACAS = 10
 CONCORRENCIA_CHAMADOS = 8
 STATUS_FECHADOS = {"resolvido", "cancelado"}
@@ -192,9 +194,9 @@ async def confirmar_aprovacao(backend: BackendFrota, ctx: Contexto, dados: dict)
 def criar_tools_gestor(backend: BackendFrota) -> list[BaseTool]:
     @tool("resumo_gestao", args_schema=ArgVazio)
     async def resumo_gestao(config: RunnableConfig) -> str:
-        """Resumo de gestão (gestor de filial, gestão de frota e diretoria): checklist da
-        semana (entregues, vencendo, bloqueados, em aprovação), chamados atrasados e gasto do
-        mês até hoje. Use para "resumo", "como está a filial", "status"."""
+        """Resumo de gestão (gestor de departamento, gestor de frota e diretoria): checklist
+        da semana (entregues, vencendo, bloqueados, em aprovação), chamados atrasados (só para
+        os gestores) e gasto do mês até hoje. Use para "resumo", "como está a filial", "status"."""
         ctx = _contexto(config)
         p = ctx.pessoa
         if not p.modo_gestor:
@@ -203,7 +205,9 @@ def criar_tools_gestor(backend: BackendFrota) -> list[BaseTool]:
         linhas, gastos = await asyncio.gather(
             linhas_do_escopo(backend, p), gasto_do_mes(backend, p, f"{agora:%Y-%m}")
         )
-        atrasados = await chamados_atrasados_de(backend, linhas, agora)
+        atrasados = (
+            await chamados_atrasados_de(backend, linhas, agora) if p.trata_chamados else None
+        )
 
         def placas(status: str) -> list[str]:
             return [linha.placa for linha in linhas if linha.status == status]
@@ -229,7 +233,7 @@ def criar_tools_gestor(backend: BackendFrota) -> list[BaseTool]:
                 contagem("Vencem em menos de 24 h", placas("vence_24h")),
                 contagem("Bloqueados", placas("bloqueado")),
                 contagem("Em aprovação", em_aprovacao, sep="; "),
-                f"Chamados atrasados: {len(atrasados)}",
+                *([] if atrasados is None else [f"Chamados atrasados: {len(atrasados)}"]),
                 texto_gasto(gastos),
             ]
         )
@@ -263,10 +267,12 @@ def criar_tools_gestor(backend: BackendFrota) -> list[BaseTool]:
     @tool("chamados_atrasados", args_schema=ArgVazio)
     async def chamados_atrasados(config: RunnableConfig) -> str:
         """Chamados com o prazo (SLA) vencido nos veículos que a pessoa acompanha, do mais
-        atrasado para o menos. Só para gestores e diretoria."""
+        atrasado para o menos. Só para o gestor de departamento e o gestor de frota."""
         ctx = _contexto(config)
         if not ctx.pessoa.modo_gestor:
             return NEGADO
+        if not ctx.pessoa.trata_chamados:
+            return SEM_CHAMADOS
         agora = ctx.momento
         linhas = await linhas_do_escopo(backend, ctx.pessoa)
         atrasados = await chamados_atrasados_de(backend, linhas, agora)

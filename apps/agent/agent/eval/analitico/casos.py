@@ -19,13 +19,12 @@ from agent.eval.analitico.cenario import PASTA
 
 CASOS_JSONL = PASTA / "casos.jsonl"
 CASSETES = PASTA / "cassetes"
-PAPEIS = Literal["gestor_filial", "gestao_frota", "diretoria", "financeiro", "admin_ti"]
+# níveis que usam o assistente (#127)
+PAPEIS = Literal["gestor_filial", "gestao_frota", "diretoria"]
 NOMES = {
     "gestor_filial": "Ana",
     "gestao_frota": "Lucas",
     "diretoria": "Helena",
-    "financeiro": "Fernanda",
-    "admin_ti": "Rafael",
 }
 
 

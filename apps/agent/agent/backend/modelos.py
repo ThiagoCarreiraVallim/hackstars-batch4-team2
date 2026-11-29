@@ -9,15 +9,9 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
-Papel = Literal[
-    "condutor",
-    "gestor_filial",
-    "gestao_frota",
-    "diretoria",
-    "financeiro",
-    "prestador",
-    "admin_ti",
-]
+# Os 4 níveis de acesso (#127): Operacional, Gestor de departamento, Gestor de frota e Diretoria.
+# admin_ti, financeiro e prestador deixaram de existir (a migração do banco levou quem os tinha).
+Papel = Literal["condutor", "gestor_filial", "gestao_frota", "diretoria"]
 ContratoTipo = Literal["proprio", "localiza", "transamerica", "locacao_americas"]
 VeiculoSituacao = Literal["ativo", "manutencao", "bloqueado", "inativo", "sinistrado"]
 ChamadoStatus = Literal[
@@ -74,6 +68,11 @@ class Pessoa(BaseModel):
     def modo_gestor(self) -> bool:
         """Modo gestor no WhatsApp (#40); a diretoria vê, mas não aprova."""
         return self.papel in ("gestor_filial", "gestao_frota", "diretoria")
+
+    @property
+    def trata_chamados(self) -> bool:
+        """Matriz do #127: chamados são dos dois gestores; a diretoria não vê."""
+        return self.papel in ("gestor_filial", "gestao_frota")
 
 
 class CartaoPrime(BaseModel):

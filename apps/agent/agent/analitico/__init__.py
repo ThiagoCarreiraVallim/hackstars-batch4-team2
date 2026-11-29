@@ -1,4 +1,4 @@
-"""Grafo analítico genérico (#101): gestores, diretoria, financeiro e TI perguntam e o agente
+"""Grafo analítico genérico (#101): gestores e diretoria (#127) perguntam e o agente
 responde com as ferramentas do `/mcp` da API, com a identidade de quem pergunta.
 
 Uso pelo agente do WhatsApp:

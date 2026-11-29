@@ -5,13 +5,12 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+# rótulos dos 4 níveis (#127), os mesmos das telas
 PAPEIS = {
-    "gestor_filial": "gestor de filial",
-    "gestao_frota": "gestão de frota",
+    "gestor_filial": "gestor de departamento",
+    "gestao_frota": "gestor de frota",
     "diretoria": "diretoria",
-    "financeiro": "financeiro",
-    "admin_ti": "TI",
-    "condutor": "condutor",
+    "condutor": "operacional",
 }
 
 MESES = (
