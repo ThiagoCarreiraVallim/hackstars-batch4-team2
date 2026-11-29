@@ -28,7 +28,10 @@ export default async function CadastroPage({
   const Aba = COMPONENTES_ABA[ativa]!;
   return (
     <>
-      <PaginaCabecalho titulo="Cadastro" subtitulo="Pessoas, veículos, níveis de acesso e CRLV." />
+      <PaginaCabecalho
+        titulo="Cadastro"
+        subtitulo="Pessoas, veículos, níveis de acesso, CRLV, filiais e postos."
+      />
       <AbasNav
         rotulo="Seções do cadastro"
         ativo={ativa}

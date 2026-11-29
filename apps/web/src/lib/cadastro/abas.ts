@@ -1,20 +1,25 @@
 // Abas do /cadastro (protótipo v14). Cada aba tem um arquivo próprio em
-// components/cadastro/abas/; para acrescentar uma (ex.: Filiais e Postos e preços, #70),
-// inclua a entrada aqui e o componente em components/cadastro/abas/registro.tsx.
+// components/cadastro/abas/; para acrescentar uma, inclua a entrada aqui e o componente em
+// components/cadastro/abas/registro.tsx.
 import { can } from '@frota/auth';
 import type { Sessao } from '../sessao';
+import { podeCorrigirFiliaisPostos } from './filiais-postos';
 
 export interface AbaCadastro {
   id: string;
   rotulo: string;
   /** Abas de correção: só a gestão de frota (`veiculos:editar`). */
   soGestaoFrota: boolean;
+  /** Exige também o papel gestao_frota (Filiais e Postos e preços, #70). */
+  soPapelGestaoFrota?: boolean;
 }
 
 export const ABAS_CADASTRO: readonly AbaCadastro[] = [
   { id: 'novo', rotulo: 'Novo cadastro', soGestaoFrota: false },
   { id: 'pessoas', rotulo: 'Pessoas', soGestaoFrota: true },
   { id: 'veiculos', rotulo: 'Veículos', soGestaoFrota: true },
+  { id: 'filiais', rotulo: 'Filiais', soGestaoFrota: true, soPapelGestaoFrota: true },
+  { id: 'postos', rotulo: 'Postos e preços', soGestaoFrota: true, soPapelGestaoFrota: true },
 ];
 
 type SessaoMin = Pick<Sessao, 'papeis' | 'roles' | 'scopes'> | null;
@@ -31,7 +36,11 @@ export function podeCadastrar(sessao: SessaoMin): boolean {
 
 export function abasVisiveis(sessao: SessaoMin): AbaCadastro[] {
   if (!podeCadastrar(sessao)) return [];
-  return ABAS_CADASTRO.filter((a) => !a.soGestaoFrota || podeCorrigir(sessao));
+  return ABAS_CADASTRO.filter(
+    (a) =>
+      (!a.soGestaoFrota || podeCorrigir(sessao)) &&
+      (!a.soPapelGestaoFrota || podeCorrigirFiliaisPostos(sessao)),
+  );
 }
 
 /** Aba pedida na URL, se visível; senão a primeira. */

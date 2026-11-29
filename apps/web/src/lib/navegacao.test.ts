@@ -41,7 +41,10 @@ describe('menuGestao', () => {
     expect(hrefs('gestor_filial')).toContain('/cadastro');
     expect(hrefs('diretoria')).not.toContain('/cadastro');
     expect(hrefs('condutor')).not.toContain('/cadastro');
+    expect(hrefs('admin_ti')).not.toContain('/cadastro');
+    expect(hrefs('gestao_frota').filter((h) => h === '/cadastro')).toHaveLength(1);
   });
+
   it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
     expect(hrefConfiguracoes(sessaoSimulada('gestao_frota', {}))).toBe('/configuracoes');
     expect(hrefConfiguracoes(sessaoSimulada('admin_ti', {}))).toBe('/configuracoes/whatsapp');

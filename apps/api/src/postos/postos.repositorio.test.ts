@@ -7,16 +7,29 @@ describe('último preço e ordenação', () => {
   const t = (h: number) => new Date(Date.UTC(2026, 10, 28, h));
   it('fica com o preço mais recente de cada produto', () => {
     const r = ultimosPrecos([
-      { postoId: 'a', produto: 'gasolina', preco: 6.5, atualizadoEm: t(8) },
-      { postoId: 'a', produto: 'gasolina', preco: 6.3, atualizadoEm: t(10) },
-      { postoId: 'a', produto: 'etanol', preco: 4.5, atualizadoEm: t(9) },
-      { postoId: 'b', produto: 'gasolina', preco: 6.1, atualizadoEm: t(7) },
+      { postoId: 'a', produto: 'gasolina', preco: 6.5, atualizadoEm: t(8), origem: 'rpa' },
+      { postoId: 'a', produto: 'gasolina', preco: 6.3, atualizadoEm: t(10), origem: 'rpa' },
+      { postoId: 'a', produto: 'etanol', preco: 4.5, atualizadoEm: t(9), origem: 'rpa' },
+      { postoId: 'b', produto: 'gasolina', preco: 6.1, atualizadoEm: t(7), origem: 'rpa' },
     ]);
     expect(r.get('a')).toEqual([
-      { produto: 'etanol', preco: 4.5, atualizadoEm: t(9) },
-      { produto: 'gasolina', preco: 6.3, atualizadoEm: t(10) },
+      { produto: 'etanol', preco: 4.5, atualizadoEm: t(9), origem: 'rpa' },
+      { produto: 'gasolina', preco: 6.3, atualizadoEm: t(10), origem: 'rpa' },
     ]);
     expect(r.get('b')).toHaveLength(1);
+  });
+
+  it('preço manual vence o do RPA só quando é mais recente', () => {
+    const r = ultimosPrecos([
+      { postoId: 'a', produto: 'diesel', preco: 6.2, atualizadoEm: t(8), origem: 'rpa' },
+      { postoId: 'a', produto: 'diesel', preco: 5.99, atualizadoEm: t(9), origem: 'manual' },
+      { postoId: 'a', produto: 'etanol', preco: 4.1, atualizadoEm: t(7), origem: 'manual' },
+      { postoId: 'a', produto: 'etanol', preco: 4.3, atualizadoEm: t(11), origem: 'rpa' },
+    ]);
+    expect(r.get('a')).toEqual([
+      { produto: 'diesel', preco: 5.99, atualizadoEm: t(9), origem: 'manual' },
+      { produto: 'etanol', preco: 4.3, atualizadoEm: t(11), origem: 'rpa' },
+    ]);
   });
 
   it('com produto, mais barato primeiro e quem não vende por último', () => {
@@ -48,5 +61,24 @@ describeComBanco('PostosRepositorioDrizzle (Postgres real)', () => {
     expect(um?.cnpj).toBe(todos[0]!.cnpj);
     expect(await repo.porId('00000000-0000-4000-8000-000000000999')).toBeNull();
     expect(await repo.listar(f({ busca: 'nao-existe-posto' }))).toEqual([]);
+  });
+
+  it('corrige o posto e o preço manual vira o vigente', async () => {
+    const [alvo] = await repo.listar(f());
+    const agora = new Date();
+    const depois = await repo.corrigir(
+      alvo!.id,
+      { distanciaKm: 4.2, selo: 'boa' },
+      [{ produto: 'diesel', preco: 5.555 }],
+      agora,
+    );
+    expect(depois).toMatchObject({ distanciaKm: 4.2, selo: 'boa' });
+    expect(depois!.precos.find((p) => p.produto === 'diesel')).toEqual({
+      produto: 'diesel',
+      preco: 5.555,
+      atualizadoEm: agora,
+      origem: 'manual',
+    });
+    expect(await repo.corrigir('00000000-0000-4000-8000-000000000999', {}, [], agora)).toBeNull();
   });
 });

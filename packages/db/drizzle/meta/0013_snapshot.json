@@ -1,5 +1,5 @@
 {
-  "id": "46dd611b-eed1-43df-8ac7-5b3cf020cbd3",
+  "id": "f9ea810a-53fd-4fe7-9255-50df491ddd29",
   "prevId": "ef8a088b-f0d5-45fc-ba35-dde42e4e2143",
   "version": "7",
   "dialect": "postgresql",
@@ -2045,7 +2045,7 @@
           "name": "cnh",
           "type": "char(11)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "cnh_validade": {
           "name": "cnh_validade",
@@ -4567,6 +4567,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "distancia_km": {
+          "name": "distancia_km",
+          "type": "numeric(8, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "selo": {
+          "name": "selo",
+          "type": "selo_posto",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "origem_dado": {
           "name": "origem_dado",
           "type": "origem_dado",
@@ -4660,6 +4673,14 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "origem": {
+          "name": "origem",
+          "type": "origem_preco",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'rpa'"
         },
         "origem_dado": {
           "name": "origem_dado",
@@ -6185,25 +6206,6 @@
           "notNull": true,
           "default": false
         },
-        "cota_litros_mes": {
-          "name": "cota_litros_mes",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "crlv_disponivel": {
-          "name": "crlv_disponivel",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "crlv_validade": {
-          "name": "crlv_validade",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "codigo_prime": {
           "name": "codigo_prime",
           "type": "integer",
@@ -6427,12 +6429,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "veiculos_cota_litros_mes_ck": {
-          "name": "veiculos_cota_litros_mes_ck",
-          "value": "\"veiculos\".\"cota_litros_mes\" IS NULL OR \"veiculos\".\"cota_litros_mes\" > 0"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.veiculos_chaves": {
@@ -6786,6 +6783,14 @@
         "prime_anonimizado"
       ]
     },
+    "public.origem_preco": {
+      "name": "origem_preco",
+      "schema": "public",
+      "values": [
+        "rpa",
+        "manual"
+      ]
+    },
     "public.papel": {
       "name": "papel",
       "schema": "public",
@@ -6835,6 +6840,14 @@
         "pendente",
         "aprovado",
         "recusado"
+      ]
+    },
+    "public.selo_posto": {
+      "name": "selo_posto",
+      "schema": "public",
+      "values": [
+        "melhor_escolha",
+        "boa"
       ]
     },
     "public.subunidade_tipo": {

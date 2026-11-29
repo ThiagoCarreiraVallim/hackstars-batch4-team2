@@ -12,6 +12,15 @@ describe('abas do /cadastro', () => {
     expect(podeCadastrar(null)).toBe(false);
   });
 
+  it('Filiais e Postos e preços só com o papel gestao_frota, mesmo com o escopo', () => {
+    expect(ids('gestao_frota')).toEqual(['novo', 'pessoas', 'veiculos', 'filiais', 'postos']);
+    const soEscopo = {
+      ...sessaoSimulada('gestor_filial', {}),
+      scopes: ['veiculos:editar' as const],
+    };
+    expect(abasVisiveis(soEscopo).map((a) => a.id)).toEqual(['novo', 'pessoas', 'veiculos']);
+  });
+
   it('aba pedida só se visível', () => {
     const visiveis = abasVisiveis(sessaoSimulada('gestor_filial', {}));
     expect(abaAtiva('pessoas', visiveis)).toBe('novo');
