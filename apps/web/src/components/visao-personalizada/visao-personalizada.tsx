@@ -3,7 +3,7 @@
 // Tela da visão personalizada. A configuração vive na URL (`?v=`): cada mudança vai para o
 // histórico (o voltar funciona) e o servidor pede à C3 o que faltar. Enquanto a resposta não
 // chega, a tela recalcula na hora com os dados que já tem, se eles bastarem.
-import { AvisoSimulado, EstadoVazio, toast } from '@frota/ui';
+import { EstadoVazio, toast } from '@frota/ui';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { ErroIndicadores } from '@/components/painel/estados';
@@ -124,12 +124,6 @@ export function VisaoPersonalizada({
         meses={meses}
         onChange={(periodo) => mudar({ ...config, periodo })}
       />
-      {dados?.fixture && (
-        <AvisoSimulado
-          variante="faixa"
-          texto="Dados simulados: a API de indicadores não respondeu, a tela mostra uma amostra sintética."
-        />
-      )}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <MontarVisao
           config={config}

@@ -43,7 +43,7 @@ const VEICULOS = Array.from({ length: 10 }, (_, i) => ({
   filial: i % FILIAIS.length,
   departamento: i % DEPARTAMENTOS.length,
   condutorId: `c0000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
-  condutor: `Condutor Simulado ${String(i + 1).padStart(2, '0')}`,
+  condutor: `Condutor ${String(i + 1).padStart(2, '0')}`,
 }));
 
 /** Número estável em [0, 1) a partir de um texto (sem Math.random). */

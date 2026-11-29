@@ -32,14 +32,14 @@ function html(config: ConfigVisao, resultado: ResultadoFonte) {
 }
 
 describe('VisaoPersonalizada', () => {
-  it('período, montar, filtros e resultado com a fixture (aviso de simulado)', () => {
+  it('período, montar, filtros e resultado com a fixture, sem etiqueta de simulado', () => {
     const c = configTeste();
     const out = html(c, { ok: true, dados: dadosTeste(c) });
     expect(out).toContain('role="search"');
     expect(out).toContain('Montar a visão');
     expect(out).toContain('Filtros');
     expect(out).toContain('Gasto (R$) por Mês e Tipo de gasto');
-    expect(out).toContain('Dados simulados: a API de indicadores não respondeu');
+    expect(out).not.toMatch(/simulad/i);
     // litros: "Tipo de gasto" some dos filtros; gasto: aparece
     expect(out.match(/Tipo de gasto/g)!.length).toBeGreaterThan(1);
   });

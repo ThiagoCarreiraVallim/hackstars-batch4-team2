@@ -15,7 +15,7 @@ beforeAll(() => {
 afterAll(() => warn.mockRestore());
 
 describe('ResultadoVisao', () => {
-  it('título, total, exportar, gráfico, tabela e origem; fixture marcada como simulada', () => {
+  it('título, total, exportar, gráfico, tabela e origem, sem etiqueta de simulado', () => {
     const c = configTeste();
     const d = dadosTeste(c);
     const html = renderToStaticMarkup(
@@ -26,8 +26,8 @@ describe('ResultadoVisao', () => {
     expect(html).toContain('Exportar CSV');
     expect(html).toContain('data-slot="chart"');
     expect(html).toContain('data-slot="table"');
-    expect(html).toContain('Combustível: Prime · Manutenção: simulado · Locação: simulado');
-    expect(html).toContain('dados simulados (amostra sintética)');
+    expect(html).toContain('Combustível: Prime · Manutenção: sem planilha · Locação: sem planilha');
+    expect(html).not.toContain('simulad');
   });
 
   it('vazio: "Nenhum dado com estes filtros." e exportar desligado', () => {
@@ -38,10 +38,9 @@ describe('ResultadoVisao', () => {
     );
     expect(html).toContain('Nenhum dado com estes filtros.');
     expect(html).toMatch(/disabled=""[^>]*>.*Exportar CSV/);
-    expect(html).toContain('parte simulada');
   });
 
-  it('origem real sem simulado e bloqueios', () => {
+  it('origem com planilha e bloqueios', () => {
     const d = {
       ...dadosManuais([{ mes: '2025-01', v: 1 }]),
       origem: {
@@ -56,6 +55,7 @@ describe('ResultadoVisao', () => {
     );
     expect(html).not.toContain('simulad');
     expect(textoOrigem({ ...d, fonte: 'bloqueios', origem: null })).toBe('Bloqueios: Prime');
-    expect(textoOrigem({ ...d, origem: null })).toContain('Manutenção: simulado');
+    expect(html).toContain('Manutenção: planilha · Locação: planilha');
+    expect(textoOrigem({ ...d, origem: null })).toContain('Manutenção: sem planilha');
   });
 });

@@ -3,7 +3,6 @@
 // Resultado da visão: título, total, gráfico conforme o tipo, tabela dinâmica, exportação CSV
 // e a origem dos dados da C3 no rodapé.
 import {
-  AvisoSimulado,
   Badge,
   Button,
   Card,
@@ -23,13 +22,15 @@ import type { DadosVisao, OrigemGastos, Pivo } from '@/lib/visao-personalizada/p
 import { GraficoVisao } from './grafico-visao';
 import { TabelaVisao } from './tabela-visao';
 
+/** Rótulo da origem no rodapé. Sem planilha do cliente, a C3 marca `simulado`; a tela não
+ * etiqueta dado simulado (#88), então diz só que não há planilha. */
 const ORIGEM: Record<string, string> = {
   prime: 'Prime',
   planilha: 'planilha',
-  simulado: 'simulado',
+  simulado: 'sem planilha',
 };
 
-/** "Combustível: Prime · Manutenção: planilha · Locação: simulado". */
+/** "Combustível: Prime · Manutenção: planilha · Locação: sem planilha". */
 export function textoOrigem(dados: DadosVisao): string {
   if (dados.fonte === 'bloqueios') return 'Bloqueios: Prime';
   const o: OrigemGastos = dados.origem ?? {
@@ -38,12 +39,6 @@ export function textoOrigem(dados: DadosVisao): string {
     locacao: 'simulado',
   };
   return `Combustível: ${ORIGEM[o.combustivel]} · Manutenção: ${ORIGEM[o.manutencao]} · Locação: ${ORIGEM[o.locacao]}`;
-}
-
-function temSimulado(dados: DadosVisao, config: ConfigVisao): boolean {
-  if (dados.fixture) return true;
-  if (config.indicador !== 'gasto' || !dados.origem) return false;
-  return dados.origem.manutencao === 'simulado' || dados.origem.locacao === 'simulado';
 }
 
 function baixarCsv(pivo: Pivo, config: ConfigVisao, dados: DadosVisao) {
@@ -107,13 +102,8 @@ export function ResultadoVisao({
           </>
         )}
       </CardContent>
-      <CardFooter className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <CardFooter className="text-xs text-muted-foreground">
         <span>{textoOrigem(dados)}</span>
-        {temSimulado(dados, config) && (
-          <AvisoSimulado
-            texto={dados.fixture ? 'dados simulados (amostra sintética)' : 'parte simulada'}
-          />
-        )}
       </CardFooter>
     </Card>
   );
