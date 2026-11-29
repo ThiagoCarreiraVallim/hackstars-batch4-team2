@@ -49,6 +49,8 @@ const DEPARTAMENTOS: Record<string, DepartamentoCodigo | null> = {
   'servicos corporativo': 'corporativo',
   administrativo: 'administrativo',
   adm: 'administrativo',
+  // o cliente trata o setor Diretoria como Administrativo (29/11)
+  diretoria: 'administrativo',
   estoque: 'estoque',
   consorcio: 'consorcio',
   'sem departamento fixo': null,

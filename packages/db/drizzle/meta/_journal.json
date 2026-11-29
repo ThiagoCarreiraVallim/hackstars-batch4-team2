@@ -85,6 +85,13 @@
       "when": 1795926988371,
       "tag": "0011_usuarios_troca_senha",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795929809415,
+      "tag": "0012_cidades_unidades_amaz",
+      "breakpoints": true
     }
   ]
 }

@@ -46,13 +46,13 @@ para `importacoes.erros` com arquivo e número da linha, sem repetir o valor do 
 
 ### 2.1 Empresa, unidade e subunidade
 
-| Prime                                                                          | Nosso modelo                                                       | Observação                                                                                                                |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| código do cliente (o `--empresa` do CLI)                                       | `empresas.codigo_prime`                                            | Liga o código à empresa do grupo (`--grupo` na 1ª carga). O código não fica no repositório.                               |
-| `unidade` (veículo), `nm_unidade` (condutor)                                   | `filiais` com `unidade_prime` = texto do Prime                     | Único por (empresa, unidade). `nome` = texto do Prime; `cidade` = "Não informada" (o Prime não diz a cidade).             |
-| `subunidade`, `nm_subunidade`, `centroDeCustoVeiculo`, `centroDeCustoCondutor` | `subunidades` tipo `centro_custo`, código `prime:<empresa>:<nome>` | `filial_id` = a unidade da linha. O veículo aponta em `veiculos.centro_custo_id`, a pessoa em `condutores.subunidade_id`. |
-| sufixo da subunidade (`... - SERVICOS`, `...-PECAS`, `... COMERCIAL`)          | `veiculos.departamento_id`                                         | Pela tabela de `normalizarDepartamento`. Sufixo desconhecido (ex.: `DIRETORIA`) deixa sem departamento.                   |
-| sem unidade                                                                    | filial `SEM UNIDADE (Prime)` da empresa                            | Para não perder a linha.                                                                                                  |
+| Prime                                                                          | Nosso modelo                                                       | Observação                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| código do cliente (o `--empresa` do CLI)                                       | `empresas.codigo_prime`                                            | Liga o código à empresa do grupo (`--grupo` na 1ª carga). O código não fica no repositório.                                                                                                                                                |
+| `unidade` (veículo), `nm_unidade` (condutor)                                   | `filiais` com `unidade_prime` = texto do Prime                     | Único por (empresa, unidade). `nome` = texto do Prime; `cidade` por `cidadeDaUnidade` (unidades AMAZ), senão "Não informada"; cidade já informada não é sobrescrita. AMAZ07 a AMAZ11 não existem: aviso, e a linha vai para `SEM UNIDADE`. |
+| `subunidade`, `nm_subunidade`, `centroDeCustoVeiculo`, `centroDeCustoCondutor` | `subunidades` tipo `centro_custo`, código `prime:<empresa>:<nome>` | `filial_id` = a unidade da linha. O veículo aponta em `veiculos.centro_custo_id`, a pessoa em `condutores.subunidade_id`.                                                                                                                  |
+| sufixo da subunidade (`... - SERVICOS`, `...-PECAS`, `... COMERCIAL`)          | `veiculos.departamento_id`                                         | Pela tabela de `normalizarDepartamento`. `DIRETORIA` vira Administrativo (cliente, 29/11). Sufixo desconhecido deixa sem departamento.                                                                                                     |
+| sem unidade                                                                    | filial `SEM UNIDADE (Prime)` da empresa                            | Para não perder a linha.                                                                                                                                                                                                                   |
 
 Os nomes do Prime são irregulares (`X01  SERVICOS`, `X01 - SERVICOS` e `X0R2 - PECAS`
 convivem). Guardamos o texto como veio, só com espaços normalizados; juntar grafias é uma
@@ -273,7 +273,7 @@ descartável no servidor de `DATABASE_URL_TESTE`; na CI o job `ci` sobe um Postg
 
 | Funcionalidade                             | Esperado                             | No Prime                     | O que a tela faz agora                                                                                                                                       |
 | ------------------------------------------ | ------------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| F01 Ficha, filial                          | Cidade da filial                     | Só o nome da unidade         | Mostra a unidade; cidade "Não informada" até alguém mapear.                                                                                                  |
+| F01 Ficha, filial                          | Cidade da filial                     | Só o nome da unidade         | Unidades AMAZ com a cidade do mapa `CIDADES_UNIDADES` (`packages/domain`); as demais ficam "Não informada" até alguém mapear.                                |
 | F01 Ficha, contrato                        | Locadora, valor, fim, franquia       | Só próprio/locado/emprestado | Próprio vira contrato; locado fica sem contrato ("contrato não informado"). A locadora segue vindo da planilha "Relação de veículos" (importador existente). |
 | F01 Ficha, condutor fixo                   | Quem está com o veículo              | Não há vínculo fixo          | Veículo do Prime entra como uso coletivo; posse vem do checklist e do agente.                                                                                |
 | F03/F04 Checklist e bloqueio por checklist | Checklist semanal                    | Não é dado do Prime          | Segue nosso (PWA e WhatsApp). O export não mostra bloqueio manual do cartão, só as regras do Prime na transação.                                             |
@@ -311,7 +311,8 @@ do ADR 0002.
 
 ## 7. Decisões que precisam de uma pessoa
 
-1. Mapa unidade → cidade (e se `X01  SERVICOS` e `X01 - SERVICOS` são a mesma unidade).
+1. Mapa unidade → cidade: respondido para a Amazônia em 29/11 (`CIDADES_UNIDADES`); falta
+   Araguaia e Tratormáq, e saber se `X01  SERVICOS` e `X01 - SERVICOS` são a mesma unidade.
 2. Confirmar no Prime o significado de `status_veiculo`, `status_condutor` e `id_status`
    (assumimos 0 = inativo).
 3. Locadora dos veículos LOCADO: cruzar com a planilha "Relação de veículos" ou cadastrar.
