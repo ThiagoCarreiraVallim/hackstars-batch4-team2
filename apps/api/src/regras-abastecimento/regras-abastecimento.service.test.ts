@@ -20,6 +20,7 @@ const GERAL: RegraResposta = {
   ativo: true,
   versao: 1,
   atualizadoPor: 'seed',
+  atualizadoPorNome: null,
   simulado: true,
   criadoEm: AGORA,
   atualizadoEm: AGORA,
@@ -40,6 +41,15 @@ const TANQUE = {
   criadoEm: AGORA,
   atualizadoEm: AGORA,
 };
+const TANQUE_VEICULO = {
+  veiculoId: 'v1',
+  placa: 'TST1A23',
+  marca: 'Fiat',
+  modelo: 'Strada',
+  capacidadeVeiculoL: 60,
+  capacidadeModeloL: 58,
+  capacidadeEfetivaL: 60,
+};
 
 describe('RegrasAbastecimentoService', () => {
   let repo: Record<string, ReturnType<typeof vi.fn>>;
@@ -58,6 +68,13 @@ describe('RegrasAbastecimentoService', () => {
       criarTanque: vi.fn(async () => TANQUE),
       atualizarTanque: vi.fn(async (_id, d) => ({ ...TANQUE, ...d })),
       removerTanque: vi.fn().mockResolvedValue(true),
+      tanquesVeiculos: vi.fn().mockResolvedValue({ itens: [TANQUE_VEICULO], total: 1 }),
+      tanqueVeiculo: vi.fn(async (id: string) => (id === 'v1' ? TANQUE_VEICULO : null)),
+      definirTanqueVeiculo: vi.fn(async (_id: string, cap: number | null) => ({
+        ...TANQUE_VEICULO,
+        capacidadeVeiculoL: cap,
+        capacidadeEfetivaL: cap ?? 58,
+      })),
     };
     registrar = vi.fn().mockResolvedValue(undefined);
     servico = new RegrasAbastecimentoService(
@@ -147,5 +164,42 @@ describe('RegrasAbastecimentoService', () => {
     await expect(servico.atualizarTanque('t1', { capacidadeL: 1 }, 's')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('tanque por veículo: lista, grava com auditoria antes/depois e 404', async () => {
+    const area = { incluirSemDepartamento: false, vazio: false };
+    const filtros = { pagina: 1, porPagina: 40 };
+    expect(await servico.tanquesVeiculos(filtros, area)).toEqual({
+      itens: [TANQUE_VEICULO],
+      total: 1,
+    });
+    expect(repo.tanquesVeiculos).toHaveBeenCalledWith(filtros, area);
+    const depois = await servico.definirTanqueVeiculo(
+      'v1',
+      { capacidadeTanqueL: null },
+      's',
+      AGORA,
+    );
+    expect(depois.capacidadeEfetivaL).toBe(58);
+    expect(repo.definirTanqueVeiculo).toHaveBeenCalledWith('v1', null, AGORA);
+    expect(registrar).toHaveBeenLastCalledWith({
+      atorId: 's',
+      acao: 'veiculo.tanque_alterado',
+      entidade: 'veiculo',
+      entidadeId: 'v1',
+      dados: {
+        placa: 'TST1A23',
+        antes: { capacidadeTanqueL: 60 },
+        depois: { capacidadeTanqueL: null },
+        capacidadeModeloL: 58,
+      },
+    });
+    await expect(
+      servico.definirTanqueVeiculo('v9', { capacidadeTanqueL: 50 }, 's'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    repo.definirTanqueVeiculo!.mockResolvedValueOnce(null);
+    await expect(
+      servico.definirTanqueVeiculo('v1', { capacidadeTanqueL: 50 }, 's'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

@@ -1,11 +1,13 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AcessosModule } from './acessos/acessos.module';
+import { AntesDepoisModule } from './antes-depois/antes-depois.module';
 import { CadastroModule } from './cadastro/cadastro.module';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
 import { AuthModule } from './auth/auth.module';
+import { ChecklistVersoesModule } from './checklist-modelos/checklist-versoes.module';
 import { ChecklistsModule } from './checklists/checklists.module';
 import { ChecklistsIaModule } from './checklists/ia/checklists-ia.module';
 import { ChamadosModule } from './chamados/chamados.module';
@@ -57,6 +59,7 @@ export class AppModule {
         UtilizacoesModule,
         ChecklistsModule,
         ChecklistsIaModule,
+        ChecklistVersoesModule,
         GestaoUsuariosModule,
         EstruturaModule,
         EscopoModule,
@@ -78,6 +81,7 @@ export class AppModule {
         MetasModule,
         NotaFrotaModule,
         DiretoriaModule,
+        AntesDepoisModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

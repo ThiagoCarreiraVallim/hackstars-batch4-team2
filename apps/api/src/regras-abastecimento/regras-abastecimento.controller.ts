@@ -1,25 +1,33 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { restringir } from '@frota/auth';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { escopoDaSessao } from '../auth/escopo';
+import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { idPipe, respostaLista, respostaUm } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
 import { RegrasAbastecimentoService } from './regras-abastecimento.service';
 import {
   atualizarRegraSchema,
+  capacidadeVeiculoSchema,
   atualizarTanqueSchema,
   criarRegraSchema,
   criarTanqueSchema,
   filtrosRegrasSchema,
   filtrosTanquesSchema,
+  filtrosTanquesVeiculosSchema,
+  listaTanquesVeiculosSchema,
   regraRespostaSchema,
   tanqueRespostaSchema,
+  tanqueVeiculoSchema,
   vigenteSchema,
   type AtualizarRegra,
   type AtualizarTanque,
+  type CapacidadeVeiculo,
   type CriarRegra,
   type CriarTanque,
   type FiltrosRegras,
   type FiltrosTanques,
+  type FiltrosTanquesVeiculos,
 } from './regras-abastecimento.schema';
 
 @ApiTags('regras-abastecimento')
@@ -44,6 +52,37 @@ export class RegrasAbastecimentoController {
     return this.regras.vigente(veiculoId);
   }
 
+  // antes de ':id': senão o idPipe recusa "tanques-veiculos"
+  @Get('regras-abastecimento/tanques-veiculos')
+  @ApiOperation({
+    summary: 'Capacidade do tanque por veículo (a do veículo sobrepõe a do modelo)',
+    description: 'Paginado; busca por placa, marca ou modelo. Respeita a área da sessão (C4).',
+  })
+  @ApiConsultaZod(filtrosTanquesVeiculosSchema)
+  @ApiOkResponse(respostaUm(listaTanquesVeiculosSchema))
+  tanquesVeiculos(
+    @Query(new ZodPipe(filtrosTanquesVeiculosSchema)) filtros: FiltrosTanquesVeiculos,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.regras.tanquesVeiculos(
+      filtros,
+      restringir({ filialId: filtros.filialId }, escopoDaSessao(usuario)),
+    );
+  }
+
+  @Put('regras-abastecimento/tanques-veiculos/:veiculoId')
+  @ExigeEscopo('veiculos:editar')
+  @ApiOperation({ summary: 'Define a capacidade do tanque do veículo (null = usa a do modelo)' })
+  @ApiCorpoZod(capacidadeVeiculoSchema)
+  @ApiOkResponse(respostaUm(tanqueVeiculoSchema))
+  definirTanqueVeiculo(
+    @Param('veiculoId', idPipe) veiculoId: string,
+    @Body(new ZodPipe(capacidadeVeiculoSchema)) dados: CapacidadeVeiculo,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.regras.definirTanqueVeiculo(veiculoId, dados, atorId(usuario));
+  }
+
   @Get('regras-abastecimento/:id')
   @ApiOperation({ summary: 'Detalhe da regra' })
   @ApiOkResponse(respostaUm(regraRespostaSchema))
@@ -52,6 +91,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Post('regras-abastecimento')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Cria regra (geral, por filial ou por veículo)' })
   @ApiCorpoZod(criarRegraSchema)
   @ApiOkResponse(respostaUm(regraRespostaSchema))
@@ -63,6 +103,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Patch('regras-abastecimento/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Edita a regra (sobe a versão)' })
   @ApiCorpoZod(atualizarRegraSchema)
   @ApiOkResponse(respostaUm(regraRespostaSchema))
@@ -75,6 +116,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Delete('regras-abastecimento/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Desativa a regra (não apaga)' })
   @ApiOkResponse(respostaUm(regraRespostaSchema))
   desativar(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
@@ -97,6 +139,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Post('tanques-modelo')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Cadastra capacidade do tanque de um modelo' })
   @ApiCorpoZod(criarTanqueSchema)
   @ApiOkResponse(respostaUm(tanqueRespostaSchema))
@@ -108,6 +151,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Patch('tanques-modelo/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Edita capacidade do tanque' })
   @ApiCorpoZod(atualizarTanqueSchema)
   @ApiOkResponse(respostaUm(tanqueRespostaSchema))
@@ -120,6 +164,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Delete('tanques-modelo/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Remove o tanque do modelo' })
   @ApiOkResponse(respostaUm(tanqueRespostaSchema))
   removerTanque(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {

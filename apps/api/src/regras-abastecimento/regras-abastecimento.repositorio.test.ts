@@ -51,4 +51,40 @@ describeComBanco('RegrasAbastecimentoRepositorioDrizzle (Postgres real)', () => 
     expect(await repo.removerTanque(novo.id)).toBe(false);
     expect(await repo.atualizarTanque(novo.id, { capacidadeL: 1 }, agora)).toBeNull();
   });
+
+  it('nome de quem alterou vem de usuarios pelo sub', async () => {
+    const [geral] = await repo.listar({ escopo: 'geral', ativo: true });
+    expect(geral).toHaveProperty('atualizadoPorNome');
+  });
+
+  it('tanque por veículo: busca pela placa, grava e volta para a do modelo', async () => {
+    const area = { incluirSemDepartamento: false, vazio: false };
+    const { itens, total } = await repo.tanquesVeiculos(
+      { busca: 'rqp-3e45', pagina: 1, porPagina: 40 },
+      area,
+    );
+    expect(total).toBe(1);
+    const polo = itens[0]!;
+    expect(polo).toMatchObject({ placa: 'RQP3E45' });
+    const original = polo.capacidadeVeiculoL;
+    const agora = new Date();
+    const gravado = await repo.definirTanqueVeiculo(polo.veiculoId, 61, agora);
+    expect(gravado).toMatchObject({ capacidadeVeiculoL: 61, capacidadeEfetivaL: 61 });
+    const semProprio = await repo.definirTanqueVeiculo(polo.veiculoId, null, agora);
+    expect(semProprio).toMatchObject({
+      capacidadeVeiculoL: null,
+      capacidadeEfetivaL: semProprio!.capacidadeModeloL,
+    });
+    await repo.definirTanqueVeiculo(polo.veiculoId, original, agora);
+    expect(
+      await repo.definirTanqueVeiculo('00000000-0000-4000-8000-000000000000', 50, agora),
+    ).toBeNull();
+    const vazio = await repo.tanquesVeiculos(
+      { pagina: 1, porPagina: 40 },
+      { ...area, vazio: true },
+    );
+    expect(vazio).toEqual({ itens: [], total: 0 });
+    const pagina = await repo.tanquesVeiculos({ pagina: 1, porPagina: 2 }, area);
+    expect(pagina.itens.length).toBeLessThanOrEqual(2);
+  });
 });
