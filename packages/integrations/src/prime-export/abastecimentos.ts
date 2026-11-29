@@ -102,6 +102,13 @@ const coordenada = (v: unknown) => {
 };
 const positivo = (n: number | null | undefined) => (n && n > 0 ? n : null);
 
+/** Limites das colunas do banco: numeric(10,2), numeric(10,3) e integer. */
+export const LIMITES_ABASTECIMENTO = {
+  numeric10x2: 99_999_999.99,
+  numeric10x3: 9_999_999.999,
+  inteiro: 2_147_483_647,
+} as const;
+
 function lerPosto(col: (c: string) => unknown, avisar: (m: string) => void): PostoPrime | null {
   const cnpj = digitosPrime(col('CNPJ'));
   if (!cnpj || cnpj.length !== 14) {
@@ -157,11 +164,11 @@ export function importarAbastecimentosPrime(json: unknown): ResultadoPrime<Abast
 
     const produto = textoPrime(col('combustivel')) ?? textoPrime(col('nomeServico'));
     const combustivel = combustivelDoProduto(produto);
-    if (!combustivel) msgs.push(`produto sem combustível conhecido: "${produto ?? ''}"`);
+    if (!combustivel) msgs.push('combustivel (produto) sem combustível conhecido');
 
     const statusPrime = textoPrime(col('status'));
     const status = statusAbastecimentoPrime(statusPrime);
-    if (!status) msgs.push(`status desconhecido: "${statusPrime ?? ''}"`);
+    if (!status) msgs.push('status desconhecido');
 
     const litros = numeroPrime(col('quantidadeLitros'));
     if (litros === undefined || litros === null || litros < 0)
@@ -172,6 +179,9 @@ export function importarAbastecimentosPrime(json: unknown): ResultadoPrime<Abast
     const km = inteiroPrime(col('kmAtual'));
     if (km === undefined) avisar('kmAtual ilegível: gravado sem km');
     const kmAnterior = inteiroPrime(col('kmAnterior'));
+    if (litros && litros > LIMITES_ABASTECIMENTO.numeric10x2)
+      msgs.push('quantidadeLitros fora do limite');
+    if (valor && valor > LIMITES_ABASTECIMENTO.numeric10x2 * 100) msgs.push('valor fora do limite');
 
     if (msgs.length > 0) {
       r.erros.push({ linha, mensagens: msgs });
@@ -181,8 +191,17 @@ export function importarAbastecimentosPrime(json: unknown): ResultadoPrime<Abast
     const parametroBloqueio = textoPrime(col('ParametroBloqueio'));
     const bloqueio = classificarBloqueioPrime(parametroBloqueio);
     if (bloqueio?.codigo === 'outro')
-      avisar(`ParametroBloqueio sem classificação: "${bloqueio.rotulo}"`);
+      avisar('ParametroBloqueio sem classificação: gravado como outro');
     if (status === 'recusado' && !bloqueio) avisar('transação bloqueada sem ParametroBloqueio');
+
+    /** Valor acima do que a coluna aceita vira null com aviso (não derruba a carga). */
+    const limitado = (n: number | null | undefined, max: number, campo: string) => {
+      if (n === null || n === undefined) return null;
+      if (Math.abs(n) <= max) return n;
+      avisar(`${campo} fora do limite: gravado sem ele`);
+      return null;
+    };
+    const { numeric10x2, numeric10x3, inteiro } = LIMITES_ABASTECIMENTO;
 
     const registro = inteiroPrime(col('registroCondutor'));
     const renavam = digitosPrime(col('renavam'));
@@ -198,7 +217,11 @@ export function importarAbastecimentosPrime(json: unknown): ResultadoPrime<Abast
         ano: anoPrime(col('ano_veiculo')) ?? null,
         chassi: textoPrime(col('chassi'))?.toUpperCase() ?? null,
         renavam: renavam && /^\d{9,11}$/.test(renavam) ? renavam : null,
-        capacidadeTanqueL: positivo(numeroPrime(col('capacidade_tanque'))),
+        capacidadeTanqueL: limitado(
+          positivo(numeroPrime(col('capacidade_tanque'))),
+          numeric10x2,
+          'capacidade_tanque',
+        ),
         centroCusto: textoPrime(col('centroDeCustoVeiculo')),
         prefixo: textoPrime(col('prefixo')),
       },
@@ -213,22 +236,22 @@ export function importarAbastecimentosPrime(json: unknown): ResultadoPrime<Abast
         textoPrime(col('posto')) ?? textoPrime(col('posto_razao')) ?? 'Posto não informado',
       cidade: textoPrime(col('Cidade')) ?? textoPrime(col('nome_cidade')),
       posto: lerPosto(col, avisar),
-      km: positivo(km),
-      kmAnterior: positivo(kmAnterior),
+      km: limitado(positivo(km), inteiro, 'kmAtual'),
+      kmAnterior: limitado(positivo(kmAnterior), inteiro, 'kmAnterior'),
       produto,
       combustivel,
       litros,
       valor,
-      precoLitro: precoLitro ?? null,
+      precoLitro: limitado(precoLitro, numeric10x3, 'valorLitro'),
       cartaoFinal: cartaoFinalPrime(col('numeroCartao')),
       status,
       statusPrime,
       bloqueio,
       parametroBloqueio,
       tipoVenda: textoPrime(col('TipoVenda')),
-      kmPorLitro: numeroPrime(col('KmHoraPorLitro')) ?? null,
+      kmPorLitro: limitado(numeroPrime(col('KmHoraPorLitro')), numeric10x2, 'KmHoraPorLitro'),
       kmRodado: numeroPrime(col('KmHoraRodado')) ?? null,
-      emissaoCo2Kg: numeroPrime(col('EmissaoCO2')) ?? null,
+      emissaoCo2Kg: limitado(numeroPrime(col('EmissaoCO2')), numeric10x2, 'EmissaoCO2'),
     };
     const ok = abastecimentoPrimeSchema.safeParse(candidato);
     if (!ok.success) {

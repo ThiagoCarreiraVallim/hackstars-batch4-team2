@@ -107,17 +107,17 @@ export function importarVeiculosPrime(json: unknown): ResultadoPrime<VeiculoPrim
     const tipoTexto = textoPrime(col('tipo_veiculo'));
     const tipo = tipoVeiculoPrime(tipoTexto);
     if (tipo === undefined) {
-      r.avisos.push({ linha, mensagem: `tipo_veiculo desconhecido: "${tipoTexto}"` });
+      r.avisos.push({ linha, mensagem: 'tipo_veiculo desconhecido: gravado sem tipo' });
     }
     const combTexto = textoPrime(col('combustivel'));
     const combustivel = combustivelDoVeiculo(combTexto);
     if (combustivel === undefined) {
-      r.avisos.push({ linha, mensagem: `combustivel desconhecido: "${combTexto}"` });
+      r.avisos.push({ linha, mensagem: 'combustivel desconhecido: gravado sem combustível' });
     }
     const vincTexto = textoPrime(col('vloc_veiculo'));
     const vinculo = vinculoPrime(vincTexto);
     if (vinculo === undefined) {
-      r.avisos.push({ linha, mensagem: `vloc_veiculo desconhecido: "${vincTexto}"` });
+      r.avisos.push({ linha, mensagem: 'vloc_veiculo desconhecido: gravado sem vínculo' });
     }
 
     const renavamDigitos = digitosPrime(col('renavam_veiculo'));

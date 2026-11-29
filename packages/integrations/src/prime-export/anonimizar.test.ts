@@ -14,7 +14,7 @@ import { importarVeiculosPrime } from './veiculos';
 const CHAVE = 'chave-de-teste-com-mais-de-32-caracteres!!';
 const a = criarAnonimizador(CHAVE);
 
-describe('anonimização determinística (HMAC)', () => {
+describe('pseudonimização determinística (HMAC)', () => {
   it('exige chave de pelo menos 32 caracteres', () => {
     expect(() => criarAnonimizador('curta')).toThrow(/mínimo 32/);
     expect(() => criarAnonimizador(undefined as unknown as string)).toThrow();
@@ -92,6 +92,20 @@ describe('anonimização determinística (HMAC)', () => {
     expect(a.identificador('veiculo', 'TST1234')).toMatch(/^[0-9a-f]{32}$/);
     expect(a.identificador('pessoa', 'TST1234')).not.toBe(a.identificador('veiculo', 'TST1234'));
     expect(a.identificador('pessoa', ' cpf:1 ')).toBe(a.identificador('pessoa', 'cpf:1'));
+    expect(a.identificador('chassi', ' 9bdzzz11zzz000001')).toBe(
+      a.identificador('chassi', '9BDZZZ11ZZZ000001'),
+    );
+    expect(a.identificador('renavam', '123456789')).toBe(a.identificador('renavam', '00123456789'));
+    expect(a.identificador('chassi', '123456789')).not.toBe(
+      a.identificador('renavam', '123456789'),
+    );
+  });
+
+  it('telefone de 10 dígitos, com 55 ou com máscara mantém o DDD', () => {
+    expect(a.telefone('6635001234')).toMatch(/^99966\d{9}$/);
+    expect(a.telefone('(65) 3500-1234')).toMatch(/^99965\d{9}$/);
+    expect(a.telefone('+55 66 99000-0001')).toBe(a.telefone('66990000001'));
+    expect(a.telefone('123456789012345')).toBeNull();
   });
 
   it('o mesmo condutor e o mesmo veículo batem entre arquivos', () => {

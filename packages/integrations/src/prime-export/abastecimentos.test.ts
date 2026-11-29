@@ -82,7 +82,7 @@ describe('importarAbastecimentosPrime', () => {
     });
     expect(r.avisos).toEqual([
       { linha: 2, mensagem: 'kmAtual ilegível: gravado sem km' },
-      { linha: 2, mensagem: 'ParametroBloqueio sem classificação: "Limite diario excedido"' },
+      { linha: 2, mensagem: 'ParametroBloqueio sem classificação: gravado como outro' },
       { linha: 2, mensagem: 'CNPJ do posto ausente ou inválido: posto não cadastrado' },
       { linha: 3, mensagem: 'transação bloqueada sem ParametroBloqueio' },
     ]);
@@ -112,10 +112,7 @@ describe('importarAbastecimentosPrime', () => {
       { linha: 1, mensagens: ['codAbastecimento vazio', 'data/hora inválida', 'placa inválida'] },
       {
         linha: 2,
-        mensagens: [
-          'produto sem combustível conhecido: "ARLA 32"',
-          'status desconhecido: "PENDENTE"',
-        ],
+        mensagens: ['combustivel (produto) sem combustível conhecido', 'status desconhecido'],
       },
       { linha: 3, mensagens: ['quantidadeLitros inválida', 'valor inválido'] },
       { linha: 5, mensagens: ['codAbastecimento repetido (já na linha 4)'] },
@@ -126,5 +123,42 @@ describe('importarAbastecimentosPrime', () => {
       mensagem: 'dados do posto inválidos: posto não cadastrado',
     });
     expect(importarAbastecimentosPrime(null).erros[0]!.linha).toBe(0);
+    // erros e avisos citam o campo, nunca o valor da célula
+    const texto = JSON.stringify([r.erros, r.avisos]);
+    for (const valor of ['ARLA', 'PENDENTE', '31/02/2025']) expect(texto).not.toContain(valor);
+  });
+
+  it('valor acima do que a coluna aceita vira erro (litros, valor) ou null com aviso', () => {
+    const r = importarAbastecimentosPrime([
+      abastecimentoBruto({
+        codAbastecimento: '70020',
+        KmHoraPorLitro: '123456789,5',
+        EmissaoCO2: 1e9,
+        kmAtual: '9999999999',
+        valorLitro: '12345678,9',
+        capacidade_tanque: '100000000',
+      }),
+      abastecimentoBruto({ codAbastecimento: '70021', quantidadeLitros: '100000000,5' }),
+      abastecimentoBruto({ codAbastecimento: '70022', valor: '99999999999,99' }),
+    ]);
+    expect(r.validos).toHaveLength(1);
+    expect(r.validos[0]).toMatchObject({
+      kmPorLitro: null,
+      emissaoCo2Kg: null,
+      km: null,
+      precoLitro: null,
+      veiculo: { capacidadeTanqueL: null },
+    });
+    expect(r.avisos.map((a) => a.mensagem)).toEqual([
+      'capacidade_tanque fora do limite: gravado sem ele',
+      'kmAtual fora do limite: gravado sem ele',
+      'valorLitro fora do limite: gravado sem ele',
+      'KmHoraPorLitro fora do limite: gravado sem ele',
+      'EmissaoCO2 fora do limite: gravado sem ele',
+    ]);
+    expect(r.erros).toEqual([
+      { linha: 2, mensagens: ['quantidadeLitros fora do limite'] },
+      { linha: 3, mensagens: ['valor fora do limite'] },
+    ]);
   });
 });

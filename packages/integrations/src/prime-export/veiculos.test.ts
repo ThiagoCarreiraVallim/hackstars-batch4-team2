@@ -90,12 +90,16 @@ describe('importarVeiculosPrime', () => {
     expect(r.validos[1]).toMatchObject({ placa: 'TST1A23', ano: null, tipo: null, vinculo: null });
     expect(r.avisos.map((a) => a.mensagem)).toEqual([
       'ano_veiculo ilegível: gravado sem ano',
-      'tipo_veiculo desconhecido: "TRATOR"',
-      'combustivel desconhecido: "GNV"',
-      'vloc_veiculo desconhecido: "COMODATO"',
+      'tipo_veiculo desconhecido: gravado sem tipo',
+      'combustivel desconhecido: gravado sem combustível',
+      'vloc_veiculo desconhecido: gravado sem vínculo',
       'renavam_veiculo com formato inválido: descartado',
     ]);
     expect(r.avisos.every((a) => a.linha === 2)).toBe(true);
+    // o aviso cita a coluna, nunca o valor da célula
+    for (const valor of ['TRATOR', 'GNV', 'COMODATO']) {
+      expect(JSON.stringify(r.avisos)).not.toContain(valor);
+    }
   });
 
   it('erros por linha sem derrubar o lote e sem repetir o valor', () => {

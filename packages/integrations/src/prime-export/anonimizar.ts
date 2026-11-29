@@ -1,6 +1,8 @@
-// Pseudonimização determinística (LGPD) do export do Prime. Cada dado pessoal vira um valor
-// fictício calculado por HMAC-SHA256 com uma chave secreta: a mesma pessoa vira sempre o mesmo
-// fictício, entre arquivos e entre execuções, e sem a chave não dá para voltar ao original.
+// Pseudonimização determinística (LGPD, art. 13 §4) do export do Prime. Cada dado pessoal vira
+// um valor fictício calculado por HMAC-SHA256 com uma chave secreta: a mesma pessoa vira sempre
+// o mesmo fictício, entre arquivos e entre execuções. NÃO é anonimização: quem tem a chave e um
+// palpite (ex.: todos os CPFs possíveis) consegue refazer o HMAC e achar o original, então o
+// resultado continua sendo dado pessoal e a chave fica num cofre (docs/DADOS-REAIS.md).
 // Troca: nome, CPF, CNH, RG, nascimento, emissão da CNH, telefone, e-mail, placa, chassi e
 // RENAVAM. Cartão já sai do leitor só com os 4 últimos dígitos. Ficam reais: km, litros,
 // valores, datas e horas, combustível, marca/modelo/tipo, unidades, postos e preços.
@@ -111,15 +113,18 @@ const VIN = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789';
 const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const DIA_MS = 86_400_000;
 
+export type TipoIdentificador = 'pessoa' | 'veiculo' | 'chassi' | 'renavam';
+
 export interface Anonimizador {
   /**
-   * Identificador estável e irreversível (HMAC, 32 hex) do dado original: chave de upsert
-   * de pessoa e veículo sem guardar o original nem depender do fictício. Veículo: a placa
-   * (normalizada aqui). Pessoa: o que o chamador escolher (ex.: `cpf:<11 dígitos>`).
+   * Identificador estável (HMAC, 32 hex) do dado original: chave de upsert de pessoa e
+   * veículo sem guardar o original nem depender do fictício. Sem a chave não se volta ao
+   * original. Veículo: a placa (normalizada aqui); chassi e RENAVAM têm tipo próprio.
+   * Pessoa: o que o chamador escolher (ex.: `cpf:<11 dígitos>`).
    */
-  identificador(tipo: 'pessoa' | 'veiculo', valor: string): string;
+  identificador(tipo: TipoIdentificador, valor: string): string;
   nome(valor: string | null): string | null;
-  /** 	entativa > 0 gera outro fictício (colisão rara com um já usado). */
+  /** `tentativa` > 0 gera outro fictício (colisão rara com um já usado). */
   cpf(valor: string | null, tentativa?: number): string | null;
   cnh(valor: string | null): string | null;
   rg(valor: string | null): string | null;
@@ -129,7 +134,7 @@ export interface Anonimizador {
   telefone(valor: string | null): string | null;
   /** Domínio reservado `.invalid` (RFC 2606): nunca entrega e-mail a ninguém. */
   email(valor: string | null): string | null;
-  /** 	entativa > 0 gera outra placa (colisão rara com uma já usada). */
+  /** `tentativa` > 0 gera outra placa (colisão rara com uma já usada). */
   placa(valor: string, tentativa?: number): string;
   chassi(valor: string | null): string | null;
   renavam(valor: string | null): string | null;
@@ -138,7 +143,7 @@ export interface Anonimizador {
 export function criarAnonimizador(chave: string): Anonimizador {
   if (typeof chave !== 'string' || chave.length < TAMANHO_MINIMO_CHAVE) {
     throw new Error(
-      `Chave de anonimização ausente ou curta (mínimo ${TAMANHO_MINIMO_CHAVE} caracteres).`,
+      `Chave de pseudonimização ausente ou curta (mínimo ${TAMANHO_MINIMO_CHAVE} caracteres).`,
     );
   }
   /** Bytes pseudoaleatórios para (domínio, valor); `n` > 32 encadeia blocos. */
@@ -160,7 +165,14 @@ export function criarAnonimizador(chave: string): Anonimizador {
 
   return {
     identificador(tipo, valor) {
-      const k = tipo === 'veiculo' ? valor.replace(/[\s-]/g, '').toUpperCase() : valor.trim();
+      const k =
+        tipo === 'veiculo'
+          ? valor.replace(/[\s-]/g, '').toUpperCase()
+          : tipo === 'chassi'
+            ? valor.trim().toUpperCase()
+            : tipo === 'renavam'
+              ? so(valor).padStart(11, '0')
+              : valor.trim();
       return bytes(`id-${tipo}`, k, 16).toString('hex');
     },
     nome(valor) {
@@ -198,10 +210,12 @@ export function criarAnonimizador(chave: string): Anonimizador {
     },
     telefone(valor) {
       if (!valor) return null;
-      const d = so(valor);
-      if (d.length < 10) return null;
-      const ddd = d.slice(-11, -9) || d.slice(0, 2);
-      return `999${ddd}9${digitos('telefone', d.slice(-11), 8)}`;
+      // normaliza antes: sem o 55 do país, ficam DDD (2) + número (8 ou 9)
+      let d = so(valor);
+      if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+      if (d.length < 10 || d.length > 11) return null;
+      const ddd = d.slice(0, 2);
+      return `999${ddd}9${digitos('telefone', d, 8)}`;
     },
     email(valor) {
       if (!valor) return null;

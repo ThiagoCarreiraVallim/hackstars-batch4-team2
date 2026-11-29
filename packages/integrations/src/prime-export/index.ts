@@ -4,3 +4,4 @@ export * from './condutores';
 export * from './abastecimentos';
 export * from './precos-rede';
 export * from './anonimizar';
+export * from './varredura';
