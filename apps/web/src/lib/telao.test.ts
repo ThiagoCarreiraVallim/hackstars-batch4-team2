@@ -1,48 +1,91 @@
 import { describe, expect, it } from 'vitest';
-import { obterTelao } from './dados';
-import { lerEtapa, telaoNaEtapa } from './telao';
+import { apiFalsa, falha } from './__fixtures__/api-falsa';
+import {
+  CHAMADOS_EM_TRATAMENTO,
+  CHAMADOS_NOVOS,
+  GASTOS,
+  PAINEL,
+  SEMANA,
+} from './__fixtures__/telao';
+import { carregarTelao, resumirChamados, resumirChecklists, resumirGastos } from './telao';
 
-describe('telão por etapa', () => {
-  it('lê a etapa da URL dentro dos limites', () => {
-    expect(lerEtapa(undefined, 4)).toBe(0);
-    expect(lerEtapa('2', 4)).toBe(2);
-    expect(lerEtapa('9', 4)).toBe(4);
-    expect(lerEtapa('-1', 4)).toBe(0);
-    expect(lerEtapa('1.5', 4)).toBe(0);
+const AGORA = new Date('2026-11-30T15:00:00Z');
+
+describe('telão', () => {
+  it('checklist semanal: contagem por status e placas bloqueadas em ordem', () => {
+    const r = resumirChecklists(SEMANA as Parameters<typeof resumirChecklists>[0]);
+    expect(r.total).toBe(4);
+    expect(r.porStatus).toEqual({
+      entregue: 1,
+      pendente: 0,
+      vence_24h: 1,
+      em_aprovacao: 0,
+      bloqueado: 2,
+    });
+    expect(r.bloqueados).toEqual(['QBX4F21', 'RAC2J09']);
+    expect(resumirChecklists([]).bloqueados).toEqual([]);
   });
 
-  it('início: bloqueado, 1º passo "agora", cronômetro zerado e 1 linha no log', async () => {
-    const e = telaoNaEtapa(await obterTelao(), 0);
-    expect(e.status.rotulo).toBe('BLOQUEADO');
-    expect(e.status.nota).toContain('vencido');
-    expect(e.passos.map((p) => p.estado)).toEqual([
-      'agora',
-      'aguardando',
-      'aguardando',
-      'aguardando',
+  it('chamados: abertos, atrasados e os mais recentes primeiro', () => {
+    const c = (id: string, dia: number, atrasado = false) => ({
+      id,
+      protocolo: id,
+      placa: null,
+      categoria: 'x',
+      etapa: 'novo' as const,
+      atrasado,
+      abertoEm: new Date(Date.UTC(2026, 10, dia)),
+    });
+    const r = resumirChamados([c('a', 1), c('b', 3, true), c('c', 2)], 2);
+    expect(r).toMatchObject({ abertos: 3, atrasados: 1 });
+    expect(r.recentes.map((x) => x.id)).toEqual(['b', 'c']);
+  });
+
+  it('gastos do mês por categoria, sem a linha sem categoria', () => {
+    expect(resumirGastos('2026-11', GASTOS.linhas as never)).toEqual({
+      mes: '2026-11',
+      rotuloMes: 'nov/2026',
+      combustivel: 1000.3,
+      manutencao: 500,
+      locacao: 0,
+      total: 1500.3,
+    });
+  });
+
+  it('carrega os quatro blocos com as rotas e filtros certos', async () => {
+    const { api, chamadas } = apiFalsa({
+      'GET /painel': PAINEL,
+      'GET /checklists/semana': SEMANA,
+      'GET /chamados': CHAMADOS_NOVOS,
+      'GET /indicadores/gastos': GASTOS,
+    });
+    const d = await carregarTelao(api, AGORA);
+    expect(chamadas.map((c) => c.caminho).sort()).toEqual([
+      '/chamados?etapa=em_tratamento&limite=500',
+      '/chamados?etapa=novo&limite=500',
+      '/checklists/semana',
+      '/indicadores/gastos?de=2026-11&ate=2026-11&agrupar=categoria',
+      '/painel?visao=operacional',
     ]);
-    expect(e.kpis[2]).toMatchObject({ rotulo: 'Tempo do jurado', valor: '0:00' });
-    expect(e.log).toHaveLength(1);
+    expect(d.atualizadoEm).toBe(AGORA);
+    expect(d.painel.ok && d.painel.dados.kpis).toHaveLength(2);
+    expect(d.checklists.ok && d.checklists.dados.bloqueados).toEqual(['QBX4F21', 'RAC2J09']);
+    expect(d.chamados.ok && d.chamados.dados.abertos).toBe(2);
+    expect(d.chamados.ok && d.chamados.dados.recentes[0]!.categoria).toBe('Mecânica');
+    expect(d.gastos.ok && d.gastos.dados.total).toBe(1500.3);
   });
 
-  it('no meio: passos feitos com subtexto, log mais recente primeiro', async () => {
-    const t = await obterTelao();
-    const e = telaoNaEtapa(t, 2);
-    expect(e.passos.map((p) => p.estado)).toEqual(['feito', 'feito', 'agora', 'aguardando']);
-    expect(e.passos[0]).toMatchObject({ marca: '✓', sub: t.etapas[0]!.feito });
-    expect(e.passos[3]!.sub).toBe('aguardando');
-    expect(e.status.nota).toBe(t.notas.andamento);
-    expect(e.log[0]!.hora).toBe(t.log[2]!.hora);
-    expect(e.kpis[2]!.valor).toBe('...');
-  });
-
-  it('fim: liberado, indicadores do depois e tempo do jurado', async () => {
-    const t = await obterTelao();
-    const e = telaoNaEtapa(t, t.etapas.length);
-    expect(e.liberado).toBe(true);
-    expect(e.status.rotulo).toBe('LIBERADO');
-    expect(e.passos.every((p) => p.estado === 'feito')).toBe(true);
-    expect(e.kpis.map((k) => k.valor)).toEqual(['85%', '2', t.tempoJurado]);
-    expect(e.log).toHaveLength(t.log.length);
+  it('um bloco com erro não derruba os outros', async () => {
+    const { api } = apiFalsa({
+      'GET /painel': falha(403, 'Sem painel:ler.'),
+      'GET /checklists/semana': SEMANA,
+      'GET /chamados': CHAMADOS_EM_TRATAMENTO,
+      'GET /indicadores/gastos': { linhas: 'x' },
+    });
+    const d = await carregarTelao(api, AGORA);
+    expect(d.painel).toEqual({ ok: false, erro: 'Sem painel:ler.' });
+    expect(d.checklists.ok).toBe(true);
+    expect(d.chamados.ok && d.chamados.dados.recentes[0]!.categoria).toBe('mecanica');
+    expect(d.gastos).toEqual({ ok: false, erro: 'Não foi possível carregar este bloco.' });
   });
 });

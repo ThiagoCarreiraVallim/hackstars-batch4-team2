@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtrosAlerta, obterAntesDepois, obterPainel, obterTelao } from './painel';
+import { filtrosAlerta, obterAntesDepois, obterPainel } from './painel';
 
 describe('painel (mock)', () => {
   it('soma do dinheiro na mesa bate com os itens (R$ 17.110,40)', async () => {
@@ -27,11 +27,7 @@ describe('painel (mock)', () => {
     ]);
   });
 
-  it('telão e antes × depois', async () => {
-    const t = await obterTelao();
-    expect(t.antes.bloqueados - t.depois.bloqueados).toBe(1);
-    expect(t.etapas).toHaveLength(4);
-    expect(t.log).toHaveLength(t.etapas.length + 1);
+  it('antes × depois', async () => {
     const ad = await obterAntesDepois();
     expect(ad.processos.map((x) => x.id)).toEqual(['fechamento', 'checklist', 'atendimento']);
     expect(ad.processo.id).toBe('fechamento');

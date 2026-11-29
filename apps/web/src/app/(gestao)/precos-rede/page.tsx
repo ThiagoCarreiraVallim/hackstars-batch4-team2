@@ -1,60 +1,72 @@
 import { PRODUTOS_POSTO } from '@frota/domain';
 import {
   Button,
-  Secao,
-  DataTable,
   EstadoVazio,
   OrigemBadge,
   PaginaCabecalho,
+  Secao,
   SelectField,
   buttonVariants,
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CIDADES_REDE, PRODUTO_ROTULOS, listarPrecosRede, type LinhaPrecoRede } from '@/lib/dados';
-import { formatarDataHora, formatarMoeda } from '@/lib/formatar';
+import { EstadoErro } from '@/components/metas/estado-erro';
+import { TabelaPrecosRede } from '@/components/precos-rede/tabela-precos';
+import { obterIndicadoresApi } from '@/lib/metas/cliente';
 import { exigirEscopo } from '@/lib/permissao';
+import { PRODUTO_ROTULOS, carregarPrecosRede, diaBr } from '@/lib/precos-rede/tela';
 
 export const metadata: Metadata = { title: 'Preços da rede' };
 export const dynamic = 'force-dynamic';
 
-const preco = (p: LinhaPrecoRede, produto: keyof LinhaPrecoRede['precos']) => {
-  const v = p.precos[produto];
-  return v ? formatarMoeda(v) : <span className="text-muted-foreground">não vende</span>;
-};
-
 export default async function PrecosRedePage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<{ produto?: string; cidade?: string }>;
 }) {
   const { permitido } = await exigirEscopo('painel:ler');
   if (!permitido)
     return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê os preços da rede." />;
 
   const filtro = await searchParams;
-  const postos = await listarPrecosRede(filtro);
-  const todos = { valor: '', rotulo: 'Todos' };
+  const tela = await carregarPrecosRede(obterIndicadoresApi('pagina'), filtro);
+  const cabecalho = (
+    <PaginaCabecalho
+      titulo="Preços da rede"
+      subtitulo="Postos credenciados no Prime: menor preço, média e o posto mais barato de cada cidade e combustível"
+    />
+  );
+  if (!tela.ok)
+    return (
+      <>
+        {cabecalho}
+        <EstadoErro href="/precos-rede" detalhe={tela.erro} />
+      </>
+    );
+  if (!tela.temDados)
+    return (
+      <>
+        {cabecalho}
+        <EstadoVazio
+          titulo="Nenhum preço da rede ainda."
+          descricao="Os preços chegam com o relatório Preços da Rede do Prime (Importação) ou pela correção manual no Cadastro › Postos e preços."
+        />
+      </>
+    );
 
   return (
     <>
-      <PaginaCabecalho
-        titulo="Preços da rede"
-        subtitulo="Postos credenciados no Prime e o preço que cada um informou · com produto, do mais barato ao mais caro"
-      />
+      {cabecalho}
       <Secao>
         <form method="get" className="grid gap-4 md:grid-cols-4 md:items-end">
           <SelectField
             id="produto"
             name="produto"
-            rotulo="Produto"
+            rotulo="Combustível"
             defaultValue={filtro.produto ?? ''}
             opcoes={[
-              todos,
-              ...PRODUTOS_POSTO.filter((p) => p !== 'diesel').map((p) => ({
-                valor: p,
-                rotulo: PRODUTO_ROTULOS[p],
-              })),
+              { valor: '', rotulo: 'Todos' },
+              ...PRODUTOS_POSTO.map((p) => ({ valor: p, rotulo: PRODUTO_ROTULOS[p] })),
             ]}
           />
           <SelectField
@@ -64,7 +76,7 @@ export default async function PrecosRedePage({
             defaultValue={filtro.cidade ?? ''}
             opcoes={[
               { valor: '', rotulo: 'Todas' },
-              ...CIDADES_REDE.map((c) => ({ valor: c, rotulo: c })),
+              ...tela.cidades.map((c) => ({ valor: c, rotulo: c })),
             ]}
           />
           <div className="flex gap-2">
@@ -76,51 +88,18 @@ export default async function PrecosRedePage({
         </form>
       </Secao>
       <Secao className="p-2">
-        <DataTable<LinhaPrecoRede>
-          legenda="Preços por posto"
-          linhas={postos}
-          chaveLinha={(p) => p.id}
-          vazio="Nenhum posto com esse filtro."
-          colunas={[
-            {
-              chave: 'posto',
-              titulo: 'Posto',
-              render: (p) => (
-                <span className="flex flex-col">
-                  <span className="font-semibold">{p.nome}</span>
-                  <span className="text-xs text-muted-foreground">{p.horario}</span>
-                </span>
-              ),
-            },
-            { chave: 'cidade', titulo: 'Cidade', render: (p) => p.cidade },
-            {
-              chave: 'gasolina',
-              titulo: 'Gasolina',
-              alinhar: 'direita',
-              render: (p) => preco(p, 'gasolina'),
-            },
-            {
-              chave: 'etanol',
-              titulo: 'Etanol',
-              alinhar: 'direita',
-              render: (p) => preco(p, 'etanol'),
-            },
-            {
-              chave: 'diesel_s10',
-              titulo: 'Diesel S10',
-              alinhar: 'direita',
-              render: (p) => preco(p, 'diesel_s10'),
-            },
-            {
-              chave: 'atualizado',
-              titulo: 'Informado em',
-              render: (p) => formatarDataHora(p.atualizadoEm),
-            },
-          ]}
-        />
+        <TabelaPrecosRede linhas={tela.linhas} />
       </Secao>
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        Fonte: <OrigemBadge origem="prime" atualizado="relatório Preços da Rede, 3x por dia" />
+        Fonte:{' '}
+        <OrigemBadge
+          origem="prime"
+          atualizado={
+            tela.ultimaColeta
+              ? `relatório Preços da Rede, coleta de ${diaBr(tela.ultimaColeta)}`
+              : 'relatório Preços da Rede'
+          }
+        />
       </p>
     </>
   );

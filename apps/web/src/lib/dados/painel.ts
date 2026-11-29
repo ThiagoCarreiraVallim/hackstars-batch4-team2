@@ -1,4 +1,4 @@
-// Painel (F11), telão do pitch (D8) e Antes × Depois (D7). Mock: números do seed da demo,
+// Painel (F11) e Antes × Depois (D7). Mock: números do seed da demo,
 // marcados como simulados. Troca futura: GET /painel?mes=2026-11 (ADR 0002).
 import type { Origem, Tom } from '@frota/ui';
 import { AGORA } from './__fixtures__/frota';
@@ -362,87 +362,6 @@ export async function obterPainel(): Promise<Painel> {
 }
 
 const placaComHifen = (p: string) => `${p.slice(0, 3)}-${p.slice(3)}`;
-
-export interface EtapaTelao {
-  id: string;
-  rotulo: string;
-  /** Subtexto quando a etapa já aconteceu (hora e detalhe). */
-  feito: string;
-}
-
-export interface IndicadoresTelao {
-  prime: 'BLOQUEADO' | 'LIBERADO';
-  checklistsEmDia: string;
-  checklistsSub: string;
-  bloqueados: number;
-  bloqueadosSub: string;
-}
-
-export interface Telao {
-  placa: string;
-  modelo: string;
-  checklistUrl: string;
-  instrucoes: string[];
-  etapas: EtapaTelao[];
-  antes: IndicadoresTelao;
-  depois: IndicadoresTelao;
-  /** Cronômetro do QR até a liberação (min:s). */
-  tempoJurado: string;
-  /** Trilha de auditoria ao vivo: a 1ª linha é o estado inicial; depois uma por etapa. */
-  log: { hora: string; texto: string }[];
-  notas: { inicio: string; andamento: string; liberado: string };
-  simulado: true;
-}
-
-/** GET /telao/demo — roteiro do telão (V2-D8). Os horários são do ensaio (simulados). */
-export async function obterTelao(): Promise<Telao> {
-  return {
-    placa: 'QBX-4F21',
-    modelo: 'Toyota Hilux 4x4 · Localiza · Sinop',
-    checklistUrl: '/campo/checklist?veiculo=QBX4F21',
-    instrucoes: ['1 · Escaneie', '2 · Tire 5 fotos', '3 · Assine'],
-    etapas: [
-      { id: 'qr', rotulo: 'QR lido', feito: '14:32:05 · celular do jurado' },
-      { id: 'fotos', rotulo: 'Fotos 5 de 5', feito: '14:33:10 · 1 refeita: tremida' },
-      { id: 'assinatura', rotulo: 'Assinado', feito: '14:33:41 · km lido da foto' },
-      { id: 'liberacao', rotulo: 'Prime liberou', feito: '14:33:43 · em 2 s' },
-    ],
-    antes: {
-      prime: 'BLOQUEADO',
-      checklistsEmDia: '84%',
-      checklistsSub: '109 de 130 veículos',
-      bloqueados: 3,
-      bloqueadosSub: 'QBX-4F21, RAC-2J09, QCT-7H44',
-    },
-    depois: {
-      prime: 'LIBERADO',
-      checklistsEmDia: '85%',
-      checklistsSub: '↑ 1 pp agora · 110 de 130',
-      bloqueados: 2,
-      bloqueadosSub: '↓ 1 agora · QBX-4F21 liberado',
-    },
-    tempoJurado: '1:38',
-    log: [
-      {
-        hora: '14:30:00',
-        texto: 'Telão pronto · QBX-4F21 bloqueado no Prime (checklist vencido em 27/11)',
-      },
-      {
-        hora: '14:32:05',
-        texto: 'QR do adesivo lido · checklist aberto já com o veículo identificado',
-      },
-      { hora: '14:33:10', texto: '5 fotos aceitas no celular · 1 refeita por estar tremida' },
-      { hora: '14:33:41', texto: 'Checklist assinado · km 84.318 lido da foto do painel' },
-      { hora: '14:33:43', texto: 'Prime confirmou a liberação do cartão · indicador atualizado' },
-    ],
-    notas: {
-      inicio: 'Checklist semanal vencido desde 27/11',
-      andamento: 'Checklist em andamento no celular do jurado',
-      liberado: 'Liberado às 14:33:43, 2 s depois da assinatura',
-    },
-    simulado: true,
-  };
-}
 
 export type IdProcesso = 'fechamento' | 'checklist' | 'atendimento';
 
