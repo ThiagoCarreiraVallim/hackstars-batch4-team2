@@ -52,7 +52,7 @@ export class ApiError extends Error {
 }
 
 /** Erro do NestJS: `{ message }` (texto ou lista) e, na validação, `erros: [{ campo, mensagem }]`. */
-function mensagemDeErro(corpo: unknown): string | undefined {
+export function mensagemDeErro(corpo: unknown): string | undefined {
   const { message, erros } = (corpo ?? {}) as {
     message?: string | string[];
     erros?: { campo: string; mensagem: string }[];

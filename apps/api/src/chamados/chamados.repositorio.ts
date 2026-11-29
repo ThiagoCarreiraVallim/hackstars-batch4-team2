@@ -1,22 +1,172 @@
-import { chamados, type Db } from '@frota/db';
+import {
+  CHAMADO_STATUS,
+  atrasado as estaAtrasado,
+  diaCodigoOs,
+  etapaDoChamado,
+  protocoloDoChamado,
+  type EtapaChamado,
+  type EvidenciaTipo,
+} from '@frota/domain';
+import {
+  atendimentos,
+  categoriasChamado,
+  chamadoEvidencias,
+  chamadoHistorico,
+  chamados,
+  condutores,
+  ordensServico,
+  telefonesPessoa,
+  veiculos,
+  type Db,
+} from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  like,
+  lt,
+  max,
+  not,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { EvidenciaGravada } from '../armazenamento/evidencias.schema';
 import { DB } from '../core/tokens';
-import type { ChamadoResposta, CriarChamado, FiltrosChamados } from './chamados.schema';
+import type {
+  CategoriaResposta,
+  ChamadoResposta,
+  EvidenciaResposta,
+  FiltrosChamados,
+  HistoricoResposta,
+} from './chamados.schema';
+import type { EscopoSessao } from './escopo.stub';
 
-export type NovoChamado = Omit<CriarChamado, 'foto'> & {
-  id: string;
-  foto: EvidenciaGravada | null;
-};
+type ChamadoStatus = (typeof CHAMADO_STATUS)[number];
 
-export abstract class ChamadosRepositorio {
-  abstract listar(filtros: FiltrosChamados): Promise<ChamadoResposta[]>;
-  abstract porIdMensagem(idMensagem: string): Promise<ChamadoResposta | null>;
-  abstract criar(dados: NovoChamado, agora: Date): Promise<ChamadoResposta>;
+export type EvidenciaNova = EvidenciaGravada & { tipo: EvidenciaTipo; nome: string };
+
+export interface EventoHistorico {
+  atorId: string | null;
+  atorNome: string | null;
+  deStatus: ChamadoStatus | null;
+  paraStatus: ChamadoStatus | null;
+  responsavel: string | null;
+  texto: string;
 }
 
-export function paraChamado(c: typeof chamados.$inferSelect): ChamadoResposta {
+export interface NovoChamado {
+  id: string;
+  veiculoId: string | null;
+  abertoPor: string;
+  canal: string;
+  categoria: string;
+  categoriaId: string | null;
+  prioridade: ChamadoResposta['prioridade'];
+  slaHoras: number;
+  prazoEm: Date | null;
+  descricao: string;
+  idMensagem: string | null;
+  atendimentoId: string | null;
+  evidencias: EvidenciaNova[];
+  enviadoPor: string;
+  abertura: EventoHistorico;
+}
+
+export interface MudancaChamado {
+  status?: ChamadoStatus;
+  responsavel?: string;
+  emTratamentoEm?: Date;
+  resolvidoEm?: Date | null;
+}
+
+export interface ContatoAutor {
+  pessoaId: string;
+  telefone: string;
+}
+
+export interface ArquivoEvidencia {
+  chave: string;
+  mimetype: string;
+  nome: string;
+}
+
+export abstract class ChamadosRepositorio {
+  abstract categorias(): Promise<CategoriaResposta[]>;
+  abstract listar(
+    filtros: FiltrosChamados,
+    escopo: EscopoSessao,
+    agora: Date,
+  ): Promise<ChamadoResposta[]>;
+  abstract porId(id: string, agora: Date): Promise<ChamadoResposta | null>;
+  abstract porIdMensagem(idMensagem: string, agora: Date): Promise<ChamadoResposta | null>;
+  /** Grava chamado, evidências e o evento de abertura numa transação, com o protocolo do dia. */
+  abstract criar(dados: NovoChamado, agora: Date): Promise<ChamadoResposta>;
+  /** Atualiza e grava o evento no histórico (mesma transação). */
+  abstract atualizar(
+    id: string,
+    mudanca: MudancaChamado,
+    evento: EventoHistorico,
+    agora: Date,
+  ): Promise<{ chamado: ChamadoResposta; historicoId: string }>;
+  abstract evidencia(chamadoId: string, evidenciaId: string): Promise<ArquivoEvidencia | null>;
+  /** Pessoa cadastrada que abriu (`aberto_por` = condutores.id) e o telefone principal. */
+  abstract contatoDoAutor(abertoPor: string): Promise<ContatoAutor | null>;
+}
+
+const HORA_MS = 60 * 60 * 1000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const ehUuid = (texto: string) => UUID.test(texto);
+
+/** Status do banco de cada etapa do C5. */
+export const STATUS_DA_ETAPA = Object.fromEntries(
+  (['novo', 'em_tratamento', 'resolvido', 'cancelado'] as const).map((e) => [
+    e,
+    CHAMADO_STATUS.filter((s) => etapaDoChamado(s) === e),
+  ]),
+) as Record<EtapaChamado, ChamadoStatus[]>;
+
+export interface LinhaChamado {
+  c: typeof chamados.$inferSelect;
+  placa: string | null;
+  filialId: string | null;
+  departamentoId: string | null;
+  categoriaNome: string | null;
+  categoriaPrazoDias: number | null;
+  autorId: string | null;
+  autorNome: string | null;
+}
+
+type LinhaHistorico = Pick<
+  typeof chamadoHistorico.$inferSelect,
+  'em' | 'atorNome' | 'deStatus' | 'paraStatus' | 'responsavel' | 'texto'
+>;
+
+export function paraHistorico(h: LinhaHistorico): HistoricoResposta {
+  return {
+    em: h.em,
+    atorNome: h.atorNome,
+    deEtapa: h.deStatus ? etapaDoChamado(h.deStatus) : null,
+    paraEtapa: h.paraStatus ? etapaDoChamado(h.paraStatus) : null,
+    responsavel: h.responsavel,
+    texto: h.texto,
+  };
+}
+
+/** Monta a resposta (etapa, prazo e atraso calculados na leitura). */
+export function paraChamado(
+  l: LinhaChamado,
+  evidencias: EvidenciaResposta[],
+  historico: HistoricoResposta[],
+  agora: Date,
+): ChamadoResposta {
+  const { c } = l;
+  const etapa = etapaDoChamado(c.status);
+  const prazoEm = c.prazoEm ?? new Date(c.abertoEm.getTime() + c.slaHoras * HORA_MS);
   return {
     id: c.id,
     veiculoId: c.veiculoId,
@@ -32,11 +182,50 @@ export function paraChamado(c: typeof chamados.$inferSelect): ChamadoResposta {
     resolvidoEm: c.resolvidoEm,
     idMensagem: c.idMensagem,
     atendimentoId: c.atendimentoId,
-    temFoto: c.fotoChave !== null,
+    temFoto: c.fotoChave !== null || evidencias.some((e) => e.tipo === 'foto'),
     fotoSha256: c.fotoSha256,
     simulado: c.simulado,
+    protocolo: c.protocolo,
+    etapa,
+    categoriaId: c.categoriaId,
+    categoriaNome: l.categoriaNome,
+    prazoDias: l.categoriaPrazoDias ?? Math.max(1, Math.round(c.slaHoras / 24)),
+    prazoEm,
+    emTratamentoEm: c.emTratamentoEm,
+    atrasado: estaAtrasado({ etapa, prazoEm, agora }),
+    autor: l.autorId && l.autorNome ? { pessoaId: l.autorId, nome: l.autorNome } : null,
+    placa: l.placa,
+    filialId: l.filialId,
+    departamentoId: l.departamentoId,
+    evidencias,
+    historico,
   };
 }
+
+type Executor = Pick<Db, 'select'>;
+
+/** Maior código `OS-<dia>-NNNN` já usado no dia em chamados, atendimentos e OS manuais. */
+export async function ultimoCodigoOsDoDia(db: Executor, dia: string): Promise<string | null> {
+  const padrao = `OS-${dia}-%`;
+  const [[c], [a], [o]] = await Promise.all([
+    db
+      .select({ codigo: max(chamados.protocolo) })
+      .from(chamados)
+      .where(like(chamados.protocolo, padrao)),
+    db
+      .select({ codigo: max(atendimentos.codigo) })
+      .from(atendimentos)
+      .where(like(atendimentos.codigo, padrao)),
+    db
+      .select({ codigo: max(ordensServico.codigo) })
+      .from(ordensServico)
+      .where(like(ordensServico.codigo, padrao)),
+  ]);
+  const codigos = [c?.codigo, a?.codigo, o?.codigo].filter((x): x is string => Boolean(x)).sort();
+  return codigos.at(-1) ?? null;
+}
+
+const prazoSql = sql`coalesce(${chamados.prazoEm}, ${chamados.abertoEm} + ${chamados.slaHoras} * interval '1 hour')`;
 
 @Injectable()
 export class ChamadosRepositorioDrizzle extends ChamadosRepositorio {
@@ -44,52 +233,198 @@ export class ChamadosRepositorioDrizzle extends ChamadosRepositorio {
     super();
   }
 
-  async listar(f: FiltrosChamados) {
-    const linhas = await this.db
-      .select()
+  async categorias() {
+    return this.db
+      .select({
+        id: categoriasChamado.id,
+        nome: categoriasChamado.nome,
+        prazoDias: categoriasChamado.prazoDias,
+        prioridade: categoriasChamado.prioridade,
+        evidenciaObrigatoria: categoriasChamado.evidenciaObrigatoria,
+      })
+      .from(categoriasChamado)
+      .where(eq(categoriasChamado.ativo, true))
+      .orderBy(asc(categoriasChamado.ordem), asc(categoriasChamado.nome));
+  }
+
+  private consulta(db: Executor = this.db) {
+    return db
+      .select({
+        c: chamados,
+        placa: veiculos.placa,
+        filialId: veiculos.filialId,
+        departamentoId: veiculos.departamentoId,
+        categoriaNome: categoriasChamado.nome,
+        categoriaPrazoDias: categoriasChamado.prazoDias,
+        autorId: condutores.id,
+        autorNome: condutores.nome,
+      })
       .from(chamados)
-      .where(
-        and(
-          f.veiculoId ? eq(chamados.veiculoId, f.veiculoId) : undefined,
-          f.abertoPor ? eq(chamados.abertoPor, f.abertoPor) : undefined,
-          f.status ? eq(chamados.status, f.status) : undefined,
-          f.atendimentoId ? eq(chamados.atendimentoId, f.atendimentoId) : undefined,
-        ),
-      )
+      .leftJoin(veiculos, eq(veiculos.id, chamados.veiculoId))
+      .leftJoin(categoriasChamado, eq(categoriasChamado.id, chamados.categoriaId))
+      .leftJoin(condutores, sql`${condutores.id}::text = ${chamados.abertoPor}`);
+  }
+
+  /** Junta evidências e histórico das linhas (duas consultas, não uma por chamado). */
+  private async completar(linhas: LinhaChamado[], agora: Date, db: Executor = this.db) {
+    if (linhas.length === 0) return [];
+    const ids = linhas.map((l) => l.c.id);
+    const [evs, hist] = await Promise.all([
+      db
+        .select()
+        .from(chamadoEvidencias)
+        .where(inArray(chamadoEvidencias.chamadoId, ids))
+        .orderBy(asc(chamadoEvidencias.criadoEm)),
+      db
+        .select()
+        .from(chamadoHistorico)
+        .where(inArray(chamadoHistorico.chamadoId, ids))
+        .orderBy(asc(chamadoHistorico.em)),
+    ]);
+    return linhas.map((l) =>
+      paraChamado(
+        l,
+        evs
+          .filter((e) => e.chamadoId === l.c.id)
+          .map((e) => ({
+            id: e.id,
+            tipo: e.tipo,
+            nome: e.nome,
+            sha256: e.sha256,
+            mimetype: e.mimetype,
+            tamanhoBytes: e.tamanhoBytes,
+            criadoEm: e.criadoEm,
+          })),
+        hist.filter((h) => h.chamadoId === l.c.id).map(paraHistorico),
+        agora,
+      ),
+    );
+  }
+
+  async listar(f: FiltrosChamados, escopo: EscopoSessao, agora: Date) {
+    const fechado = inArray(chamados.status, ['resolvido', 'cancelado']);
+    const atrasadoSql = and(not(fechado), lt(prazoSql, agora));
+    const condicoes: (SQL | undefined)[] = [
+      f.veiculoId ? eq(chamados.veiculoId, f.veiculoId) : undefined,
+      f.abertoPor ? eq(chamados.abertoPor, f.abertoPor) : undefined,
+      f.status ? eq(chamados.status, f.status) : undefined,
+      f.etapa ? inArray(chamados.status, STATUS_DA_ETAPA[f.etapa]) : undefined,
+      f.atrasado === true ? atrasadoSql : undefined,
+      f.atrasado === false ? or(fechado, gte(prazoSql, agora)) : undefined,
+      f.responsavel ? eq(chamados.responsavel, f.responsavel) : undefined,
+      f.filialId ? eq(veiculos.filialId, f.filialId) : undefined,
+      f.departamentoId ? eq(veiculos.departamentoId, f.departamentoId) : undefined,
+      f.desde
+        ? f.etapa === 'resolvido'
+          ? gte(chamados.resolvidoEm, f.desde)
+          : gte(chamados.abertoEm, f.desde)
+        : undefined,
+      f.atendimentoId ? eq(chamados.atendimentoId, f.atendimentoId) : undefined,
+      escopo.empresaIds ? inArray(veiculos.empresaId, escopo.empresaIds) : undefined,
+      escopo.filialIds ? inArray(veiculos.filialId, escopo.filialIds) : undefined,
+      escopo.departamentoIds ? inArray(veiculos.departamentoId, escopo.departamentoIds) : undefined,
+    ];
+    const linhas = await this.consulta()
+      .where(and(...condicoes))
       .orderBy(desc(chamados.abertoEm))
       .limit(f.limite)
       .offset(f.offset);
-    return linhas.map(paraChamado);
+    return this.completar(linhas, agora);
   }
 
-  async porIdMensagem(idMensagem: string) {
-    const [linha] = await this.db
-      .select()
-      .from(chamados)
-      .where(eq(chamados.idMensagem, idMensagem));
-    return linha ? paraChamado(linha) : null;
+  async porId(id: string, agora: Date, db: Executor = this.db) {
+    const linhas = await this.consulta(db).where(eq(chamados.id, id));
+    const [chamado] = await this.completar(linhas, agora, db);
+    return chamado ?? null;
+  }
+
+  async porIdMensagem(idMensagem: string, agora: Date) {
+    const linhas = await this.consulta().where(eq(chamados.idMensagem, idMensagem));
+    const [chamado] = await this.completar(linhas, agora);
+    return chamado ?? null;
   }
 
   async criar(d: NovoChamado, agora: Date) {
-    const [novo] = await this.db
-      .insert(chamados)
-      .values({
+    return this.db.transaction(async (tx) => {
+      const protocolo = protocoloDoChamado(
+        agora,
+        await ultimoCodigoOsDoDia(tx, diaCodigoOs(agora)),
+      );
+      const foto = d.evidencias.find((e) => e.tipo === 'foto');
+      await tx.insert(chamados).values({
         id: d.id,
-        veiculoId: d.veiculoId ?? null,
+        protocolo,
+        veiculoId: d.veiculoId,
         abertoPor: d.abertoPor,
-        canal: d.origem,
+        canal: d.canal,
         categoria: d.categoria,
+        categoriaId: d.categoriaId,
         prioridade: d.prioridade,
+        slaHoras: d.slaHoras,
+        prazoEm: d.prazoEm,
         descricao: d.descricao,
         abertoEm: agora,
-        idMensagem: d.idMensagem ?? null,
-        atendimentoId: d.atendimentoId ?? null,
-        fotoChave: d.foto?.chave ?? null,
-        fotoSha256: d.foto?.sha256 ?? null,
+        idMensagem: d.idMensagem,
+        atendimentoId: d.atendimentoId,
+        fotoChave: foto?.chave ?? null,
+        fotoSha256: foto?.sha256 ?? null,
         criadoEm: agora,
         atualizadoEm: agora,
+      });
+      if (d.evidencias.length > 0) {
+        await tx.insert(chamadoEvidencias).values(
+          d.evidencias.map((e) => ({
+            chamadoId: d.id,
+            tipo: e.tipo,
+            nome: e.nome,
+            chave: e.chave,
+            sha256: e.sha256,
+            mimetype: e.mimetype,
+            tamanhoBytes: e.tamanhoBytes,
+            enviadoPor: d.enviadoPor,
+            criadoEm: agora,
+          })),
+        );
+      }
+      await tx.insert(chamadoHistorico).values({ chamadoId: d.id, em: agora, ...d.abertura });
+      return (await this.porId(d.id, agora, tx))!;
+    });
+  }
+
+  async atualizar(id: string, m: MudancaChamado, evento: EventoHistorico, agora: Date) {
+    return this.db.transaction(async (tx) => {
+      await tx
+        .update(chamados)
+        .set({ ...m, atualizadoEm: agora })
+        .where(eq(chamados.id, id));
+      const [h] = await tx
+        .insert(chamadoHistorico)
+        .values({ chamadoId: id, em: agora, ...evento })
+        .returning({ id: chamadoHistorico.id });
+      return { chamado: (await this.porId(id, agora, tx))!, historicoId: h!.id };
+    });
+  }
+
+  async evidencia(chamadoId: string, evidenciaId: string) {
+    const [linha] = await this.db
+      .select({
+        chave: chamadoEvidencias.chave,
+        mimetype: chamadoEvidencias.mimetype,
+        nome: chamadoEvidencias.nome,
       })
-      .returning();
-    return paraChamado(novo!);
+      .from(chamadoEvidencias)
+      .where(
+        and(eq(chamadoEvidencias.id, evidenciaId), eq(chamadoEvidencias.chamadoId, chamadoId)),
+      );
+    return linha ?? null;
+  }
+
+  async contatoDoAutor(abertoPor: string) {
+    if (!ehUuid(abertoPor)) return null;
+    const [linha] = await this.db
+      .select({ pessoaId: telefonesPessoa.condutorId, telefone: telefonesPessoa.telefone })
+      .from(telefonesPessoa)
+      .where(and(eq(telefonesPessoa.condutorId, abertoPor), eq(telefonesPessoa.principal, true)));
+    return linha ?? null;
   }
 }

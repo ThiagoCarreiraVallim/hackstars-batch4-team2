@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placaSchema, veiculoSchema } from './schemas';
+import { chamadoSchema, placaSchema, veiculoSchema } from './schemas';
 
 describe('schemas', () => {
   it('placaSchema normaliza e valida', () => {
@@ -28,5 +28,24 @@ describe('schemas', () => {
       kmAtual: 0,
     });
     expect(r.success).toBe(true);
+  });
+
+  it('chamadoSchema aceita os campos do C5 como opcionais e valida o protocolo', () => {
+    const base = {
+      id: '00000000-0000-4000-8000-000000000001',
+      veiculoId: null,
+      abertoPor: 'Condutor',
+      canal: 'web',
+      categoria: 'Pneu',
+      prioridade: 'media',
+      status: 'aberto',
+      slaHoras: 72,
+      responsavel: null,
+      descricao: 'furou',
+      abertoEm: '2026-11-28T10:00:00-04:00',
+    };
+    expect(chamadoSchema.safeParse(base).success).toBe(true);
+    expect(chamadoSchema.safeParse({ ...base, protocolo: 'OS-20261128-0001' }).success).toBe(true);
+    expect(chamadoSchema.safeParse({ ...base, protocolo: 'OS-20261135-07' }).success).toBe(false);
   });
 });

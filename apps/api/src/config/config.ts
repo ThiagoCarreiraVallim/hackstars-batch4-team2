@@ -57,11 +57,11 @@ export const configSchema = z
     /** Vazios = credenciais da role da instância (cadeia padrão do SDK da AWS). */
     S3_ACCESS_KEY_ID: opcional(z.string().min(1)),
     S3_SECRET_ACCESS_KEY: opcional(z.string().min(1)),
-    /** Tamanho máximo do corpo JSON (fotos do agente chegam em base64). */
+    /** Tamanho máximo do corpo JSON (fotos do agente e 5 evidências de 10 MB em base64). */
     LIMITE_CORPO_JSON: z
       .string()
       .regex(/^\d+(kb|mb)$/, 'Use, por exemplo, 25mb')
-      .default('25mb'),
+      .default('70mb'),
     /** API do Prime para liberar o cartão quando o checklist chega. Vazio = só no banco. */
     PRIME_API_URL: opcional(z.url()),
     PRIME_API_TOKEN: opcional(z.string().min(1)),
