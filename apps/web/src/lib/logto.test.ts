@@ -3,7 +3,7 @@ import {
   INICIO_PATH,
   LOGIN_ERRO_PATH,
   LogtoConfigError,
-  LOGIN_PATH,
+  ENTRAR_PATH,
   concluirLogin,
   destinoSemSessao,
   getLogtoConfig,
@@ -97,8 +97,8 @@ describe('concluirLogin', () => {
 
 describe('destinoSemSessao', () => {
   it('sem sessão manda direto para o login', () => {
-    expect(destinoSemSessao(undefined)).toBe(LOGIN_PATH);
-    expect(destinoSemSessao('outro')).toBe(LOGIN_PATH);
+    expect(destinoSemSessao(undefined)).toBe(ENTRAR_PATH);
+    expect(destinoSemSessao('outro')).toBe(ENTRAR_PATH);
   });
 
   it('depois de falha no login não redireciona (evita loop)', () => {

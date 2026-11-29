@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import {
-  LOGIN_PATH,
+  ENTRAR_PATH,
   LogtoConfigError,
   destinoSemSessao,
   getLogtoConfig,
@@ -63,7 +63,7 @@ export default async function ContaPage({
           Não foi possível concluir o login. Tente entrar de novo.
         </p>
         <Link
-          href={LOGIN_PATH}
+          href={ENTRAR_PATH}
           prefetch={false}
           className="flex min-h-11 w-fit items-center rounded-lg bg-primary px-5 font-semibold text-white"
         >

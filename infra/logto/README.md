@@ -51,6 +51,14 @@ Cria (ou completa, se já existir):
 - o app **Frota Web** (Traditional), redirect `http://localhost:3000/callback`;
 - com `LOGTO_DEMO_PASSWORD` definido, um usuário `demo_<papel>` por papel.
 
+- tela de login FrotAI (#56): só usuário + senha, sem cadastro, logo e cores da marca
+  (`customCss`), bloqueio após **5** senhas erradas por **60 min** (`sentinelPolicy`) e
+  política de senha (8–64, sem senha vazada, sem sequência, sem `frotai`/`amazonia`/`senha`);
+- frases pt-BR (`PUT /api/custom-phrases/pt-BR`, chaves abaixo);
+- com `API_PUBLIC_URL`, o webhook **FrotAI API** (`PostSignIn` e `Identifier.Lockout` →
+  `POST {API_PUBLIC_URL}/auth/eventos-logto`). O script imprime
+  `LOGTO_WEBHOOK_SIGNING_KEY=...` para colar em `apps/api/.env`.
+
 Na primeira execução grava `apps/web/.env.local` com ID, secret e um cookie secret
 aleatório. Se o arquivo já existir, só imprime as linhas para colar.
 
@@ -58,3 +66,46 @@ aleatório. Se o arquivo já existir, só imprime as linhas para colar.
 
 Console → **User management** → usuário → aba **Roles** → **Assign roles**.
 Saia e entre de novo no app para o ID token trazer os papéis novos.
+
+## 4. Login do condutor por celular (#56)
+
+A pessoa do cadastro (`condutores`) entra com **qualquer celular** de `telefones_pessoa`:
+
+1. `/entrar` (tela nossa) pede o celular; a API (`POST /auth/identificar`) devolve o código de
+   acesso `p_<id do condutor sem hífens>`, que é o `username` da conta no Logto (não revela o
+   telefone);
+2. o web abre o Logto com o código preenchido (`login_hint`) e a pessoa digita a senha;
+3. com senha temporária, a raiz manda para `/trocar-senha` e a API responde 403
+   `troca_de_senha_obrigatoria` em tudo além de `GET /me` e `POST /me/senha`.
+
+A conta no Logto é criada pelo **gestor** em **Pessoas e senhas** ("Gerar acesso"), que mostra
+uma senha temporária de 6 dígitos uma vez. Usuários `demo_*` e de TI continuam entrando por
+usuário e senha direto no Logto (`/login`).
+
+### Demo local
+
+1. `pnpm infra:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm logto:bootstrap` (com
+   `LOGTO_DEMO_PASSWORD` e `API_PUBLIC_URL=http://host.docker.internal:4000`) e cole a
+   `LOGTO_WEBHOOK_SIGNING_KEY` em `apps/api/.env`. Suba a API (`pnpm api:dev`) e o web.
+2. Entre como `demo_gestao_frota` em `/login`, abra **Pessoas e senhas** e clique em
+   **Gerar acesso** numa pessoa do seed. Anote a senha (ela não aparece de novo).
+3. Saia, abra `/entrar`, digite um celular da pessoa (do seed simulado, ex.
+   `(66) 99999-0001`), digite a senha temporária no Logto e troque a senha.
+
+### Frases e o que a 1.46 oferece
+
+| Onde                    | Chave                                                                                             | Texto                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| rótulo do identificador | `input.username`                                                                                  | Código de acesso (preenchido)       |
+| senha errada            | `error.invalid_credentials` / `session.invalid_credentials`                                       | Senha incorreta.                    |
+| bloqueio do sentinel    | `error.verification_blocked_too_many_attempts` / `session.verification_blocked_too_many_attempts` | Acesso bloqueado após 5 tentativas… |
+
+`input.*` e `error.*` são de `@logto/phrases-experience`; `session.*` é o código de erro do
+core (`@logto/phrases`). Se o Logto recusar as chaves de erro no `PUT`, o bootstrap grava só o
+rótulo e a tela mostra o texto pt-BR padrão do Logto ("Muitas tentativas em pouco tempo…");
+o `/entrar` mostra a mensagem do bloqueio antes, pelo espelho `usuarios.bloqueado_ate`.
+
+Conferido no Logto local (`/api/swagger.json` da 1.46): `POST /api/sentinel-activities/delete`
+existe e exige `{ targetType: "User", targets: [username] }`; `Identifier.Lockout` está entre
+os eventos de webhook; `GET /api/hooks/:id/signing-key` **não** existe (só `PATCH`, que gira a
+chave), por isso a chave sai do próprio hook (`signingKey`).

@@ -62,7 +62,10 @@ export async function criarAppModulo(
     construtor = construtor.overrideProvider(token).useValue(valor);
   }
   const compilado = await construtor.compile();
-  const app = configurarApp(compilado.createNestApplication({ logger: false }), config);
+  const app = configurarApp(
+    compilado.createNestApplication({ logger: false, rawBody: true }),
+    config,
+  );
   await app.init();
   return {
     app,

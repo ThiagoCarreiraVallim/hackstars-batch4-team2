@@ -11,6 +11,8 @@ export interface Autenticado {
   logtoId: string | null;
   nome: string | null;
   email: string | null;
+  /** Senha temporária: só GET /me e POST /me/senha respondem até a troca (#56). */
+  trocarSenha: boolean;
   papel: Papel | null;
   papeis: string[];
   escopos: string[];
@@ -24,6 +26,7 @@ export const SERVICO: Autenticado = Object.freeze({
   logtoId: null,
   nome: 'Token de serviço',
   email: null,
+  trocarSenha: false,
   papel: null,
   papeis: [],
   escopos: [],
@@ -53,6 +56,10 @@ export const PUBLICO = 'frota:publico';
 /** Rota aberta, sem token (ex.: GET /saude). */
 export const Publico = () => SetMetadata(PUBLICO, true);
 
+export const PERMITE_SENHA_TEMPORARIA = 'frota:permite-senha-temporaria';
+/** Rota que responde mesmo com 	rocar_senha (GET /me e POST /me/senha). */
+export const PermiteSenhaTemporaria = () => SetMetadata(PERMITE_SENHA_TEMPORARIA, true);
+
 export const ESCOPO = 'frota:escopo';
 /**
  * Exige um escopo de @frota/auth na rota ou no controller (checado no AuthGuard com `can()`).
@@ -70,6 +77,7 @@ export const DESENVOLVIMENTO: Autenticado = Object.freeze({
   logtoId: 'dev',
   nome: 'Desenvolvimento (AUTH_DISABLED)',
   email: null,
+  trocarSenha: false,
   papel: 'admin_ti',
   papeis: ['admin_ti'],
   escopos: [...SCOPE_NAMES],
