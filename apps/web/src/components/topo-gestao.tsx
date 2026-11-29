@@ -1,31 +1,46 @@
 import { ROLES, ROLE_LABELS } from '@frota/auth';
 import { Button } from '@frota/ui';
-import { FiltroGlobalTopo } from '@/components/shell/filtro-global';
+import type { ReactNode } from 'react';
+import { BotaoFiltroGlobal, FiltroGlobalTopo } from '@/components/shell/filtro-global';
 import { trocarPapelDemo, trocarUsuarioTeste } from '@/lib/acoes-demo';
 import { CONTAS_TESTE } from '@/lib/demo';
-import type { OpcoesFiltroGlobal } from '@/lib/filtro-global/cascata';
+import { opcoesFiltroGlobal } from '@/lib/filtro-global/opcoes';
 import type { Sessao } from '@/lib/sessao';
 
 const CLASSE_SELECT =
   'h-11 max-w-36 rounded-lg border border-input bg-card px-2 text-sm shadow-xs md:h-9 md:max-w-none';
 
 /**
- * Ações do cabeçalho da gestão: filtro global (empresa, unidade e setor); na sessão simulada, troca de papel para testes; no
- * modo demonstração com usuário `demo_*` (`trocaTeste`, decidido no servidor), troca de
- * usuário de teste. Nome e papel de quem está logado ficam no rodapé da sidebar (NavUser).
+ * Botão do filtro global com as opções da API (vai dentro de um Suspense: a casca não espera
+ * /indicadores/opcoes para aparecer).
+ */
+export async function FiltroDoTopo() {
+  return <FiltroGlobalTopo opcoes={await opcoesFiltroGlobal()} />;
+}
+
+/** Enquanto as opções carregam. */
+export function FiltroCarregando() {
+  return <BotaoFiltroGlobal resumo="Carregando…" travado={false} ativos={0} disabled />;
+}
+
+/**
+ * Ações do cabeçalho da gestão: filtro global (empresa, unidade e setor, em `filtro`); na
+ * sessão simulada, troca de papel para testes; no modo demonstração com usuário `demo_*`
+ * (`trocaTeste`, decidido no servidor), troca de usuário de teste. Nome e papel de quem está
+ * logado ficam no rodapé da sidebar (NavUser).
  */
 export function TopoGestao({
   sessao,
-  opcoes,
+  filtro,
   trocaTeste = false,
 }: {
   sessao: Sessao;
-  opcoes: OpcoesFiltroGlobal;
+  filtro: ReactNode;
   trocaTeste?: boolean;
 }) {
   return (
     <>
-      <FiltroGlobalTopo opcoes={opcoes} />
+      {filtro}
       {sessao.simulada && (
         <form action={trocarPapelDemo} className="flex items-center gap-2">
           <label htmlFor="papel-demo" className="hidden text-sm text-muted-foreground sm:inline">

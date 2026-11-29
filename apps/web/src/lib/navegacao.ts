@@ -81,6 +81,14 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: 'painel:ler',
   },
   {
+    href: '/visao-personalizada',
+    rotulo: 'Visão personalizada',
+    icone: 'relatorios',
+    secao: 'Painel',
+    escopo: 'painel:ler',
+    somentePapeis: ['gestao_frota', 'diretoria'],
+  },
+  {
     href: '/veiculos',
     rotulo: 'Veículos',
     icone: 'veiculos',
@@ -156,7 +164,7 @@ const MENU_GESTAO: ItemMenu[] = [
   },
   {
     href: '/telao',
-    rotulo: 'Telão da demo',
+    rotulo: 'Telão da operação',
     icone: 'telao',
     secao: 'Resultados',
     escopo: 'painel:ler',

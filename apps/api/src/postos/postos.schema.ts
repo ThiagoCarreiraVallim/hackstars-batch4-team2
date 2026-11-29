@@ -23,6 +23,35 @@ export const filtrosPostosSchema = z.object({
 });
 export type FiltrosPostos = z.output<typeof filtrosPostosSchema>;
 
+/** GET /postos/precos-rede: filtros opcionais da tabela por cidade e produto. */
+export const filtrosPrecosRedeSchema = z.object({
+  /** Trecho do nome da cidade (sem diferença de caixa). */
+  cidade: z.string().trim().min(1).max(80).optional(),
+  produto: z.enum(PRODUTOS_POSTO).optional(),
+});
+export type FiltrosPrecosRede = z.output<typeof filtrosPrecosRedeSchema>;
+
+export const precoRedeRespostaSchema = z.object({
+  cidade: z.string().nullable(),
+  uf: z.string().nullable(),
+  produto: z.enum(PRODUTOS_POSTO),
+  postos: z.number().int(),
+  menorPreco: z.number(),
+  maiorPreco: z.number(),
+  mediaPreco: z.number(),
+  maisBarato: z.object({
+    id: z.uuid(),
+    nome: z.string(),
+    preco: z.number(),
+    origem: z.enum(ORIGENS_PRECO),
+  }),
+  manuais: z.number().int(),
+  /** Dia da coleta mais recente do grupo (AAAA-MM-DD). */
+  coletadoEm: z.string(),
+  atualizadoEm: z.date(),
+});
+export type PrecoRedeResposta = z.output<typeof precoRedeRespostaSchema>;
+
 export const precoAtualSchema = z.object({
   produto: z.enum(PRODUTOS_POSTO),
   preco: z.number(),

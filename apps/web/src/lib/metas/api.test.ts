@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { METAS, NOTA, RESULTADO, fetchFalso } from './__fixtures__/respostas';
 import {
   ApiError,
@@ -29,6 +30,21 @@ describe('IndicadoresApi', () => {
     expect(cabecalhos).toMatchObject({ authorization: 'Bearer tok' });
     expect(r.linhas[0]).toMatchObject({ filial: 'Alfa', departamento: 'Serviços' });
     expect(r.linhas[0]!.custoKm).toHaveProperty('km');
+  });
+
+  it('POST e PATCH mandam o método e o corpo JSON', async () => {
+    const pedidos: { metodo?: string; corpo?: BodyInit | null }[] = [];
+    const http = (async (_url: string, init?: RequestInit) => {
+      pedidos.push({ metodo: init?.method, corpo: init?.body });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const schema = z.object({ ok: z.boolean() });
+    await api(http).post('/x', { a: 1 }, schema);
+    await api(http).patch('/x/1', { b: 2 }, schema);
+    expect(pedidos).toEqual([
+      { metodo: 'POST', corpo: '{"a":1}' },
+      { metodo: 'PATCH', corpo: '{"b":2}' },
+    ]);
   });
 
   it('PUT com corpo JSON; erro da API vira ApiError com a mensagem', async () => {

@@ -7,9 +7,12 @@ import { PostosService } from './postos.service';
 import {
   corrigirPostoSchema,
   filtrosPostosSchema,
+  filtrosPrecosRedeSchema,
   postoRespostaSchema,
+  precoRedeRespostaSchema,
   type CorrigirPosto,
   type FiltrosPostos,
+  type FiltrosPrecosRede,
 } from './postos.schema';
 
 @ApiTags('postos')
@@ -24,6 +27,18 @@ export class PostosController {
   @ApiOkResponse(respostaLista(postoRespostaSchema))
   listar(@Query(new ZodPipe(filtrosPostosSchema)) filtros: FiltrosPostos) {
     return this.postos.listar(filtros);
+  }
+
+  @Get('precos-rede')
+  @ExigeEscopo('painel:ler')
+  @ApiOperation({
+    summary: 'Preços da rede por cidade e produto: menor, média, posto mais barato e coleta',
+    description: 'Usa o preço vigente de cada posto (o mais recente, manual ou do RPA).',
+  })
+  @ApiConsultaZod(filtrosPrecosRedeSchema)
+  @ApiOkResponse(respostaLista(precoRedeRespostaSchema))
+  precosRede(@Query(new ZodPipe(filtrosPrecosRedeSchema)) filtros: FiltrosPrecosRede) {
+    return this.postos.precosRede(filtros);
   }
 
   @Get(':id')

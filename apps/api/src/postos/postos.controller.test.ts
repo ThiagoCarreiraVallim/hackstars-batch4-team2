@@ -37,6 +37,19 @@ describe('PostosController (HTTP)', () => {
   const repo = {
     listar: vi.fn().mockResolvedValue([POSTO]),
     porId: vi.fn().mockImplementation(async (id: string) => (id === POSTO.id ? POSTO : null)),
+    precosVigentes: vi.fn().mockResolvedValue([
+      {
+        postoId: POSTO.id,
+        posto: POSTO.nome,
+        cidade: 'Sinop',
+        uf: 'MT',
+        produto: 'diesel_s10',
+        preco: 6.09,
+        atualizadoEm: new Date('2026-11-28T10:00:00Z'),
+        coletadoEm: new Date('2026-11-28T00:00:00Z'),
+        origem: 'manual',
+      },
+    ]),
     corrigir: vi.fn(),
   };
 
@@ -56,6 +69,37 @@ describe('PostosController (HTTP)', () => {
     expect(repo.listar).toHaveBeenCalledWith(
       expect.objectContaining({ produto: 'diesel_s10', cidade: 'sinop', limite: 500 }),
     );
+  });
+
+  it('GET /postos/precos-rede: exige painel:ler, valida o produto e responde em snake_case', async () => {
+    await t.http().get('/postos/precos-rede').set('Authorization', TOKEN_SERVICO).expect(403);
+    await t
+      .http()
+      .get('/postos/precos-rede')
+      .set('Authorization', tokenPessoa('sub-p', 'prestador'))
+      .expect(403);
+    await t
+      .http()
+      .get('/postos/precos-rede?produto=arla')
+      .set('Authorization', tokenPessoa('sub-d', 'diretoria'))
+      .expect(400);
+    const r = await t
+      .http()
+      .get('/postos/precos-rede?produto=diesel_s10&cidade=sinop')
+      .set('Authorization', tokenPessoa('sub-d', 'diretoria'))
+      .expect(200);
+    expect(repo.precosVigentes).toHaveBeenCalledWith({ produto: 'diesel_s10', cidade: 'sinop' });
+    expect(r.body).toEqual([
+      expect.objectContaining({
+        cidade: 'Sinop',
+        produto: 'diesel_s10',
+        menor_preco: 6.09,
+        media_preco: 6.09,
+        mais_barato: { id: POSTO.id, nome: 'Posto Trevo', preco: 6.09, origem: 'manual' },
+        manuais: 1,
+        coletado_em: '2026-11-28',
+      }),
+    ]);
   });
 
   it('produto inválido = 400; detalhe e 404', async () => {

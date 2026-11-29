@@ -1,13 +1,12 @@
 import { SidebarInset, SidebarProvider } from '@frota/ui';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { CSSProperties, ReactNode } from 'react';
+import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { SiteHeader } from '@/components/shell/site-header';
-import { TopoGestao } from '@/components/topo-gestao';
+import { FiltroCarregando, FiltroDoTopo, TopoGestao } from '@/components/topo-gestao';
 import { carregarContadoresMenu } from '@/lib/contadores-menu';
 import { mostrarTrocaTeste } from '@/lib/demo';
-import { opcoesFiltroGlobal } from '@/lib/filtro-global/opcoes';
 import { menuGestao } from '@/lib/navegacao';
 import { obterSessao } from '@/lib/sessao';
 
@@ -18,11 +17,7 @@ export const dynamic = 'force-dynamic';
 export default async function GestaoLayout({ children }: { children: ReactNode }) {
   const sessao = await obterSessao();
   if (!sessao) redirect('/conta');
-  const [opcoes, contadores, jar] = await Promise.all([
-    opcoesFiltroGlobal(),
-    carregarContadoresMenu(sessao),
-    cookies(),
-  ]);
+  const [contadores, jar] = await Promise.all([carregarContadoresMenu(sessao), cookies()]);
   const itens = menuGestao(sessao);
   return (
     <SidebarProvider
@@ -50,7 +45,15 @@ export default async function GestaoLayout({ children }: { children: ReactNode }
         <SiteHeader
           itens={itens}
           acoes={
-            <TopoGestao sessao={sessao} opcoes={opcoes} trocaTeste={mostrarTrocaTeste(sessao)} />
+            <TopoGestao
+              sessao={sessao}
+              filtro={
+                <Suspense fallback={<FiltroCarregando />}>
+                  <FiltroDoTopo />
+                </Suspense>
+              }
+              trocaTeste={mostrarTrocaTeste(sessao)}
+            />
           }
         />
         <main
