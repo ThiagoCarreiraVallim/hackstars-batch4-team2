@@ -3,6 +3,7 @@ export * from './schemas';
 export * from './regras/bloqueio-abastecimento';
 export * from './regras/bloqueio-prime';
 export * from './regras/checklist-semanal';
+export * from './regras/chamado';
 export * from './regras/codigo-os';
 export * from './regras/conciliacao-km';
 export * from './regras/consumo';

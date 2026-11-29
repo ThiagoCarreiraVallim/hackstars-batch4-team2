@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '@frota/auth';
+import { CATEGORIAS_CHAMADO_C5 } from '@frota/domain';
 import { ApiError } from './api';
 import {
   AGORA,
@@ -21,6 +22,7 @@ import {
   erroDoFormulario,
   estaAtrasado,
   evidenciaObrigatoria,
+  fimDoPrazo,
   hexDe,
   lerRespostaEnvio,
   linhasHistorico,
@@ -80,7 +82,8 @@ const foto = { nome: 'pneu.jpg', tipo: 'image/jpeg', conteudo: 'foto-sintetica' 
 const video = { nome: 'pneu.mp4', tipo: 'video/mp4', conteudo: 'video-sintetico' };
 
 describe('categorias', () => {
-  it('tem as 11 do C5 com prazo e prioridade fixos', () => {
+  it('tem as 11 do C5 (as do domain) com prazo e prioridade fixos', () => {
+    expect(CATEGORIAS_CHAMADO).toBe(CATEGORIAS_CHAMADO_C5);
     expect(CATEGORIAS_CHAMADO).toHaveLength(11);
     expect(textoPrazo(CATEGORIAS_CHAMADO[0])).toBe('Prazo: 1 dia(s) · prioridade alta');
     expect(textoPrazo(CATEGORIAS_CHAMADO[2])).toBe('Prazo: 3 dia(s) · prioridade média');
@@ -99,7 +102,11 @@ describe('evidências', () => {
     expect(tipoEvidencia('image/heic')).toBe('foto');
     expect(tipoEvidencia('video/mp4')).toBe('video');
     expect(tipoEvidencia('application/pdf')).toBe('documento');
+    expect(tipoEvidencia('video/quicktime')).toBe('video');
     expect(tipoEvidencia('text/plain')).toBeNull();
+    // fora da lista da API (MIMETYPES_EVIDENCIA_CHAMADO)
+    expect(tipoEvidencia('image/gif')).toBeNull();
+    expect(tipoEvidencia('video/3gpp')).toBeNull();
   });
 
   it('aplica máximo de 5, 10 MB por arquivo e 18 MB no total', () => {
@@ -140,10 +147,11 @@ describe('evidências', () => {
 });
 
 describe('meus chamados', () => {
-  it('converte sla em dias, para cima, mínimo 1', () => {
-    expect(prazoEmDias(72)).toBe(3);
-    expect(prazoEmDias(25)).toBe(2);
-    expect(prazoEmDias(0)).toBe(1);
+  it('usa o prazo da categoria (C5) da API; sem ele, sla em dias para cima, mínimo 1', () => {
+    expect(prazoEmDias(chamado(1, { prazo_dias: 7, sla_horas: 24 }))).toBe(7);
+    expect(prazoEmDias({ prazoDias: null, slaHoras: 72 })).toBe(3);
+    expect(prazoEmDias({ prazoDias: null, slaHoras: 25 })).toBe(2);
+    expect(prazoEmDias({ prazoDias: null, slaHoras: 0 })).toBe(1);
   });
 
   it('marca atrasado quando o prazo passou e não está resolvido nem cancelado', () => {
@@ -152,6 +160,11 @@ describe('meus chamados', () => {
     expect(estaAtrasado(c, new Date('2025-11-22T12:00:00Z'))).toBe(false);
     expect(estaAtrasado(chamado(1, { status: 'resolvido' }), AGORA)).toBe(false);
     expect(estaAtrasado(chamado(1, { status: 'cancelado' }), AGORA)).toBe(false);
+    // prazo_em da API vale mais que sla_horas
+    const lataria = chamado(1, { prazo_em: '2025-11-28T12:00:00Z', prazo_dias: 7 });
+    expect(fimDoPrazo(lataria).toISOString()).toBe('2025-11-28T12:00:00.000Z');
+    expect(estaAtrasado(lataria, new Date('2025-11-25T12:00:00Z'))).toBe(false);
+    expect(estaAtrasado(lataria, new Date('2025-11-28T12:00:01Z'))).toBe(true);
   });
 
   it('ordena do mais novo para o mais antigo', () => {
@@ -324,7 +337,7 @@ describe('enviarChamado', () => {
     );
   });
 
-  it('monta o corpo com veículo e condutor do servidor, evidencias e foto', async () => {
+  it('monta o corpo com veículo e condutor do servidor e as evidencias (sem `foto`)', async () => {
     const form = montarForm({ arquivos: [video, foto] });
     form.set('veiculo_id', 'veiculo-do-cliente');
     form.set('aberto_por', 'outra-pessoa');
@@ -358,27 +371,26 @@ describe('enviarChamado', () => {
             nome: 'pneu.jpg',
           },
         ],
-        foto: { base64: b64(foto.conteudo), mimetype: 'image/jpeg', sha256: sha(foto.conteudo) },
       },
       'chave-teste-1',
     );
   });
 
-  it('sem evidência aceita pela API hoje, não manda foto; sem protocolo usa o id', async () => {
-    const criarChamado = vi.fn(async () => chamado(1));
+  it('mensagem com o prazo da API; sem protocolo usa o id', async () => {
+    const criarChamado = vi.fn(async () => chamado(1, { prazo_dias: 2 }));
     const r = await enviarChamado({
       form: montarForm({ categoria: 'Freio', arquivos: [video] }),
       sessao: condutor,
       obterCtx: async () => ctxOk(),
       api: apiFalsa({ criarChamado }),
     });
-    expect(r.corpo.mensagem).toBe('Chamado 00000000 aberto com 1 evidência(s). Prazo: 1 dia(s).');
+    expect(r.corpo.mensagem).toBe('Chamado 00000000 aberto com 1 evidência(s). Prazo: 2 dia(s).');
     const [[corpo]] = criarChamado.mock.calls as unknown as [[Record<string, unknown>]];
     expect(corpo).not.toHaveProperty('foto');
     expect(corpo.prioridade).toBe('alta');
   });
 
-  it('não duplica a foto em `foto` quando o corpo passaria de 18 MB de arquivo', async () => {
+  it('manda todas as evidências, sem cópia em `foto`', async () => {
     const criarChamado = vi.fn(async () => chamado(1));
     const nove = 'y'.repeat(9 * MB);
     await enviarChamado({

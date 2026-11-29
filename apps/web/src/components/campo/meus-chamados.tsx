@@ -25,7 +25,7 @@ function ItemChamado({ c, agora }: { c: ChamadoCampo; agora: Date }) {
         {c.categoria} · {c.descricao}
       </p>
       <p className="text-xs text-muted-foreground tabular-nums">
-        {`Responsável: ${c.responsavel ?? 'a definir'} · prazo ${prazoEmDias(c.slaHoras)} dia(s)`}
+        {`Responsável: ${c.responsavel ?? 'a definir'} · prazo ${prazoEmDias(c)} dia(s)`}
       </p>
       <p className="text-xs text-muted-foreground tabular-nums">{`Evidências: ${c.evidencias}`}</p>
       <details className="group text-xs">

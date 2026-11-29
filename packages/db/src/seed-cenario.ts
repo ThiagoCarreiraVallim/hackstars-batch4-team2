@@ -483,6 +483,7 @@ export function gerarCenarioDemo(base: Pick<DadosSeed, 'filiais' | 'departamento
   const chamados: DadosSeed['chamados'] = [
     {
       id: id('c5', 1),
+      protocolo: 'OS-20261120-0001',
       veiculoId: V.hilux,
       abertoPor: P.joao,
       canal: 'whatsapp',
@@ -497,6 +498,7 @@ export function gerarCenarioDemo(base: Pick<DadosSeed, 'filiais' | 'departamento
     },
     {
       id: id('c5', 2),
+      protocolo: 'OS-20261118-0001',
       veiculoId: V.s10,
       abertoPor: P.carlos,
       canal: 'formulario',
@@ -511,6 +513,7 @@ export function gerarCenarioDemo(base: Pick<DadosSeed, 'filiais' | 'departamento
     },
     {
       id: id('c5', 3),
+      protocolo: 'OS-20261028-0001',
       veiculoId: V.strada,
       abertoPor: P.maria,
       canal: 'web',

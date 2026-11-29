@@ -309,6 +309,9 @@ export const chamadoSchema = z
     categoria: z.string(),
     status: z.enum(STATUS_CHAMADO_API),
     sla_horas: z.number(),
+    /** C5: aberto_em + prazo da categoria. */
+    prazo_em: dataOpcional,
+    prazo_dias: numeroOpcional,
     responsavel: textoOpcional,
     descricao: z.string(),
     aberto_em: data,
@@ -329,6 +332,8 @@ export const chamadoSchema = z
     categoria: c.categoria,
     status: c.status,
     slaHoras: c.sla_horas,
+    prazoEm: c.prazo_em,
+    prazoDias: c.prazo_dias,
     responsavel: c.responsavel,
     descricao: c.descricao,
     abertoEm: c.aberto_em,

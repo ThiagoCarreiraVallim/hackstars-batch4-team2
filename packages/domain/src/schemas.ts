@@ -42,6 +42,8 @@ export const CHAMADO_STATUS = [
   'cancelado',
 ] as const;
 export const PRIORIDADES = ['baixa', 'media', 'alta', 'critica'] as const;
+/** Tipo de evidência anexada a um chamado (C5). */
+export const EVIDENCIA_TIPOS = ['foto', 'video', 'documento'] as const;
 export const MANUTENCAO_TIPOS = [
   'preventiva',
   'corretiva',
@@ -344,6 +346,14 @@ export const chamadoSchema = z.object({
   responsavel: z.string().nullable(),
   descricao: z.string().min(1),
   abertoEm: dataHora,
+  /** C5: OS-AAAAMMDD-NNNN (dia de Cuiabá). */
+  protocolo: z
+    .string()
+    .regex(/^OS-\d{8}-\d{4}$/)
+    .optional(),
+  categoriaId: id.nullable().optional(),
+  prazoEm: dataHora.nullable().optional(),
+  emTratamentoEm: dataHora.nullable().optional(),
 });
 
 export const manutencaoSchema = z.object({
@@ -421,6 +431,7 @@ export type Contrato = z.infer<typeof contratoSchema>;
 export type FotoEvidencia = z.infer<typeof fotoEvidenciaSchema>;
 export type Checklist = z.infer<typeof checklistSchema>;
 export type Chamado = z.infer<typeof chamadoSchema>;
+export type EvidenciaTipo = (typeof EVIDENCIA_TIPOS)[number];
 export type Manutencao = z.infer<typeof manutencaoSchema>;
 export type Multa = z.infer<typeof multaSchema>;
 export type Documento = z.infer<typeof documentoSchema>;

@@ -127,6 +127,13 @@
       "when": 1795933687747,
       "tag": "0017_metas",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795934454542,
+      "tag": "0018_chamados_evidencias_protocolo",
+      "breakpoints": true
     }
   ]
 }

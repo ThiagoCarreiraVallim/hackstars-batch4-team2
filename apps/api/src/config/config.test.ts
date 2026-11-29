@@ -97,7 +97,7 @@ describe('carregarConfig', () => {
   it('storage: local por padrão; s3 exige bucket e credencial completa ou nenhuma', () => {
     const local = carregarConfig(ENV_TESTE);
     expect(local.STORAGE_DRIVER).toBe('local');
-    expect(local.LIMITE_CORPO_JSON).toBe('25mb');
+    expect(local.LIMITE_CORPO_JSON).toBe('70mb');
     expect(() => carregarConfig({ ...ENV_TESTE, STORAGE_DRIVER: 's3' })).toThrow(/S3_BUCKET/);
     const role = carregarConfig({
       ...ENV_TESTE,

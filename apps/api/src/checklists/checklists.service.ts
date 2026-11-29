@@ -258,7 +258,6 @@ export class ChecklistsService {
   /**
    * Respostas Sim/Não com problema abrem chamado (regra `abrir_chamado` do modelo), com a foto
    * da posição mais relevante. Falha ao abrir não desfaz o checklist: fica no log e na auditoria.
-   * TODO(C5): trocar `foto` por `evidencias` e usar o `protocolo` do chamado.
    */
   private async abrirChamadosDasRespostas(
     checklist: ChecklistResposta,
@@ -289,13 +288,13 @@ export class ChecklistsService {
               foto: foto
                 ? { base64: foto.base64, mimetype: foto.mimetype, sha256: foto.sha256 }
                 : null,
+              evidencias: [],
               origem: 'web',
             },
             ator,
           ),
         );
-        const protocolo = (chamado as { protocolo?: string | null }).protocolo ?? null;
-        abertos.push({ id: chamado.id, categoria, protocolo });
+        abertos.push({ id: chamado.id, categoria, protocolo: chamado.protocolo });
       } catch (erro) {
         this.log.warn(
           `Chamado de ${categoria} do checklist ${checklist.id} falhou: ${(erro as Error).message}`,

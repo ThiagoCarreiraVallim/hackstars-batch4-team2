@@ -112,7 +112,7 @@ export class AtendimentosRepositorioDrizzle extends AtendimentosRepositorio {
 
   async ultimoCodigoDoDia(dia: string) {
     const padrao = `OS-${dia}-%`;
-    const [[a], [o]] = await Promise.all([
+    const [[a], [o], [c]] = await Promise.all([
       this.db
         .select({ codigo: max(atendimentos.codigo) })
         .from(atendimentos)
@@ -121,8 +121,13 @@ export class AtendimentosRepositorioDrizzle extends AtendimentosRepositorio {
         .select({ codigo: max(ordensServico.codigo) })
         .from(ordensServico)
         .where(like(ordensServico.codigo, padrao)),
+      // o protocolo do chamado (C5) usa a mesma sequência do dia
+      this.db
+        .select({ codigo: max(chamados.protocolo) })
+        .from(chamados)
+        .where(like(chamados.protocolo, padrao)),
     ]);
-    const codigos = [a?.codigo, o?.codigo].filter((c): c is string => Boolean(c)).sort();
+    const codigos = [a?.codigo, o?.codigo, c?.codigo].filter((x): x is string => Boolean(x)).sort();
     return codigos.at(-1) ?? null;
   }
 
