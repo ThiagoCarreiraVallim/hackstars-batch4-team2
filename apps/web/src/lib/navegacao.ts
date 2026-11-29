@@ -69,6 +69,13 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: 'chamados:gerir',
   },
   {
+    href: '/pessoas-senhas',
+    rotulo: 'Pessoas e senhas',
+    icone: 'usuarios',
+    secao: 'Operação',
+    escopo: 'acessos:resetar',
+  },
+  {
     href: '/conciliacao',
     rotulo: 'Conciliação de km',
     icone: 'conciliacao',

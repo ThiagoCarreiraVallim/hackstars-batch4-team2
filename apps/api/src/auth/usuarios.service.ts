@@ -68,6 +68,7 @@ export class UsuariosService {
       logtoId: usuario.logtoId,
       nome: usuario.nome,
       email: usuario.email,
+      trocarSenha: usuario.trocarSenha ?? false,
       papel: papelPrincipal(todosPapeis) ?? usuario.papel,
       papeis: todosPapeis,
       escopos: token.scopes,
@@ -82,7 +83,10 @@ export class UsuariosService {
       ? await this.logto.usuario(logtoId).catch(() => null)
       : null;
     const contato = dadosDoLogto(detalhes);
-    const condutor = await this.repo.condutorPorContato(contato);
+    const condutor = await this.repo.condutorPorContato({
+      ...contato,
+      username: detalhes?.username,
+    });
     const usuario = await this.repo.salvarDoLogto(
       {
         logtoId,
@@ -144,7 +148,7 @@ export class UsuariosService {
   private async gravarDoLogto(u: UsuarioLogto, papeisLogto: string[], agora: Date) {
     const papeis = papeisLogto.filter((r) => (PAPEIS as readonly string[]).includes(r));
     const contato = dadosDoLogto(u);
-    const condutor = await this.repo.condutorPorContato(contato);
+    const condutor = await this.repo.condutorPorContato({ ...contato, username: u.username });
     await this.repo.salvarDoLogto({
       logtoId: u.id,
       ...contato,

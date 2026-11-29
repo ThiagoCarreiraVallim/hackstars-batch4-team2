@@ -1,3 +1,4 @@
+import { condutorIdDoUsername } from '@frota/auth';
 import type { DadosUsuario, Usuario } from '../auth/usuarios.repositorio';
 import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
 
@@ -31,6 +32,9 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
       ativo: dados.ativo ?? true,
       ultimoAcessoEm: acessoEm ?? null,
       sincronizadoEm: dados.sincronizadoEm ?? null,
+      trocarSenha: dados.trocarSenha ?? false,
+      senhaTrocadaEm: dados.senhaTrocadaEm ?? null,
+      bloqueadoAte: dados.bloqueadoAte ?? null,
       criadoEm: agora,
       atualizadoEm: agora,
     };
@@ -47,12 +51,18 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
   async condutorPorContato({
     email,
     telefone,
+    username,
   }: {
     email?: string | null;
     telefone?: string | null;
+    username?: string | null;
   }) {
+    const porId = condutorIdDoUsername(username);
     const c = this.condutores.find(
-      (x) => (email && x.email === email) || (telefone && x.telefone === telefone),
+      (x) =>
+        (porId && x.id === porId) ||
+        (email && x.email === email) ||
+        (telefone && x.telefone === telefone),
     );
     return c ? { id: c.id, filialId: c.filialId } : null;
   }

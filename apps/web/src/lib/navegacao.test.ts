@@ -29,6 +29,12 @@ describe('menuGestao', () => {
     expect(hrefs('gestao_frota')).not.toContain('/usuarios');
     expect(hrefs('diretoria')).not.toContain('/usuarios');
   });
+
+  it('Pessoas e senhas só para quem reseta senha (gestor de filial e gestão de frota)', () => {
+    expect(hrefs('gestor_filial')).toContain('/pessoas-senhas');
+    expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');
+    expect(hrefs('admin_ti')).not.toContain('/pessoas-senhas');
+  });
   it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
     expect(hrefConfiguracoes(sessaoSimulada('gestao_frota', {}))).toBe('/configuracoes');
     expect(hrefConfiguracoes(sessaoSimulada('admin_ti', {}))).toBe('/configuracoes/whatsapp');

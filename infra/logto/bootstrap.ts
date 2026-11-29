@@ -131,15 +131,93 @@ if (!app.secret) {
   app.secret = secrets.find((s) => s.expiresAt === null || s.expiresAt > Date.now())?.value;
 }
 
-// 3b. Tela de login: sem marca do Logto, cor da Frota (token primary), pt-BR, sem cadastro
-// (usuários vêm do admin ou deste script). PATCH sobrescreve só estes campos.
+// 3b. Tela de login (#56): marca FrotAI, pt-BR, sem cadastro, só usuário + senha (o condutor
+// chega com o código de acesso `p_<id>` preenchido pelo /entrar do web), bloqueio do sentinel
+// após 5 senhas erradas por 60 min e política de senha. PATCH sobrescreve só estes campos.
+const CSS_FROTAI = `
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+body, input, button { font-family: Inter, system-ui, sans-serif !important; }
+body { background: linear-gradient(90deg, #0B1020 0 50%, #F5F7FB 50% 100%) !important; }
+@media (max-width: 720px) { body { background: #0B1020 !important; } }
+main [class*='main'], main form { background: #fff; border-radius: 16px; }
+button[type='submit'] { background: linear-gradient(135deg,#4F46E5,#06B6D4) !important; border: 0 !important; }
+a[href*='register'], [class*='createAccount'], [class*='signUp'] { display: none !important; }
+`;
 await api('PATCH', '/sign-in-exp', {
-  color: { primaryColor: '#2b2173', isDarkModeEnabled: false, darkPrimaryColor: '#2b2173' },
-  branding: {},
+  color: { primaryColor: '#4F46E5', isDarkModeEnabled: false, darkPrimaryColor: '#4F46E5' },
+  branding: { logoUrl: `${webBaseUrl}/marca/frotai-logo.png` },
   languageInfo: { autoDetect: false, fallbackLanguage: 'pt-BR' },
   signInMode: 'SignIn',
+  signIn: {
+    methods: [
+      { identifier: 'username', password: true, verificationCode: false, isPasswordPrimary: true },
+    ],
+  },
+  sentinelPolicy: { maxAttempts: 5, lockoutDuration: 60 },
+  passwordPolicy: {
+    length: { min: 8, max: 64 },
+    characterTypes: { min: 1 },
+    rejects: {
+      pwned: true,
+      repetitionAndSequence: true,
+      userInfo: true,
+      words: ['frotai', 'amazonia', 'senha'],
+    },
+  },
+  customCss: CSS_FROTAI,
 });
-console.info('✓ tela de login: marca da Frota, pt-BR, sem cadastro');
+console.info('✓ tela de login: marca FrotAI, pt-BR, sem cadastro, bloqueio após 5 tentativas');
+
+// 3c. Frases pt-BR da tela do Logto (chaves em infra/logto/README.md). As mensagens de erro
+// da senha e do bloqueio vêm do core do Logto; se a 1.46 recusar as chaves, fica só o rótulo.
+const FRASES_ROTULO = { input: { username: 'Código de acesso (preenchido)' } };
+const FRASES_ERRO = {
+  error: {
+    invalid_credentials: 'Senha incorreta.',
+    verification_blocked_too_many_attempts:
+      'Acesso bloqueado após 5 tentativas. Tente de novo em 1 hora ou peça ao gestor da sua filial uma senha nova.',
+  },
+  session: {
+    invalid_credentials: 'Senha incorreta.',
+    verification_blocked_too_many_attempts:
+      'Acesso bloqueado após 5 tentativas. Tente de novo em 1 hora ou peça ao gestor da sua filial uma senha nova.',
+  },
+};
+try {
+  await api('PUT', '/custom-phrases/pt-BR', { ...FRASES_ROTULO, ...FRASES_ERRO });
+  console.info('✓ frases pt-BR (rótulo do código de acesso, senha incorreta e bloqueio)');
+} catch {
+  await api('PUT', '/custom-phrases/pt-BR', FRASES_ROTULO);
+  console.warn('! frases pt-BR: o Logto recusou as chaves de erro; ficou só o rótulo');
+}
+
+// 3d. Webhook "FrotAI API": login (PostSignIn) e bloqueio (Identifier.Lockout) viram auditoria
+// e o espelho `usuarios.bloqueado_ate` na API. Sem API_PUBLIC_URL, pula.
+const apiPublicUrl = process.env.API_PUBLIC_URL?.replace(/\/+$/, '');
+if (apiPublicUrl) {
+  type Hook = Row & { events?: string[]; config?: { url: string }; signingKey?: string };
+  const HOOK_NAME = 'FrotAI API';
+  const url = `${apiPublicUrl}/auth/eventos-logto`;
+  const existente = (await api<Hook[]>('GET', '/hooks')).find((h) => h.name === HOOK_NAME);
+  const criarOuAtualizar = (events: string[]) =>
+    existente
+      ? api<Hook>('PATCH', `/hooks/${existente.id}`, { events, config: { url } })
+      : api<Hook>('POST', '/hooks', { name: HOOK_NAME, events, config: { url } });
+  let hook: Hook;
+  try {
+    hook = await criarOuAtualizar(['PostSignIn', 'Identifier.Lockout']);
+  } catch {
+    // plano B: versão sem Identifier.Lockout; o bloqueio passa a ser visto só no reset
+    hook = await criarOuAtualizar(['PostSignIn']);
+    console.warn('! webhook sem Identifier.Lockout: o bloqueio não chega à API');
+  }
+  // a 1.46 não tem GET /hooks/:id/signing-key (só PATCH, que gira a chave): vem no próprio hook
+  const signingKey = hook.signingKey ?? (await api<Hook>('GET', `/hooks/${hook.id}`)).signingKey;
+  console.info(`✓ webhook "${HOOK_NAME}" → ${url}`);
+  console.info(`\nCole em apps/api/.env:\nLOGTO_WEBHOOK_SIGNING_KEY=${signingKey}\n`);
+} else {
+  console.info('· webhook do Logto pulado: defina API_PUBLIC_URL em infra/.env');
+}
 
 // 4. Usuários de demonstração (opcional)
 if (demoPassword) {

@@ -418,6 +418,11 @@ export const usuarios = pgTable('usuarios', {
   ativo: boolean().notNull().default(true),
   ultimoAcessoEm: timestamp({ withTimezone: true }),
   sincronizadoEm: timestamp({ withTimezone: true }),
+  /** Senha temporária (gerada pelo gestor): a API exige a troca antes de qualquer rota. */
+  trocarSenha: boolean().notNull().default(false),
+  senhaTrocadaEm: timestamp({ withTimezone: true }),
+  /** Espelho do bloqueio do sentinel do Logto (webhook Identifier.Lockout), para /entrar avisar. */
+  bloqueadoAte: timestamp({ withTimezone: true }),
   ...timestamps,
 });
 

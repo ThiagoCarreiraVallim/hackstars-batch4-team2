@@ -14,6 +14,7 @@ import { CONFIG } from '../core/tokens';
 import {
   DESENVOLVIMENTO,
   ESCOPO,
+  PERMITE_SENHA_TEMPORARIA,
   PUBLICO,
   SERVICO,
   type Autenticado,
@@ -52,6 +53,16 @@ export class AuthGuard implements CanActivate {
       .switchToHttp()
       .getRequest<RequisicaoAutenticada & { headers: Record<string, string | undefined> }>();
     req.usuario = await this.identificar(req.headers.authorization);
+    if (
+      req.usuario.trocarSenha &&
+      !this.reflector.getAllAndOverride<boolean>(PERMITE_SENHA_TEMPORARIA, alvos)
+    ) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        codigo: 'troca_de_senha_obrigatoria',
+        message: 'Troque a senha temporária para continuar.',
+      });
+    }
 
     // TODO(RBAC): por enquanto só as rotas com @ExigeEscopo checam permissão. Quando houver
     // RBAC geral, marcar o escopo em cada controller (ROLE_SCOPES de @frota/auth).
