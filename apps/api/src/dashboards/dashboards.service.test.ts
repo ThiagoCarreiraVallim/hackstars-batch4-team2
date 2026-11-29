@@ -75,8 +75,8 @@ describe('DashboardsService', () => {
     expect(d.proprio).toBe(true);
     expect(d).not.toHaveProperty('usuarioId');
     expect(d.widgets.map((w) => [w.kind, w.titulo, w.posicao])).toEqual([
-      ['bars', 'Gastos por período', { x: 0, y: 0, w: 6, h: 9 }],
-      ['bars', 'Diesel', { x: 6, y: 0, w: 6, h: 9 }],
+      ['bars', 'Gastos por período', { x: 0, y: 0, w: 6, h: 10 }],
+      ['bars', 'Diesel', { x: 6, y: 0, w: 6, h: 10 }],
     ]);
     expect(t.auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -220,7 +220,7 @@ describe('DashboardsService', () => {
       GESTOR,
     );
     expect(b.dashboard.id).toBe(a.dashboard.id);
-    expect(b.widget.posicao).toEqual({ x: 6, y: 0, w: 6, h: 9 });
+    expect(b.widget.posicao).toEqual({ x: 6, y: 0, w: 6, h: 10 });
     const outro = await t.service.criar(
       { nome: 'Outro', compartilhadoCom: [], widgets: [] },
       GESTOR,

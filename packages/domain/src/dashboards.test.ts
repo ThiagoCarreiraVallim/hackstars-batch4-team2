@@ -101,7 +101,7 @@ describe('schemas', () => {
 
 describe('proximaPosicao', () => {
   it('grade vazia: canto de cima', () => {
-    expect(proximaPosicao([], TAMANHO_PADRAO_WIDGET.metric)).toEqual({ x: 0, y: 0, w: 3, h: 4 });
+    expect(proximaPosicao([], TAMANHO_PADRAO_WIDGET.metric)).toEqual({ x: 0, y: 0, w: 4, h: 8 });
   });
 
   it('acha a vaga ao lado e depois embaixo', () => {

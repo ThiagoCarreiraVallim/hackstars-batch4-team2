@@ -121,15 +121,15 @@ export const LAYOUT_PADRAO: LayoutDashboard = {
   alturaLinha: ALTURA_LINHA_DASHBOARD,
 };
 
-/** Tamanho inicial por formato (colunas × linhas de 40 px). */
+/** Tamanho inicial por formato (colunas × linhas de 40 px): o cartão do assistente cabe sem rolar. */
 export const TAMANHO_PADRAO_WIDGET: Record<KindWidget, { w: number; h: number }> = {
-  metric: { w: 3, h: 4 },
-  comparison: { w: 6, h: 6 },
-  bars: { w: 6, h: 9 },
-  series: { w: 6, h: 8 },
-  report: { w: 12, h: 8 },
-  list: { w: 6, h: 8 },
-  timeline: { w: 6, h: 8 },
+  metric: { w: 4, h: 8 },
+  comparison: { w: 6, h: 8 },
+  bars: { w: 6, h: 10 },
+  series: { w: 6, h: 10 },
+  report: { w: 12, h: 9 },
+  list: { w: 6, h: 10 },
+  timeline: { w: 6, h: 10 },
 };
 
 const sobrepoe = (a: PosicaoWidget, b: PosicaoWidget) =>

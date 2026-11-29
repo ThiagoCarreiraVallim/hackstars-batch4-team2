@@ -48,7 +48,7 @@ describe('DashboardsController (HTTP)', () => {
           argumentos: { filial_id: F_SINOP },
           kind: 'bars',
           titulo: 'Gastos por período',
-          posicao: { x: 0, y: 0, w: 6, h: 9 },
+          posicao: { x: 0, y: 0, w: 6, h: 10 },
         },
       ],
     });
