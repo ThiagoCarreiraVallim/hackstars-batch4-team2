@@ -4,7 +4,9 @@ O caminho é o do WhatsApp inteiro: `ResponderAnalitico` (token delegado → gra
 mesmo `construir_grafo`, prompt, política de ferramentas, `validar`, `portao` e
 `CanalWhatsApp`. Mudam só o `/mcp` (o `Cenario`, com os dados simulados), o modelo (cassete
 no modo rápido, OpenRouter no completo) e a Evolution (`EnviadorCenario`: guarda o anexo e não
-manda nada). Cada caso tem checkpointer próprio, em memória.
+manda nada). Cada caso tem checkpointer próprio, em memória. Caso com `canal: web` (#134)
+roda com o contexto do chat web (prompt e `montar_grafico`); o texto continua desenhado pelo
+canal do WhatsApp.
 """
 
 from __future__ import annotations
@@ -21,15 +23,17 @@ from langgraph.checkpoint.memory import MemorySaver
 from agent.analitico.api import Delegacao, PerfilDelegado
 from agent.analitico.atendimento import ResponderAnalitico
 from agent.analitico.grafo import construir_grafo, do_turno, texto_de
+from agent.analitico.politica import LOCAIS as _FERRAMENTAS_LOCAIS
 from agent.analitico.whatsapp import CanalWhatsApp
 from agent.backend.modelos import IdentidadeAgente
 from agent.contrato import MensagemRecebida
 from agent.eval.analitico import dados as d
 from agent.eval.analitico.casos import Caso
-from agent.eval.analitico.cenario import Catalogo, Cenario
+from agent.eval.analitico.cenario import Catalogo, Cenario, Chamada
 from agent.eval.analitico.checks import NOMES, VAZAMENTO, Resultado, Traco, Turno, conferir
 
 TOKEN_CENARIO = "token-delegado-do-cenario"
+LOCAIS = {nome for nome, _, _ in _FERRAMENTAS_LOCAIS}
 
 
 @dataclass
@@ -97,6 +101,28 @@ def _mensagem(caso: Caso, n: int, texto: str) -> MensagemRecebida:
     )
 
 
+def _locais(mensagens: Sequence[Any]) -> list[Chamada]:
+    """As ferramentas locais do turno (`montar_grafico`, #134) não passam pelo cenário."""
+    pedidas = {
+        c["id"]: c
+        for m in mensagens
+        if isinstance(m, AIMessage)
+        for c in m.tool_calls
+        if c.get("id")
+    }
+    return [
+        Chamada(
+            m.name or "",
+            dict(pedidas[m.tool_call_id].get("args") or {}),
+            texto_de(m),
+            m.artifact,
+            m.status == "error",
+        )
+        for m in mensagens
+        if isinstance(m, ToolMessage) and m.name in LOCAIS and m.tool_call_id in pedidas
+    ]
+
+
 async def rodar_caso(
     caso: Caso, modelo: Any, *, catalogo: Catalogo | None = None, planejar: bool = False
 ) -> ResultadoDoCaso:
@@ -113,6 +139,7 @@ async def rodar_caso(
         canal,
         hoje=lambda: d.HOJE,
         planejar=planejar,
+        origem=caso.canal,
     )
     identidade = IdentidadeAgente(tipo="usuario", usuario_id=perfil.id, papeis=[perfil.papel])
     traco = Traco(
@@ -141,6 +168,7 @@ async def rodar_caso(
             ),
             "",
         )
+        traco.chamadas += _locais(mensagens)
         traco.textos_ferramentas += [
             texto_de(m) for m in mensagens if isinstance(m, ToolMessage | HumanMessage)
         ]
