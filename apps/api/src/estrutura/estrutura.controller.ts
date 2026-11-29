@@ -98,7 +98,8 @@ export class EstruturaController {
   }
 
   @Patch('filiais/:id')
-  @ApiOperation({ summary: 'Atualiza filial' })
+  @ExigeEscopo('veiculos:editar')
+  @ApiOperation({ summary: 'Corrige filial (Cadastro › Filiais; só gestão de frota)' })
   @ApiCorpoZod(atualizarFilialSchema)
   @ApiOkResponse(um(filialRespostaSchema))
   atualizarFilial(
@@ -106,7 +107,7 @@ export class EstruturaController {
     @Body(new ZodPipe(atualizarFilialSchema)) dados: AtualizarFilial,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.estrutura.atualizarFilial(id, dados, atorId(usuario));
+    return this.estrutura.atualizarFilial(id, dados, usuario);
   }
 
   @Get('departamentos')

@@ -11,6 +11,14 @@ import type { EstruturaRepositorio } from './estrutura.repositorio';
 import type { DepartamentoResposta, FilialResposta, SubunidadeResposta } from './estrutura.schema';
 import { EstruturaService } from './estrutura.service';
 
+const GESTAO: Autenticado = {
+  ...SERVICO,
+  tipo: 'pessoa',
+  logtoId: 'sub-1',
+  papel: 'gestao_frota',
+  papeis: ['gestao_frota'],
+};
+
 const AGORA = new Date('2026-11-28T12:00:00Z');
 const FILIAL: FilialResposta = {
   id: '7a000000-0000-4000-8000-000000000001',
@@ -109,18 +117,29 @@ describe('EstruturaService', () => {
     expect(await servico.subunidades({})).toEqual([AREA]);
   });
 
-  it('cria e atualiza filial com auditoria das mudanças', async () => {
+  it('cria filial e corrige só com gestão de frota, com antes e depois', async () => {
     await servico.criarFilial({ nome: 'Sinop', cidade: 'Sinop', uf: 'MT' }, 'sub-1', AGORA);
     expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ acao: 'filial.criada' }));
-    await servico.atualizarFilial(FILIAL.id, { nome: 'Sinop Centro' }, 'sub-1', AGORA);
-    expect(registrar).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        acao: 'filial.atualizada',
-        dados: { mudancas: { nome: { antes: 'Sinop', depois: 'Sinop Centro' } } },
-      }),
-    );
+    await servico.atualizarFilial(FILIAL.id, { nome: 'Sinop Centro' }, GESTAO, AGORA);
+    expect(registrar).toHaveBeenLastCalledWith({
+      atorId: 'sub-1',
+      acao: 'filial.corrigida',
+      entidade: 'filial',
+      entidadeId: FILIAL.id,
+      dados: {
+        antes: FILIAL,
+        depois: { ...FILIAL, nome: 'Sinop Centro' },
+        mudancas: { nome: { antes: 'Sinop', depois: 'Sinop Centro' } },
+      },
+    });
+    await expect(
+      servico.atualizarFilial(FILIAL.id, { nome: 'x' }, { ...GESTAO, papeis: ['gestor_filial'] }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      servico.atualizarFilial(FILIAL.id, { empresaId: 'e-nao-existe' }, GESTAO),
+    ).rejects.toBeInstanceOf(NotFoundException);
     repo.atualizarFilial!.mockResolvedValueOnce(null);
-    await expect(servico.atualizarFilial(FILIAL.id, { nome: 'x' }, 's')).rejects.toBeInstanceOf(
+    await expect(servico.atualizarFilial(FILIAL.id, { nome: 'x' }, GESTAO)).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });

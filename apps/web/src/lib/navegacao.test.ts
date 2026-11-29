@@ -41,6 +41,12 @@ describe('menuGestao', () => {
     expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');
     expect(hrefs('admin_ti')).not.toContain('/pessoas-senhas');
   });
+  it('Cadastro (filiais, postos e preços) só para a gestão de frota', () => {
+    expect(hrefs('gestao_frota')).toContain('/cadastro');
+    for (const papel of ['gestor_filial', 'diretoria', 'admin_ti', 'condutor'])
+      expect(hrefs(papel)).not.toContain('/cadastro');
+  });
+
   it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
     expect(hrefConfiguracoes(sessaoSimulada('gestao_frota', {}))).toBe('/configuracoes');
     expect(hrefConfiguracoes(sessaoSimulada('admin_ti', {}))).toBe('/configuracoes/whatsapp');

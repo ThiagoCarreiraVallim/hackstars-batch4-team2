@@ -1,5 +1,5 @@
 {
-  "id": "d4f486a1-658a-4345-ab97-1cc0701b40ae",
+  "id": "f9ea810a-53fd-4fe7-9255-50df491ddd29",
   "prevId": "ef8a088b-f0d5-45fc-ba35-dde42e4e2143",
   "version": "7",
   "dialect": "postgresql",
@@ -2071,12 +2071,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "departamento_id": {
-          "name": "departamento_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "empresa_id": {
           "name": "empresa_id",
           "type": "uuid",
@@ -2200,21 +2194,6 @@
           "method": "btree",
           "with": {}
         },
-        "condutores_departamento_idx": {
-          "name": "condutores_departamento_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "condutores_empresa_codigo_prime_uq": {
           "name": "condutores_empresa_codigo_prime_uq",
           "columns": [
@@ -2257,19 +2236,6 @@
           "tableTo": "subunidades",
           "columnsFrom": [
             "subunidade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "condutores_departamento_id_departamentos_id_fk": {
-          "name": "condutores_departamento_id_departamentos_id_fk",
-          "tableFrom": "condutores",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_id"
           ],
           "columnsTo": [
             "id"
@@ -2655,7 +2621,8 @@
         },
         "codigo": {
           "name": "codigo",
-          "type": "text",
+          "type": "departamento_codigo",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -2664,53 +2631,9 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "ativo": {
-          "name": "ativo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
-      "indexes": {
-        "departamentos_nome_uq": {
-          "name": "departamentos_nome_uq",
-          "columns": [
-            {
-              "expression": "lower(\"nome\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -4644,6 +4567,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "distancia_km": {
+          "name": "distancia_km",
+          "type": "numeric(8, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "selo": {
+          "name": "selo",
+          "type": "selo_posto",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "origem_dado": {
           "name": "origem_dado",
           "type": "origem_dado",
@@ -4737,6 +4673,14 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "origem": {
+          "name": "origem",
+          "type": "origem_preco",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'rpa'"
         },
         "origem_dado": {
           "name": "origem_dado",
@@ -5733,95 +5677,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.usuario_departamentos": {
-      "name": "usuario_departamentos",
-      "schema": "",
-      "columns": {
-        "usuario_id": {
-          "name": "usuario_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "departamento_id": {
-          "name": "departamento_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "criado_por": {
-          "name": "criado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "usuario_departamentos_departamento_idx": {
-          "name": "usuario_departamentos_departamento_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "usuario_departamentos_usuario_id_usuarios_id_fk": {
-          "name": "usuario_departamentos_usuario_id_usuarios_id_fk",
-          "tableFrom": "usuario_departamentos",
-          "tableTo": "usuarios",
-          "columnsFrom": [
-            "usuario_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "usuario_departamentos_departamento_id_departamentos_id_fk": {
-          "name": "usuario_departamentos_departamento_id_departamentos_id_fk",
-          "tableFrom": "usuario_departamentos",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "usuario_departamentos_usuario_id_departamento_id_pk": {
-          "name": "usuario_departamentos_usuario_id_departamento_id_pk",
-          "columns": [
-            "usuario_id",
-            "departamento_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.usuarios": {
       "name": "usuarios",
       "schema": "",
@@ -6743,6 +6598,20 @@
         "locacao_americas"
       ]
     },
+    "public.departamento_codigo": {
+      "name": "departamento_codigo",
+      "schema": "public",
+      "values": [
+        "servicos",
+        "comercial",
+        "pecas",
+        "administrativo",
+        "oficina",
+        "corporativo",
+        "estoque",
+        "consorcio"
+      ]
+    },
     "public.documento_tipo": {
       "name": "documento_tipo",
       "schema": "public",
@@ -6914,6 +6783,14 @@
         "prime_anonimizado"
       ]
     },
+    "public.origem_preco": {
+      "name": "origem_preco",
+      "schema": "public",
+      "values": [
+        "rpa",
+        "manual"
+      ]
+    },
     "public.papel": {
       "name": "papel",
       "schema": "public",
@@ -6963,6 +6840,14 @@
         "pendente",
         "aprovado",
         "recusado"
+      ]
+    },
+    "public.selo_posto": {
+      "name": "selo_posto",
+      "schema": "public",
+      "values": [
+        "melhor_escolha",
+        "boa"
       ]
     },
     "public.subunidade_tipo": {

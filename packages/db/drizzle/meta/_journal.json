@@ -96,8 +96,15 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1795931118676,
-      "tag": "0013_departamentos_editaveis",
+      "when": 1795930420867,
+      "tag": "0013_postos_preco_manual",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795931573720,
+      "tag": "0014_departamentos_editaveis",
       "breakpoints": true
     }
   ]
