@@ -1,6 +1,6 @@
 // Operação: chamados (F08) e o fluxo do condutor no /campo (F03, F04, I12). Mock: dados
 // SIMULADOS validados com os schemas zod de @frota/domain. Troca futura: API (ADR 0002).
-import { chamadoSchema, type Chamado, type POSICOES_FOTO } from '@frota/domain';
+import { chamadoSchema, type Chamado } from '@frota/domain';
 import type { Tom } from '@frota/ui';
 import { AGORA } from './__fixtures__/frota';
 import { listarVeiculos } from './veiculos';
@@ -263,22 +263,4 @@ export async function obterResumoChamados(): Promise<ResumoChamados> {
     causaMaisComum: causa,
     simulado: true,
   };
-}
-// --- /campo -----------------------------------------------------------------------------
-
-/** Foto da mesma posição no checklist anterior, mostrada ao fundo da moldura (V2-M2). */
-export interface FotoAnterior {
-  data: string;
-  /** URL da foto; null no mock (a tela desenha o contorno do veículo). */
-  url: string | null;
-  simulado: true;
-}
-
-/** GET /veiculos/:placa/checklists/anterior/fotos/:posicao. */
-export async function obterFotoAnterior(
-  placa: string,
-  posicao: (typeof POSICOES_FOTO)[number],
-): Promise<FotoAnterior | null> {
-  if (!placa || !posicao) return null;
-  return { data: '21/11', url: null, simulado: true };
 }

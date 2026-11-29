@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { idPipe, respostaLista, respostaUm } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
 import { RegrasAbastecimentoService } from './regras-abastecimento.service';
@@ -52,6 +52,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Post('regras-abastecimento')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Cria regra (geral, por filial ou por veículo)' })
   @ApiCorpoZod(criarRegraSchema)
   @ApiOkResponse(respostaUm(regraRespostaSchema))
@@ -63,6 +64,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Patch('regras-abastecimento/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Edita a regra (sobe a versão)' })
   @ApiCorpoZod(atualizarRegraSchema)
   @ApiOkResponse(respostaUm(regraRespostaSchema))
@@ -75,6 +77,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Delete('regras-abastecimento/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Desativa a regra (não apaga)' })
   @ApiOkResponse(respostaUm(regraRespostaSchema))
   desativar(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
@@ -97,6 +100,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Post('tanques-modelo')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Cadastra capacidade do tanque de um modelo' })
   @ApiCorpoZod(criarTanqueSchema)
   @ApiOkResponse(respostaUm(tanqueRespostaSchema))
@@ -108,6 +112,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Patch('tanques-modelo/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Edita capacidade do tanque' })
   @ApiCorpoZod(atualizarTanqueSchema)
   @ApiOkResponse(respostaUm(tanqueRespostaSchema))
@@ -120,6 +125,7 @@ export class RegrasAbastecimentoController {
   }
 
   @Delete('tanques-modelo/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Remove o tanque do modelo' })
   @ApiOkResponse(respostaUm(tanqueRespostaSchema))
   removerTanque(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
