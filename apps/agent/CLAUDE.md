@@ -30,9 +30,13 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
   `aprovar_checklists`, pela rota REST) para no `portao` (interrupt + sim/não). Roteamento por
   papel em `core/roteamento.py`: "modo gestor" / "modo condutor" para quem tem os dois.
   Testes com `tests/apoio_analitico.py` (MCP e delegador falsos).
+- Avaliação do analítico (#103): `eval/analitico/` (casos, cassetes, catálogo) e
+  `agent/eval/analitico/` (cenário, checks, runner). Só dados simulados. `--rapido` roda no
+  CI e falha abaixo de 100 % em `lgpd`/`escopo`; `--completo` (OpenRouter) é para pessoa
+  rodar. Mudou o `/mcp`: regrave `catalogo.json` (ver o README de lá).
 - Chat web (#105): `POST /chat` e `GET /chat/conversas/{id}` em `chat_web.py` (só a API
   chama: `x-chat-token` = `CHAT_TOKEN` + Bearer do token delegado; identidade pelo `GET /me`).
   Mesmo grafo, `CanalWeb` e `ChatWeb` em `analitico/web.py`; thread
   `analitico:web:<usuario_id>:<conversa_id>`. Contrato SSE em `analitico/eventos.py`, espelhado
-  em `packages/domain/src/assistente.ts`: mudou o fio, rode `ATUALIZAR_CONTRATO=1 uv run pytest
-tests/test_analitico_eventos.py` e ajuste o TypeScript.
+  em `packages/domain/src/assistente.ts`: mudou o fio, regrave o transcript com
+  `ATUALIZAR_CONTRATO=1` (`tests/test_analitico_eventos.py`) e ajuste o TypeScript.

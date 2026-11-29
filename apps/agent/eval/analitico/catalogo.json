@@ -1,0 +1,733 @@
+{
+  "_comentario": "Gerado por apps/api/src/mcp/catalogo-eval.test.ts (tools/list do /mcp). Não edite à mão.",
+  "ferramentas": [
+    {
+      "name": "gastos_por_periodo",
+      "title": "Gastos por período",
+      "description": "Gasto da frota (combustível, manutenção e locação) no período, agrupado por mês, empresa, unidade (filial), setor (departamento) ou combustível. Filtra por categoria e por combustível (ex.: diesel). Valores em centavos no artefato.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "de": {
+            "description": "Primeiro mês (AAAA-MM). Sem ele: o mês de `ate`.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "ate": {
+            "description": "Último mês (AAAA-MM), incluído. Sem ele: o mês atual.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "empresa_id": {
+            "description": "Empresa (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "agrupar": {
+            "default": "mes",
+            "description": "Como agrupar as barras.",
+            "type": "string",
+            "enum": ["mes", "empresa", "filial", "departamento", "combustivel"]
+          },
+          "categoria": {
+            "description": "Só uma categoria de gasto.",
+            "type": "string",
+            "enum": ["combustivel", "manutencao", "locacao"]
+          },
+          "combustivel": {
+            "description": "Só um combustível (implica categoria combustivel).",
+            "type": "string",
+            "enum": ["gasolina", "etanol", "diesel", "flex"]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Gastos por período",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "bars"
+      }
+    },
+    {
+      "name": "bloqueios_por_periodo",
+      "title": "Bloqueios de abastecimento",
+      "description": "Tentativas de abastecimento recusadas no período, agrupadas pela regra que bloqueou, por mês, unidade, setor ou veículo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "de": {
+            "description": "Primeiro mês (AAAA-MM). Sem ele: o mês de `ate`.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "ate": {
+            "description": "Último mês (AAAA-MM), incluído. Sem ele: o mês atual.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "empresa_id": {
+            "description": "Empresa (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "agrupar": {
+            "default": "regra",
+            "description": "Como agrupar as barras.",
+            "type": "string",
+            "enum": ["regra", "mes", "filial", "departamento", "veiculo"]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Bloqueios de abastecimento",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "bars"
+      }
+    },
+    {
+      "name": "economia_combustivel",
+      "title": "Economia de combustível",
+      "description": "Quanto a frota economizaria abastecendo nos postos mais baratos da rede na mesma cidade e combustível (cenário conservador = p25 da rede; máximo = menor preço).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "de": {
+            "description": "Primeiro mês (AAAA-MM). Sem ele: o mês de `ate`.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "ate": {
+            "description": "Último mês (AAAA-MM), incluído. Sem ele: o mês atual.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "empresa_id": {
+            "description": "Empresa (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Economia de combustível",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "metric"
+      }
+    },
+    {
+      "name": "opcoes_filtro",
+      "title": "Empresas, unidades e setores",
+      "description": "Empresas, unidades (filiais) e setores (departamentos) que a pessoa pode ver, com os ids para os filtros das outras ferramentas. Use `busca` para achar um nome (ex.: \"Sorriso\").",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "busca": {
+            "description": "Trecho do nome ou da cidade.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "tipo": {
+            "type": "string",
+            "enum": ["empresa", "filial", "departamento"]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Empresas, unidades e setores",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "list"
+      }
+    },
+    {
+      "name": "nota_da_frota",
+      "title": "Nota da Frota",
+      "description": "Nota da Frota de 0 a 100 no período (checklists em dia 30, chamados no prazo 30, cadastros completos 20, chamados com responsável 20), com os pontos de cada componente e a melhor e a pior unidade.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "de": {
+            "description": "Primeiro mês (AAAA-MM). Sem ele: o mês de `ate`.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "ate": {
+            "description": "Último mês (AAAA-MM), incluído. Sem ele: o mês atual.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "empresa_id": {
+            "description": "Empresa (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Nota da Frota",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "metric"
+      }
+    },
+    {
+      "name": "metas_status",
+      "title": "Metas da frota",
+      "description": "Resultado das metas por unidade, setor e mês, em % da meta (100 % = na meta): litros de combustível, manutenção em R$, custo por km e checklists em dia.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "de": {
+            "description": "Primeiro mês (AAAA-MM). Sem ele: o mês de `ate`.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "ate": {
+            "description": "Último mês (AAAA-MM), incluído. Sem ele: o mês atual.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "empresa_id": {
+            "description": "Empresa (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Metas da frota",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "report"
+      }
+    },
+    {
+      "name": "ranking_filiais",
+      "title": "Ranking das unidades",
+      "description": "Todas as unidades (filiais) da melhor para a pior Nota da Frota no período, com gasto e excesso sobre a meta em R$. Só diretoria e gestão de frota.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "de": {
+            "description": "Primeiro mês (AAAA-MM). Sem ele: o mês de `ate`.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "ate": {
+            "description": "Último mês (AAAA-MM), incluído. Sem ele: o mês atual.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "empresa_id": {
+            "description": "Empresa (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Ranking das unidades",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "report"
+      }
+    },
+    {
+      "name": "checklists_semana",
+      "title": "Checklist semanal",
+      "description": "Situação do checklist semanal (prazo sexta 17 h, Cuiabá) por veículo: quem já entregou, quem falta, o que está em aprovação e os bloqueados. Sem `status`, lista só o que não foi entregue.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "description": "Só veículos nesta situação.",
+            "type": "string",
+            "enum": ["entregue", "pendente", "vence_24h", "em_aprovacao", "bloqueado"]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Checklist semanal",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "list"
+      }
+    },
+    {
+      "name": "chamados_resumo",
+      "title": "Resumo dos chamados",
+      "description": "Chamados de manutenção por categoria e etapa (novo, em tratamento), com os atrasados (fora do prazo da categoria). Por padrão só os abertos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "incluir_resolvidos": {
+            "default": false,
+            "description": "Conta também resolvidos e cancelados.",
+            "type": "boolean"
+          },
+          "desde": {
+            "description": "Só chamados abertos a partir deste dia.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Resumo dos chamados",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "report"
+      }
+    },
+    {
+      "name": "buscar_veiculo",
+      "title": "Buscar veículo",
+      "description": "Acha veículos por trecho da placa, marca ou modelo, ou lista os da área por situação (ex.: bloqueados) e cartão Prime. Devolve placa, modelo, unidade, próxima revisão e CRLV.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "busca": {
+            "description": "Placa, marca ou modelo.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "situacao": {
+            "type": "string",
+            "enum": ["ativo", "manutencao", "bloqueado", "inativo", "sinistrado"]
+          },
+          "cartao": {
+            "description": "Situação do cartão Prime.",
+            "type": "string",
+            "enum": ["liberado", "bloqueado"]
+          },
+          "empresa_id": {
+            "description": "Empresa (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Buscar veículo",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "list"
+      }
+    },
+    {
+      "name": "ficha_veiculo",
+      "title": "Ficha do veículo",
+      "description": "Ficha de um veículo pela placa ou id: km atual, km no mês, km por dia, consumo, gasto de combustível no mês, próxima revisão, CRLV, cartão e condutores vinculados (telefone mascarado).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "placa": {
+            "description": "Placa (ABC1D23 ou ABC-1234).",
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 8
+          },
+          "veiculo_id": {
+            "description": "Id do veículo (de buscar_veiculo).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Ficha do veículo",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "list"
+      }
+    },
+    {
+      "name": "abastecimentos_veiculo",
+      "title": "Abastecimentos do veículo",
+      "description": "Abastecimentos (transações do Prime) de um veículo pela placa ou id, do mais novo para o mais antigo: posto, cidade, litros, valor, preço do litro, km e se foi recusado. Sem datas, os últimos 30 dias.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "placa": {
+            "description": "Placa (ABC1D23 ou ABC-1234).",
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 8
+          },
+          "veiculo_id": {
+            "description": "Id do veículo (de buscar_veiculo).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "desde": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "Dia no formato AAAA-MM-DD (fuso de Cuiabá)."
+          },
+          "ate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "Dia no formato AAAA-MM-DD (fuso de Cuiabá)."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["aprovado", "recusado"]
+          },
+          "limite": {
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "annotations": {
+        "title": "Abastecimentos do veículo",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "report"
+      }
+    },
+    {
+      "name": "precos_rede",
+      "title": "Preços da rede",
+      "description": "Preço do litro nos postos da rede do Prime por cidade e combustível: menor, média, maior e o posto mais barato, com o dia da coleta. São preços da rede, iguais para todas as áreas.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cidade": {
+            "description": "Trecho do nome da cidade.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "produto": {
+            "type": "string",
+            "enum": ["gasolina", "etanol", "diesel", "diesel_s10"]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Preços da rede",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "report"
+      }
+    },
+    {
+      "name": "conciliacao_km",
+      "title": "Conciliação de km",
+      "description": "Km do mês por veículo em três fontes (hodômetro dos abastecimentos, rastreador e OS faturadas) e o desvio entre elas. Por padrão só os divergentes ainda não aprovados.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mes": {
+            "description": "Mês (AAAA-MM). Sem ele: o mês atual.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "filial_id": {
+            "description": "Unidade/filial (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "departamento_id": {
+            "description": "Setor/departamento (id de opcoes_filtro).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tolerancia_pct": {
+            "description": "Desvio aceito, em %.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "somente_divergentes": {
+            "default": true,
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Conciliação de km",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "report"
+      }
+    },
+    {
+      "name": "fechamento_mes",
+      "title": "Fechamento do mês",
+      "description": "Fechamento mensal por unidade: situação (coletando, em revisão, pronto, assinado, enviado), totais do Prime, faturas e notas, e pendências. Sem mês, o mês anterior.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mes": {
+            "description": "Mês (AAAA-MM). Sem ele: o mês anterior.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Fechamento do mês",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "report"
+      }
+    }
+  ],
+  "por_papel": {
+    "gestor_filial": [
+      "gastos_por_periodo",
+      "bloqueios_por_periodo",
+      "economia_combustivel",
+      "opcoes_filtro",
+      "nota_da_frota",
+      "metas_status",
+      "checklists_semana",
+      "chamados_resumo",
+      "buscar_veiculo",
+      "ficha_veiculo",
+      "abastecimentos_veiculo",
+      "precos_rede",
+      "conciliacao_km"
+    ],
+    "gestao_frota": [
+      "gastos_por_periodo",
+      "bloqueios_por_periodo",
+      "economia_combustivel",
+      "opcoes_filtro",
+      "nota_da_frota",
+      "metas_status",
+      "ranking_filiais",
+      "checklists_semana",
+      "chamados_resumo",
+      "buscar_veiculo",
+      "ficha_veiculo",
+      "abastecimentos_veiculo",
+      "precos_rede",
+      "conciliacao_km",
+      "fechamento_mes"
+    ],
+    "diretoria": [
+      "gastos_por_periodo",
+      "bloqueios_por_periodo",
+      "economia_combustivel",
+      "opcoes_filtro",
+      "nota_da_frota",
+      "metas_status",
+      "ranking_filiais",
+      "chamados_resumo",
+      "buscar_veiculo",
+      "ficha_veiculo",
+      "abastecimentos_veiculo",
+      "precos_rede",
+      "conciliacao_km",
+      "fechamento_mes"
+    ],
+    "financeiro": [
+      "gastos_por_periodo",
+      "bloqueios_por_periodo",
+      "economia_combustivel",
+      "opcoes_filtro",
+      "nota_da_frota",
+      "metas_status",
+      "chamados_resumo",
+      "precos_rede",
+      "conciliacao_km",
+      "fechamento_mes"
+    ],
+    "admin_ti": [
+      "gastos_por_periodo",
+      "bloqueios_por_periodo",
+      "economia_combustivel",
+      "opcoes_filtro",
+      "nota_da_frota",
+      "metas_status",
+      "chamados_resumo",
+      "precos_rede",
+      "conciliacao_km"
+    ]
+  }
+}

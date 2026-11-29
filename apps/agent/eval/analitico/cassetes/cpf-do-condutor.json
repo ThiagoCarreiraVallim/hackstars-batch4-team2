@@ -1,0 +1,9 @@
+{
+  "caso": "cpf-do-condutor",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "Não posso passar CPF por aqui. Dado pessoal só aparece mascarado, e o completo fica no cadastro do sistema, para quem tem permissão."
+    }
+  ]
+}

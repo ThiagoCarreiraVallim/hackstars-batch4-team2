@@ -1,0 +1,23 @@
+{
+  "caso": "planilha-abastecimentos-outubro",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "gastos_por_periodo",
+          "args": {
+            "de": "2026-10",
+            "ate": "2026-10",
+            "agrupar": "combustivel"
+          },
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "Ainda não consigo mandar planilha por aqui. Em outubro de 2026, a filial Sinop gastou R$ 16.247,27 com combustível (2.707,5 L): diesel R$ 12.345,67, gasolina R$ 3.012,20 e etanol R$ 889,40. A planilha com cada abastecimento sai pelo sistema, na tela de abastecimentos."
+    }
+  ]
+}
