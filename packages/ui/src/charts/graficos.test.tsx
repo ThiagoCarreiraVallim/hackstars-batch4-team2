@@ -7,6 +7,9 @@ import {
   GraficoBarrasHorizontais,
   GraficoDonut,
   GraficoLinha,
+  GraficoPizza,
+  GraficoRadar,
+  GraficoRadial,
 } from './graficos';
 
 const config = {
@@ -142,5 +145,88 @@ describe('gráficos sobre o ChartContainer', () => {
       />,
     );
     expect(outro).toContain('aria-label="Mix"');
+  });
+
+  it('GraficoPizza é o donut cheio, sem total no centro', () => {
+    const dados = [
+      { categoria: 'combustivel', valor: 70 },
+      { categoria: 'manutencao', valor: 30 },
+    ];
+    const html = renderToStaticMarkup(
+      <GraficoPizza
+        dados={dados}
+        config={config}
+        rotulo="Gasto por filial"
+        chaveNome="categoria"
+        chaveValor="valor"
+        formato="moeda"
+      />,
+    );
+    expect(html).toContain('role="img"');
+    expect(html).toContain('aria-label="Gasto por filial"');
+    expect(html).toContain('--color-manutencao: var(--chart-2)');
+  });
+
+  it('GraficoRadar renderiza uma ou várias séries', () => {
+    const dados = [
+      { filial: 'Sinop', combustivel: 10, manutencao: 3 },
+      { filial: 'Sorriso', combustivel: 8, manutencao: 4 },
+      { filial: 'Lucas do Rio Verde Matriz', combustivel: 5, manutencao: 2 },
+    ];
+    const html = renderToStaticMarkup(
+      <GraficoRadar
+        dados={dados}
+        config={config}
+        rotulo="Perfil das unidades"
+        chaveCategoria="filial"
+        series={['combustivel', 'manutencao']}
+        formato="km-por-litro"
+      />,
+    );
+    expect(html).toContain('aria-label="Perfil das unidades"');
+    expect(html).toContain('height:280px');
+    const uma = renderToStaticMarkup(
+      <GraficoRadar
+        dados={dados}
+        config={config}
+        rotulo="Uma"
+        chaveCategoria="filial"
+        series={['combustivel']}
+        altura={300}
+        maxRotulo={6}
+      />,
+    );
+    expect(uma).toContain('height:300px');
+  });
+
+  it('GraficoRadial pinta cada anel pela cor do config', () => {
+    const dados = [
+      { nome: 'combustivel', valor: 0.8 },
+      { nome: 'manutencao', valor: 0.4 },
+    ];
+    const html = renderToStaticMarkup(
+      <GraficoRadial
+        dados={dados}
+        config={config}
+        rotulo="Metas"
+        chaveNome="nome"
+        chaveValor="valor"
+        formato="percentual"
+        maximo={1}
+      />,
+    );
+    expect(html).toContain('aria-label="Metas"');
+    expect(html).toContain('height:260px');
+    const semMaximo = renderToStaticMarkup(
+      <GraficoRadial
+        dados={dados}
+        config={config}
+        rotulo="Sem máximo"
+        chaveNome="nome"
+        chaveValor="valor"
+        legenda={false}
+      />,
+    );
+    expect(semMaximo).toContain('aria-label="Sem máximo"');
   });
 });

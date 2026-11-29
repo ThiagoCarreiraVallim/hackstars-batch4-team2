@@ -24,7 +24,8 @@ condutores em `/campo` (mobile-first; o offline-first entra com F03, R8).
   e exporte no `src/index.ts`.
 - Painel: `KpiCard`, `ChartCard`, `FiltroBar`, `PaginaCabecalho`, `EstadoVazio`.
   Gráficos com `ChartContainer` (recharts) pelos wrappers `GraficoBarras`,
-  `GraficoBarrasHorizontais`, `GraficoLinha`, `GraficoArea` e `GraficoDonut` (props
+  `GraficoBarrasHorizontais`, `GraficoLinha`, `GraficoArea`, `GraficoDonut`, `GraficoPizza`,
+  `GraficoRadar` e `GraficoRadial` (props
   serializáveis: `formato="moeda"`, nunca função). Exemplo vivo em `/painel`.
 - Tokens FrotAI (`packages/ui/src/theme.css`, variáveis do shadcn): `bg-primary` (índigo),
   `bg-(image:--gradiente-primario)`, `text-ink`, `text-muted-foreground`, `bg-card`,
