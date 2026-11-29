@@ -4,7 +4,10 @@ import { ArmazenamentoMemoria, fotoFalsa } from '../__fixtures__/armazenamento';
 import { NAO_EXISTE, PESSOAS, VEICULOS } from '../__fixtures__/cenario';
 import { montarSemanal } from '../__fixtures__/checklist-semanal';
 import { ChecklistsRepositorioFalso, MODELO_FALSO } from '../__fixtures__/checklists';
+import { ChamadosRepositorioFalso } from '../__fixtures__/chamados';
+import { ChecklistModelosRepositorioFalso } from '../__fixtures__/checklist-modelos';
 import { EvidenciasService } from '../armazenamento/evidencias.service';
+import { ChamadosService } from '../chamados/chamados.service';
 import { Repetido } from '../comum/idempotencia.interceptor';
 import type { AuditoriaService } from '../core/auditoria.service';
 import { ChecklistsService, posicaoDaFoto } from './checklists.service';
@@ -202,5 +205,72 @@ describe('ChecklistsService', () => {
     expect(posicaoDaFoto({}, 1, MODELO_FALSO).posicao).toBe('lateral_direita');
     expect(posicaoDaFoto({}, 7, MODELO_FALSO)).toEqual({ posicao: 'extra_8', fotoExigidaId: null });
     expect(posicaoDaFoto({}, 0, null).posicao).toBe('extra_1');
+  });
+});
+
+describe('ChecklistsService: chamados das respostas Sim/Não', () => {
+  it('Pneus = Não e Luz = Sim abrem 2 chamados com a foto certa; falha não desfaz', async () => {
+    const repo = new ChecklistsRepositorioFalso();
+    const mem = new ArmazenamentoMemoria();
+    const registrar = vi.fn().mockResolvedValue(undefined);
+    const evidencias = new EvidenciasService(mem);
+    const auditoria = { registrar } as unknown as AuditoriaService;
+    const chamadosRepo = new ChamadosRepositorioFalso();
+    const chamados = new ChamadosService(chamadosRepo, evidencias, auditoria);
+    const servico = new ChecklistsService(
+      repo,
+      evidencias,
+      auditoria,
+      montarSemanal({
+        prime: null,
+        checklists: repo,
+        registrar,
+        politica: { politicaInicio: AGORA },
+      }).servico,
+      chamados,
+      new ChecklistModelosRepositorioFalso(),
+    );
+    const fotos = await Promise.all(['f', 'ld', 'le', 't', 'p'].map((x) => fotoFalsa(x)));
+    const ck = (await servico.registrar(
+      criarChecklistSchema.parse({
+        veiculoId: VEICULOS.polo,
+        condutorId: PESSOAS.thiago,
+        fotos,
+        respostas: [
+          { item: 'barulho_defeito', valor: 'nao' },
+          { item: 'luz_alerta', valor: 'sim' },
+          { item: 'pneus_bom_estado', valor: 'nao' },
+        ],
+      }),
+      'sub-1',
+      AGORA,
+    )) as { chamadosAbertos: { categoria: string; protocolo: string | null }[] };
+    expect(ck.chamadosAbertos.map((c) => [c.categoria, c.protocolo])).toEqual([
+      ['Luz de alerta', null],
+      ['Pneu', null],
+    ]);
+    expect(chamadosRepo.linhas.map((c) => [c.categoria, c.fotoSha256, c.abertoPor])).toEqual([
+      ['Luz de alerta', fotos[4]!.sha256, PESSOAS.thiago],
+      ['Pneu', fotos[0]!.sha256, PESSOAS.thiago],
+    ]);
+
+    vi.spyOn(chamados, 'abrir').mockRejectedValue(new Error('banco fora'));
+    const falha = (await servico.registrar(
+      criarChecklistSchema.parse({
+        veiculoId: VEICULOS.polo,
+        condutorId: PESSOAS.thiago,
+        respostas: [{ item: 'luz_alerta', valor: 'sim' }],
+      }),
+      'sub-1',
+      AGORA,
+    )) as { id: string; chamadosAbertos: unknown[] };
+    expect(falha.chamadosAbertos).toEqual([]);
+    expect(repo.linhas.some((l) => l.id === falha.id)).toBe(true);
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acao: 'checklist.chamado_falhou',
+        dados: { categoria: 'Luz de alerta' },
+      }),
+    );
   });
 });

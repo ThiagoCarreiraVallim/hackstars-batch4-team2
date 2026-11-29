@@ -29,6 +29,7 @@ import {
   veiculos,
 } from './schema';
 import { SEMENTE_PADRAO, gerarSeed } from './seed';
+import { aplicarPerguntasChecklist } from './seed-checklist-perguntas';
 import { aplicarSeedChecklistSemanal } from './seed-checklist-semanal';
 import { aplicarSeedCotas } from './seed-cotas';
 
@@ -109,6 +110,7 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
       .insert(checklistFotosExigidas)
       .values(dados.checklistFotosExigidas)
       .onConflictDoNothing();
+    await aplicarPerguntasChecklist(tx);
     await tx.insert(checklists).values(dados.checklists).onConflictDoNothing();
     await tx.insert(postos).values(dados.postos).onConflictDoNothing();
     await tx.insert(precosPostos).values(dados.precosPostos).onConflictDoNothing();
