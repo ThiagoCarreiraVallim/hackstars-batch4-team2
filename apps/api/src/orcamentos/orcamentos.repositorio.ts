@@ -1,6 +1,8 @@
+import type { Restricao } from '@frota/auth';
 import { filiais, orcamentos, subunidades, type Db } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gte, lt, lte } from 'drizzle-orm';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AtualizarOrcamento,
@@ -9,8 +11,11 @@ import type {
   SalvarOrcamento,
 } from './orcamentos.schema';
 
+/** `restricao` = filtro de empresa/filial já cruzado com a área da sessão (C4). */
+export type ListarOrcamento = FiltrosOrcamento & { ano: number; restricao?: Restricao };
+
 export abstract class OrcamentosRepositorio {
-  abstract listar(filtros: FiltrosOrcamento & { ano: number }): Promise<LinhaOrcamentoResposta[]>;
+  abstract listar(filtros: ListarOrcamento): Promise<LinhaOrcamentoResposta[]>;
   abstract porId(id: string): Promise<LinhaOrcamentoResposta | null>;
   /** Upsert pela chave filial × área × categoria × origem × mês. */
   abstract salvar(
@@ -57,12 +62,17 @@ export class OrcamentosRepositorioDrizzle extends OrcamentosRepositorio {
     }));
   }
 
-  listar(f: FiltrosOrcamento & { ano: number }) {
+  listar(f: ListarOrcamento) {
     return this.consulta(
       and(
         gte(orcamentos.competencia, new Date(Date.UTC(f.ano, 0, 1))),
         lt(orcamentos.competencia, new Date(Date.UTC(f.ano + 1, 0, 1))),
+        f.deMes ? gte(orcamentos.competencia, f.deMes) : undefined,
         f.ateMes ? lte(orcamentos.competencia, f.ateMes) : undefined,
+        condicaoDeArea(f.restricao ?? SEM_RESTRICAO, {
+          empresaId: filiais.empresaId,
+          filialId: orcamentos.filialId,
+        }),
         f.empresaId ? eq(filiais.empresaId, f.empresaId) : undefined,
         f.filialId ? eq(orcamentos.filialId, f.filialId) : undefined,
         f.centroCustoId ? eq(orcamentos.centroCustoId, f.centroCustoId) : undefined,

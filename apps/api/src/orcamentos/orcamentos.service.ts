@@ -1,5 +1,7 @@
+import { restringir } from '@frota/auth';
 import { agruparOrcamento, totalizarOrcamento } from '@frota/domain';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Escopo } from '../auth/escopo';
 import { mesAtual } from '../comum/consulta';
 import { AuditoriaService } from '../core/auditoria.service';
 import { diferencas } from '../veiculos/veiculos.service';
@@ -27,13 +29,18 @@ export class OrcamentosService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  listar(f: FiltrosOrcamento, agora = new Date()) {
-    return this.repo.listar({ ...f, ano: f.ano ?? mesAtual(agora).getUTCFullYear() });
+  /** `escopo` = área da sessão (C4); filtro fora dela devolve lista vazia. */
+  listar(f: FiltrosOrcamento, agora = new Date(), escopo: Escopo = {}) {
+    return this.repo.listar({
+      ...f,
+      ano: f.ano ?? mesAtual(agora).getUTCFullYear(),
+      restricao: restringir({ empresaId: f.empresaId, filialId: f.filialId }, escopo),
+    });
   }
 
   /** Previsto × realizado, desvio e % da meta, no total e por agrupamento. */
-  async resumo(f: ResumoOrcamento, agora = new Date()) {
-    const linhas = await this.listar(f, agora);
+  async resumo(f: ResumoOrcamento, agora = new Date(), escopo: Escopo = {}) {
+    const linhas = await this.listar(f, agora, escopo);
     const grupos = [...agruparOrcamento(linhas, CHAVES[f.agrupar])].map(([chave, total]) => {
       const [a, b] = chave.split('|');
       return {

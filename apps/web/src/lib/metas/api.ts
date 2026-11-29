@@ -38,6 +38,10 @@ export class IndicadoresApi {
     return schema.parse(await this.chamar('PUT', caminho, corpo)) as z.output<T>;
   }
 
+  async post<T extends z.ZodType>(caminho: string, corpo: unknown, schema: T) {
+    return schema.parse(await this.chamar('POST', caminho, corpo)) as z.output<T>;
+  }
+
   private async chamar(metodo: string, caminho: string, corpo?: unknown): Promise<unknown> {
     const token = await this.obterToken();
     let res: Response;

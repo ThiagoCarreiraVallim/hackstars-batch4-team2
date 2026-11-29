@@ -1473,6 +1473,34 @@ export const rastreamentosKm = pgTable(
   (t) => [unique('rastreamentos_km_veiculo_data_fonte_uq').on(t.veiculoId, t.data, t.fonte)],
 );
 
+/**
+ * F06: divergência de km de um veículo no mês conferida e aprovada por uma pessoa (R10). Guarda
+ * os km de cada fonte no momento da aprovação; a trilha fica no audit_log
+ * (`conciliacao.aprovada`). Uma por veículo e mês: aprovar de novo atualiza.
+ */
+export const conciliacoesKm = pgTable(
+  'conciliacoes_km',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    veiculoId: uuid()
+      .notNull()
+      .references(() => veiculos.id),
+    /** Primeiro dia do mês. */
+    competencia: date({ mode: 'date' }).notNull(),
+    kmAbastecido: integer(),
+    kmRastreado: integer(),
+    kmFaturado: integer(),
+    /** Maior desvio entre as fontes, em %, no momento da aprovação. */
+    maiorDesvioPct: numeric({ precision: 7, scale: 1, mode: 'number' }),
+    justificativa: text().notNull(),
+    aprovadoPor: text().notNull(),
+    aprovadoEm: timestamp({ withTimezone: true }).notNull(),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [unique('conciliacoes_km_veiculo_competencia_uq').on(t.veiculoId, t.competencia)],
+);
+
 export interface DivergenciaFechamento {
   tipo: string;
   descricao: string;

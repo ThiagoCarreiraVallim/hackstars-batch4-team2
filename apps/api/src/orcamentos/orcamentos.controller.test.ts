@@ -1,12 +1,31 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TOKEN_SERVICO, criarAppModulo, type AppModulo } from '../__fixtures__/modulo';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TOKEN_SERVICO, criarAppModulo, tokenPessoa, type AppModulo } from '../__fixtures__/modulo';
 import { OrcamentosModule } from './orcamentos.module';
 import { OrcamentosRepositorio } from './orcamentos.repositorio';
+
+const FILIAL_GESTOR = '7a000000-0000-4000-8000-000000000001';
+const OUTRA_FILIAL = '7a000000-0000-4000-8000-000000000002';
 
 describe('OrcamentosController (HTTP)', () => {
   let t: AppModulo;
   const repo = {
-    listar: vi.fn().mockResolvedValue([
+    listar: vi.fn(),
+    porId: vi.fn().mockResolvedValue(null),
+    salvar: vi.fn(async (d) => ({ id: 'o2', ...d })),
+    atualizar: vi.fn(),
+  };
+
+  beforeAll(async () => {
+    t = await criarAppModulo(OrcamentosModule, [[OrcamentosRepositorio, repo]]);
+    await t.usuarios.salvarDoLogto({
+      logtoId: 'sub-gf',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: FILIAL_GESTOR,
+    });
+  });
+  beforeEach(() =>
+    repo.listar.mockReset().mockResolvedValue([
       {
         id: 'o1',
         area: 'Serviços',
@@ -17,26 +36,23 @@ describe('OrcamentosController (HTTP)', () => {
         realizado: 90,
       },
     ]),
-    porId: vi.fn().mockResolvedValue(null),
-    salvar: vi.fn(async (d) => ({ id: 'o2', ...d })),
-    atualizar: vi.fn(),
-  };
-
-  beforeAll(async () => {
-    t = await criarAppModulo(OrcamentosModule, [[OrcamentosRepositorio, repo]]);
-  });
+  );
   afterAll(() => t.fechar());
 
-  it('lista, resume e valida', async () => {
+  it('lista, resume e valida com painel:ler', async () => {
+    const frota = tokenPessoa('sub-frota', 'gestao_frota');
     await t
       .http()
-      .get('/orcamentos?ano=2026&origem=locadora')
-      .set('Authorization', TOKEN_SERVICO)
+      .get('/orcamentos?ano=2026&origem=locadora&de_mes=2026-10')
+      .set('Authorization', frota)
       .expect(200);
+    expect(repo.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ deMes: new Date('2026-10-01T00:00:00Z'), origem: 'locadora' }),
+    );
     const r = await t
       .http()
       .get('/orcamentos/resumo?agrupar=origem')
-      .set('Authorization', TOKEN_SERVICO)
+      .set('Authorization', frota)
       .expect(200);
     expect(r.body.total).toMatchObject({
       previsto: 100,
@@ -45,11 +61,27 @@ describe('OrcamentosController (HTTP)', () => {
       percentual_apurado: 0.9,
     });
     expect(r.body.grupos[0]).toMatchObject({ chave: 'locadora', origem: 'locadora' });
+    await t.http().get('/orcamentos?categoria=pizza').set('Authorization', frota).expect(400);
     await t
       .http()
-      .get('/orcamentos?categoria=pizza')
-      .set('Authorization', TOKEN_SERVICO)
-      .expect(400);
+      .get('/orcamentos/resumo')
+      .set('Authorization', tokenPessoa('sub-c', 'condutor'))
+      .expect(403);
+  });
+
+  it('gestor de filial só vê a filial dele (C4)', async () => {
+    const gestor = tokenPessoa('sub-gf', 'gestor_filial');
+    await t.http().get('/orcamentos/resumo').set('Authorization', gestor).expect(200);
+    expect(repo.listar.mock.calls[0]![0].restricao).toMatchObject({
+      filialIds: [FILIAL_GESTOR],
+      vazio: false,
+    });
+    await t
+      .http()
+      .get(`/orcamentos?filial_id=${OUTRA_FILIAL}`)
+      .set('Authorization', gestor)
+      .expect(200);
+    expect(repo.listar.mock.calls[1]![0].restricao).toMatchObject({ vazio: true });
   });
 
   it('POST upsert e PATCH 404', async () => {
