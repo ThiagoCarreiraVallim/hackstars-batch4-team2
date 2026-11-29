@@ -7,7 +7,6 @@ import {
   lerProblemas,
   listarChamados,
   obterConclusao,
-  obterInicioCampo,
   obterPassagem,
   obterResumoChamados,
 } from './operacao';
@@ -44,17 +43,6 @@ describe('chamados (mock)', () => {
   });
 });
 describe('campo (mock)', () => {
-  it('início na véspera e no dia do bloqueio', async () => {
-    const v = await obterInicioCampo('vespera');
-    expect(v.bloqueado).toBe(false);
-    expect(v.cartao.tom).toBe('atencao');
-    const b = await obterInicioCampo('bloqueio');
-    expect(b.bloqueado).toBe(true);
-    expect(b.cartao.tom).toBe('critico');
-    expect(b.avisos.length).toBe(v.avisos.length + 1);
-    expect(await obterInicioCampo()).toEqual(v);
-  });
-
   it('5 fotos obrigatórias (4 externas + painel) e avaliação de qualidade', () => {
     expect(PASSOS_FOTO.map((f) => f.posicao)).toEqual([
       'frente',

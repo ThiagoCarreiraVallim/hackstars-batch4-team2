@@ -2,8 +2,8 @@
 // SIMULADOS validados com os schemas zod de @frota/domain. Troca futura: API (ADR 0002).
 import { chamadoSchema, mascararCnh, type Chamado, type POSICOES_FOTO } from '@frota/domain';
 import type { Tom } from '@frota/ui';
-import { AGORA, JOAO_ID } from './__fixtures__/frota';
-import { CONTRATO_ROTULOS, listarVeiculos } from './veiculos';
+import { AGORA } from './__fixtures__/frota';
+import { listarVeiculos } from './veiculos';
 
 const h = (horasAtras: number) => new Date(AGORA.getTime() - horasAtras * 3_600_000);
 
@@ -242,22 +242,6 @@ export async function listarChamados(
   );
 }
 
-/** Inclui um chamado novo no quadro (mock em memória). A API fará o POST /chamados. */
-export async function incluirChamado(chamado: ChamadoLinha): Promise<void> {
-  await listarChamados();
-  chamadosCache!.unshift(chamado);
-}
-
-/** Próximo número de chamado (o maior existente + 1). */
-export async function proximoNumeroChamado(): Promise<number> {
-  return Math.max(...(await listarChamados()).map((c) => c.numero)) + 1;
-}
-
-/** Só para testes: volta o quadro para os chamados de exemplo. */
-export function reiniciarChamados(): void {
-  chamadosCache = undefined;
-}
-
 export interface ResumoChamados {
   abertos: number;
   primeiraResposta: string;
@@ -281,80 +265,6 @@ export async function obterResumoChamados(): Promise<ResumoChamados> {
   };
 }
 // --- /campo -----------------------------------------------------------------------------
-
-export type CenarioDemo = 'vespera' | 'bloqueio';
-
-export interface InicioCampo {
-  condutor: { id: string; primeiroNome: string; filial: string; departamento: string };
-  veiculo: { placa: string; descricao: string; km: number };
-  dataTexto: string;
-  cartao: { tom: Tom; selo: string; titulo: string; texto: string };
-  bloqueado: boolean;
-  avisos: { titulo: string; meta: string }[];
-  chamadoAberto: string;
-  simulado: true;
-}
-
-export async function obterInicioCampo(cenario: CenarioDemo = 'vespera'): Promise<InicioCampo> {
-  const bloqueado = cenario === 'bloqueio';
-  return {
-    condutor: { id: JOAO_ID, primeiroNome: 'João', filial: 'Sinop', departamento: 'Serviços' },
-    veiculo: { placa: 'QBX-4F21', descricao: 'Picape 4x4 · Localiza', km: 84_290 },
-    dataTexto: bloqueado ? 'sexta, 28/11' : 'quarta, 26/11',
-    cartao: bloqueado
-      ? {
-          tom: 'critico',
-          selo: 'Cartão bloqueado',
-          titulo: 'Abastecimento bloqueado no Prime',
-          texto: 'O checklist da semana venceu ontem (27/11). Faça agora para liberar o cartão.',
-        }
-      : {
-          tom: 'atencao',
-          selo: 'Vence amanhã',
-          titulo: 'Cartão liberado até amanhã, 27/11',
-          texto: 'Faça o checklist até amanhã para o cartão não ser bloqueado no Prime.',
-        },
-    bloqueado,
-    avisos: [
-      { titulo: 'Aviso no WhatsApp: checklist vence amanhã', meta: '26/11 17:00 · enviado' },
-      ...(bloqueado
-        ? [{ titulo: 'Cartão bloqueado no Prime', meta: '28/11 07:10 · automático' }]
-        : []),
-      { titulo: 'Último checklist concluído', meta: '21/11 07:58 · 5 fotos' },
-    ],
-    chamadoAberto: '#312 em andamento',
-    simulado: true,
-  };
-}
-
-/** Veículo identificado pelo QR (ou pela placa digitada) no início do /campo (V2-M1). */
-export interface LeituraQr {
-  placa: string;
-  descricao: string;
-  /** O condutor da sessão é o condutor desta semana? */
-  condutorDaSemana: boolean;
-  lidoEm: string;
-  ultimoChecklist: string;
-  simulado: true;
-}
-
-/**
- * GET /veiculos/qr/:codigo. Na demo o "código" é a placa (o QR real é dinâmico, muda a cada
- * leitura, para foto do adesivo não servir). Placa fora da frota devolve null.
- */
-export async function lerQrVeiculo(codigo: string): Promise<LeituraQr | null> {
-  const placa = codigo.replace(/[\s-]/g, '').toUpperCase();
-  const v = (await listarVeiculos()).find((x) => x.placa === placa);
-  if (!v) return null;
-  return {
-    placa: v.placa,
-    descricao: `${v.marca} ${v.modelo} · ${CONTRATO_ROTULOS[v.contrato]} · filial ${v.filial}`,
-    condutorDaSemana: v.placa === 'QBX4F21',
-    lidoEm: '07:41 · GPS gravado',
-    ultimoChecklist: '21/11 · 5 fotos',
-    simulado: true,
-  };
-}
 
 /** Foto da mesma posição no checklist anterior, mostrada ao fundo da moldura (V2-M2). */
 export interface FotoAnterior {

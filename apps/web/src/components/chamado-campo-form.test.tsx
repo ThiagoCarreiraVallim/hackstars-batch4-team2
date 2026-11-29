@@ -1,37 +1,38 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { CATEGORIAS_CAMPO, textoPrioridade } from '@/lib/dados';
-import { ChamadoCampoForm } from './chamado-campo-form';
+import { describe, expect, it, vi } from 'vitest';
 
-const categorias = CATEGORIAS_CAMPO.map((c) => ({
-  id: c.id,
-  rotulo: c.rotulo,
-  prioridade: textoPrioridade(c),
-}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+const { ChamadoCampoForm } = await import('./chamado-campo-form');
 
 describe('ChamadoCampoForm', () => {
-  const html = renderToStaticMarkup(
-    <ChamadoCampoForm
-      acao={async (e) => e}
-      categorias={categorias}
-      veiculo={{ placa: 'QBX4F21', placaTexto: 'QBX-4F21', filial: 'Sinop' }}
-    />,
-  );
-
-  it('mostra a grade de 6 categorias com a primeira marcada e a linha de prioridade', () => {
-    expect(html.match(/aria-pressed="(true|false)"/g)).toHaveLength(6);
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('Pane / não liga');
-    expect(html).toContain('Prioridade alta: a gestão de frota responde em até 30 min.');
-    expect(html).toContain('name="categoria" value="pneu"');
+  it('começa sem tipo escolhido, com evidência recomendada e sem GPS nem áudio', () => {
+    const html = renderToStaticMarkup(<ChamadoCampoForm placa="TST1A23" />);
+    expect(html).toContain('Abrir chamado');
+    expect(html).toContain('Veículo TST-1A23');
+    expect(html).toContain('Tipo');
+    expect(html).toContain('Escolha o tipo do problema');
+    expect(html).toContain('name="categoria" value=""');
+    expect(html).toContain('O que aconteceu');
+    expect(html).toMatch(/<textarea[^>]*name="descricao"[^>]*required=""[^>]*maxLength="4000"/);
+    expect(html).toContain('recomendada');
+    expect(html).not.toContain('Prazo:');
+    expect(html).toContain('Enviar chamado');
+    expect(html).not.toMatch(/GPS|[Áá]udio/);
   });
 
-  it('começa buscando o GPS e sem botão de áudio (só aparece se o navegador grava)', () => {
-    expect(html).toContain('GPS: buscando o local...');
-    expect(html).toContain('name="gps" value="indisponivel"');
-    expect(html).not.toContain('Gravar áudio');
-    expect(html).toContain('Anexar foto');
-    expect(html).toContain('QBX-4F21 · Sinop');
-    expect(html).toContain('Enviar chamado');
+  it('mostra prazo e prioridade da categoria e a obrigatoriedade de Pneu', () => {
+    const html = renderToStaticMarkup(<ChamadoCampoForm categoriaInicial="Pneu" />);
+    expect(html).toContain('name="categoria" value="Pneu"');
+    expect(html).toContain('Prazo: 3 dia(s) · prioridade média');
+    expect(html).toContain('obrigatória para Pneu');
+    expect(html).not.toContain('Veículo ');
+  });
+
+  it('usa alvos de 44 px no tipo e no envio', () => {
+    const html = renderToStaticMarkup(<ChamadoCampoForm categoriaInicial="Freio" />);
+    expect(html).toContain('Prazo: 1 dia(s) · prioridade alta');
+    expect(html).toContain('data-[size=default]:h-11');
+    expect(html).toMatch(/<button[^>]*class="[^"]*h-11[^"]*"[^>]*type="submit"/);
   });
 });
