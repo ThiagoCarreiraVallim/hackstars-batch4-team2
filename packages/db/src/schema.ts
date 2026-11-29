@@ -564,6 +564,20 @@ export const dashboards = pgTable(
 );
 
 /** Widget = consulta do /mcp (ferramenta + argumentos), nunca o resultado. Grade de 12 colunas. */
+/** Tipos de gráfico de um widget (#134). Espelha `VISUAIS_GRAFICO` (teste de paridade). */
+export const VISUAIS_WIDGET = [
+  'barras',
+  'barras_horizontais',
+  'barras_empilhadas',
+  'linha',
+  'area',
+  'area_empilhada',
+  'pizza',
+  'donut',
+  'radar',
+  'radial',
+] as const;
+
 export const dashboardWidgets = pgTable(
   'dashboard_widgets',
   {
@@ -575,6 +589,11 @@ export const dashboardWidgets = pgTable(
     argumentos: jsonb().$type<Record<string, unknown>>().notNull(),
     kind: dashboardWidgetKind().notNull(),
     titulo: text().notNull(),
+    /**
+     * Tipo de gráfico do widget (#134, `VISUAIS_GRAFICO` do domain); null = o padrão do cartão.
+     * Texto com CHECK (e não enum) para acrescentar tipo sem `ALTER TYPE`.
+     */
+    visual: text(),
     x: integer().notNull(),
     y: integer().notNull(),
     w: integer().notNull(),
@@ -584,6 +603,10 @@ export const dashboardWidgets = pgTable(
   (t) => [
     index('dashboard_widgets_dashboard_idx').on(t.dashboardId),
     check('dashboard_widgets_titulo_ck', sql`char_length(${t.titulo}) between 1 and 80`),
+    check(
+      'dashboard_widgets_visual_ck',
+      sql`${t.visual} is null or ${t.visual} in (${sql.raw(VISUAIS_WIDGET.map((v) => `'${v}'`).join(', '))})`,
+    ),
     check(
       'dashboard_widgets_posicao_ck',
       sql`${t.x} >= 0 and ${t.y} >= 0 and ${t.w} between 1 and 12 and ${t.h} between 1 and 24 and ${t.x} + ${t.w} <= 12`,

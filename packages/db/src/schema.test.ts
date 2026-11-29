@@ -33,6 +33,7 @@ import {
   EMPRESTIMO_SITUACOES,
   TIPOS_RESUMO,
   KINDS_WIDGET,
+  VISUAIS_GRAFICO,
   REGRA_ESCOPOS,
   REVISAO_SITUACOES,
   SUBUNIDADE_TIPOS,
@@ -97,6 +98,8 @@ describe('schema do banco × domínio', () => {
     ['emprestimo_situacao', schema.emprestimoSituacao.enumValues, EMPRESTIMO_SITUACOES],
     ['resumo_tipo', schema.resumoTipo.enumValues, TIPOS_RESUMO],
     ['dashboard_widget_kind', schema.dashboardWidgetKind.enumValues, KINDS_WIDGET],
+    // texto com CHECK (#134), não enum: a lista do CHECK é a mesma do domínio
+    ['dashboard_widgets.visual', schema.VISUAIS_WIDGET, VISUAIS_GRAFICO],
   ])('enum %s igual ao domínio', (_nome, banco, dominio) => {
     expect(banco).toEqual([...dominio]);
   });
@@ -148,8 +151,12 @@ describe('schema do banco × domínio', () => {
     expect(w.checks.map((c) => c.name).sort()).toEqual([
       'dashboard_widgets_posicao_ck',
       'dashboard_widgets_titulo_ck',
+      'dashboard_widgets_visual_ck',
     ]);
     expect(schema.dashboardWidgets.argumentos.notNull).toBe(true);
+    // #134: sem tipo salvo = o padrão do cartão
+    expect(schema.dashboardWidgets.visual.notNull).toBe(false);
+    expect(schema.dashboardWidgets.visual.getSQLType()).toBe('text');
   });
 
   it('assistente_conversas: por dono, mais recente primeiro, cascata no usuário', () => {
