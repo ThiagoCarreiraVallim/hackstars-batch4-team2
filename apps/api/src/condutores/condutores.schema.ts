@@ -42,7 +42,7 @@ export const condutorRespostaSchema = z.object({
   /** Mascarado (***.456.789-**) salvo com revelar=true e o escopo; null = sem CPF. */
   cpf: z.string().nullable(),
   /** Mascarado (*******8901) salvo com revelar=true e o escopo. */
-  cnh: z.string(),
+  cnh: z.string().nullable(),
   cnhValidade: z.string().nullable().describe('AAAA-MM-DD'),
   alertaCnh: alertaCnhSchema,
   filialId: z.uuid(),

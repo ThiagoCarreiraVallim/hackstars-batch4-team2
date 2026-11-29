@@ -21,6 +21,7 @@ import {
 import {
   ArrowLeftRightIcon,
   BanIcon,
+  ClipboardListIcon,
   Columns2Icon,
   FileBarChartIcon,
   FuelIcon,
@@ -47,6 +48,7 @@ export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   gastos: WalletIcon,
   bloqueios: BanIcon,
   veiculos: TruckIcon,
+  cadastro: ClipboardListIcon,
   usuarios: UsersIcon,
   integracoes: ArrowLeftRightIcon,
   'precos-rede': FuelIcon,

@@ -333,8 +333,8 @@ export const condutores = pgTable(
     nome: text().notNull(),
     /** LGPD: só dígitos; exibir mascarado (mascararCpf). Null = sem CPF no Prime. */
     cpf: char({ length: 11 }).unique(),
-    /** LGPD: só dígitos; exibir mascarado (mascararCnh). */
-    cnh: char({ length: 11 }).notNull(),
+    /** LGPD: só dígitos; exibir mascarado (mascararCnh). Null = cadastro só com a validade. */
+    cnh: char({ length: 11 }),
     /** Null = sem validade informada. */
     cnhValidade: date({ mode: 'date' }),
     /** Categoria da CNH como o Prime traz (A, B, AB, D, AE...). */
@@ -511,6 +511,12 @@ export const veiculos = pgTable(
     cartaoAtualizadoEm: timestamp({ withTimezone: true }),
     /** F17: o gestor liga a exigência de documentação por cadastro. */
     exigirDocumentacao: boolean().notNull().default(false),
+    /** Cota de combustível do veículo em litros por mês. Null = sem cota própria. */
+    cotaLitrosMes: litros(),
+    /** O condutor pode ver e baixar o CRLV (cadastro, #44). */
+    crlvDisponivel: boolean().notNull().default(false),
+    /** Validade do CRLV (último dia do mês informado). */
+    crlvValidade: date({ mode: 'date' }),
     // --- Prime (export de veículos) ---
     /** `cod_veiculo` do Prime; único por empresa. */
     codigoPrime: integer(),
@@ -540,6 +546,7 @@ export const veiculos = pgTable(
     index('veiculos_filial_idx').on(t.filialId),
     index('veiculos_condutor_idx').on(t.condutorId),
     uniqueIndex('veiculos_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
+    check('veiculos_cota_litros_mes_ck', sql`${t.cotaLitrosMes} IS NULL OR ${t.cotaLitrosMes} > 0`),
   ],
 );
 

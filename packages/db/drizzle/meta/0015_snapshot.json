@@ -1,5 +1,5 @@
 {
-  "id": "f0c64904-b67c-4cf8-a753-ebcc62b0c3bc",
+  "id": "268fbac6-8494-4826-9f44-35ff209274a6",
   "prevId": "ac4b7b87-d548-4ae5-b319-0c0a3f195889",
   "version": "7",
   "dialect": "postgresql",
@@ -2045,7 +2045,7 @@
           "name": "cnh",
           "type": "char(11)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "cnh_validade": {
           "name": "cnh_validade",
@@ -2190,21 +2190,6 @@
           "columns": [
             {
               "expression": "filial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "condutores_departamento_idx": {
-          "name": "condutores_departamento_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2655,7 +2640,8 @@
         },
         "codigo": {
           "name": "codigo",
-          "type": "text",
+          "type": "departamento_codigo",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -2664,53 +2650,9 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "ativo": {
-          "name": "ativo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
-      "indexes": {
-        "departamentos_nome_uq": {
-          "name": "departamentos_nome_uq",
-          "columns": [
-            {
-              "expression": "lower(\"nome\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -5754,95 +5696,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.usuario_departamentos": {
-      "name": "usuario_departamentos",
-      "schema": "",
-      "columns": {
-        "usuario_id": {
-          "name": "usuario_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "departamento_id": {
-          "name": "departamento_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "criado_por": {
-          "name": "criado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "usuario_departamentos_departamento_idx": {
-          "name": "usuario_departamentos_departamento_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "usuario_departamentos_usuario_id_usuarios_id_fk": {
-          "name": "usuario_departamentos_usuario_id_usuarios_id_fk",
-          "tableFrom": "usuario_departamentos",
-          "tableTo": "usuarios",
-          "columnsFrom": [
-            "usuario_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "usuario_departamentos_departamento_id_departamentos_id_fk": {
-          "name": "usuario_departamentos_departamento_id_departamentos_id_fk",
-          "tableFrom": "usuario_departamentos",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "usuario_departamentos_usuario_id_departamento_id_pk": {
-          "name": "usuario_departamentos_usuario_id_departamento_id_pk",
-          "columns": [
-            "usuario_id",
-            "departamento_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.usuarios": {
       "name": "usuarios",
       "schema": "",
@@ -6372,6 +6225,25 @@
           "notNull": true,
           "default": false
         },
+        "cota_litros_mes": {
+          "name": "cota_litros_mes",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "crlv_disponivel": {
+          "name": "crlv_disponivel",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "crlv_validade": {
+          "name": "crlv_validade",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "codigo_prime": {
           "name": "codigo_prime",
           "type": "integer",
@@ -6595,7 +6467,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "veiculos_cota_litros_mes_ck": {
+          "name": "veiculos_cota_litros_mes_ck",
+          "value": "\"veiculos\".\"cota_litros_mes\" IS NULL OR \"veiculos\".\"cota_litros_mes\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.veiculos_chaves": {
@@ -6762,6 +6639,20 @@
         "localiza",
         "transamerica",
         "locacao_americas"
+      ]
+    },
+    "public.departamento_codigo": {
+      "name": "departamento_codigo",
+      "schema": "public",
+      "values": [
+        "servicos",
+        "comercial",
+        "pecas",
+        "administrativo",
+        "oficina",
+        "corporativo",
+        "estoque",
+        "consorcio"
       ]
     },
     "public.documento_tipo": {

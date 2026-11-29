@@ -170,6 +170,12 @@ export default async function FichaPage({
           <button type="button" className={buttonVariants({ variant: 'outline' })}>
             Gerar dossiê de devolução
           </button>
+          <a
+            href={`/veiculos/${encodeURIComponent(ficha.placa)}/crlv`}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            Baixar CRLV
+          </a>
         </div>
       </Secao>
 

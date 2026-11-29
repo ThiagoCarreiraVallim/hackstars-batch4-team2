@@ -41,6 +41,7 @@ describe('menuGestao', () => {
     expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');
     expect(hrefs('admin_ti')).not.toContain('/pessoas-senhas');
   });
+
   it('Integrações só para quem importa (veiculos:editar ou integracoes:gerir)', () => {
     expect(hrefs('gestao_frota')).toContain('/importacao');
     expect(hrefs('admin_ti')).toContain('/importacao');
@@ -48,10 +49,14 @@ describe('menuGestao', () => {
     expect(hrefs('gestor_filial')).not.toContain('/importacao');
     expect(hrefs('financeiro')).not.toContain('/importacao');
   });
-  it('Cadastro (filiais, postos e preços) só para a gestão de frota', () => {
+
+  it('Cadastro para a gestão de frota e o gestor de filial (pelo papel)', () => {
     expect(hrefs('gestao_frota')).toContain('/cadastro');
-    for (const papel of ['gestor_filial', 'diretoria', 'admin_ti', 'condutor'])
-      expect(hrefs(papel)).not.toContain('/cadastro');
+    expect(hrefs('gestor_filial')).toContain('/cadastro');
+    expect(hrefs('diretoria')).not.toContain('/cadastro');
+    expect(hrefs('condutor')).not.toContain('/cadastro');
+    expect(hrefs('admin_ti')).not.toContain('/cadastro');
+    expect(hrefs('gestao_frota').filter((h) => h === '/cadastro')).toHaveLength(1);
   });
 
   it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
