@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { EvidenciasService } from '../armazenamento/evidencias.service';
 import { repetido, type Repetido } from '../comum/idempotencia.interceptor';
 import { AuditoriaService } from '../core/auditoria.service';
 import { ChamadosRepositorio } from './chamados.repositorio';
 import type { ChamadoResposta, CriarChamado, FiltrosChamados } from './chamados.schema';
+
+/** Pelo WhatsApp a foto do problema é obrigatória; os outros canais seguem com foto opcional. */
+export const MSG_CHAMADO_WHATSAPP_SEM_FOTO =
+  'Chamado aberto pelo WhatsApp precisa de pelo menos uma foto do problema (campo foto).';
 
 @Injectable()
 export class ChamadosService {
@@ -23,6 +27,9 @@ export class ChamadosService {
     ator: string,
     agora = new Date(),
   ): Promise<ChamadoResposta | Repetido<ChamadoResposta>> {
+    if (dados.origem === 'whatsapp' && !foto) {
+      throw new BadRequestException(MSG_CHAMADO_WHATSAPP_SEM_FOTO);
+    }
     if (dados.idMensagem) {
       const existente = await this.repo.porIdMensagem(dados.idMensagem);
       if (existente) return repetido(existente);

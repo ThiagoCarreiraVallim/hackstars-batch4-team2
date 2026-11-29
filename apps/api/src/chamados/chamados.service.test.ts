@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArmazenamentoMemoria, fotoFalsa } from '../__fixtures__/armazenamento';
 import { PESSOAS, VEICULOS } from '../__fixtures__/cenario';
@@ -5,7 +6,7 @@ import { ChamadosRepositorioFalso } from '../__fixtures__/chamados';
 import { EvidenciasService } from '../armazenamento/evidencias.service';
 import { Repetido } from '../comum/idempotencia.interceptor';
 import type { AuditoriaService } from '../core/auditoria.service';
-import { ChamadosService } from './chamados.service';
+import { ChamadosService, MSG_CHAMADO_WHATSAPP_SEM_FOTO } from './chamados.service';
 import { criarChamadoSchema, filtrosChamadosSchema } from './chamados.schema';
 
 describe('ChamadosService', () => {
@@ -43,6 +44,24 @@ describe('ChamadosService', () => {
 
     expect(await servico.abrir(dados, 'servico')).toBeInstanceOf(Repetido);
     expect(repo.linhas).toHaveLength(1);
+  });
+
+  it('origem whatsapp sem foto é 400 e não grava nem audita; web sem foto segue', async () => {
+    const base = {
+      veiculoId: VEICULOS.polo,
+      abertoPor: PESSOAS.thiago,
+      categoria: 'funilaria',
+      descricao: 'amassado na porta',
+    };
+    const whatsapp = criarChamadoSchema.parse({ ...base, origem: 'whatsapp', idMensagem: 'w9' });
+    const erro = await servico.abrir(whatsapp, 'servico').catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(BadRequestException);
+    expect((erro as BadRequestException).message).toBe(MSG_CHAMADO_WHATSAPP_SEM_FOTO);
+    expect(repo.linhas).toHaveLength(0);
+    expect(registrar).not.toHaveBeenCalled();
+
+    const web = criarChamadoSchema.parse({ ...base, origem: 'web' });
+    expect(await servico.abrir(web, 'sub-1')).toMatchObject({ canal: 'web', temFoto: false });
   });
 
   it('sem id_mensagem (web) sempre cria; lista por quem abriu', async () => {
