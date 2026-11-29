@@ -27,8 +27,6 @@ MIDIAS_BAIXAVEIS = {"imagem", "audio", "documento", "video"}
 # mensagens de voz: até 2 min (o WhatsApp informa a duração) e 5 MB depois de baixar
 MAX_AUDIO_S = 120
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
-# transcrição até esse tamanho volta no início da resposta, para a pessoa conferir
-MAX_ECO = 120
 MSG_AUDIO_LONGO = (
     "Seu áudio passou de 2 minutos e não consigo ouvir áudios tão longos. "
     "Pode mandar um áudio mais curto ou escrever a mensagem?"
@@ -148,13 +146,6 @@ async def _transcrito(
     return msg.model_copy(update={"texto": texto, "midia": None}), texto
 
 
-def com_eco(transcricao: str, resposta: str) -> str:
-    """Transcrição curta volta numa linha antes da resposta, no mesmo balão."""
-    if not resposta.strip() or len(transcricao) > MAX_ECO:
-        return resposta
-    return f"🎤 Entendi: “{transcricao}”\n{resposta}"
-
-
 async def processar(
     ev: MensagemEvolution,
     cliente: ClienteWhatsApp,
@@ -177,19 +168,16 @@ async def processar(
             await cliente.enviar_texto(numero, MSG_AUDIO_LONGO)
             return
         msg = await _com_midia(cliente, ev)
-        transcricao = ""
         if transcrever is not None and audio:
             etapa = "transcricao"
-            transcrita, transcricao = await _transcrito(msg, transcrever)
+            transcrita, aviso = await _transcrito(msg, transcrever)
             if transcrita is None:
                 etapa = "envio"
-                await cliente.enviar_texto(numero, transcricao)
+                await cliente.enviar_texto(numero, aviso)
                 return
             msg = transcrita
         etapa = "agente"
         resposta = await responder(msg)
-        if transcricao:
-            resposta = com_eco(transcricao, resposta or "")
         etapa = "envio"
         for i, parte in enumerate(baloes(resposta or "")):
             await cliente.enviar_texto(numero, parte, delay_ms=tempo_digitando(parte, i == 0))
