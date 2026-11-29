@@ -1,11 +1,12 @@
 // pnpm logto:bootstrap — configura o Logto local via Management API (idempotente):
-//   1. recurso de API "Frota API" + escopos   2. os 7 papéis com seus escopos
+//   1. recurso de API "Frota API" + escopos   2. os 4 níveis (#127) com seus escopos
 //   3. app web "Frota Web" (Traditional)      4. (opcional) usuários demo_<papel>
 // Pré-requisito: app machine-to-machine com acesso à Management API (infra/logto/README.md).
 // Papéis e escopos vêm de @frota/auth (fonte única).
 import { randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import {
+  PAPEIS_LEGADOS,
   ROLES,
   ROLE_LABELS,
   ROLE_SCOPES,
@@ -90,9 +91,22 @@ for (const name of SCOPE_NAMES) {
 }
 console.info(`✓ recurso ${apiIndicator} com ${SCOPE_NAMES.length} escopos`);
 
-// 2. Papéis (cria os que faltam; completa escopos dos existentes)
-const existingRoles = await api<Row[]>('GET', '/roles?page_size=100');
+// 2. Níveis (#127): cria os que faltam e deixa os escopos de cada um iguais a ROLE_SCOPES
+// (acrescenta o que falta e tira o que sobrou). Os papéis legados (admin_ti, financeiro,
+// prestador) ficam sem escopo nenhum; quem ainda os tem passa ao nível novo com
+// `pnpm logto:migrar-papeis` (dry-run por padrão).
+const existingRoles = await api<(Row & { description?: string })[]>('GET', '/roles?page_size=100');
 const roleIds = new Map<string, string>();
+async function sincronizarEscopos(roleId: string, wanted: string[]) {
+  const current = (await api<Row[]>('GET', `/roles/${roleId}/scopes?page_size=100`)).map(
+    (s) => s.id,
+  );
+  const missing = wanted.filter((id) => !current.includes(id));
+  const extras = current.filter((id) => !wanted.includes(id));
+  if (missing.length > 0) await api('POST', `/roles/${roleId}/scopes`, { scopeIds: missing });
+  for (const extra of extras) await api('DELETE', `/roles/${roleId}/scopes/${extra}`);
+  return { adicionados: missing.length, removidos: extras.length };
+}
 for (const role of ROLES) {
   const wanted = ROLE_SCOPES[role].map((scope) => scopeIds.get(scope)!);
   let row = existingRoles.find((r) => r.name === role);
@@ -104,15 +118,27 @@ for (const role of ROLES) {
       scopeIds: wanted,
     });
   } else {
-    const current = new Set(
-      (await api<Row[]>('GET', `/roles/${row.id}/scopes?page_size=100`)).map((s) => s.id),
-    );
-    const missing = wanted.filter((id) => !current.has(id));
-    if (missing.length > 0) await api('POST', `/roles/${row.id}/scopes`, { scopeIds: missing });
+    if (row.description !== ROLE_LABELS[role]) {
+      await api('PATCH', `/roles/${row.id}`, { description: ROLE_LABELS[role] });
+    }
+    const { adicionados, removidos } = await sincronizarEscopos(row.id, wanted);
+    if (adicionados || removidos) {
+      console.info(`  ${role}: +${adicionados} / -${removidos} escopos`);
+    }
   }
   roleIds.set(role, row.id);
 }
-console.info(`✓ ${ROLES.length} papéis: ${ROLES.join(', ')}`);
+console.info(
+  `✓ ${ROLES.length} níveis: ${ROLES.map((r) => `${r} (${ROLE_LABELS[r]})`).join(', ')}`,
+);
+for (const legado of PAPEIS_LEGADOS) {
+  const row = existingRoles.find((r) => r.name === legado);
+  if (!row) continue;
+  const { removidos } = await sincronizarEscopos(row.id, []);
+  console.info(
+    `· papel legado ${legado}: ${removidos} escopo(s) removido(s); migre quem o tem com pnpm logto:migrar-papeis`,
+  );
+}
 
 // 3. App web (Traditional = tem secret, roda no servidor do Next)
 const APP_NAME = 'Frota Web';
@@ -276,7 +302,7 @@ if (demoPassword) {
     const user = (await response.json()) as { id: string };
     await api('POST', `/users/${user.id}/roles`, { roleIds: [roleIds.get(role)] });
   }
-  console.info(`✓ usuários demo_<papel> (senha = LOGTO_DEMO_PASSWORD)`);
+  console.info(`✓ usuários demo_<papel> dos ${ROLES.length} níveis (senha = LOGTO_DEMO_PASSWORD)`);
 }
 
 // Saída: variáveis do apps/web/.env.local

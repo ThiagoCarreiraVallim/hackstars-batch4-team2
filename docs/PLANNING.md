@@ -65,15 +65,19 @@ Este documento é a referência única do time. Cada funcionalidade tem um ID es
 
 ## 5. Perfis (RBAC no Logto)
 
-| Papel (`role`) | Quem | Acesso principal |
-|----------------|------|------------------|
-| `condutor` | Motoristas | Checklist, ocorrências, chamados próprios |
-| `gestor_filial` | Gestores de filial/depto | Veículos e indicadores da sua filial |
-| `gestao_frota` | Time central de frota | Tudo operacional, aprovações, parâmetros |
-| `diretoria` | Diretoria | Painéis consolidados, exceções |
-| `financeiro` | Financeiro/fiscal/adm | Faturas, NF, rateios, pacote mensal |
-| `prestador` | Locadoras/oficinas | Documentos e serviços dos veículos vinculados |
-| `admin_ti` | TI | Integrações, perfis, permissões, monitoramento |
+Quatro níveis de acesso (issue #127). A matriz função × nível é a da issue e mora em
+`packages/auth/src/matriz.ts` (teste tabelado em `matriz.test.ts`).
+
+| Nível (tela) | Papel (`role`) | O que enxerga |
+|--------------|----------------|---------------|
+| Operacional | `condutor` | Só os seus veículos |
+| Gestor de departamento | `gestor_filial` | Só o seu departamento (preso à filial e ao setor) |
+| Gestor de frota | `gestao_frota` | Tudo, inclusive usuários, Logto e integrações |
+| Diretoria | `diretoria` | Tudo, em resumo; vê, aprova e reabre o fechamento |
+
+Os papéis `financeiro`, `prestador` e `admin_ti` deixaram de existir: `admin_ti` virou
+`gestao_frota`, `financeiro` virou `diretoria` e `prestador` foi removido (migração 0027 do
+banco e `pnpm logto:migrar-papeis`).
 
 ## 6. Ganho demonstrável — Antes × Depois
 
