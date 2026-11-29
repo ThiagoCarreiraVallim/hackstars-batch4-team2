@@ -1,4 +1,4 @@
-# Dados reais do Prime: mapa, lacunas e carga anonimizada
+# Dados reais do Prime: mapa, lacunas e carga pseudonimizada
 
 > Base: o perfil campo a campo do export do Prime da menor das 3 empresas (66 veículos, 41
 > condutores, ~1.900 abastecimentos em 23 meses), sem nenhum valor pessoal. As outras duas
@@ -35,8 +35,10 @@ Formatos que o leitor normaliza:
 - CNH e CPF sem os zeros à esquerda (CNH de 6 ou 9 dígitos) são completados até 11;
 - nomes de coluna com ou sem acento (`ENDEREÇO`/`ENDERECO`) são a mesma coluna.
 
-Valor de enumeração que não conhecemos não derruba a carga: vira aviso (ex.:
-`tipo_veiculo desconhecido: "TRATOR"`) e o campo fica `null`. Linha que não dá para gravar
+Valor de enumeração que não conhecemos não derruba a carga: vira aviso com o nome da coluna,
+sem o valor (ex.: `tipo_veiculo desconhecido: gravado sem tipo`), e o campo fica `null`. Valor
+acima do que a coluna do banco aceita (km/l, CO₂, preço por litro, km, tanque) também vira
+`null` com aviso; litros e valor acima do limite viram erro da linha. Linha que não dá para gravar
 (placa inválida, data inválida, produto sem combustível conhecido, status desconhecido) vai
 para `importacoes.erros` com arquivo e número da linha, sem repetir o valor do campo.
 
@@ -58,25 +60,25 @@ decisão de negócio (seção 7).
 
 ### 2.2 Veículo (`json/veiculo.json` → `veiculos`)
 
-| Prime                                                                                                                                                                                                                                                                                                                    | Coluna                                                                         | Regra                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `cod_veiculo`                                                                                                                                                                                                                                                                                                            | `codigo_prime`                                                                 | Único por empresa: (`empresa_id`, `codigo_prime`).                                                           |
-| `placa_veiculo`                                                                                                                                                                                                                                                                                                          | `placa` (fictícia) e `chave_anonima` (HMAC da placa real)                      | A chave identifica o veículo entre arquivos, empresas e cargas sem guardar a placa.                          |
-| `ma_veiculo`, `mo_veiculo`                                                                                                                                                                                                                                                                                               | `marca`, `modelo`                                                              | Vazio vira "Não informada/o".                                                                                |
-| `ano_veiculo` (`2020/2021`, `2020`, `INDISPONIVEL`)                                                                                                                                                                                                                                                                      | `ano` (agora pode ser null)                                                    | Ano do modelo (o segundo).                                                                                   |
-| `tipo_veiculo`                                                                                                                                                                                                                                                                                                           | `tipo` e `tipo_prime` (cru)                                                    | MOTO→moto, PASSEIO→carro, UTILITARIO→caminhonete, PESADO→caminhao, LEVE→sem tipo (ambíguo).                  |
-| `combustivel`                                                                                                                                                                                                                                                                                                            | `combustivel`                                                                  | FLEX, GASOLINA, ALCOOL→etanol, DIESEL; TODOS→null (sem restrição).                                           |
-| `cap_tanque_veiculo`                                                                                                                                                                                                                                                                                                     | `capacidade_tanque_l`                                                          | 0 vira null (aí vale `tanques_modelo`).                                                                      |
-| `km_veiculo`                                                                                                                                                                                                                                                                                                             | `km_atual`                                                                     |                                                                                                              |
-| `chassi_veiculo`, `renavam_veiculo`                                                                                                                                                                                                                                                                                      | `chassi`, `renavam` (fictícios)                                                |                                                                                                              |
-| `nm_cartao_veiculo`                                                                                                                                                                                                                                                                                                      | `cartao_final`                                                                 | Só os 4 últimos dígitos saem do leitor.                                                                      |
-| `vloc_veiculo`                                                                                                                                                                                                                                                                                                           | `vinculo_prime` (`proprio`, `locado`, `emprestado`)                            | PROPRIO cria contrato `proprio` se o veículo não tem contrato. LOCADO não diz a locadora: não cria contrato. |
-| `prefixo_veiculo`                                                                                                                                                                                                                                                                                                        | `prefixo`                                                                      |                                                                                                              |
-| `saldo_contratado_veiculo`, `saldo_restante_veiculo`                                                                                                                                                                                                                                                                     | `saldo_contratado`, `saldo_restante`                                           | Saldo do cartão no ciclo; 0 contratado = sem limite.                                                         |
-| `status_veiculo`                                                                                                                                                                                                                                                                                                         | `situacao` (`ativo`/`inativo`)                                                 | Premissa: 1 = ativo, 0 = inativo (seção 7). Não rebaixa `manutencao`/`sinistrado` para `ativo`.              |
-| `data_cadastro_veiculo`                                                                                                                                                                                                                                                                                                  | início do contrato próprio criado                                              |                                                                                                              |
-| `cod_master_veiculo`, `cod_unidade_veiculo`, `cod_unidade2_veiculo`, `cod_unidade_manutencao`, `cod_modelo_veiculo`, `tipocomb_veiculo`, `controle_tipo_veiculo`, `controle_intervalo_veiculo`, `bloqueia_tanque_veiculo`, `liberaVeiculo`, `status_veiculo`, `tipo_qtde_abastecimentos`, `valor_veiculo`, `cor_veiculo` | `dados_prime` (jsonb)                                                          | Controles do Prime sem uso direto ainda; nenhum é dado pessoal.                                              |
-| —                                                                                                                                                                                                                                                                                                                        | `origem_dado = 'prime_anonimizado'`, `simulado = false`, `prime_atualizado_em` |                                                                                                              |
+| Prime                                                                                                                                                                                                                                                                                                                    | Coluna                                                                         | Regra                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cod_veiculo`                                                                                                                                                                                                                                                                                                            | `codigo_prime`                                                                 | Único por empresa. A carga só casa por código com veículo `prime_anonimizado` (nunca com o seed ou a tela).                                                |
+| `placa_veiculo`                                                                                                                                                                                                                                                                                                          | `placa` (fictícia), `chave_anonima` e `veiculos_chaves`                        | HMAC da placa no formato Mercosul (AAA9999 e AAA9A99 dão a mesma chave), da placa como veio, do chassi e do RENAVAM. Troca de placa não perde o histórico. |
+| `ma_veiculo`, `mo_veiculo`                                                                                                                                                                                                                                                                                               | `marca`, `modelo`                                                              | Vazio vira "Não informada/o".                                                                                                                              |
+| `ano_veiculo` (`2020/2021`, `2020`, `INDISPONIVEL`)                                                                                                                                                                                                                                                                      | `ano` (agora pode ser null)                                                    | Ano do modelo (o segundo).                                                                                                                                 |
+| `tipo_veiculo`                                                                                                                                                                                                                                                                                                           | `tipo` e `tipo_prime` (cru)                                                    | MOTO→moto, PASSEIO→carro, UTILITARIO→caminhonete, PESADO→caminhao, LEVE→sem tipo (ambíguo).                                                                |
+| `combustivel`                                                                                                                                                                                                                                                                                                            | `combustivel`                                                                  | FLEX, GASOLINA, ALCOOL→etanol, DIESEL; TODOS→null (sem restrição).                                                                                         |
+| `cap_tanque_veiculo`                                                                                                                                                                                                                                                                                                     | `capacidade_tanque_l`                                                          | 0 vira null (aí vale `tanques_modelo`).                                                                                                                    |
+| `km_veiculo`                                                                                                                                                                                                                                                                                                             | `km_atual`                                                                     |                                                                                                                                                            |
+| `chassi_veiculo`, `renavam_veiculo`                                                                                                                                                                                                                                                                                      | `chassi`, `renavam` (fictícios)                                                |                                                                                                                                                            |
+| `nm_cartao_veiculo`                                                                                                                                                                                                                                                                                                      | `cartao_final`                                                                 | Só os 4 últimos dígitos saem do leitor.                                                                                                                    |
+| `vloc_veiculo`                                                                                                                                                                                                                                                                                                           | `vinculo_prime` (`proprio`, `locado`, `emprestado`)                            | PROPRIO cria contrato `proprio` se o veículo não tem contrato. LOCADO não diz a locadora: não cria contrato.                                               |
+| `prefixo_veiculo`                                                                                                                                                                                                                                                                                                        | `prefixo`                                                                      |                                                                                                                                                            |
+| `saldo_contratado_veiculo`, `saldo_restante_veiculo`                                                                                                                                                                                                                                                                     | `saldo_contratado`, `saldo_restante`                                           | Saldo do cartão no ciclo; 0 contratado = sem limite.                                                                                                       |
+| `status_veiculo`                                                                                                                                                                                                                                                                                                         | `situacao` (`ativo`/`inativo`)                                                 | Premissa: 1 = ativo, 0 = inativo (seção 7). Não rebaixa `manutencao`/`sinistrado` para `ativo`.                                                            |
+| `data_cadastro_veiculo`                                                                                                                                                                                                                                                                                                  | início do contrato próprio criado                                              |                                                                                                                                                            |
+| `cod_master_veiculo`, `cod_unidade_veiculo`, `cod_unidade2_veiculo`, `cod_unidade_manutencao`, `cod_modelo_veiculo`, `tipocomb_veiculo`, `controle_tipo_veiculo`, `controle_intervalo_veiculo`, `bloqueia_tanque_veiculo`, `liberaVeiculo`, `status_veiculo`, `tipo_qtde_abastecimentos`, `valor_veiculo`, `cor_veiculo` | `dados_prime` (jsonb)                                                          | Controles do Prime sem uso direto ainda; nenhum é dado pessoal.                                                                                            |
+| —                                                                                                                                                                                                                                                                                                                        | `origem_dado = 'prime_anonimizado'`, `simulado = false`, `prime_atualizado_em` |                                                                                                                                                            |
 
 ### 2.3 Condutor (`json/condutor.json` → `condutores`)
 
@@ -102,7 +104,7 @@ decisão de negócio (seção 7).
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `codAbastecimento`                                                             | `transacao_prime_id` = `prime:<empresa>:<cod>`                      | Chave do upsert.                                                                                                                                                                                    |
 | `data` + `hora`                                                                | `ocorrido_em`                                                       | Fuso de MT.                                                                                                                                                                                         |
-| `placa`                                                                        | `veiculo_id`                                                        | Pela `chave_anonima`. Placa que não está no cadastro (veículo que saiu do Prime) cria o veículo como `inativo`, com os dados da própria linha.                                                      |
+| `placa`                                                                        | `veiculo_id`                                                        | Por `veiculos_chaves`: placa nos dois formatos, depois chassi e RENAVAM. Só se nada casar (veículo que saiu do Prime), cria o veículo `inativo` com os dados da própria linha.                      |
 | `registroCondutor` (ou CPF)                                                    | `condutor_id`                                                       | Pelo registro da carga ou pela chave. Pessoa que não está no cadastro é criada `ativo = false` se a linha tem nome e CNH; senão a transação fica sem condutor.                                      |
 | `posto`, `Cidade`                                                              | `posto`, `cidade`                                                   | Texto como veio.                                                                                                                                                                                    |
 | `CNPJ`, `posto_razao`, `endereco`, `Bairro`, `estado`, `latitude`, `longitude` | `postos` (por CNPJ) e `abastecimentos.posto_id`                     |                                                                                                                                                                                                     |
@@ -131,10 +133,10 @@ decisão de negócio (seção 7).
 | Campo                                                                                                                                                                                                                                                                                                                               | Por quê                                                                                |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `nm_cartao_auxiliar_veiculo` e o número completo do cartão                                                                                                                                                                                                                                                                          | Minimização (LGPD/segurança): basta o final para conferir.                             |
-| `rg_condutor`, `dtnasc_condutor`, `dt_emissao_cnh`                                                                                                                                                                                                                                                                                  | Nenhuma tela usa. O leitor anonimiza e o banco não grava.                              |
+| `rg_condutor`, `dtnasc_condutor`, `dt_emissao_cnh`                                                                                                                                                                                                                                                                                  | Nenhuma tela usa. O leitor pseudonimiza e o banco não grava.                           |
 | `obs_condutor`                                                                                                                                                                                                                                                                                                                      | Texto livre que pode ter dado pessoal.                                                 |
 | `local_insercao_condutor`, `tipo_condutor`, `tp_restricao`, `controle_intervalo_abastecimento`, `und_condutor`, `und2_condutor`, `dt_cadastro_condutor`                                                                                                                                                                             | Controles internos do Prime sem uso; a unidade já vem pelo nome.                       |
-| `condutor`, `cpfcondutor`, `cnhcondutor` do abastecimento                                                                                                                                                                                                                                                                           | Usados só para achar a pessoa (anonimizados); a pessoa fica em `condutores`.           |
+| `condutor`, `cpfcondutor`, `cnhcondutor` do abastecimento                                                                                                                                                                                                                                                                           | Usados só para achar a pessoa (pseudonimizados); a pessoa fica em `condutores`.        |
 | `ipva_veiculo`, `seguro_veiculo`, `ipva_ativo_veiculo`, `seguro_ativo_veiculo`                                                                                                                                                                                                                                                      | 63 de 66 vazios e os 3 restantes com 01/01/2300: o Prime não controla IPVA nem seguro. |
 | `kgGEE_km`, `mediakm_*`, `bloqueiamediakm_veiculo`, `limite_transacao_veiculo`, `qtdMaxTransacao`, `valorMaxTransacao`, `valorTotal*`, `valorUltimoAjuste`, `qtde_*`, `comb_primario`, `limite_comb_secundario`, `saldo_*manut*`, `controle_tipo_veiculo_manut`, `veiculo_provisorio`, `bloqueia_km_veiculo`, `id_status` (veículo) | Um único valor em todos os veículos (zero ou constante): não informam nada.            |
 | `UltimaRevisao`, `dataInativarVeiculo`, `dataReativarVeiculo`, `dataUltimoAjuste`, `base_veiculo`, `nome_cidade`, `Sexo`, `matricula_condutor`, `cod_cliente`, `data_atualizacao_km`, `baseVeiculo`, `motorizacao`                                                                                                                  | Sempre vazios no perfil.                                                               |
@@ -144,13 +146,31 @@ decisão de negócio (seção 7).
 | `TipoFrota`, `cor`, `ano_veiculo`, `capacidade_tanque` do abastecimento                                                                                                                                                                                                                                                             | Repetem o cadastro do veículo.                                                         |
 | `GASOLINA ANP`, `ALCOOL ANP`, `DIESEL ANP`, `DIESEL S10 ANP`, `DATA ATUALIZAÇÃO ANP`, `LAVAGEM SIMPLES`, `LAVAGEM COMPLETA`                                                                                                                                                                                                         | Zerados, `--` ou valor sem sentido (3000,000).                                         |
 
-## 4. Anonimização (sempre)
+## 4. Pseudonimização (sempre) e LGPD
 
 `criarAnonimizador(chave)` em `packages/integrations/src/prime-export/anonimizar.ts` (função
 pura, testada) faz pseudonimização determinística com HMAC-SHA256 e a chave secreta
 `PRIME_ANONIMIZACAO_CHAVE` (32+ caracteres). A mesma pessoa, placa ou documento vira sempre o
-mesmo fictício, entre arquivos e entre execuções, desde que a chave seja a mesma. Sem a chave
-não dá para voltar ao original.
+mesmo fictício, entre arquivos e entre execuções, desde que a chave seja a mesma.
+
+### 4.1 O que isso é para a LGPD
+
+É **pseudonimização** (LGPD art. 13 §4), não anonimização (art. 5º, III e art. 12):
+
+- o banco continua tendo **dado pessoal**. Cada pseudônimo corresponde a uma pessoa real e o
+  resto da linha (unidade, cargo, km, horários, postos) segue real; com informação de fora dá
+  para reidentificar. Valem as regras de dado pessoal: base legal, finalidade, acesso mínimo,
+  máscara de CPF/CNH (R1), `audit_log` e direitos do titular;
+- **quem tiver a chave consegue reverter**: o CPF tem só 10⁹ combinações (9 dígitos + DV) e
+  a placa menos que isso; com a chave, calcular o HMAC de todas e comparar leva minutos. Por isso a
+  chave fica num **cofre** (ex.: AWS Secrets Manager), fora do servidor do banco, nunca em
+  código, `.env` versionado, log ou chat, e só a pessoa que roda a carga tem acesso;
+- perder a chave não apaga nada: só faz a próxima carga criar outro conjunto de fictícios;
+- os nomes `PRIME_ANONIMIZACAO_CHAVE`, `anonimizar*` e o valor de enum
+  `origem_dado = 'prime_anonimizado'` ficaram da primeira versão para não mexer em migração e
+  configuração. Leia sempre como "pseudonimizado".
+
+### 4.2 O que vira fictício
 
 | Dado                       | Vira                                                            |
 | -------------------------- | --------------------------------------------------------------- |
@@ -169,24 +189,41 @@ não dá para voltar ao original.
 Ficam reais: km, litros, valores, datas e horas das transações, combustível, marca, modelo,
 tipo, unidades e subunidades, postos (CNPJ, endereço, telefone: são empresas) e preços.
 
-O que garante que nada pessoal vaza:
+### 4.3 Texto livre
 
-- o CLI aborta sem a chave; não existe opção para carregar sem anonimizar;
-- `prepararCargaPrime` anonimiza logo depois de ler cada arquivo; o banco, os erros e o log
-  recebem só o resultado anonimizado;
-- mensagens de erro citam o campo, nunca o valor; erro do Postgres sai só com código e
-  constraint; o audit_log guarda só contagens;
-- placa e pessoa são achadas pela `chave_anonima` (HMAC), não pelo valor real;
+Prefixo, unidade, subunidade, centro de custo, cargo, categoria da CNH, marca, modelo, tipo de
+venda, produto, os controles de `dados_prime` e o `ParametroBloqueio` que o Prime não
+classifica são digitados pelo cliente e às vezes trazem o nome do condutor ou a placa. Antes de
+gravar, `prepararCargaPrime` junta os valores pessoais **originais** da carga (nomes completos
+e partes com 4+ letras, CPF com e sem máscara, CNH, RG, telefone com e sem DDD, e-mail, cartão
+completo, placa nos dois formatos, chassi, RENAVAM) e procura cada um nesses textos, sem
+diferenciar caixa nem acento (`varredura.ts`). Campo em que achou vira `null`, com aviso que
+cita só a coluna; `--validar` lista quantos campos de cada coluna foram limpos. Postos e preços
+ficam fora: são dados de empresa da rede do Prime, e nomes como "Posto São José" dariam falso
+positivo com quem se chama José.
+
+### 4.4 O que garante que nada pessoal vaza
+
+- o CLI aborta sem a chave; não existe opção para carregar sem pseudonimizar;
+- `prepararCargaPrime` pseudonimiza logo depois de ler cada arquivo; o banco, os erros e o log
+  recebem só o resultado pseudonimizado e o texto livre já varrido;
+- erros e avisos citam a coluna, nunca o valor da célula;
+- erro do Postgres sai só com o código SQLSTATE e a constraint (`mensagemDeFalha`): no drizzle
+  0.45 a `message` do erro traz o SQL e os parâmetros da linha e nunca é impressa;
+- o `audit_log` guarda contagens e, nas mudanças de cadastro, só nomes de campo e ids;
+- placa e pessoa são achadas pela chave (HMAC), não pelo valor real;
+- a API só mostra `prime.codigo` (o `cod_veiculo`, que liga ao cadastro real no Prime) a quem
+  tem o escopo `dados_pessoais:ler`;
+- num banco com dado do Prime, a API recusa (409) a planilha "Relação de veículos", que traz
+  placa e CNH reais;
 - colisão de fictício (rara) é resolvida com reservas calculadas na leitura (4 por placa e
   por CPF).
 
-A chave é o segredo que permite repetir a carga sem duplicar. Perdê-la significa que a próxima
-carga cria outro conjunto de fictícios. Guarde-a num cofre, nunca em código ou `.env`
-versionado.
-
 ## 5. Como carregar
 
-Pré-requisitos: banco migrado (`pnpm db:migrate`) e a pasta da empresa no disco local.
+Pré-requisitos: banco migrado (`pnpm db:migrate`), o seed simulado já rodado com a versão
+atual (o deploy roda a cada vez; ele move os códigos do seed para a faixa reservada) e a pasta
+da empresa no disco local.
 
 ```bash
 # 1ª carga de um código Prime: diga a que empresa do grupo ele pertence
@@ -196,16 +233,30 @@ PRIME_ANONIMIZACAO_CHAVE=... DATABASE_URL=postgres://... \
 # cargas seguintes (o código já está ligado à empresa)
 pnpm --filter @frota/db importar:prime -- --dir ./export/<pasta> --empresa <código>
 
-# só ler, validar e anonimizar, sem gravar
+# só ler, validar, pseudonimizar e varrer o texto livre, sem gravar
 pnpm --filter @frota/db importar:prime -- --dir ./export/<pasta> --empresa <código> --validar
 ```
 
 - Uma transação só por carga: se algo falha no banco, nada é gravado.
-- Idempotente: rodar de novo com os mesmos arquivos atualiza (veículo pela chave e pelo código,
-  condutor idem, transação pelo `codAbastecimento`, posto pelo CNPJ, preço pela data do posto).
-- Registra uma linha em `importacoes` (fonte `prime`, totais, até 500 erros) e um
-  `importacao.prime` no `audit_log` com as contagens.
-- Saída: só contagens (lidos, novos, atualizados, só no histórico, com erro, avisos).
+- Idempotente: rodar de novo com os mesmos arquivos atualiza (veículo pelas chaves e pelo
+  código, condutor pela chave e pelo código, transação pelo `codAbastecimento`, posto pelo CNPJ,
+  preço pela data do posto).
+- Só lê `json/` (sem subpastas: uma cópia antiga numa subpasta duplicaria transações). Com
+  `veiculo.json` e `veiculos.json` juntos, vale o mais recente. A mesma transação em dois
+  arquivos fica com a do arquivo mais novo (aviso com a contagem).
+- Casar por `codigo_prime` só vale para registro `prime_anonimizado`; o seed usa códigos a
+  partir de 9.000.000 (`CODIGO_PRIME_SEED`). Registro de outra origem achado pela chave (ex.:
+  alguém trocou a origem na tela) é ligado às transações, mas nada nele é alterado. Unidade com
+  o mesmo nome de uma filial simulada aborta a carga (dado real nunca entra em filial do seed).
+- `km_atual` só sobe (`greatest`): um km lançado depois no app não volta para o do Prime.
+- Mudança de cadastro (situação, filial, centro de custo, vínculo, placa trocada no Prime...)
+  vai para o `audit_log` como `veiculo.atualizado`/`condutor.atualizado`, origem `importacao`,
+  com o nome dos campos e só ids/enums como valor.
+- Registra uma linha em `importacoes` (fonte `prime`, totais, até 500 erros e 500 avisos;
+  `linhas_validas` já desconta repetidas e puladas) e um `importacao.prime` no `audit_log` com
+  as contagens.
+- Saída: só contagens (lidos, novos, atualizados, só no histórico, preservados, com erro,
+  repetidos, avisos, campos limpos por coluna). Erro do banco: só código e constraint.
 - Volume: ensaio local com export sintético de 500 veículos, 330 condutores e 20.700
   transações em 23 arquivos levou ~17 s (transações em lotes de 500).
 - Veículo ou condutor que já pertence a outra empresa do grupo (ex.: veículo EMPRESTADO) fica
@@ -213,7 +264,8 @@ pnpm --filter @frota/db importar:prime -- --dir ./export/<pasta> --empresa <cód
 
 Para ensaiar sem dado real, `packages/db/src/__fixtures__/prime-export.ts`
 (`escreverExportSintetico`) gera uma pasta sintética no mesmo layout. Rode só contra o banco
-local do docker-compose.
+local do docker-compose. Os testes da gravação (`importar-prime-gravar.test.ts`) criam um banco
+descartável no servidor de `DATABASE_URL_TESTE`; na CI o job `ci` sobe um Postgres para isso.
 
 ## 6. Lacunas
 
@@ -267,9 +319,12 @@ do ADR 0002.
    própria (ex.: `arla`) para o orçamento?
 5. Telas sem dado real (manutenção, multas, documentos, rastreador, faturas): manter simulado
    marcado na demo e estado vazio com dado real, ou esconder.
-6. Quem guarda a `PRIME_ANONIMIZACAO_CHAVE` e onde (cofre). Sem ela não dá para repetir a carga
+6. Quem guarda a `PRIME_ANONIMIZACAO_CHAVE` e em qual cofre (seção 4.1). Sem ela não dá para repetir a carga
    com os mesmos fictícios.
 7. LEVE no `tipo_veiculo`: carro ou caminhonete?
+8. A placa fictícia segue o formato válido e pode coincidir com a placa real de um terceiro
+   (não achamos uma série oficialmente reservada). Se isso incomodar (ex.: alguém consultar a
+   placa no Detran), escolher uma marcação visível ou uma série combinada com o cliente.
 
 ## 8. Onde está o código
 
@@ -277,10 +332,10 @@ do ADR 0002.
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | Classificação do bloqueio, dígitos de CPF/CNPJ/RENAVAM | `packages/domain/src/regras/bloqueio-prime.ts`, `documentos.ts`                                   |
 | Leitores e normalização                                | `packages/integrations/src/prime-export/`                                                         |
-| Anonimização                                           | `packages/integrations/src/prime-export/anonimizar.ts`                                            |
+| Pseudonimização e varredura de texto livre             | `packages/integrations/src/prime-export/anonimizar.ts`, `varredura.ts`                            |
 | Pasta, preparação e gravação                           | `packages/db/src/importar-prime-*.ts`                                                             |
 | CLI                                                    | `packages/db/src/importar-prime.cli.ts` (`pnpm --filter @frota/db importar:prime`)                |
-| Migrações                                              | `packages/db/drizzle/0004_dados_prime.sql`, `0005_origem_dado_backfill.sql`                       |
+| Migrações                                              | `packages/db/drizzle/0004_dados_prime.sql` a `0007_veiculos_chaves_backfill.sql`                  |
 | Seed no formato do real                                | `packages/db/src/seed-prime.ts`                                                                   |
 | API                                                    | `apps/api/src/postos/`, campos novos em `veiculos` e `abastecimentos`                             |
 | Telas                                                  | ficha do veículo (aba Abastecimentos e card Cadastro no Prime), lista de veículos, `/precos-rede` |

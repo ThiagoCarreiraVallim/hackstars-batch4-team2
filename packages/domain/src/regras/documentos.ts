@@ -1,5 +1,5 @@
 // Dígitos verificadores de CPF, CNPJ e RENAVAM. Usados para gerar dados fictícios válidos
-// (anonimização, seed) e para validar o que chega dos fornecedores. O CPF validado fica em
+// (pseudonimização, seed) e para validar o que chega dos fornecedores. O CPF validado fica em
 // lgpd.ts (validarCpf), aqui só o cálculo do dígito.
 
 function digitosCpf(base: number[]): number {

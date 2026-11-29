@@ -169,7 +169,8 @@ export const ORCAMENTO_CATEGORIAS = [
 export const ORCAMENTO_ORIGENS = ['cartao_prime', 'financeiro_local', 'locadora'] as const;
 /**
  * De onde veio o dado, além do booleano `simulado`: cadastro feito no sistema (tela, API,
- * agente), seed simulado ou export do Prime já anonimizado (importar:prime).
+ * agente), seed simulado ou export do Prime já pseudonimizado (importar:prime). O valor
+ * `prime_anonimizado` ficou da 1ª versão: é pseudonimização (LGPD art. 13 §4), não anonimização.
  */
 export const ORIGENS_DADO = ['sistema', 'simulado', 'prime_anonimizado'] as const;
 /** Vínculo do veículo no Prime (`vloc_veiculo`); `INDISPONIVEL` vira null. */
