@@ -13,6 +13,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  cn,
   useSidebar,
 } from '@frota/ui';
 import { EllipsisVerticalIcon, LogOutIcon, UserRoundIcon } from 'lucide-react';
@@ -51,8 +52,17 @@ function Identidade({ usuario }: { usuario: UsuarioNav }) {
   );
 }
 
-/** Rodapé da sidebar: nome e papel de quem está logado, com Minha conta e Sair. */
-export function NavUser({ usuario }: { usuario: UsuarioNav }) {
+/**
+ * Rodapé da sidebar: nome e papel de quem está logado, com Minha conta e Sair. `compacto` (pé
+ * do trilho de ícones) mostra só o avatar; nome e papel ficam no menu.
+ */
+export function NavUser({
+  usuario,
+  compacto = false,
+}: {
+  usuario: UsuarioNav;
+  compacto?: boolean;
+}) {
   const { isMobile } = useSidebar();
   const [saindo, iniciar] = useTransition();
   return (
@@ -63,15 +73,28 @@ export function NavUser({ usuario }: { usuario: UsuarioNav }) {
             <SidebarMenuButton
               size="lg"
               aria-label={`Conta de ${usuario.nome}`}
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className={cn(
+                'data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground',
+                compacto && 'size-11 justify-center p-0 md:size-10',
+              )}
             >
-              <Identidade usuario={usuario} />
-              <EllipsisVerticalIcon aria-hidden="true" className="ml-auto size-4" />
+              {compacto ? (
+                <Avatar className="size-8 rounded-lg">
+                  <AvatarFallback className="rounded-lg bg-sidebar-primary font-semibold text-sidebar-primary-foreground">
+                    {iniciais(usuario.nome)}
+                  </AvatarFallback>
+                </Avatar>
+              ) : (
+                <>
+                  <Identidade usuario={usuario} />
+                  <EllipsisVerticalIcon aria-hidden="true" className="ml-auto size-4" />
+                </>
+              )}
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-            side={isMobile ? 'bottom' : 'right'}
+            side={isMobile && !compacto ? 'bottom' : 'right'}
             align="end"
             sideOffset={4}
           >
