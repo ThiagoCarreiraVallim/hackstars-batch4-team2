@@ -26,6 +26,7 @@
   "pessoas": [
     {
       "id": "p-joao",
+      "cota_litros_mes": 300,
       "nome": "João Pereira da Silva",
       "telefone": "5566999990001",
       "papel": "condutor",
@@ -37,6 +38,7 @@
     },
     {
       "id": "p-maria",
+      "cota_litros_mes": 80,
       "nome": "Maria Aparecida Souza",
       "telefone": "5566999990002",
       "papel": "condutor",
@@ -48,6 +50,7 @@
     },
     {
       "id": "p-carlos",
+      "cota_litros_mes": 120,
       "nome": "Carlos Eduardo Lima",
       "telefone": "5566999990003",
       "papel": "condutor",
@@ -95,6 +98,11 @@
   "veiculos": [
     {
       "id": "v-hilux",
+      "prime": {
+        "saldo_contratado": 1200,
+        "saldo_restante": 430,
+        "atualizado_em": "2026-11-27T08:10:00-04:00"
+      },
       "departamento_id": "d-operacoes",
       "placa": "RQX1A23",
       "marca": "Toyota",
@@ -112,6 +120,11 @@
     },
     {
       "id": "v-strada",
+      "prime": {
+        "saldo_contratado": 0,
+        "saldo_restante": 0,
+        "atualizado_em": "2026-11-27T08:10:00-04:00"
+      },
       "departamento_id": "d-operacoes",
       "placa": "SBR2C34",
       "marca": "Fiat",
@@ -129,6 +142,11 @@
     },
     {
       "id": "v-s10",
+      "prime": {
+        "saldo_contratado": 900,
+        "saldo_restante": 120,
+        "atualizado_em": "2026-11-27T08:10:00-04:00"
+      },
       "departamento_id": "d-comercial",
       "placa": "QBF3D45",
       "marca": "Chevrolet",
@@ -495,6 +513,188 @@
     {
       "id": "d-operacoes",
       "nome": "Operações",
+      "simulado": true
+    }
+  ],
+  "postos": [
+    {
+      "id": "posto-sim-1",
+      "cnpj": "99000000000101",
+      "nome": "Posto Simulado 1",
+      "endereco": "Av. Simulada, 100",
+      "bairro": "Centro",
+      "cidade": "Sinop",
+      "uf": "MT",
+      "latitude": -11.86,
+      "longitude": -55.505,
+      "horario_funcionamento": "06:00-22:00",
+      "precos": [
+        {
+          "produto": "gasolina",
+          "preco": 6.29,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "etanol",
+          "preco": 4.19,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "diesel_s10",
+          "preco": 6.09,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        }
+      ],
+      "simulado": true
+    },
+    {
+      "id": "posto-sim-2",
+      "cnpj": "99000000000202",
+      "nome": "Posto Simulado 2",
+      "endereco": "Rua Exemplo, 200",
+      "bairro": "Jardim Fictício",
+      "cidade": "Sinop",
+      "uf": "MT",
+      "latitude": -11.851,
+      "longitude": -55.498,
+      "horario_funcionamento": "06:00-22:00",
+      "precos": [
+        {
+          "produto": "gasolina",
+          "preco": 6.19,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "etanol",
+          "preco": 4.39,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "diesel",
+          "preco": 5.89,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        }
+      ],
+      "simulado": true
+    },
+    {
+      "id": "posto-sim-3",
+      "cnpj": "99000000000303",
+      "nome": "Posto Simulado 3",
+      "endereco": "Rod. Simulada, km 3",
+      "bairro": "Setor Industrial",
+      "cidade": "Sinop",
+      "uf": "MT",
+      "latitude": -11.872,
+      "longitude": -55.481,
+      "horario_funcionamento": "06:00-22:00",
+      "precos": [
+        {
+          "produto": "gasolina",
+          "preco": 6.39,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "etanol",
+          "preco": 4.29,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "diesel_s10",
+          "preco": 5.99,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        }
+      ],
+      "simulado": true
+    },
+    {
+      "id": "posto-sim-4",
+      "cnpj": "99000000000404",
+      "nome": "Posto Simulado 4",
+      "endereco": "Rua Teste, 40",
+      "bairro": "Vila Teste",
+      "cidade": "Sinop",
+      "uf": "MT",
+      "latitude": null,
+      "longitude": null,
+      "horario_funcionamento": "06:00-22:00",
+      "precos": [
+        {
+          "produto": "gasolina",
+          "preco": 6.49,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "etanol",
+          "preco": 4.49,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "diesel_s10",
+          "preco": 6.19,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        }
+      ],
+      "simulado": true
+    },
+    {
+      "id": "posto-sim-5",
+      "cnpj": "99000000000505",
+      "nome": "Posto Simulado 5",
+      "endereco": "Av. Exemplo, 500",
+      "bairro": "Centro",
+      "cidade": "Sorriso",
+      "uf": "MT",
+      "latitude": -12.545,
+      "longitude": -55.711,
+      "horario_funcionamento": "06:00-22:00",
+      "precos": [
+        {
+          "produto": "gasolina",
+          "preco": 6.09,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "etanol",
+          "preco": 4.59,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "diesel_s10",
+          "preco": 6.15,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        }
+      ],
+      "simulado": true
+    },
+    {
+      "id": "posto-sim-6",
+      "cnpj": "99000000000606",
+      "nome": "Posto Simulado 6",
+      "endereco": "Rua Simulada, 60",
+      "bairro": "Bairro Fictício",
+      "cidade": "Sorriso",
+      "uf": "MT",
+      "latitude": -12.551,
+      "longitude": -55.72,
+      "horario_funcionamento": "06:00-22:00",
+      "precos": [
+        {
+          "produto": "gasolina",
+          "preco": 6.25,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "etanol",
+          "preco": 4.69,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        },
+        {
+          "produto": "diesel_s10",
+          "preco": 6.05,
+          "atualizado_em": "2026-11-27T07:30:00-04:00"
+        }
+      ],
       "simulado": true
     }
   ]

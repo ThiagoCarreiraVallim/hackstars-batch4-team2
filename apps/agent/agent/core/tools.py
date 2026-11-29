@@ -51,6 +51,7 @@ from agent.core.regras import (
     hora_local_fmt,
     ultimo,
 )
+from agent.core.tools_abastecimento import criar_tools_abastecimento
 from agent.core.tools_gestor import confirmar_aprovacao, criar_tools_gestor
 
 SALTO_KM_MAXIMO = 5_000
@@ -1075,4 +1076,5 @@ def criar_tools(
         confirmar_registro,
         cancelar_registro,
         *criar_tools_gestor(backend),
+        *criar_tools_abastecimento(backend, parametros),
     ]

@@ -1,0 +1,2 @@
+ALTER TABLE "condutores" ADD COLUMN "cota_litros_mes" numeric(10, 2);--> statement-breakpoint
+ALTER TABLE "condutores" ADD CONSTRAINT "condutores_cota_litros_mes_ck" CHECK ("condutores"."cota_litros_mes" IS NULL OR "condutores"."cota_litros_mes" > 0);

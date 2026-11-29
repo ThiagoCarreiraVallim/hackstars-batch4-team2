@@ -12,6 +12,7 @@ import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
 import { CondutoresModule } from './condutores/condutores.module';
 import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.module';
 import { CoreModule, type OpcoesCore } from './core/core.module';
+import { CotasModule } from './cotas/cotas.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
@@ -60,6 +61,7 @@ export class AppModule {
         ManutencaoModule,
         MultasDocumentosModule,
         PostosModule,
+        CotasModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

@@ -13,6 +13,7 @@ from agent.backend.modelos import (
     ChecklistAprovado,
     ChecklistSemana,
     Comprovante,
+    CotaPessoa,
     Filial,
     GastoCategoria,
     Multa,
@@ -23,7 +24,9 @@ from agent.backend.modelos import (
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
+    Posto,
     RegistroKm,
+    RegraAbastecimento,
     Revisao,
     Utilizacao,
     Veiculo,
@@ -61,6 +64,10 @@ class BackendFrota(Protocol):
         self, atendimento_id: str, mudanca: AtualizacaoAtendimento
     ) -> Atendimento: ...
 
+    # --- cota, postos e regra vigente (404 = None / lista vazia) ---
+    async def cota_pessoa(self, pessoa_id: str, mes: str) -> CotaPessoa | None: ...
+    async def postos(self, *, produto: str, cidade: str, limite: int = 10) -> list[Posto]: ...
+    async def regra_abastecimento_vigente(self, veiculo_id: str) -> RegraAbastecimento | None: ...
     # --- C2: checklist semanal (prazo sexta 17h) e C3: gastos do mês ---
     async def checklists_semana(
         self,

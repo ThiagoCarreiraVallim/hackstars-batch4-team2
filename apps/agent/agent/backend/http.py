@@ -20,6 +20,9 @@ Rotas assumidas (JSON, campos iguais a `backend/modelos.py`):
     POST /utilizacoes                               <- NovaUtilizacao  -> Utilizacao
     POST /atendimentos                              <- NovoAtendimento -> Atendimento (OS)
     PATCH /atendimentos/{id}                        <- AtualizacaoAtendimento -> Atendimento
+    GET  /pessoas/{id}/cota-combustivel?mes=AAAA-MM -> CotaPessoa        (404 = None)
+    GET  /postos?produto=&cidade=&limite=           -> [Posto]           (mais barato primeiro)
+    GET  /regras-abastecimento/vigente?veiculo_id=  -> RegraAbastecimento (404 = None)
     GET  /checklists/semana?filial_id=&departamento=&veiculo_id= -> [ChecklistSemana] (C2)
     POST /checklists/{id}/aprovar                   <- AprovacaoChecklist -> ChecklistAprovado
                                                        (C2; 409 = JaAprovado)
@@ -47,6 +50,7 @@ from agent.backend.modelos import (
     ChecklistAprovado,
     ChecklistSemana,
     Comprovante,
+    CotaPessoa,
     Filial,
     GastoCategoria,
     Multa,
@@ -57,7 +61,9 @@ from agent.backend.modelos import (
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
+    Posto,
     RegistroKm,
+    RegraAbastecimento,
     Revisao,
     Utilizacao,
     Veiculo,
@@ -172,6 +178,19 @@ class HttpBackend:
     ) -> Atendimento:
         dados = await self._patch(f"/atendimentos/{atendimento_id}", mudanca)
         return Atendimento.model_validate(dados)
+
+    # --- cota, postos e regra vigente ---
+    async def cota_pessoa(self, pessoa_id: str, mes: str) -> CotaPessoa | None:
+        dados = await self._get(f"/pessoas/{pessoa_id}/cota-combustivel", {"mes": mes})
+        return self._um(CotaPessoa, dados)
+
+    async def postos(self, *, produto: str, cidade: str, limite: int = 10) -> list[Posto]:
+        dados = await self._get("/postos", {"produto": produto, "cidade": cidade, "limite": limite})
+        return self._lista(Posto, dados)
+
+    async def regra_abastecimento_vigente(self, veiculo_id: str) -> RegraAbastecimento | None:
+        dados = await self._get("/regras-abastecimento/vigente", {"veiculo_id": veiculo_id})
+        return self._um(RegraAbastecimento, dados)
 
     # --- C2: checklist semanal e C3: gastos do mês ---
     async def checklists_semana(

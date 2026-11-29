@@ -354,6 +354,8 @@ export const condutores = pgTable(
     papel: papel().notNull().default('condutor'),
     /** F17: o gestor liga a exigência de documentação por cadastro. */
     exigirDocumentacao: boolean().notNull().default(false),
+    /** Cota pessoal de combustível em litros por mês (Cuiabá). Null = sem cota pessoal. */
+    cotaLitrosMes: litros(),
     cadastroBloqueado: boolean().notNull().default(false),
     motivoBloqueio: text(),
     ativo: boolean().notNull().default(true),
@@ -364,6 +366,10 @@ export const condutores = pgTable(
   (t) => [
     index('condutores_filial_idx').on(t.filialId),
     uniqueIndex('condutores_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
+    check(
+      'condutores_cota_litros_mes_ck',
+      sql`${t.cotaLitrosMes} IS NULL OR ${t.cotaLitrosMes} > 0`,
+    ),
   ],
 );
 
