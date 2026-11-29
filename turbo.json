@@ -10,6 +10,7 @@
     },
     "typecheck": {},
     "test": {
+      "env": ["DATABASE_URL_TESTE"],
       "outputs": ["coverage/**"]
     },
     "dev": {
