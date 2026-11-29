@@ -1,18 +1,17 @@
 // Dados do Prime na tela (mock SIMULADO no formato do export real, docs/DADOS-REAIS.md):
 // cadastro do veículo no Prime (unidade, subunidade, vínculo, cartão, saldo), transações com
-// status e motivo de bloqueio e a tabela de preços da rede. Mesmo formato do seed de
+// status e motivo de bloqueio. Mesmo formato do seed de
 // packages/db (seed-prime.ts) e da API (/veiculos `prime`, /abastecimentos, /postos).
 // Troca futura: API (ADR 0002), mantendo as assinaturas.
 import {
   classificarBloqueioPrime,
   type BloqueioPrime,
   type Combustivel,
-  type ProdutoPosto,
   type VinculoPrime,
 } from '@frota/domain';
 import type { Tom } from '@frota/ui';
 import { AGORA } from './__fixtures__/frota';
-import { POSTOS_REDE, type PostoRede } from './__fixtures__/postos';
+import { POSTOS_REDE } from './__fixtures__/postos';
 
 export interface VeiculoParaPrime {
   id: string;
@@ -56,13 +55,6 @@ export const VINCULO_ROTULOS: Record<VinculoPrime, string> = {
   proprio: 'Próprio',
   locado: 'Locado',
   emprestado: 'Emprestado',
-};
-
-export const PRODUTO_ROTULOS: Record<ProdutoPosto, string> = {
-  gasolina: 'Gasolina',
-  etanol: 'Etanol',
-  diesel: 'Diesel S500',
-  diesel_s10: 'Diesel S10',
 };
 
 export function tomTransacao(t: Pick<TransacaoPrime, 'aprovada'>): { rotulo: string; tom: Tom } {
@@ -161,32 +153,4 @@ export function transacoesPrime(
     if (!bloqueada) km -= Math.round(250 + r() * 300);
     return t;
   });
-}
-
-export interface FiltroPrecos {
-  produto?: string;
-  cidade?: string;
-}
-
-export interface LinhaPrecoRede extends PostoRede {
-  /** Preço do produto filtrado (para ordenar); null = não vende. */
-  precoFiltro: number | null;
-}
-
-export const CIDADES_REDE = [...new Set(POSTOS_REDE.map((p) => p.cidade))].sort((a, b) =>
-  a.localeCompare(b, 'pt-BR'),
-);
-
-/** Tabela "Preços da Rede": com produto, do mais barato ao mais caro. */
-export async function listarPrecosRede(filtro: FiltroPrecos = {}): Promise<LinhaPrecoRede[]> {
-  const produto =
-    filtro.produto && filtro.produto in PRODUTO_ROTULOS ? (filtro.produto as ProdutoPosto) : null;
-  return POSTOS_REDE.filter((p) => !filtro.cidade || p.cidade === filtro.cidade)
-    .map((p) => ({ ...p, precoFiltro: produto ? (p.precos[produto] ?? null) : null }))
-    .filter((p) => !produto || p.precoFiltro !== null)
-    .sort((a, b) =>
-      produto
-        ? a.precoFiltro! - b.precoFiltro!
-        : a.cidade.localeCompare(b.cidade, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'),
-    );
 }

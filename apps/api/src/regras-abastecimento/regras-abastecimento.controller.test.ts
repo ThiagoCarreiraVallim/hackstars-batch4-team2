@@ -86,25 +86,37 @@ describe('RegrasAbastecimentoController (HTTP)', () => {
     await t
       .http()
       .post('/regras-abastecimento')
-      .set('Authorization', TOKEN_SERVICO)
+      .set('Authorization', tokenPessoa('sub-g'))
       .send({ escopo: 'filial' })
       .expect(400);
-    const r = await t
+    await t
       .http()
       .patch(`/regras-abastecimento/${ID}`)
       .set('Authorization', TOKEN_SERVICO)
+      .send({ intervalo_minimo_min: 90 })
+      .expect(403);
+    await t
+      .http()
+      .patch(`/regras-abastecimento/${ID}`)
+      .set('Authorization', tokenPessoa('sub-c', 'gestor_filial'))
+      .send({ intervalo_minimo_min: 90 })
+      .expect(403);
+    const r = await t
+      .http()
+      .patch(`/regras-abastecimento/${ID}`)
+      .set('Authorization', tokenPessoa('sub-g'))
       .send({ intervalo_minimo_min: 90 })
       .expect(200);
     expect(r.body.versao).toBe(2);
     const d = await t
       .http()
       .delete(`/regras-abastecimento/${ID}`)
-      .set('Authorization', TOKEN_SERVICO)
+      .set('Authorization', tokenPessoa('sub-g'))
       .expect(200);
     expect(d.body.ativo).toBe(false);
   });
 
-  it('tanques-modelo: valida capacidade e 404', async () => {
+  it('tanques-modelo: valida capacidade, 404 e escrita só com veiculos:editar', async () => {
     await t
       .http()
       .get('/tanques-modelo?busca=fiat')
@@ -114,12 +126,18 @@ describe('RegrasAbastecimentoController (HTTP)', () => {
       .http()
       .post('/tanques-modelo')
       .set('Authorization', TOKEN_SERVICO)
+      .send({ marca: 'Fiat', modelo: 'Pulse', capacidade_l: 47 })
+      .expect(403);
+    await t
+      .http()
+      .post('/tanques-modelo')
+      .set('Authorization', tokenPessoa('sub-g'))
       .send({ marca: 'Fiat', modelo: 'Pulse', capacidade_l: 0 })
       .expect(400);
     await t
       .http()
       .post('/tanques-modelo')
-      .set('Authorization', TOKEN_SERVICO)
+      .set('Authorization', tokenPessoa('sub-g'))
       .send({ marca: 'Fiat', modelo: 'Pulse', capacidade_l: 47 })
       .expect(201);
     await t.http().get(`/tanques-modelo/${ID}`).set('Authorization', TOKEN_SERVICO).expect(404);
