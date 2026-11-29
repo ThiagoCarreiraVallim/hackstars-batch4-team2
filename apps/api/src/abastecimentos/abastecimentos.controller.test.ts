@@ -47,6 +47,22 @@ describe('AbastecimentosController (HTTP)', () => {
     );
   });
 
+  it('filtro por posto (Prime) em snake_case', async () => {
+    await t
+      .http()
+      .get('/abastecimentos?posto_id=c9b00000-0000-4000-8000-000000000001')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(200);
+    expect(repo.listar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ postoId: 'c9b00000-0000-4000-8000-000000000001' }),
+    );
+    await t
+      .http()
+      .get('/abastecimentos?posto_id=x')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(400);
+  });
+
   it('período invertido e status inválido = 400', async () => {
     const r = await t
       .http()

@@ -4,9 +4,11 @@ import {
   CARTAO_STATUS,
   COMBUSTIVEIS,
   CONTRATO_TIPOS,
+  ORIGENS_DADO,
   VEICULO_SITUACOES,
   VEICULO_TIPOS,
   VEICULO_USOS,
+  VINCULOS_PRIME,
   cartaoPrimeSchema,
   veiculoSchema,
 } from '@frota/domain';
@@ -91,12 +93,29 @@ export const atualizarVeiculoSchema = camposVeiculo
 export type AtualizarVeiculo = z.output<typeof atualizarVeiculoSchema>;
 
 /** Resposta (contrato do agente: backend/modelos.py › Veiculo). */
+/** O que o export do Prime traz sobre o veículo (unidade, subunidade, vínculo, saldo). */
+export const primeVeiculoSchema = z.object({
+  codigo: z.number().int(),
+  /** Unidade do Prime (= filial), como o Prime escreve. */
+  unidade: z.string().nullable(),
+  /** Subunidade do Prime (= centro de custo). */
+  subunidade: z.string().nullable(),
+  vinculo: z.enum(VINCULOS_PRIME).nullable(),
+  /** tipo_veiculo do Prime (LEVE, PASSEIO, UTILITARIO, PESADO, MOTO). */
+  tipo: z.string().nullable(),
+  prefixo: z.string().nullable(),
+  saldoContratado: z.number().nullable(),
+  saldoRestante: z.number().nullable(),
+  atualizadoEm: z.date().nullable(),
+});
+
 export const veiculoRespostaSchema = z.object({
   id: z.uuid(),
   placa: z.string(),
   marca: z.string(),
   modelo: z.string(),
-  ano: z.number().int(),
+  /** null = o Prime não informa o ano. */
+  ano: z.number().int().nullable(),
   empresaId: z.uuid().nullable(),
   filialId: z.uuid(),
   departamentoId: z.uuid().nullable(),
@@ -114,7 +133,11 @@ export const veiculoRespostaSchema = z.object({
   /** Tipo do contrato vigente (o mais recente). */
   contrato: z.enum(CONTRATO_TIPOS).nullable(),
   cartao: cartaoPrimeSchema.nullable(),
+  /** Cadastro do veículo no Prime; null = veículo sem código do Prime. */
+  prime: primeVeiculoSchema.nullable(),
   exigirDocumentacao: z.boolean(),
+  /** sistema, simulado ou prime_anonimizado (docs/DADOS-REAIS.md). */
+  origemDado: z.enum(ORIGENS_DADO),
   simulado: z.boolean(),
   criadoEm: z.date(),
   atualizadoEm: z.date(),

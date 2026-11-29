@@ -57,7 +57,7 @@ class Pessoa(BaseModel):
     papel: Papel
     filial_id: str
     # a API devolve mascarado (***.982.247-**, *******5678); o mock, os dígitos simulados
-    cpf: str = Field(pattern=r"^[\d*.\-]{11,14}$")
+    cpf: str | None = Field(default=None, pattern=r"^[\d*.\-]{11,14}$")  # null = sem CPF
     cnh: str | None = Field(default=None, pattern=r"^[\d*]{11}$")
     cnh_validade: date | None = None
     ativo: bool = True
@@ -79,7 +79,7 @@ class Veiculo(BaseModel):
     placa: str
     marca: str
     modelo: str
-    ano: int
+    ano: int | None = None  # o Prime às vezes não informa (INDISPONIVEL)
     filial_id: str
     condutor_id: str | None = None
     contrato: ContratoTipo | None = None  # null = sem contrato cadastrado

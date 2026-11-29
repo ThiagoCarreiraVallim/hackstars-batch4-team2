@@ -8,6 +8,7 @@ describe('menuGestao', () => {
   it('gestão de frota vê tudo, inclusive Configurações (regras e cadastros)', () => {
     expect(hrefs('gestao_frota')).toContain('/configuracoes');
     expect(hrefs('gestao_frota')).toContain('/fechamento');
+    expect(hrefs('gestao_frota')).toContain('/precos-rede');
   });
 
   it('admin de TI vê Configurações mas não Veículos', () => {

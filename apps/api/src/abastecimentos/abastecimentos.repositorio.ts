@@ -1,4 +1,11 @@
-import { abastecimentos, condutores, regrasAbastecimento, veiculos, type Db } from '@frota/db';
+import {
+  abastecimentos,
+  condutores,
+  postos,
+  regrasAbastecimento,
+  veiculos,
+  type Db,
+} from '@frota/db';
 import type { Combustivel, RegraAbastecimentoBase } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
@@ -58,10 +65,12 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
         placa: veiculos.placa,
         filialId: veiculos.filialId,
         condutor: condutores.nome,
+        postoCnpj: postos.cnpj,
       })
       .from(abastecimentos)
       .innerJoin(veiculos, eq(veiculos.id, abastecimentos.veiculoId))
       .leftJoin(condutores, eq(condutores.id, abastecimentos.condutorId))
+      .leftJoin(postos, eq(postos.id, abastecimentos.postoId))
       .where(
         and(
           escopo(f),
@@ -69,6 +78,7 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
           f.condutorId ? eq(abastecimentos.condutorId, f.condutorId) : undefined,
           f.status ? eq(abastecimentos.status, f.status) : undefined,
           f.codigoBloqueio ? eq(abastecimentos.codigoBloqueio, f.codigoBloqueio) : undefined,
+          f.postoId ? eq(abastecimentos.postoId, f.postoId) : undefined,
           f.combustivel ? eq(abastecimentos.combustivel, f.combustivel) : undefined,
           f.origem ? eq(abastecimentos.origem, f.origem) : undefined,
         ),
@@ -76,7 +86,7 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
       .orderBy(desc(abastecimentos.ocorridoEm))
       .limit(f.limite)
       .offset(f.offset);
-    return linhas.map(({ a, placa, filialId, condutor }): AbastecimentoResposta => ({
+    return linhas.map(({ a, placa, filialId, condutor, postoCnpj }): AbastecimentoResposta => ({
       id: a.id,
       veiculoId: a.veiculoId,
       placa,
@@ -85,17 +95,26 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
       condutor,
       ocorridoEm: a.ocorridoEm,
       posto: a.posto,
+      postoId: a.postoId,
+      postoCnpj,
       cidade: a.cidade,
       litros: a.litros,
       valor: a.valor,
+      precoLitro: a.precoLitro,
       km: a.km,
+      kmAnterior: a.kmAnterior,
       combustivel: a.combustivel,
+      produtoPrime: a.produtoPrime,
       status: a.status,
       motivoRecusa: a.motivoRecusa,
       codigoBloqueio: a.codigoBloqueio,
       mensagemPrime: a.mensagemPrime,
+      tipoVendaPrime: a.tipoVendaPrime,
+      kmPorLitroPrime: a.kmPorLitroPrime,
+      emissaoCo2Kg: a.emissaoCo2Kg,
       cartaoFinal: a.cartaoFinal,
       origem: a.origem,
+      origemDado: a.origemDado,
       simulado: a.simulado,
     }));
   }

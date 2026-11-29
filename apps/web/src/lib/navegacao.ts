@@ -13,6 +13,7 @@ const MENU_GESTAO: ItemMenu[] = [
   { href: '/painel', rotulo: 'Painel', icone: '▦', escopo: 'painel:ler' },
   { href: '/veiculos', rotulo: 'Veículos', icone: '⛟', escopo: 'veiculos:ler' },
   { href: '/usuarios', rotulo: 'Usuários', icone: '☺', escopo: 'usuarios:gerir' },
+  { href: '/precos-rede', rotulo: 'Preços da rede', icone: '⛽', escopo: 'painel:ler' },
   { href: '/importacao', rotulo: 'Integrações', icone: '⇅', escopo: 'painel:ler' },
   { href: '/fechamento', rotulo: 'Fechamento mensal', icone: '▤', escopo: 'fechamento:gerar' },
   { href: '/conciliacao', rotulo: 'Conciliação de km', icone: '⇄', escopo: 'painel:ler' },

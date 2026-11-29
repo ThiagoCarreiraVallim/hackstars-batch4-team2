@@ -3,8 +3,9 @@
 // GET /pessoas/:id responde em snake_case; a resposta passa pelo schema zod e vira camelCase.
 // Telefones e documentos SIMULADOS. CPF, CNH e telefone saem mascarados sem
 // `dados_pessoais:ler` (LGPD, R1).
-import { mascararCnh, mascararCpf } from '@frota/domain';
+import { mascararCnh } from '@frota/domain';
 import { z } from 'zod';
+import { exibirCpf } from '../formatar';
 import { obterCadastroCondutor } from './veiculos';
 
 /** Telefone em E.164 do Brasil: +55 DDD 9XXXXXXXX. */
@@ -16,9 +17,13 @@ export const pessoaRespostaSchema = z
     nome: z.string().min(1),
     filial: z.string().nullable(),
     papel: z.string(),
-    cpf: z.string().regex(/^\d{11}$/),
+    /** null = cadastro sem CPF (acontece no Prime). */
+    cpf: z
+      .string()
+      .regex(/^\d{11}$/)
+      .nullable(),
     cnh: z.string().regex(/^\d{11}$/),
-    cnh_validade: z.coerce.date(),
+    cnh_validade: z.coerce.date().nullable(),
     telefones: z
       .array(
         z.object({
@@ -51,9 +56,10 @@ export interface FichaPessoa {
   nome: string;
   filial: string | null;
   papel: string;
+  /** Mascarado sem permissão; `sem CPF` quando o cadastro não tem. */
   cpf: string;
   cnh: string;
-  cnhValidade: Date;
+  cnhValidade: Date | null;
   /** Principal primeiro. */
   telefones: TelefonePessoa[];
   veiculoAtual: string | null;
@@ -80,7 +86,7 @@ export function lerPessoa(resposta: unknown, verDadosPessoais: boolean): FichaPe
     nome: r.nome,
     filial: r.filial,
     papel: r.papel,
-    cpf: verDadosPessoais ? r.cpf : mascararCpf(r.cpf),
+    cpf: exibirCpf(r.cpf, verDadosPessoais),
     cnh: verDadosPessoais ? r.cnh : mascararCnh(r.cnh),
     cnhValidade: r.cnh_validade,
     telefones: [...r.telefones]
@@ -138,7 +144,7 @@ export async function respostaPessoa(id: string): Promise<PessoaResposta | null>
     papel: 'Condutor',
     cpf: c.condutor.cpf,
     cnh: c.condutor.cnh,
-    cnh_validade: c.condutor.cnhValidade.toISOString(),
+    cnh_validade: c.condutor.cnhValidade?.toISOString() ?? null,
     telefones,
     veiculo_atual: c.placa,
     simulado: true,

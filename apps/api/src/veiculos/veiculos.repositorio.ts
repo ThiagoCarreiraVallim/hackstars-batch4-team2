@@ -1,4 +1,4 @@
-import { contratos, tanquesModelo, veiculos, type Db } from '@frota/db';
+import { contratos, filiais, subunidades, tanquesModelo, veiculos, type Db } from '@frota/db';
 import type { ContratoTipo } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
@@ -30,9 +30,11 @@ type Linha = {
   v: typeof veiculos.$inferSelect;
   tanque: number | null;
   contrato: ContratoTipo | null;
+  unidade?: string | null;
+  subunidade?: string | null;
 };
 
-export function paraResposta({ v, tanque, contrato }: Linha): VeiculoResposta {
+export function paraResposta({ v, tanque, contrato, unidade, subunidade }: Linha): VeiculoResposta {
   return {
     id: v.id,
     placa: v.placa,
@@ -56,7 +58,22 @@ export function paraResposta({ v, tanque, contrato }: Linha): VeiculoResposta {
     cartao: v.cartaoFinal
       ? { final: v.cartaoFinal, status: v.cartaoStatus, motivo: v.cartaoMotivo }
       : null,
+    prime:
+      v.codigoPrime === null
+        ? null
+        : {
+            codigo: v.codigoPrime,
+            unidade: unidade ?? null,
+            subunidade: subunidade ?? null,
+            vinculo: v.vinculoPrime,
+            tipo: v.tipoPrime,
+            prefixo: v.prefixo,
+            saldoContratado: v.saldoContratado,
+            saldoRestante: v.saldoRestante,
+            atualizadoEm: v.primeAtualizadoEm,
+          },
     exigirDocumentacao: v.exigirDocumentacao,
+    origemDado: v.origemDado,
     simulado: v.simulado,
     criadoEm: v.criadoEm,
     atualizadoEm: v.atualizadoEm,
@@ -76,12 +93,20 @@ export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
       where ${contratos.veiculoId} = ${veiculos.id}
       order by ${contratos.inicio} desc limit 1)`;
     return this.db
-      .select({ v: veiculos, tanque: tanquesModelo.capacidadeL, contrato: contratoVigente })
+      .select({
+        v: veiculos,
+        tanque: tanquesModelo.capacidadeL,
+        contrato: contratoVigente,
+        unidade: filiais.unidadePrime,
+        subunidade: subunidades.nome,
+      })
       .from(veiculos)
       .leftJoin(
         tanquesModelo,
         and(eq(tanquesModelo.marca, veiculos.marca), eq(tanquesModelo.modelo, veiculos.modelo)),
       )
+      .leftJoin(filiais, eq(filiais.id, veiculos.filialId))
+      .leftJoin(subunidades, eq(subunidades.id, veiculos.centroCustoId))
       .where(onde);
   }
 

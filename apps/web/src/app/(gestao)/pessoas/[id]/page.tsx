@@ -72,7 +72,9 @@ export default async function PessoaPage({ params }: { params: Promise<{ id: str
             </div>
             <div>
               <dt className="text-muted">Validade da CNH</dt>
-              <dd className="font-semibold">{formatarData(p.cnhValidade)}</dd>
+              <dd className="font-semibold">
+                {p.cnhValidade ? formatarData(p.cnhValidade) : 'não informada'}
+              </dd>
             </div>
             <div>
               <dt className="text-muted">Veículo atual</dt>

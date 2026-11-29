@@ -21,10 +21,15 @@ import {
   CONTRATO_ROTULOS,
   SITUACAO_ROTULOS,
   USO_ROTULOS,
+  VINCULO_ROTULOS,
   obterFicha360,
+  tomTransacao,
   type ServicoManutencao,
+  type TransacaoPrime,
 } from '@/lib/dados';
 import {
+  formatarAno,
+  formatarDataHora,
   formatarKm,
   formatarKmPorLitro,
   formatarMoeda,
@@ -110,7 +115,7 @@ export default async function FichaPage({
             <AvisoSimulado />
           </div>
           <p className="text-muted">
-            {ficha.marca} {ficha.modelo} · {ficha.ano} · {formatarKm(ficha.kmAtual)}
+            {ficha.marca} {ficha.modelo} · {formatarAno(ficha.ano)} · {formatarKm(ficha.kmAtual)}
           </p>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm md:grid-cols-4">
             <div>
@@ -175,6 +180,11 @@ export default async function FichaPage({
               { id: 'linha', rotulo: 'Linha do tempo e posse', href: url({ aba: 'linha' }) },
               { id: 'danos', rotulo: 'Checklists e danos', href: url({ aba: 'danos' }) },
               { id: 'manutencao', rotulo: 'Manutenção e pneus', href: url({ aba: 'manutencao' }) },
+              {
+                id: 'abastecimentos',
+                rotulo: 'Abastecimentos (Prime)',
+                href: url({ aba: 'abastecimentos' }),
+              },
             ]}
           />
 
@@ -304,6 +314,80 @@ export default async function FichaPage({
               />
             ))}
 
+          {aba === 'abastecimentos' && (
+            <>
+              <p className="text-sm text-muted">
+                Transações do cartão no Prime: aprovadas e bloqueadas, com o motivo como o Prime
+                informa. Bloqueada não entra no consumo nem nos totais.
+              </p>
+              <DataTable<TransacaoPrime>
+                legenda="Abastecimentos do veículo no Prime"
+                linhas={ficha.abastecimentos}
+                chaveLinha={(t) => t.id}
+                vazio="Nenhuma transação no Prime neste período."
+                colunas={[
+                  {
+                    chave: 'quando',
+                    titulo: 'Quando',
+                    render: (t) => formatarDataHora(t.ocorridoEm),
+                  },
+                  {
+                    chave: 'posto',
+                    titulo: 'Posto',
+                    render: (t) => (
+                      <span className="flex flex-col">
+                        <span>{t.posto}</span>
+                        <span className="text-xs text-muted">{t.cidade}</span>
+                      </span>
+                    ),
+                  },
+                  { chave: 'produto', titulo: 'Produto', render: (t) => t.produto },
+                  {
+                    chave: 'litros',
+                    titulo: 'Litros',
+                    alinhar: 'direita',
+                    render: (t) => `${t.litros.toLocaleString('pt-BR')} L`,
+                  },
+                  {
+                    chave: 'valor',
+                    titulo: 'Valor',
+                    alinhar: 'direita',
+                    render: (t) => (
+                      <span className="flex flex-col items-end">
+                        <span>{formatarMoeda(t.valor)}</span>
+                        <span className="text-xs text-muted">{formatarMoeda(t.precoLitro)}/L</span>
+                      </span>
+                    ),
+                  },
+                  {
+                    chave: 'km',
+                    titulo: 'Km',
+                    alinhar: 'direita',
+                    render: (t) => formatarKm(t.km),
+                  },
+                  {
+                    chave: 'status',
+                    titulo: 'Situação',
+                    render: (t) => (
+                      <span className="flex flex-col gap-0.5">
+                        <StatusBadge tom={tomTransacao(t).tom}>
+                          {tomTransacao(t).rotulo}
+                        </StatusBadge>
+                        {t.motivo && <span className="text-xs">{t.motivo}</span>}
+                        {t.mensagemPrime && (
+                          <span className="text-xs text-muted">
+                            Prime: &ldquo;{t.mensagemPrime}&rdquo;
+                          </span>
+                        )}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+              <OrigemBadge origem="prime" atualizado="dados simulados no formato do export" />
+            </>
+          )}
+
           {aba === 'manutencao' && (
             <>
               <div className="grid gap-3 md:grid-cols-3">
@@ -407,6 +491,45 @@ export default async function FichaPage({
               />
             </Card>
           )}
+
+          <Card>
+            <CardHeader titulo="Cadastro no Prime" nivel={2} />
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <div>
+                <dt className="text-muted">Unidade</dt>
+                <dd className="font-semibold">{ficha.prime.unidade}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Subunidade</dt>
+                <dd className="font-semibold">{ficha.prime.subunidade}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Vínculo</dt>
+                <dd className="font-semibold">
+                  {ficha.prime.vinculo ? VINCULO_ROTULOS[ficha.prime.vinculo] : 'não informado'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Cartão</dt>
+                <dd className="font-semibold tabular-nums">final {ficha.prime.cartaoFinal}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Saldo do ciclo</dt>
+                <dd className="font-semibold">
+                  {ficha.prime.saldoContratado
+                    ? `${formatarMoeda(ficha.prime.saldoRestante ?? 0)} de ${formatarMoeda(ficha.prime.saldoContratado)}`
+                    : 'sem limite de saldo'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Código no Prime</dt>
+                <dd className="font-semibold tabular-nums">{ficha.prime.codigo}</dd>
+              </div>
+            </dl>
+            <div className="mt-3">
+              <OrigemBadge origem="prime" atualizado="há 12 min" />
+            </div>
+          </Card>
 
           <Card>
             <CardHeader titulo="Uso no mês" nivel={2} />

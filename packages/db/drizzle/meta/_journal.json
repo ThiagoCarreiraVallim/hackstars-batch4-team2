@@ -29,6 +29,20 @@
       "when": 1795892851639,
       "tag": "0003_telefones_pessoa",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795908154756,
+      "tag": "0004_dados_prime",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795908155953,
+      "tag": "0005_origem_dado_backfill",
+      "breakpoints": true
     }
   ]
 }

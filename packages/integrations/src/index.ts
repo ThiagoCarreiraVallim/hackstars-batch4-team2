@@ -7,3 +7,4 @@ export * from './planilhas/xlsx';
 export * from './planilhas/normalizar';
 export * from './planilhas/relacao-veiculos';
 export * from './planilhas/custo-operacional';
+export * from './prime-export';

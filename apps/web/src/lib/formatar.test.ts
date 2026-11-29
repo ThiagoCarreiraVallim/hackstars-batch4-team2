@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  exibirCpf,
+  formatarAno,
   formatarData,
   formatarDataCurta,
   formatarDataHora,
@@ -41,5 +43,13 @@ describe('formatar', () => {
   it('placa com hífen só na exibição', () => {
     expect(formatarPlaca('QBX4F21')).toBe('QBX-4F21');
     expect(formatarPlaca('X')).toBe('X');
+  });
+
+  it('ano e CPF ausentes (dados reais do Prime)', () => {
+    expect(formatarAno(2024)).toBe('2024');
+    expect(formatarAno(null)).toBe('ano não informado');
+    expect(exibirCpf(null, true)).toBe('sem CPF');
+    expect(exibirCpf('12345678909', false)).toBe('***.456.789-**');
+    expect(exibirCpf('12345678909', true)).toBe('12345678909');
   });
 });

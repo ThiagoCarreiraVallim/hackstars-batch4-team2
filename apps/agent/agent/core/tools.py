@@ -255,7 +255,8 @@ def criar_tools(
 
     def cabecalho(v: Veiculo) -> str:
         contrato = CONTRATOS.get(v.contrato or "", "contrato não informado")
-        return f"{v.marca} {v.modelo} {v.ano} · placa {v.placa} · {contrato}"
+        ano = f" {v.ano}" if v.ano else ""
+        return f"{v.marca} {v.modelo}{ano} · placa {v.placa} · {contrato}"
 
     async def descrever_situacao(v: Veiculo, ctx: Contexto) -> str:
         ok, texto_ck = situacao_checklist(await backend.ultimo_checklist(v.id), ctx.hoje)

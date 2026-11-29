@@ -16,6 +16,9 @@ daqui (R7). Este pacote não grava no banco; quem grava é o backend (ADR 0002).
   Testes geram o .xlsx sintético em `__fixtures__/xlsx.ts`; a planilha real nunca entra.
 - Importação devolve `{ validos, erros: [{ linha, mensagens }], totalLinhas }` para a prévia de
   erros na tela; linha inválida nunca é gravada.
+- Export do Prime (RPA): `src/prime-export/` lê veículos, condutores, abastecimentos e preços da
+  rede e `anonimizar.ts` pseudonimiza (HMAC, chave por parâmetro). Mensagem de erro nunca cita
+  o valor do campo. Fixtures sintéticas em `src/prime-export/__fixtures__/`.
 - Data sem fuso é de Mato Grosso (`FUSO_MT`, -04:00); número em formato pt-BR ou en conforme o
   fornecedor (`parseNumero`).
 - Fixtures só com dados simulados: nada de placa, CPF ou nome real.
