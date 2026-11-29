@@ -46,3 +46,10 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   `AGENTE_LEMBRETE_TOKEN`) + `AuditoriaService`. Agendamento diário externo (crontab/EventBridge).
 - Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
   Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.
+- **Validação das fotos do checklist** (`src/checklists/ia/`, F03): a fila é a coluna
+  `checklist_fotos.validacao_ia` (`pendente`); o `ValidacaoFotosWorker` (só com
+  `VALIDACAO_IA_ATIVA=1`) reserva com `FOR UPDATE SKIP LOCKED`, chama o AWS Rekognition
+  (`ClienteVisao`, `REKOGNITION_REGION`, credencial do S3) e grava `aprovada|alerta|recusada`.
+  Limiares em `interpretar-analise.ts`. Testes nunca chamam a AWS (`__fixtures__/` do módulo).
+  Foto reprovada: aviso C1 `checklist_foto_reprovada` (`AGENTE_NOTIFICACAO_TOKEN`) e
+  `GET /checklists/:id/validacao`.
