@@ -291,26 +291,41 @@ class ChatWeb:
 
     async def historico(self, usuario_id: str, conversa_id: str) -> dict[str, Any]:
         """A conversa como a tela redesenha: falas, artefatos de cada resposta (o mesmo
-        `data` do evento `artifact`) e a confirmação pendente, se houver."""
+        `data` do evento `artifact`), a chamada de cada artefato (`chamadas`: id, nome e
+        args, para o "Fixar no painel") e a confirmação pendente, se houver."""
         snap = await self.grafo.aget_state(self.config(usuario_id, conversa_id))
         mensagens: list[dict[str, Any]] = []
         artefatos: list[dict[str, Any]] = []
+        # a chamada de cada artefato (#107): o "Fixar no painel" do histórico precisa da consulta
+        pedidas: dict[str, dict[str, Any]] = {}
+        chamadas: list[dict[str, Any]] = []
         for m in (snap.values or {}).get("messages") or []:
             if isinstance(m, HumanMessage):
-                artefatos = []
+                artefatos, chamadas = [], []
                 mensagens.append({"id": m.id, "papel": "usuario", "texto": texto_de(m)})
+            elif isinstance(m, AIMessage) and m.tool_calls:
+                for c in m.tool_calls:
+                    if c.get("id"):
+                        pedidas[c["id"]] = {
+                            "id": c["id"],
+                            "nome": c["name"],
+                            "args": c.get("args") or {},
+                        }
             elif isinstance(m, ToolMessage) and isinstance(m.artifact, dict):
                 artefatos.append(self.canal.artefato(m.tool_call_id, m.artifact).dados)
-            elif isinstance(m, AIMessage) and not m.tool_calls and texto_de(m).strip():
+                if m.tool_call_id in pedidas:
+                    chamadas.append(pedidas[m.tool_call_id])
+            elif isinstance(m, AIMessage) and texto_de(m).strip():
                 mensagens.append(
                     {
                         "id": m.id,
                         "papel": "assistente",
                         "texto": texto_de(m),
                         "artefatos": artefatos,
+                        "chamadas": chamadas,
                     }
                 )
-                artefatos = []
+                artefatos, chamadas = [], []
         pendente = None
         if snap.interrupts:
             valor = snap.interrupts[0].value or {}
