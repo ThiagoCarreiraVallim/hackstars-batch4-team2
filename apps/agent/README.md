@@ -74,6 +74,7 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `WEBHOOK_TOKEN`                                          | se definido, o webhook exige `x-webhook-token` ou `?token=`        |
 | `LEMBRETE_TOKEN`                                         | segredo do `POST /lembretes/checklist`; vazio = endpoint desligado |
 | `NOTIFICACAO_TOKEN`                                      | segredo do `POST /notificacoes` (C1); vazio = endpoint desligado   |
+| `CHAT_TOKEN`                                             | segredo do chat web (`POST /chat`, #105); vazio = desligado        |
 | `AGENTE_AMBIENTE`                                        | `teste` (padrão): só responde aos números de teste; `producao`     |
 | `NUMEROS_PERMITIDOS`                                     | números de teste extras; em `producao`, allowlist opcional         |
 | `MOCK_TELEFONES`                                         | `telefone=pessoa_id`: seu número real fala como pessoa do mock     |
@@ -236,6 +237,32 @@ START → hidratar → [planejar] → agente ⇄ ferramentas
   gestor; o condutor começa no modo condutor. A escolha fica na memória do processo.
 - `AGENTE_PLANEJADOR=1` liga o planejador (2 a 5 passos, uma chamada a mais ao modelo).
 - Thread no checkpointer: `analitico:whatsapp:<usuario_id>`.
+
+## Chat web (#105)
+
+O mesmo grafo atende o chat dentro do sistema, em SSE. O navegador nunca fala com o agente:
+a API recebe `POST /assistente/chat` com o Bearer do Logto, troca por um token delegado da
+pessoa e chama `POST /chat` daqui (`agent/chat_web.py`), repassando o stream.
+
+- Credenciais: `x-chat-token` = `CHAT_TOKEN` (é a API chamando) e `Authorization: Bearer
+<token delegado>`. O agente descobre quem é pelo `GET /me` da API com esse token; o dono
+  da conversa nunca vem do corpo.
+- Corpo: `{ "conversa_id": "<uuid>", "mensagem": "..." }` ou
+  `{ "conversa_id": "<uuid>", "retomada": { "aprovado": true } }` (botão da confirmação).
+  Mensagem com uma confirmação pendente vale como sim/não por texto, como no WhatsApp.
+- Eventos: `start`, `messages`, `updates` (com `__interrupt__` na confirmação), `plan`,
+  `artifact`, `validation`, `messages/complete`, `error` e `done` (sempre o último). O
+  contrato está em `agent/analitico/eventos.py` e, em TypeScript, em
+  `packages/domain/src/assistente.ts`. O teste `tests/test_analitico_eventos.py` grava um
+  turno de exemplo em `packages/domain/src/__fixtures__/chat-sse.txt` (`ATUALIZAR_CONTRATO=1`
+  regrava) e o teste do domain valida cada quadro.
+- Erro antes do stream sai com status: `401` credencial, `409` retomada sem confirmação
+  pendente, `422` corpo, `502` API fora, `503` desligado ou sem `BACKEND_MODO=api`.
+- Thread `analitico:web:<usuario_id>:<conversa_id>`, no mesmo checkpointer do WhatsApp: a
+  conversa fria (outro processo, outro dia) continua do Postgres. `GET /chat/conversas/{id}`
+  devolve as falas, os artefatos de cada resposta e a confirmação pendente.
+- Cancelamento: o cliente que fecha o stream cancela o run na hora (`StreamCancelavel`
+  escuta o `http.disconnect`), inclusive no meio de uma consulta ao `/mcp`.
 
 ## Memória da conversa (Postgres)
 

@@ -29,6 +29,8 @@ class ContextoAnalitico:
     limite: int = 900
     # sem `resumo_parcial`, o teto de voltas fecha direto, sem nova volta ao modelo
     resumo_parcial: bool = True
+    # canal que grava (`origem` das escritas na API): whatsapp | web
+    origem: str = "whatsapp"
 
 
 class Estado(TypedDict, total=False):
