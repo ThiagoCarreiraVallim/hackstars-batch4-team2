@@ -22,6 +22,12 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   precisa de permissão usa `@ExigeEscopo('recurso:acao')` (checado com `can()` de
   `@frota/auth`; o token de serviço não tem escopos). `AUTH_DISABLED=1` (só fora de produção)
   aceita requisição sem token como `DESENVOLVIMENTO` (todos os escopos, ator `dev`).
+- **Token delegado e `/mcp` (#99):** `POST /auth/token-delegado` (só o token de serviço,
+  corpo `{ usuario_id }`) devolve um JWT de 15 min com papel, escopos, filial e setores da
+  pessoa (`auth/token-delegado.ts`, HS256 com chave derivada do `API_SERVICE_TOKEN`, sem
+  tabela). O `AuthGuard` aceita esse token em qualquer rota (`usuario.delegado = true`).
+  `POST /mcp` é o catálogo de ferramentas analíticas só de leitura com artefatos tipados
+  (`@frota/domain` › `artefatos.ts`); como acrescentar uma: `src/mcp/README.md`.
 - **Auditoria (R4):** alteração relevante chama `AuditoriaService.registrar` com
   `atorId(usuario)` e `acao` no formato `entidade.verbo`, sem CPF/CNH em claro.
 - **LGPD:** resposta com pessoa passa por `mascararDadosPessoais` (`src/comum/lgpd.ts`).

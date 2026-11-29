@@ -29,6 +29,7 @@ import { ImportacoesModule } from './importacoes/importacoes.module';
 import { IndicadoresModule } from './indicadores/indicadores.module';
 import { KmRegistrosModule } from './km-registros/km-registros.module';
 import { ManutencaoModule } from './manutencao/manutencao.module';
+import { McpModule } from './mcp/mcp.module';
 import { MetasModule } from './metas/metas.module';
 import { MultasDocumentosModule } from './multas-documentos/multas-documentos.module';
 import { NotaFrotaModule } from './nota-frota/nota-frota.module';
@@ -90,6 +91,7 @@ export class AppModule {
         AntesDepoisModule,
         EmprestimosModule,
         VisoesSalvasModule,
+        McpModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

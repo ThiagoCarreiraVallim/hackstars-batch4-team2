@@ -9,5 +9,6 @@ import { ConciliacaoService } from './conciliacao.service';
     { provide: ConciliacaoRepositorio, useClass: ConciliacaoRepositorioDrizzle },
     ConciliacaoService,
   ],
+  exports: [ConciliacaoService],
 })
 export class ConciliacaoModule {}

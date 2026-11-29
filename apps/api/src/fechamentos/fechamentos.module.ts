@@ -9,5 +9,6 @@ import { FechamentosService } from './fechamentos.service';
     { provide: FechamentosRepositorio, useClass: FechamentosRepositorioDrizzle },
     FechamentosService,
   ],
+  exports: [FechamentosService],
 })
 export class FechamentosModule {}
