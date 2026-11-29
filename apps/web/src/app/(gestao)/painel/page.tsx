@@ -1,14 +1,18 @@
 import {
+  AbasNav,
   AvisoSimulado,
-  Card,
-  CardHeader,
-  EmptyState,
+  ChartCard,
+  EstadoVazio,
+  GraficoBarrasHorizontais,
+  GraficoDonut,
+  KpiCard,
   OrigemBadge,
-  PageHeader,
-  StatTile,
+  PaginaCabecalho,
+  Secao,
+  SecaoCabecalho,
   StatusBadge,
-  Tabs,
-  buttonClassName,
+  buttonVariants,
+  cn,
   cx,
   type LinkComponent,
 } from '@frota/ui';
@@ -28,6 +32,7 @@ import {
   tomDesvio,
 } from '@/lib/dados';
 import { formatarMoeda, formatarPercentual, formatarPlaca } from '@/lib/formatar';
+import { CONFIG_CUSTO, composicaoCusto, custoPorArea } from '@/lib/graficos-painel';
 import { exigirEscopo } from '@/lib/permissao';
 
 export const metadata: Metadata = { title: 'Painel da frota' };
@@ -40,7 +45,7 @@ type Busca = { visao?: string; item?: string; alerta?: string; orc?: string; fil
 export default async function PainelPage({ searchParams }: { searchParams: Promise<Busca> }) {
   const { permitido } = await exigirEscopo('painel:ler');
   if (!permitido)
-    return <EmptyState titulo="Sem permissão" descricao="Seu perfil não vê o painel." />;
+    return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê o painel." />;
 
   const busca = await searchParams;
   const visao = lerVisao(busca.visao);
@@ -64,7 +69,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Painel da frota"
         subtitulo={
           <>
@@ -78,14 +83,14 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
             <span className="inline-flex min-h-11 items-center rounded-lg border border-border bg-white px-3 text-sm">
               Período: {p.mes}
             </span>
-            <button type="button" className={buttonClassName('primary')}>
+            <button type="button" className={buttonVariants()}>
               Enviar resumo à diretoria
             </button>
           </>
         }
       />
 
-      <Tabs
+      <AbasNav
         rotulo="Visão do painel"
         ativo={visao}
         Link={NextLink}
@@ -98,18 +103,63 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
 
       <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {v.kpis.map((k) => (
-          <StatTile key={k.id} rotulo={k.rotulo} valor={k.valor} variacao={k.detalhe} tom={k.tom} />
+          <KpiCard key={k.id} rotulo={k.rotulo} valor={k.valor} destaque={k.detalhe} tom={k.tom} />
         ))}
+      </section>
+
+      {/* Referência para as próximas telas: ChartCard + gráfico shadcn com dados mock. */}
+      <section
+        aria-label="Custos do período"
+        className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]"
+      >
+        <ChartCard
+          titulo="Custo realizado por área"
+          descricao={`Combustível e locação · ${orcado.rotuloPeriodo}`}
+          simulado
+          visao={periodoOrc}
+          visoes={[
+            { valor: 'mes', rotulo: 'Mês', href: hrefPainel({ orc: '' }) },
+            { valor: 'ano', rotulo: 'Ano', href: hrefPainel({ orc: 'ano' }) },
+          ]}
+          detalhar={{ href: '/fechamento', rotulo: 'Detalhar no fechamento' }}
+          Link={NextLink}
+        >
+          <GraficoBarrasHorizontais
+            dados={custoPorArea(orcado)}
+            config={CONFIG_CUSTO}
+            rotulo={`Custo realizado por área, ${orcado.rotuloPeriodo}`}
+            chaveCategoria="area"
+            series={['combustivel', 'locacao']}
+            empilhado
+            formato="moeda"
+            larguraRotulo={128}
+          />
+        </ChartCard>
+        <ChartCard
+          titulo="Composição do custo"
+          descricao={orcado.rotuloPeriodo}
+          rodape={`Orçado: ${formatarMoeda(orcado.total.geral.previsto)} · ${formatarPercentual(orcado.total.geral.pctMeta)} da meta`}
+        >
+          <GraficoDonut
+            dados={composicaoCusto(orcado)}
+            config={CONFIG_CUSTO}
+            rotulo={`Composição do custo, ${orcado.rotuloPeriodo}`}
+            chaveNome="categoria"
+            chaveValor="valor"
+            formato="moeda"
+            rotuloTotal="realizado"
+          />
+        </ChartCard>
       </section>
 
       {visao === 'operacional' && (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex flex-col gap-6">
-            <Card>
-              <CardHeader
+            <Secao>
+              <SecaoCabecalho
                 titulo="Exceções para agir agora"
                 acao={
-                  <Link href="/chamados" className={buttonClassName('ghost')}>
+                  <Link href="/chamados" className={buttonVariants({ variant: 'outline' })}>
                     Ver fila de chamados →
                   </Link>
                 }
@@ -123,25 +173,27 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                     >
                       <span className="flex flex-wrap items-center gap-2">
                         <StatusBadge tom={e.tom}>{e.rotulo}</StatusBadge>
-                        <span className="text-xs text-muted">{e.funcionalidade}</span>
+                        <span className="text-xs text-muted-foreground">{e.funcionalidade}</span>
                       </span>
                       <span className="text-sm font-semibold">{e.texto}</span>
-                      <span className="mt-auto text-xs text-muted">
+                      <span className="mt-auto text-xs text-muted-foreground">
                         <OrigemBadge origem={e.origem} /> {e.origemTexto}
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            </Card>
+            </Secao>
           </div>
-          <Card>
-            <CardHeader titulo="Saúde dos dados" descricao={`${p.mes} · F02`} />
+          <Secao>
+            <SecaoCabecalho titulo="Saúde dos dados" descricao={`${p.mes} · F02`} />
             <p className="flex items-baseline gap-2">
               <span className="text-4xl font-bold text-ink">
                 {formatarPercentual(p.semDigitacao)}
               </span>
-              <span className="text-sm text-muted">dos registros consolidados sem digitação</span>
+              <span className="text-sm text-muted-foreground">
+                dos registros consolidados sem digitação
+              </span>
             </p>
             <ul className="mt-4 flex flex-col gap-3">
               {p.fontes.map((f) => (
@@ -152,7 +204,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                       {f.nome}
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="text-muted tabular-nums">{f.cobre}</span>
+                      <span className="text-muted-foreground tabular-nums">{f.cobre}</span>
                       <StatusBadge tom={f.tom}>{f.situacao}</StatusBadge>
                     </span>
                   </div>
@@ -163,7 +215,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                         style={{ width: `${f.cobertura * 100}%` }}
                       />
                     </span>
-                    <span className="w-10 text-right text-xs text-muted tabular-nums">
+                    <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
                       {formatarPercentual(f.cobertura)}
                     </span>
                   </div>
@@ -183,7 +235,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                     'inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold',
                     (alerta ?? '') === id
                       ? 'border-primary bg-primary text-white'
-                      : 'border-border text-muted',
+                      : 'border-border text-muted-foreground',
                   )}
                 >
                   {rotulo} · {total}
@@ -195,14 +247,17 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                 <li key={a.id} className="flex flex-col gap-1 rounded-lg border border-border p-3">
                   <StatusBadge tom={a.tom}>{a.rotulo}</StatusBadge>
                   <span className="text-sm">{a.texto}</span>
-                  <span className="text-xs text-muted">{a.meta}</span>
+                  <span className="text-xs text-muted-foreground">{a.meta}</span>
                 </li>
               ))}
             </ul>
-            <Link href="/importacao" className={buttonClassName('ghost', 'mt-4 w-full')}>
+            <Link
+              href="/importacao"
+              className={cn(buttonVariants({ variant: 'outline' }), 'mt-4 w-full')}
+            >
               Abrir integrações e importações →
             </Link>
-          </Card>
+          </Secao>
         </div>
       )}
 
@@ -210,8 +265,8 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         <>
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="flex flex-col gap-6">
-              <Card>
-                <CardHeader
+              <Secao>
+                <SecaoCabecalho
                   titulo="Dinheiro e horas na mesa · novembro"
                   descricao="O que o cruzamento dos dados achou para recuperar ou poupar. Clique numa linha para ver a conta."
                   acao={<AvisoSimulado texto="Valores simulados · seed da demo" />}
@@ -236,7 +291,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                           >
                             <span className="flex min-w-0 flex-col gap-1">
                               <span className="font-semibold text-ink">{i.rotulo}</span>
-                              <span className="text-xs text-muted">{i.sub}</span>
+                              <span className="text-xs text-muted-foreground">{i.sub}</span>
                               <span className="h-1.5 w-full rounded-full bg-background">
                                 <span
                                   className={cx(
@@ -247,7 +302,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                                 />
                               </span>
                             </span>
-                            <span className="text-right text-sm text-muted tabular-nums">
+                            <span className="text-right text-sm text-muted-foreground tabular-nums">
                               {i.quantidade}
                             </span>
                             <span className="text-right font-bold text-ink tabular-nums">
@@ -262,7 +317,9 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                     aria-label="Como chegamos neste número"
                     className="flex flex-col gap-3 rounded-xl bg-background p-4"
                   >
-                    <h3 className="text-sm font-semibold text-muted">Como chegamos neste número</h3>
+                    <h3 className="text-sm font-semibold text-muted-foreground">
+                      Como chegamos neste número
+                    </h3>
                     <p className="font-bold text-ink">
                       {sel.rotulo} · {sel.valorTexto}
                     </p>
@@ -280,7 +337,10 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                         />
                       ))}
                     </div>
-                    <Link href={sel.href} className={buttonClassName('ghost', 'mt-auto')}>
+                    <Link
+                      href={sel.href}
+                      className={cn(buttonVariants({ variant: 'outline' }), 'mt-auto')}
+                    >
                       {sel.cta} →
                     </Link>
                   </aside>
@@ -292,14 +352,14 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                   <span className="text-3xl font-bold tabular-nums">
                     {formatarMoeda(p.totalNaMesa)}
                   </span>
-                  <span className="w-full text-sm text-accent">
+                  <span className="w-full text-sm text-ciano-claro">
                     + {p.horasPoupadas} poupadas no fechamento
                   </span>
                 </div>
-              </Card>
+              </Secao>
             </div>
-            <Card aria-labelledby="desvios-titulo" className="flex flex-col gap-3">
-              <CardHeader
+            <Secao aria-labelledby="desvios-titulo" className="flex flex-col gap-3">
+              <SecaoCabecalho
                 titulo={<span id="desvios-titulo">Maiores desvios de km</span>}
                 descricao="Abastecido × rastreado × faturado (F06)"
               />
@@ -318,16 +378,19 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                           {Math.round(d.desvioPct)}%
                         </StatusBadge>
                       </span>
-                      <span className="text-xs font-semibold text-muted">{d.tipo}</span>
+                      <span className="text-xs font-semibold text-muted-foreground">{d.tipo}</span>
                       <span className="text-sm">{d.texto}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
-              <Link href="/conciliacao" className={buttonClassName('ghost', 'mt-auto w-full')}>
+              <Link
+                href="/conciliacao"
+                className={cn(buttonVariants({ variant: 'outline' }), 'mt-auto w-full')}
+              >
                 Abrir conciliação de km
               </Link>
-            </Card>
+            </Secao>
           </div>
           <OrcadoRealizadoCard
             dados={orcado}
@@ -339,14 +402,14 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
 
       {visao === 'diretoria' && nota && filialNota && (
         <>
-          <Card aria-labelledby="empresas-titulo" className="px-5">
+          <Secao aria-labelledby="empresas-titulo" className="px-5">
             <h2 id="empresas-titulo" className="mb-3 text-lg font-bold text-ink">
               Por empresa do grupo
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="text-left text-muted">
+                  <tr className="text-left text-muted-foreground">
                     {['Empresa', 'Filiais', 'Veículos', 'Custo no mês', 'Nota da Frota'].map(
                       (t, i) => (
                         <th
@@ -384,7 +447,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                 </tbody>
               </table>
             </div>
-          </Card>
+          </Secao>
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <NotaFrotaCard nota={nota} filial={filialNota} />
             <RankingNotaFrota

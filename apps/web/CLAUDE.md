@@ -13,16 +13,30 @@ condutores em `/campo` (mobile-first; o offline-first entra com F03, R8).
 - Autorização no servidor com `can(user, 'escopo')` de `@frota/auth`; esconder botão não basta.
 - Ambiente em `apps/web/.env.local` (modelo: `.env.example`). `S3_*` e segredos só no
   servidor; nada sensível com prefixo `NEXT_PUBLIC_`.
-- Teste de componente sem DOM: `renderToStaticMarkup` (veja `packages/ui/src/button.test.tsx`).
+- Teste de componente sem DOM: `renderToStaticMarkup` (veja `packages/ui/src/dashboard/kpi-card.test.tsx`).
 
-## Design system
+## Design system (FrotAI · shadcn/ui)
 
-- Cores só por token (`packages/ui/src/theme.css`): `bg-primary`, `text-ink`, `bg-accent`,
-  `bg-background`, `border-border`, `text-foreground`, `text-muted`.
-- Componente compartilhado em `packages/ui/src` (ex.: `Button`, variantes `primary`, `accent`,
-  `ghost`), com teste `.test.tsx`.
-- Alvo de toque ≥ 44 px (`min-h-11`, R9), formulários curtos, textos em pt-BR.
-- CPF/CNH sempre com `mascararCpf`/`mascararCnh`; rotas e telemetria só com `telemetria:ler`
+- Use componentes shadcn de `@frota/ui` (`Button`, `Card*`, `Badge`, `Table*`, `Select*`,
+  `Dialog`, `Sheet`, `Sidebar*`, `toast` do `sonner`…). Código gerado fica em
+  `packages/ui/src/components/ui` (`packages/ui/components.json`); componente novo do shadcn:
+  `pnpm dlx shadcn@latest add <nome>` dentro de `packages/ui`, troque `@/` por import relativo
+  e exporte no `src/index.ts`.
+- Painel: `KpiCard`, `ChartCard`, `FiltroBar`, `PaginaCabecalho`, `EstadoVazio`,
+  `AvisoSimulado`. Gráficos com `ChartContainer` (recharts) pelos wrappers `GraficoBarras`,
+  `GraficoBarrasHorizontais`, `GraficoLinha`, `GraficoArea` e `GraficoDonut` (props
+  serializáveis: `formato="moeda"`, nunca função). Exemplo vivo em `/painel`.
+- Tokens FrotAI (`packages/ui/src/theme.css`, variáveis do shadcn): `bg-primary` (índigo),
+  `bg-(image:--gradiente-primario)`, `text-ink`, `text-muted-foreground`, `bg-card`,
+  `border-border`, `bg-sidebar`, estados `ok`/`atencao`/`critico`/`info` (`Badge variant`),
+  gráficos `var(--chart-1..6)` (Combustível, Manutenção, Locação, Etanol, Gasolina, Diesel).
+  Nada de hex solto; `text-muted` agora é cor de fundo (use `text-muted-foreground`).
+- Casca da gestão: `(gestao)/layout.tsx` com `AppSidebar` + `SiteHeader`
+  (`components/shell`); o menu vem de `menuGestao` (`lib/navegacao.ts`, com seção e ícone).
+- Telas antigas ainda usam `Secao`/`SecaoCabecalho`, `AbasNav`, `DataTable`, `StatusBadge`;
+  em tela nova prefira o shadcn direto.
+- Alvo de toque ≥ 44 px (`Button` padrão já tem `h-11`; R9), formulários curtos, textos em
+  pt-BR, números com `tabular-nums`.- CPF/CNH sempre com `mascararCpf`/`mascararCnh`; rotas e telemetria só com `telemetria:ler`
   (R6).
 - Dado de integração mostra origem e atualidade ("Prime · há 2 h", F01).
 - Sugestão automática (alerta, IA) só vale depois que uma pessoa autorizada confirma (R10).

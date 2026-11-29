@@ -1,5 +1,12 @@
 import { can } from '@frota/auth';
-import { Card, CardHeader, EmptyState, PageHeader, Tabs, type LinkComponent } from '@frota/ui';
+import {
+  Secao,
+  SecaoCabecalho,
+  EstadoVazio,
+  PaginaCabecalho,
+  AbasNav,
+  type LinkComponent,
+} from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { WhatsappConexao } from '@/components/whatsapp-conexao';
@@ -14,7 +21,7 @@ export default async function WhatsappPage() {
   // checagem no servidor: a rota /api/whatsapp/* também confere o papel
   if (!podeGerirWhatsapp(sessao))
     return (
-      <EmptyState
+      <EstadoVazio
         titulo="Sem permissão"
         descricao="Só Administrador de TI e Gestão de frota podem conectar o WhatsApp do agente."
       />
@@ -30,8 +37,8 @@ export default async function WhatsappPage() {
 
   return (
     <>
-      <PageHeader titulo="Configurações" subtitulo="Integrações e canais do Frota 360" />
-      <Tabs
+      <PaginaCabecalho titulo="Configurações" subtitulo="Integrações e canais do Frota 360" />
+      <AbasNav
         rotulo="Seções de configurações"
         ativo="whatsapp"
         Link={Link as LinkComponent}
@@ -49,13 +56,13 @@ export default async function WhatsappPage() {
           { id: 'whatsapp', rotulo: 'WhatsApp', href: '/configuracoes/whatsapp' },
         ]}
       />
-      <Card>
-        <CardHeader
+      <Secao>
+        <SecaoCabecalho
           titulo="Número do agente de WhatsApp"
           descricao="Conecte o número que envia os avisos de checklist e recebe chamados dos condutores (Evolution API v2)."
         />
         <WhatsappConexao inicial={inicial} erroInicial={erro} />
-      </Card>
+      </Secao>
     </>
   );
 }

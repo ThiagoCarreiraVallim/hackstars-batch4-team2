@@ -1,4 +1,4 @@
-import { buttonClassName, cx } from '@frota/ui';
+import { cx, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { QrIlustrativo } from '@/components/qr-ilustrativo';
@@ -15,7 +15,7 @@ const PASSO = {
     marca: 'bg-sucesso text-white',
     sub: 'text-sucesso',
   },
-  agora: { caixa: 'bg-accent text-ink', marca: 'bg-ink text-accent', sub: 'text-ink' },
+  agora: { caixa: 'bg-ciano-claro text-ink', marca: 'bg-ink text-ciano-claro', sub: 'text-ink' },
   aguardando: {
     caixa: 'bg-primary text-white',
     marca: 'bg-white/15 text-white',
@@ -99,7 +99,7 @@ export default async function TelaoPage({
             className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-white px-9 py-7 text-ink"
           >
             <div className="flex flex-col gap-2">
-              <span className="text-lg font-bold tracking-widest text-muted uppercase">
+              <span className="text-lg font-bold tracking-widest text-muted-foreground uppercase">
                 Abastecimento do {t.placa} no Prime
               </span>
               <span className="text-xl text-foreground">{e.status.nota}</span>
@@ -200,7 +200,7 @@ export default async function TelaoPage({
           <Link
             href={`/telao?etapa=${Math.min(e.n + 1, total)}`}
             aria-disabled={e.liberado ? 'true' : undefined}
-            className={buttonClassName('accent', 'px-5 text-[15px] font-extrabold')}
+            className={cn(buttonVariants(), 'px-5 text-[15px] font-extrabold')}
           >
             {e.liberado ? 'Concluído' : 'Próximo passo'}
           </Link>

@@ -15,7 +15,7 @@ describe('UsuarioForm', () => {
     expect(html).toContain('Criar usuário');
     expect(html).toContain('Administrador de TI');
     expect(html).not.toContain('Conta suspensa');
-    expect(html).not.toMatch(/id="username"[^>]*disabled/);
+    expect(html).not.toMatch(/id="username"[^>]*\sdisabled=""/);
   });
   it('editar: login travado, senha opcional, perfis e suspensão marcados', () => {
     const html = renderToStaticMarkup(
@@ -26,7 +26,7 @@ describe('UsuarioForm', () => {
         inicial={{ username: 'ana', nome: 'Ana', papeis: ['diretoria'], suspenso: true }}
       />,
     );
-    expect(html).toMatch(/id="username"[^>]*disabled/);
+    expect(html).toMatch(/id="username"[^>]*\sdisabled=""/);
     expect(html).toContain('Deixe em branco para manter a atual.');
     expect(html).toContain('Salvar alterações');
     expect(html).toContain('Conta suspensa');

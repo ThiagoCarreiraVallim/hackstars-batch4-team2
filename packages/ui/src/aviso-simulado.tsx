@@ -1,4 +1,6 @@
-import { cx } from './cx';
+import { FlaskConicalIcon } from 'lucide-react';
+import { Badge } from './components/ui/badge';
+import { cn } from './lib/utils';
 
 export interface AvisoSimuladoProps {
   /** `selo`: rótulo curto; `faixa`: aviso de largura total. */
@@ -17,23 +19,20 @@ export function AvisoSimulado({
     return (
       <p
         role="note"
-        className={cx(
-          'rounded-lg bg-atencao-suave px-4 py-2 text-sm font-semibold text-atencao',
+        className={cn(
+          'flex items-center gap-2 rounded-lg border border-atencao/20 bg-atencao-suave px-4 py-2 text-sm font-medium text-atencao',
           className,
         )}
       >
+        <FlaskConicalIcon aria-hidden="true" className="size-4 shrink-0" />
         {texto}
       </p>
     );
   }
   return (
-    <span
-      className={cx(
-        'inline-flex w-fit items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-ink',
-        className,
-      )}
-    >
+    <Badge variant="atencao" className={className}>
+      <FlaskConicalIcon aria-hidden="true" />
       {texto}
-    </span>
+    </Badge>
   );
 }

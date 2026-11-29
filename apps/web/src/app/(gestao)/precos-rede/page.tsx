@@ -2,13 +2,13 @@ import { PRODUTOS_POSTO } from '@frota/domain';
 import {
   AvisoSimulado,
   Button,
-  Card,
+  Secao,
   DataTable,
-  EmptyState,
+  EstadoVazio,
   OrigemBadge,
-  PageHeader,
+  PaginaCabecalho,
   SelectField,
-  buttonClassName,
+  buttonVariants,
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 
 const preco = (p: LinhaPrecoRede, produto: keyof LinhaPrecoRede['precos']) => {
   const v = p.precos[produto];
-  return v ? formatarMoeda(v) : <span className="text-muted">não vende</span>;
+  return v ? formatarMoeda(v) : <span className="text-muted-foreground">não vende</span>;
 };
 
 export default async function PrecosRedePage({
@@ -31,7 +31,7 @@ export default async function PrecosRedePage({
 }) {
   const { permitido } = await exigirEscopo('painel:ler');
   if (!permitido)
-    return <EmptyState titulo="Sem permissão" descricao="Seu perfil não vê os preços da rede." />;
+    return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê os preços da rede." />;
 
   const filtro = await searchParams;
   const postos = await listarPrecosRede(filtro);
@@ -39,12 +39,12 @@ export default async function PrecosRedePage({
 
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Preços da rede"
         subtitulo="Postos credenciados no Prime e o preço que cada um informou · com produto, do mais barato ao mais caro"
         acoes={<AvisoSimulado />}
       />
-      <Card>
+      <Secao>
         <form method="get" className="grid gap-4 md:grid-cols-4 md:items-end">
           <SelectField
             id="produto"
@@ -71,13 +71,13 @@ export default async function PrecosRedePage({
           />
           <div className="flex gap-2">
             <Button type="submit">Filtrar</Button>
-            <Link href="/precos-rede" className={buttonClassName('ghost')}>
+            <Link href="/precos-rede" className={buttonVariants({ variant: 'outline' })}>
               Limpar
             </Link>
           </div>
         </form>
-      </Card>
-      <Card className="p-2">
+      </Secao>
+      <Secao className="p-2">
         <DataTable<LinhaPrecoRede>
           legenda="Preços por posto"
           linhas={postos}
@@ -90,7 +90,7 @@ export default async function PrecosRedePage({
               render: (p) => (
                 <span className="flex flex-col">
                   <span className="font-semibold">{p.nome}</span>
-                  <span className="text-xs text-muted">{p.horario}</span>
+                  <span className="text-xs text-muted-foreground">{p.horario}</span>
                 </span>
               ),
             },
@@ -120,8 +120,8 @@ export default async function PrecosRedePage({
             },
           ]}
         />
-      </Card>
-      <p className="flex items-center gap-2 text-sm text-muted">
+      </Secao>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
         Fonte: <OrigemBadge origem="prime" atualizado="relatório Preços da Rede, 3x por dia" />
       </p>
     </>

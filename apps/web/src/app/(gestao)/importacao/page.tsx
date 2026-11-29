@@ -1,11 +1,12 @@
 import {
   AvisoSimulado,
-  Card,
-  EmptyState,
-  PageHeader,
+  Secao,
+  EstadoVazio,
+  PaginaCabecalho,
   StatusBadge,
-  buttonClassName,
   cx,
+  buttonVariants,
+  cn,
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -25,7 +26,7 @@ export default async function ImportacaoPage({
   searchParams: Promise<{ fonte?: string; layout?: string }>;
 }) {
   const { permitido } = await exigirEscopo('painel:ler');
-  if (!permitido) return <EmptyState titulo="Sem permissão" />;
+  if (!permitido) return <EstadoVazio titulo="Sem permissão" />;
   const busca = await searchParams;
   const fonte = lerFonte(busca.fonte);
   const [fontes, p] = await Promise.all([
@@ -36,12 +37,16 @@ export default async function ImportacaoPage({
   const contadores = [
     { rotulo: 'Válidas', valor: c.validas, classe: 'bg-sucesso-suave text-sucesso' },
     { rotulo: 'Com erro', valor: c.comErro, classe: 'bg-critico-suave text-critico' },
-    { rotulo: 'Duplicadas ignoradas', valor: c.duplicadas, classe: 'bg-background text-muted' },
+    {
+      rotulo: 'Duplicadas ignoradas',
+      valor: c.duplicadas,
+      classe: 'bg-background text-muted-foreground',
+    },
   ];
 
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Integrações e importação"
         subtitulo="Onde há API, conectamos. Onde não há, importamos o arquivo com mapeamento salvo por fornecedor. Trocar de rastreador é trocar de adaptador."
         acoes={<AvisoSimulado />}
@@ -67,18 +72,18 @@ export default async function ImportacaoPage({
                 <strong className="text-[17px] text-ink">{f.nome}</strong>
                 <StatusBadge tom={f.tom}>{f.selo}</StatusBadge>
               </span>
-              <span className="text-[13px] text-muted">{f.descricao}</span>
+              <span className="text-[13px] text-muted-foreground">{f.descricao}</span>
               <span className="text-sm font-semibold text-foreground">{f.ultima}</span>
             </Link>
           );
         })}
       </nav>
 
-      <Card className="flex flex-col gap-5 px-7">
+      <Secao className="flex flex-col gap-5 px-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h2 className="text-[22px] font-extrabold text-ink">{p.titulo}</h2>
-            <span className="text-sm text-muted">
+            <span className="text-sm text-muted-foreground">
               Arquivo: <strong className="text-foreground">{p.arquivo}</strong> ·{' '}
               {formatarNumero(p.totalLinhas)} linhas · enviado por {p.enviadoPor} ({p.enviadoEm})
             </span>
@@ -118,7 +123,7 @@ export default async function ImportacaoPage({
                 aria-hidden="true"
                 className={cx(
                   'flex size-7 items-center justify-center rounded-full',
-                  e.feita ? 'bg-sucesso-suave' : 'bg-accent',
+                  e.feita ? 'bg-sucesso-suave' : 'bg-ciano-claro',
                 )}
               >
                 {e.feita ? '✓' : i + 1}
@@ -137,7 +142,7 @@ export default async function ImportacaoPage({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="text-left text-muted">
+                  <tr className="text-left text-muted-foreground">
                     <th className="border-b border-border px-2 py-2.5 font-semibold">
                       Coluna no arquivo
                     </th>
@@ -156,7 +161,7 @@ export default async function ImportacaoPage({
                         </code>
                       </td>
                       <td className="px-2 py-2.5 font-semibold">{m.campo}</td>
-                      <td className="px-2 py-2.5 text-muted">{m.regra}</td>
+                      <td className="px-2 py-2.5 text-muted-foreground">{m.regra}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -187,20 +192,20 @@ export default async function ImportacaoPage({
                     key={e.linha}
                     className="grid grid-cols-[80px_120px_minmax(0,1fr)] gap-3 border-b border-border/60 px-3.5 py-3 text-sm last:border-b-0"
                   >
-                    <span className="text-muted">linha {e.linha}</span>
+                    <span className="text-muted-foreground">linha {e.linha}</span>
                     <code className="truncate text-[13px]">{e.chave}</code>
                     <span className="font-semibold text-critico">{e.mensagem}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="rounded-xl border border-border px-3.5 py-3 text-sm text-muted">
+              <p className="rounded-xl border border-border px-3.5 py-3 text-sm text-muted-foreground">
                 Nenhuma linha com erro.
               </p>
             )}
             {p.observacao && <p className="text-sm text-foreground">{p.observacao}</p>}
             <div className="flex flex-wrap gap-2.5">
-              <button type="button" className={buttonClassName('primary')}>
+              <button type="button" className={buttonVariants()}>
                 {fonte === 'prime'
                   ? 'Sincronizar agora'
                   : `Importar ${formatarNumero(c.validas)} linhas válidas`}
@@ -208,18 +213,18 @@ export default async function ImportacaoPage({
               <button
                 type="button"
                 disabled={p.erros.length === 0}
-                className={buttonClassName('ghost', 'disabled:opacity-50')}
+                className={cn(buttonVariants({ variant: 'outline' }), 'disabled:opacity-50')}
               >
                 Baixar linhas com erro
               </button>
             </div>
-            <span className="text-[13px] text-muted">
+            <span className="text-[13px] text-muted-foreground">
               A importação fica registrada na trilha de auditoria (quem, quando, arquivo, hash,
               linhas aceitas e recusadas).
             </span>
           </div>
         </div>
-      </Card>
+      </Secao>
     </>
   );
 }

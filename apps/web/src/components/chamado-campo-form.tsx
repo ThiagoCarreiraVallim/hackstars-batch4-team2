@@ -2,7 +2,7 @@
 
 // Formulário do "Abrir chamado" do /campo (M4): grade de categorias, prioridade e prazo, GPS
 // do navegador (com aviso se negado), foto e áudio opcionais. O envio é uma Server Action.
-import { buttonClassName, cx } from '@frota/ui';
+import { cx, buttonVariants, cn } from '@frota/ui';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import {
   LIMITE_AUDIO_SEGUNDOS,
@@ -142,7 +142,7 @@ export function ChamadoCampoForm({ acao, categorias, veiculo }: ChamadoCampoForm
 
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-white px-4 py-3">
         <span className="flex flex-col">
-          <span className="text-xs text-muted">Veículo</span>
+          <span className="text-xs text-muted-foreground">Veículo</span>
           <strong className="text-[15px] text-ink">
             {veiculo.placaTexto} · {veiculo.filial}
           </strong>
@@ -151,7 +151,7 @@ export function ChamadoCampoForm({ acao, categorias, veiculo }: ChamadoCampoForm
           aria-live="polite"
           className={cx(
             'text-right text-xs',
-            gps.situacao === 'negado' ? 'font-semibold text-atencao' : 'text-muted',
+            gps.situacao === 'negado' ? 'font-semibold text-atencao' : 'text-muted-foreground',
           )}
         >
           {textoGps(gps)}
@@ -172,7 +172,12 @@ export function ChamadoCampoForm({ acao, categorias, veiculo }: ChamadoCampoForm
       </div>
 
       <div className={cx('grid gap-2', podeGravar ? 'grid-cols-2' : 'grid-cols-1')}>
-        <label className={buttonClassName('ghost', 'min-h-12 cursor-pointer focus-within:ring-2')}>
+        <label
+          className={cn(
+            buttonVariants({ variant: 'outline' }),
+            'min-h-12 cursor-pointer focus-within:ring-2',
+          )}
+        >
           {foto ? 'Foto anexada' : 'Anexar foto'}
           <input
             type="file"
@@ -188,7 +193,10 @@ export function ChamadoCampoForm({ acao, categorias, veiculo }: ChamadoCampoForm
             type="button"
             aria-pressed={gravando}
             onClick={alternarGravacao}
-            className={buttonClassName(gravando ? 'primary' : 'ghost', 'min-h-12')}
+            className={cn(
+              buttonVariants({ variant: gravando ? 'default' : 'outline' }),
+              'min-h-12',
+            )}
           >
             {gravando
               ? `Parar · ${formatarDuracao(segundos)}`
@@ -224,7 +232,7 @@ export function ChamadoCampoForm({ acao, categorias, veiculo }: ChamadoCampoForm
       <button
         type="submit"
         disabled={pendente || gravando}
-        className={buttonClassName('accent', 'min-h-14 w-full text-base disabled:opacity-60')}
+        className={cn(buttonVariants(), 'min-h-14 w-full text-base disabled:opacity-60')}
       >
         {pendente ? 'Enviando...' : 'Enviar chamado'}
       </button>

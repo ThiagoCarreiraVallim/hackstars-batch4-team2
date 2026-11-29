@@ -1,13 +1,13 @@
 import { ROLE_LABELS } from '@frota/auth';
 import {
   Button,
-  Card,
+  Secao,
   DataTable,
-  EmptyState,
-  PageHeader,
+  EstadoVazio,
+  PaginaCabecalho,
   StatusBadge,
   TextField,
-  buttonClassName,
+  buttonVariants,
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -28,7 +28,7 @@ export default async function UsuariosPage({
   const { permitido } = await exigirEscopo('usuarios:gerir');
   if (!permitido)
     return (
-      <EmptyState
+      <EstadoVazio
         titulo="Sem permissão"
         descricao="Só quem gere perfis e permissões vê usuários."
       />
@@ -47,11 +47,11 @@ export default async function UsuariosPage({
   const totalPaginas = lista ? Math.max(1, Math.ceil(lista.total / TAMANHO_PAGINA)) : 1;
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Usuários"
         subtitulo="Contas e perfis de acesso, gerenciados no Logto"
         acoes={
-          <Link href="/usuarios/novo" className={buttonClassName('primary')}>
+          <Link href="/usuarios/novo" className={buttonVariants()}>
             Novo usuário
           </Link>
         }
@@ -64,7 +64,7 @@ export default async function UsuariosPage({
           {aviso}
         </p>
       )}
-      <Card>
+      <Secao>
         <form method="get" className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
             <TextField
@@ -76,11 +76,11 @@ export default async function UsuariosPage({
             />
           </div>
           <Button type="submit">Buscar</Button>
-          <Link href="/usuarios" className={buttonClassName('ghost')}>
+          <Link href="/usuarios" className={buttonVariants({ variant: 'outline' })}>
             Limpar
           </Link>
         </form>
-      </Card>
+      </Secao>
       {erro && (
         <p
           role="alert"
@@ -90,7 +90,7 @@ export default async function UsuariosPage({
         </p>
       )}
       {lista && (
-        <Card className="p-2">
+        <Secao className="p-2">
           <DataTable<Usuario>
             legenda="Lista de usuários"
             linhas={lista.itens}
@@ -103,7 +103,7 @@ export default async function UsuariosPage({
                 render: (u) => (
                   <div className="flex flex-col">
                     <span className="font-bold text-ink">{u.nome ?? u.username ?? u.id}</span>
-                    {u.username && <span className="text-muted">@{u.username}</span>}
+                    {u.username && <span className="text-muted-foreground">@{u.username}</span>}
                   </div>
                 ),
               },
@@ -157,7 +157,7 @@ export default async function UsuariosPage({
           />
           <nav
             aria-label="Paginação"
-            className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted"
+            className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground"
           >
             <span>
               {lista.total} usuário{lista.total === 1 ? '' : 's'} · página {pagina} de{' '}
@@ -165,18 +165,24 @@ export default async function UsuariosPage({
             </span>
             <span className="flex gap-2">
               {pagina > 1 && (
-                <Link href={hrefLista(busca, pagina - 1)} className={buttonClassName('ghost')}>
+                <Link
+                  href={hrefLista(busca, pagina - 1)}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
                   Anterior
                 </Link>
               )}
               {pagina < totalPaginas && (
-                <Link href={hrefLista(busca, pagina + 1)} className={buttonClassName('ghost')}>
+                <Link
+                  href={hrefLista(busca, pagina + 1)}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
                   Próxima
                 </Link>
               )}
             </span>
           </nav>
-        </Card>
+        </Secao>
       )}
     </>
   );

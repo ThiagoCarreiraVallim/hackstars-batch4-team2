@@ -7,10 +7,10 @@ const ORIGENS: Record<Origem, { rotulo: string; icone: string; classe: string }>
   prime: { rotulo: 'Prime API', icone: '⚡', classe: 'border-info text-info' },
   mobi7: { rotulo: 'CSV Mobi7', icone: '▤', classe: 'border-primary text-primary' },
   sigasul: { rotulo: 'CSV SigaSul', icone: '▤', classe: 'border-primary text-primary' },
-  manual: { rotulo: 'Manual', icone: '✎', classe: 'border-border text-muted' },
+  manual: { rotulo: 'Manual', icone: '✎', classe: 'border-border text-muted-foreground' },
   ia: { rotulo: 'Sugestão IA', icone: '✦', classe: 'border-dashed border-ia text-ia' },
   checklist: { rotulo: 'Checklist', icone: '✓', classe: 'border-sucesso text-sucesso' },
-  fatura: { rotulo: 'Fatura PDF', icone: '▧', classe: 'border-border text-muted' },
+  fatura: { rotulo: 'Fatura PDF', icone: '▧', classe: 'border-border text-muted-foreground' },
   xml: { rotulo: 'NF-e XML', icone: '⟨⟩', classe: 'border-sucesso text-sucesso' },
 };
 

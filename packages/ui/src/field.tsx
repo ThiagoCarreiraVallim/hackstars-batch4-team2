@@ -6,8 +6,9 @@ import type {
 } from 'react';
 import { cx } from './cx';
 
+/** Mesmo visual do `Input` do shadcn, com alvo de toque de 44 px (R9). */
 const CONTROLE =
-  'min-h-11 w-full rounded-lg border border-border bg-white px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-invalid:border-critico';
+  'min-h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base text-foreground shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm';
 
 interface Comum {
   id: string;
@@ -24,7 +25,7 @@ function Moldura({ id, rotulo, ajuda, erro, children }: Comum & { children: Reac
       </label>
       {children}
       {ajuda && !erro && (
-        <p id={`${id}-ajuda`} className="text-sm text-muted">
+        <p id={`${id}-ajuda`} className="text-sm text-muted-foreground">
           {ajuda}
         </p>
       )}

@@ -1,4 +1,4 @@
-import { Card, CardHeader, EmptyState, PageHeader } from '@frota/ui';
+import { Secao, SecaoCabecalho, EstadoVazio, PaginaCabecalho } from '@frota/ui';
 import type { Metadata } from 'next';
 import { UsuarioForm } from '@/components/usuario-form';
 import { exigirEscopo } from '@/lib/permissao';
@@ -13,16 +13,18 @@ export const dynamic = 'force-dynamic';
 export default async function EditarUsuarioPage({ params }: { params: Promise<{ id: string }> }) {
   const { permitido } = await exigirEscopo('usuarios:gerir');
   if (!permitido)
-    return <EmptyState titulo="Sem permissão" descricao="Seu perfil não pode editar usuários." />;
+    return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não pode editar usuários." />;
   const { id } = await params;
   let usuario: Usuario;
   try {
     usuario = await obterUsuariosApi('pagina').buscar(id);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404)
-      return <EmptyState titulo="Usuário não encontrado" descricao="Ele pode ter sido excluído." />;
+      return (
+        <EstadoVazio titulo="Usuário não encontrado" descricao="Ele pode ter sido excluído." />
+      );
     return (
-      <EmptyState
+      <EstadoVazio
         titulo="Não foi possível carregar"
         descricao={e instanceof ApiError ? e.message : 'Tente de novo em instantes.'}
       />
@@ -30,12 +32,12 @@ export default async function EditarUsuarioPage({ params }: { params: Promise<{ 
   }
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo={usuario.nome ?? usuario.username ?? 'Usuário'}
         subtitulo={usuario.username ? `@${usuario.username}` : undefined}
       />
-      <Card>
-        <CardHeader titulo="Editar usuário" />
+      <Secao>
+        <SecaoCabecalho titulo="Editar usuário" />
         <UsuarioForm
           modo="editar"
           papeis={OPCOES_PAPEL}
@@ -48,7 +50,7 @@ export default async function EditarUsuarioPage({ params }: { params: Promise<{ 
             suspenso: usuario.suspenso,
           }}
         />
-      </Card>
+      </Secao>
     </>
   );
 }

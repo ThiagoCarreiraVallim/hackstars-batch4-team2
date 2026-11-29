@@ -2,15 +2,15 @@ import { DEPARTAMENTOS, VEICULO_SITUACOES } from '@frota/domain';
 import {
   AvisoSimulado,
   Button,
-  Card,
+  Secao,
   DataTable,
-  EmptyState,
+  EstadoVazio,
   OrigemBadge,
-  PageHeader,
+  PaginaCabecalho,
   SelectField,
   StatusBadge,
   TextField,
-  buttonClassName,
+  buttonVariants,
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -48,7 +48,7 @@ export default async function VeiculosPage({
 }) {
   const { permitido } = await exigirEscopo('veiculos:ler');
   if (!permitido)
-    return <EmptyState titulo="Sem permissão" descricao="Seu perfil não vê veículos." />;
+    return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê veículos." />;
 
   const filtro = await searchParams;
   const [filiais, veiculos] = await Promise.all([listarFiliais(), listarVeiculos(filtro)]);
@@ -56,13 +56,13 @@ export default async function VeiculosPage({
 
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Veículos"
         subtitulo={`${veiculos.length} de 130 veículos · 3 empresas do grupo · próprios e locados`}
         acoes={<AvisoSimulado />}
       />
-      <Card>
-        <form method="get" className="grid gap-4 md:grid-cols-4 xl:grid-cols-8 xl:items-end">
+      <Secao>
+        <form method="get" className="grid gap-4 md:grid-cols-4 md:items-end 2xl:grid-cols-8">
           <TextField
             id="busca"
             name="busca"
@@ -129,13 +129,13 @@ export default async function VeiculosPage({
           />
           <div className="flex gap-2">
             <Button type="submit">Filtrar</Button>
-            <Link href="/veiculos" className={buttonClassName('ghost')}>
+            <Link href="/veiculos" className={buttonVariants({ variant: 'outline' })}>
               Limpar
             </Link>
           </div>
         </form>
-      </Card>
-      <Card className="p-2">
+      </Secao>
+      <Secao className="p-2">
         <DataTable<VeiculoResumo>
           legenda="Lista de veículos"
           linhas={veiculos}
@@ -165,7 +165,7 @@ export default async function VeiculosPage({
               render: (v) => (
                 <span className="flex flex-col">
                   <span>{v.filial}</span>
-                  <span className="text-xs text-muted">{v.empresaNome}</span>
+                  <span className="text-xs text-muted-foreground">{v.empresaNome}</span>
                 </span>
               ),
             },
@@ -175,7 +175,7 @@ export default async function VeiculosPage({
               render: (v) => (
                 <span className="flex flex-col">
                   <span>{v.departamentoNome}</span>
-                  <span className="text-xs text-muted">{v.prime.subunidade}</span>
+                  <span className="text-xs text-muted-foreground">{v.prime.subunidade}</span>
                 </span>
               ),
             },
@@ -203,8 +203,8 @@ export default async function VeiculosPage({
             },
           ]}
         />
-      </Card>
-      <p className="flex items-center gap-2 text-sm text-muted">
+      </Secao>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
         Km atual: <OrigemBadge origem="prime" atualizado="há 12 min" /> e{' '}
         <OrigemBadge origem="mobi7" atualizado="hoje 06:00" />
       </p>

@@ -37,7 +37,7 @@ export default async function ContaPage({
     return (
       <Shell>
         <h1 className="text-2xl font-bold text-ink">Login não configurado</h1>
-        <p className="text-muted">
+        <p className="text-muted-foreground">
           Faltam variáveis do Logto no servidor. Em desenvolvimento, copie{' '}
           <code>apps/web/.env.example</code> para <code>apps/web/.env.local</code>; no deploy, grave
           no SSM (infra/deploy/README.md, passo do Logto) e refaça o deploy:
@@ -79,14 +79,14 @@ export default async function ContaPage({
   return (
     <Shell>
       <h1 className="text-2xl font-bold text-ink">Minha conta</h1>
-      <p className="text-muted">
+      <p className="text-muted-foreground">
         {claims?.name ?? claims?.username ?? claims?.email ?? claims?.sub}
       </p>
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">Perfis</h2>
         {roles.length === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             Nenhum perfil atribuído. Peça a um administrador para vincular um perfil.
           </p>
         ) : (
@@ -112,7 +112,7 @@ export default async function ContaPage({
       </section>
 
       <form action={sair}>
-        <Button type="submit" variant="ghost">
+        <Button type="submit" variant="outline">
           Sair
         </Button>
       </form>

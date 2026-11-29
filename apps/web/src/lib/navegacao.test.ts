@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_CAMPO, hrefConfiguracoes, inicioPorSessao, itemAtivo, menuGestao } from './navegacao';
+import {
+  MENU_CAMPO,
+  agruparMenu,
+  hrefConfiguracoes,
+  inicioPorSessao,
+  itemAtivo,
+  menuGestao,
+  tituloDaPagina,
+} from './navegacao';
 import { sessaoSimulada } from './sessao';
 
 const hrefs = (papel: string) => menuGestao(sessaoSimulada(papel, {})).map((i) => i.href);
@@ -31,6 +39,42 @@ describe('menuGestao', () => {
     expect(hrefs('diretoria').some((h) => h.startsWith('/configuracoes'))).toBe(false);
     expect(hrefs('diretoria')).not.toContain('/chamados');
     expect(menuGestao(null)).toEqual([]);
+  });
+});
+
+describe('agruparMenu', () => {
+  it('agrupa nas seções da sidebar, na ordem, e cada item tem ícone', () => {
+    const menu = menuGestao(sessaoSimulada('gestao_frota', {}));
+    const grupos = agruparMenu(menu);
+    expect(grupos.map((g) => g.secao)).toEqual([
+      'Visão geral',
+      'Operação',
+      'Financeiro',
+      'Dados e sistema',
+    ]);
+    expect(grupos[0]!.itens[0]).toMatchObject({ href: '/painel', icone: 'painel' });
+    expect(grupos.flatMap((g) => g.itens)).toHaveLength(menu.length);
+  });
+
+  it('não mostra seção vazia', () => {
+    const grupos = agruparMenu([
+      { href: '/painel', rotulo: 'Painel', icone: 'painel', secao: 'Visão geral' },
+      { href: '/usuarios', rotulo: 'Usuários', icone: 'usuarios', secao: 'Dados e sistema' },
+    ]);
+    expect(grupos.map((g) => g.secao)).toEqual(['Visão geral', 'Dados e sistema']);
+    expect(agruparMenu([])).toEqual([]);
+  });
+});
+
+describe('tituloDaPagina', () => {
+  it('usa o rótulo do item ativo e cai no padrão fora do menu', () => {
+    const itens = [
+      { href: '/painel', rotulo: 'Painel' },
+      { href: '/veiculos', rotulo: 'Veículos' },
+    ];
+    expect(tituloDaPagina('/veiculos/QBX4F21', itens)).toBe('Veículos');
+    expect(tituloDaPagina('/pessoas/1', itens)).toBe('FrotAI');
+    expect(tituloDaPagina('/pessoas/1', itens, 'Pessoa')).toBe('Pessoa');
   });
 });
 

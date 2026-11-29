@@ -1,7 +1,7 @@
 'use client';
 // Formulário de criar/editar usuário. Envia por Server Action (lib/usuarios/acoes.ts); o
 // token e a chamada à API ficam no servidor.
-import { Button, TextField, buttonClassName } from '@frota/ui';
+import { Button, TextField, buttonVariants } from '@frota/ui';
 import Link from 'next/link';
 import { useActionState } from 'react';
 import type { EstadoFormulario } from '@/lib/usuarios/acoes';
@@ -110,7 +110,7 @@ export function UsuarioForm({ modo, papeis, acao, inicial = {} }: UsuarioFormPro
         <Button type="submit" disabled={pendente}>
           {criando ? 'Criar usuário' : 'Salvar alterações'}
         </Button>
-        <Link href="/usuarios" className={buttonClassName('ghost')}>
+        <Link href="/usuarios" className={buttonVariants({ variant: 'outline' })}>
           Cancelar
         </Link>
       </div>

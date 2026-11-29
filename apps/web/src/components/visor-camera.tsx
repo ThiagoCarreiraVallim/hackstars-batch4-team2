@@ -63,7 +63,7 @@ export function VisorCamera({ estado, titulo, painel, anterior, gps }: VisorCame
       className="relative flex h-58 items-center justify-center overflow-hidden rounded-2xl bg-ink text-white"
     >
       {captura ? (
-        <div className="relative flex h-39 w-68 items-center justify-center rounded-3xl border-[3px] border-dashed border-accent">
+        <div className="relative flex h-39 w-68 items-center justify-center rounded-3xl border-[3px] border-dashed border-ciano-claro">
           {anterior && (
             <>
               <Contorno painel={painel} className="opacity-35" />

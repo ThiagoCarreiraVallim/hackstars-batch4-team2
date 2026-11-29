@@ -1,4 +1,4 @@
-import { AvisoSimulado, Card, EmptyState, StatusBadge, buttonClassName, cx } from '@frota/ui';
+import { AvisoSimulado, Secao, EstadoVazio, StatusBadge, cx, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { QrIlustrativo, sementeDe } from '@/components/qr-ilustrativo';
@@ -23,7 +23,7 @@ export default async function FechamentoPage({
 }) {
   const { permitido } = await exigirEscopo('fechamento:gerar');
   if (!permitido)
-    return <EmptyState titulo="Sem permissão" descricao="Seu perfil não gera o fechamento." />;
+    return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não gera o fechamento." />;
   const busca = await searchParams;
   const f = await obterFechamento();
   const sel =
@@ -43,7 +43,7 @@ export default async function FechamentoPage({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-[32px] font-extrabold text-ink">Fechamento de {f.mes}</h1>
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             {f.totalFiliais} filiais · {f.totalDocumentos} documentos · tempo deste fechamento até
             agora: <strong className="text-foreground">{f.tempoAteAgora}</strong>
           </p>
@@ -58,7 +58,7 @@ export default async function FechamentoPage({
                 className={cx(
                   'rounded-full px-3.5 py-2 text-sm font-bold',
                   e.estado === 'feita' && 'bg-sucesso-suave text-sucesso',
-                  e.estado === 'atual' && 'bg-accent text-ink',
+                  e.estado === 'atual' && 'bg-ciano-claro text-ink',
                   e.estado === 'pendente' && 'bg-background font-semibold text-foreground',
                 )}
               >
@@ -75,7 +75,7 @@ export default async function FechamentoPage({
           <strong className="text-[30px] tabular-nums text-ink">{f.contadores.xml}</strong>
           <span className="flex flex-col">
             <span className="text-sm font-bold text-ink">NF-e lidas do XML, sem IA</span>
-            <span className="text-[13px] text-muted">
+            <span className="text-[13px] text-muted-foreground">
               fornecedor, CNPJ, valor e data vêm do próprio arquivo
             </span>
           </span>
@@ -84,7 +84,7 @@ export default async function FechamentoPage({
           <strong className="text-[30px] tabular-nums text-ink">{f.contadores.pdf}</strong>
           <span className="flex flex-col">
             <span className="text-sm font-bold text-ia">◆ PDFs lidos por IA</span>
-            <span className="text-[13px] text-muted">
+            <span className="text-[13px] text-muted-foreground">
               faturas de locadora sem XML · sempre revisadas
             </span>
           </span>
@@ -95,7 +95,7 @@ export default async function FechamentoPage({
           </span>
           <span className="flex flex-col">
             <span className="text-sm font-bold text-ink">Solte XML ou PDF aqui</span>
-            <span className="text-[13px] text-muted">
+            <span className="text-[13px] text-muted-foreground">
               em breve: NF-e baixadas sozinhas pela SEFAZ (certificado A1)
             </span>
           </span>
@@ -104,16 +104,16 @@ export default async function FechamentoPage({
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)_minmax(0,23rem)]">
-        <Card aria-label="Filiais" className="flex flex-col gap-2.5 px-5 py-4">
+        <Secao aria-label="Filiais" className="flex flex-col gap-2.5 px-5 py-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-bold text-ink">Filiais</h2>
-            <span className="text-[13px] text-muted">
+            <span className="text-[13px] text-muted-foreground">
               {r.pronto} prontas · {r.divergencia} divergências · {r.falta_nf} falta NF
             </span>
           </div>
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="text-left text-muted">
+              <tr className="text-left text-muted-foreground">
                 <th className="border-b border-border px-1.5 py-2 font-semibold">Filial</th>
                 <th className="border-b border-border px-1.5 py-2 font-semibold">XML · PDF</th>
                 <th className="border-b border-border px-1.5 py-2 text-right font-semibold">
@@ -153,13 +153,13 @@ export default async function FechamentoPage({
               })}
             </tbody>
           </table>
-          <span className="mt-auto text-[13px] text-muted">
+          <span className="mt-auto text-[13px] text-muted-foreground">
             Mostrando {f.filiais.length} de {f.totalFiliais} filiais · clique no nome para ver os
             documentos
           </span>
-        </Card>
+        </Secao>
 
-        <Card
+        <Secao
           aria-live="polite"
           aria-label={`Documentos de ${sel.filial}`}
           className="flex flex-col gap-3 px-5 py-4"
@@ -185,7 +185,7 @@ export default async function FechamentoPage({
                     {d.valor === null ? 'conferido' : formatarMoeda(d.valor)}
                   </span>
                 </span>
-                <span className="text-[13px] text-muted">{d.meta}</span>
+                <span className="text-[13px] text-muted-foreground">{d.meta}</span>
                 <span
                   className={cx(
                     'text-xs font-bold',
@@ -209,7 +209,7 @@ export default async function FechamentoPage({
               <h3 className="text-[15px] font-bold text-ink">
                 Rateio automático por centro de custo
               </h3>
-              <span className="text-xs text-muted">{sel.rateio.de}</span>
+              <span className="text-xs text-muted-foreground">{sel.rateio.de}</span>
             </div>
             <ul>
               {sel.rateio.linhas.map((l) => (
@@ -226,9 +226,9 @@ export default async function FechamentoPage({
               ))}
             </ul>
           </div>
-        </Card>
+        </Secao>
 
-        <Card aria-labelledby="pacote-titulo" className="flex flex-col gap-3 px-5 py-4">
+        <Secao aria-labelledby="pacote-titulo" className="flex flex-col gap-3 px-5 py-4">
           <h2 id="pacote-titulo" className="text-lg font-extrabold text-ink">
             Pacote verificável · {sel.filial}
           </h2>
@@ -255,7 +255,7 @@ export default async function FechamentoPage({
               </li>
             ))}
           </ul>
-          <span className="text-xs text-muted">
+          <span className="text-xs text-muted-foreground">
             Assinado em {sel.pacote.assinadoEm} · {sel.pacote.assinadoPor}
           </span>
           <nav aria-label="Conferir um arquivo (demonstração)" className="grid grid-cols-2 gap-2">
@@ -271,7 +271,7 @@ export default async function FechamentoPage({
                 aria-current={verificar === v ? 'true' : undefined}
                 scroll={false}
                 className={cx(
-                  buttonClassName('ghost', 'text-sm'),
+                  cn(buttonVariants({ variant: 'outline' }), 'text-sm'),
                   verificar === v && 'border-2 border-primary bg-primary/5',
                 )}
               >
@@ -292,10 +292,10 @@ export default async function FechamentoPage({
                 : `✗ Não confere: o SHA-256 de ${conferido.nome} é diferente do registrado. Ele foi alterado depois da assinatura.`}
             </p>
           )}
-          <button type="button" className={buttonClassName('primary', 'mt-auto min-h-12')}>
+          <button type="button" className={cn(buttonVariants(), 'mt-auto min-h-12')}>
             Assinar e enviar {r.pronto} pacotes prontos
           </button>
-        </Card>
+        </Secao>
       </div>
     </>
   );
