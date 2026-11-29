@@ -1389,6 +1389,36 @@ export const orcamentos = pgTable(
   ],
 );
 
+/**
+ * F13: metas mensais por filial × departamento, cadastradas no sistema. `filialId` null = todas
+ * as filiais; `departamentoId` null = padrão para departamento sem meta própria. Vale a mais
+ * específica vigente (`resolverMeta` em @frota/domain).
+ */
+export const metas = pgTable(
+  'metas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    filialId: uuid().references(() => filiais.id),
+    departamentoId: uuid().references(() => departamentos.id),
+    /** 1º dia do mês a partir do qual vale. */
+    competenciaInicio: date({ mode: 'date' }).notNull(),
+    combustivelLitrosMes: numeric({ precision: 10, scale: 2, mode: 'number' }).notNull(),
+    manutencaoReaisMes: numeric({ precision: 12, scale: 2, mode: 'number' }).notNull(),
+    custoKmReais: numeric({ precision: 8, scale: 2, mode: 'number' }).notNull(),
+    checklistEmDiaPct: integer().notNull().default(90),
+    ativo: boolean().notNull().default(true),
+    atualizadoPor: text(),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [
+    unique('metas_chave_uq')
+      .on(t.filialId, t.departamentoId, t.competenciaInicio)
+      .nullsNotDistinct(),
+    index('metas_departamento_filial_idx').on(t.departamentoId, t.filialId),
+  ],
+);
+
 // --- auditoria --------------------------------------------------------------------------
 
 /**
