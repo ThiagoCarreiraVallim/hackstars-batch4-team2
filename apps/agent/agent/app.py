@@ -15,6 +15,7 @@ from datetime import datetime
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 
+from agent.chat_web import ObterServico, criar_rotas, obter_servico_padrao
 from agent.config import Settings, get_settings
 from agent.contrato import MensagemRecebida, Responder
 from agent.lembretes import (
@@ -86,6 +87,7 @@ def criar_app(
     registro: RegistroNotificacoes | None = None,
     resumos: ProcessarResumos | None = None,
     hoje: Callable[[], str] = _hoje_mt,
+    chat: ObterServico | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     evolution = cliente or EvolutionClient.from_settings(settings)
@@ -123,6 +125,8 @@ def criar_app(
             await encerrar()  # fecha o pool do Postgres do checkpointer
 
     app = FastAPI(title="Agente WhatsApp da frota", lifespan=lifespan)
+    # chat web (#105): POST /chat e GET /chat/conversas/{id}, só para a apps/api
+    app.include_router(criar_rotas(settings, chat or obter_servico_padrao(settings)))
 
     def conferir_token(request: Request) -> None:
         if not settings.webhook_token:

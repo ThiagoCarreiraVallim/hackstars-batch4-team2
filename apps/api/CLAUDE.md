@@ -95,6 +95,16 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   sessão com C4 e mascarado (`revelar` + `dados_pessoais:ler`, auditado). `POST`, `PATCH` e
   `DELETE` dos telefones: sessão precisa de `podeCadastrar` (403) e de C4 ou do próprio cadastro
   (404) e recebe o número mascarado; o token de serviço segue sem C4 e em E.164.
+- **Assistente no chat web (#105)** (`src/assistente/`): `POST /assistente/chat` (SSE) troca a
+  sessão do Logto por um token delegado da própria pessoa e repassa, sem mexer nos bytes, o
+  `POST {AGENTE_URL}/chat` do agente (`AGENTE_CHAT_TOKEN` = `CHAT_TOKEN` do agente; vazio = 503).
+  Contrato SSE em `@frota/domain` › `assistente.ts`. Só papéis de gestão (`PAPEIS_ASSISTENTE`),
+  20 perguntas por 10 min (429); tudo que falha com status vem antes do primeiro byte, e o
+  navegador que fecha o stream aborta o pedido ao agente (o run para). Tabela
+  `assistente_conversas` (lista e título; as falas ficam no checkpointer do agente):
+  `GET /assistente/conversas` e `GET /assistente/conversas/:id` (`@Res()`: artefatos em
+  camelCase, como no stream). Auditoria `assistente_conversa.criada` e `assistente.pergunta`
+  (tamanho, ferramentas e status; nunca o texto).
 - **Resumos agendados (#104)** (`src/agente-assinaturas/`): `GET|PUT /agente/assinaturas` da
   própria pessoa (sessão ou token delegado; serviço = 403), tabela `agente_assinaturas`, regra
   de agenda e período em `@frota/domain` › `resumos-agendados.ts`. Tick no padrão do checklist

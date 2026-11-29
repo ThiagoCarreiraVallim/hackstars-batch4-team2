@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import date
 from typing import Any
@@ -9,7 +10,7 @@ from typing import Any
 import httpx
 from langgraph.checkpoint.memory import MemorySaver
 
-from agent.analitico import CanalWhatsApp, ResponderAnalitico, construir_grafo
+from agent.analitico import CanalWhatsApp, ChatWeb, ResponderAnalitico, construir_grafo
 from agent.analitico.api import Delegacao, FerramentaMcp, PerfilDelegado, ResultadoMcp
 from agent.analitico.estado import ContextoAnalitico
 
@@ -28,6 +29,25 @@ GASTOS = {
     "unit": "centavos",
     "change": {"value": 12.5, "unit": "percentual", "label": "vs setembro"},
 }
+
+
+def sessao(perfil: PerfilDelegado) -> dict[str, Any]:
+    """O `GET /me` da API com o token delegado (snake_case, como o SnakeCaseInterceptor)."""
+    return {
+        "tipo": "pessoa",
+        "usuario_id": perfil.id,
+        "logto_id": f"logto-{perfil.id}",
+        "nome": perfil.nome,
+        "email": None,
+        "trocar_senha": False,
+        "papel": perfil.papel,
+        "papeis": [perfil.papel] if perfil.papel else [],
+        "escopos": ["painel:ler"],
+        "condutor_id": None,
+        "filial_id": perfil.filial_id,
+        "departamento_ids": perfil.departamento_ids,
+        "delegado": True,
+    }
 
 
 def ferramenta(nome: str, *, leitura: bool = True) -> FerramentaMcp:
@@ -58,10 +78,12 @@ class ApiFalsa:
         *,
         catalogo: list[FerramentaMcp] | None = None,
         semana: list[dict[str, Any]] | None = None,
+        me: dict[str, Any] | Exception | None = None,
     ) -> None:
         self.respostas = respostas or {}
         self.catalogo = CATALOGO if catalogo is None else catalogo
         self.semana = semana or []
+        self.me = me if me is not None else sessao(GESTORA)
         self.chamadas: list[tuple[str, dict]] = []
         self.posts: list[tuple[str, dict]] = []
         self.puts: list[tuple[str, dict]] = []
@@ -90,6 +112,10 @@ class ApiFalsa:
             if isinstance(resposta, Exception):
                 raise resposta
             return resposta
+        if caminho == "/me":
+            if isinstance(self.me, Exception):
+                raise self.me
+            return self.me
         return self.semana
 
     async def post(self, caminho: str, corpo: dict[str, Any]) -> Any:
@@ -185,3 +211,50 @@ def responder(
         **kw,
     )
     return r, tokens
+
+
+def ids_fixos(prefixo: str = "gerado") -> Callable[[], str]:
+    contador = iter(range(1, 10_000))
+    return lambda: f"{prefixo}-{next(contador)}"
+
+
+def chat_web(modelo, checkpointer=None, grafo=None, **kw: Any) -> ChatWeb:
+    """ChatWeb com data fixa e ids previsíveis (`gerado-1`, `gerado-2`…)."""
+    return ChatWeb(
+        grafo or construir_grafo(modelo, checkpointer or MemorySaver()),
+        hoje=lambda: HOJE,
+        novo_id=ids_fixos(),
+        **kw,
+    )
+
+
+def ler_quadros(texto: str) -> list[tuple[str, Any]]:
+    """`event: x\\ndata: {...}\\n\\n` → [(x, dados)]."""
+    quadros = []
+    for bloco in texto.split("\n\n"):
+        if not bloco.strip():
+            continue
+        linhas = dict(linha.split(": ", 1) for linha in bloco.split("\n"))
+        quadros.append((linhas["event"], json.loads(linhas["data"])))
+    return quadros
+
+
+async def turno(
+    chat: ChatWeb,
+    api: ApiFalsa,
+    mensagem=None,
+    *,
+    aprovado=None,
+    conversa="c1",
+    perfil: PerfilDelegado = GESTORA,
+) -> list[tuple[str, Any]]:
+    entradas = await chat.entradas(perfil.id, conversa, mensagem, aprovado)
+    texto = "".join(
+        [
+            q
+            async for q in chat.stream(
+                api=api, perfil=perfil, conversa_id=conversa, entradas=entradas
+            )
+        ]
+    )
+    return ler_quadros(texto)

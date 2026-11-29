@@ -27,4 +27,5 @@ export * from './regras/revisao-estimada';
 export * from './regras/emprestimo';
 export * from './visao-personalizada';
 export * from './artefatos';
+export * from './assistente';
 export * from './regras/resumos-agendados';

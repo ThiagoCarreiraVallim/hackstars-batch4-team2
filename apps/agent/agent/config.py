@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     lembrete_token: str = ""
     # segredo do POST /notificacoes (header x-notificacao-token, C1); vazio = endpoint desligado
     notificacao_token: str = ""
+    # segredo do chat web (#105: POST /chat, header x-chat-token), igual ao AGENTE_CHAT_TOKEN
+    # da apps/api; vazio = chat web desligado (503)
+    chat_token: str = ""
     numeros_permitidos: str = ""
     # teste: só responde aos números de teste (lista abaixo); producao: responde a todos, ou
     # só a NUMEROS_PERMITIDOS se preenchida (o backend decide quem é cadastrado)

@@ -29,7 +29,8 @@ class Escrita:
     esquema: dict[str, Any]
     permitida: Callable[[PerfilDelegado], bool]
     descrever: Callable[[dict[str, Any]], str]
-    executar: Callable[[ApiDelegada, dict[str, Any], str], Awaitable[ResultadoMcp]]
+    # (api, argumentos, id_mensagem, *, origem="whatsapp" | "web")
+    executar: Callable[..., Awaitable[ResultadoMcp]]
 
     def para_modelo(self) -> dict[str, Any]:
         return {
@@ -61,7 +62,9 @@ def descrever_aprovacao(args: dict[str, Any]) -> str:
     return f"Aprovar {alvo} (o veículo é liberado na hora)"
 
 
-async def executar_aprovacao(api: ApiDelegada, args: dict[str, Any], id_mensagem: str):
+async def executar_aprovacao(
+    api: ApiDelegada, args: dict[str, Any], id_mensagem: str, *, origem: str = "whatsapp"
+):
     try:
         linhas = [ChecklistSemana.model_validate(x) for x in await api.get("/checklists/semana")]
     except (httpx.HTTPError, ValidationError, TypeError) as exc:
@@ -90,7 +93,7 @@ async def executar_aprovacao(api: ApiDelegada, args: dict[str, Any], id_mensagem
         return ResultadoMcp(texto="Não há checklist esperando aprovação. Nada foi gravado.")
     aprovados, repetidos, negados = [], [], []
     for i, linha in enumerate(escolhidas):
-        corpo = {"origem": "whatsapp", "id_mensagem": f"{id_mensagem}:{i}"}
+        corpo = {"origem": origem, "id_mensagem": f"{id_mensagem}:{i}"}
         try:
             await api.post(f"/checklists/{linha.checklist_id}/aprovar", corpo)
             aprovados.append(linha.placa)

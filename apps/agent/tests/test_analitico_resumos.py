@@ -285,6 +285,20 @@ async def test_resumo_semanal_pelo_grafo_com_ferramentas_falsas():
     assert api.fechada == 1
 
 
+async def test_resumo_com_validacao_reprovada_refaz_uma_vez_e_envia():
+    # o `validar` do chat web (#105) publica o evento `validation`; fora do stream é no-op
+    m = modelo("O gasto da semana foi R$ 99.999,00.", "O gasto da semana foi R$ 88.888,00.")
+    r, _ = responder(m, ApiFalsa())
+    resposta = await r.resumir("u-ana", SEMANAL)
+
+    assert resposta is not None
+    assert len(m.recebidas) == 2  # uma volta de correção, depois segue mesmo sem bater
+    assert "R$ 88.888,00" in resposta.texto
+    assert "R$ 99.999,00" not in resposta.texto  # a reprovada saiu do histórico
+    conversa = await r.grafo.aget_state(r.config("u-ana"))
+    assert [x.content for x in conversa.values["messages"]] == [MARCA_RESUMO, resposta.texto]
+
+
 async def test_resumo_sem_escritas_e_pdf_no_mensal_com_a_ferramenta():
     m = modelo(chamar("aprovar_checklists"), "Fechamento: sem dados de outubro.")
     api = ApiFalsa(catalogo=[*CATALOGO, ferramenta("gerar_relatorio")])
