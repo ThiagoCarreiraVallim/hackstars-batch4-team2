@@ -476,6 +476,27 @@ export const visoesSalvas = pgTable(
 );
 
 /**
+ * Conversas do assistente no chat web (#105). Só a lista: as falas ficam no checkpointer do
+ * agente (thread `analitico:web:<usuario_id>:<id>`). Título = primeira pergunta cortada
+ * (`tituloDaConversa` do domain).
+ */
+export const assistenteConversas = pgTable(
+  'assistente_conversas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    titulo: text().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index('assistente_conversas_usuario_idx').on(t.usuarioId, t.atualizadoEm),
+    check('assistente_conversas_titulo_ck', sql`char_length(${t.titulo}) between 1 and 60`),
+  ],
+);
+
+/**
  * Setores que o gestor de filial acompanha (C4). Sem linha = vê a filial inteira. O usuário
  * nasce no primeiro login (JIT), então o seed não grava aqui.
  */

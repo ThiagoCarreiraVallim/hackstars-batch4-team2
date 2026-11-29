@@ -126,6 +126,18 @@ describe('schema do banco × domínio', () => {
     expect(schema.visoesSalvas.config.notNull).toBe(true);
   });
 
+  it('assistente_conversas: por dono, mais recente primeiro, cascata no usuário', () => {
+    const config = getTableConfig(schema.assistenteConversas);
+    const indice = config.indexes.find((i) => i.config.name === 'assistente_conversas_usuario_idx');
+    expect(indice?.config.columns.map((c) => ('name' in c ? c.name : ''))).toEqual([
+      'usuarioId',
+      'atualizadoEm',
+    ]);
+    expect(config.foreignKeys.map((f) => f.onDelete)).toEqual(['cascade']);
+    expect(config.checks.map((c) => c.name)).toEqual(['assistente_conversas_titulo_ck']);
+    expect(schema.assistenteConversas.titulo.notNull).toBe(true);
+  });
+
   it('registros gravados pelo agente têm id_mensagem único (idempotência)', () => {
     for (const tabela of [
       schema.atendimentos,

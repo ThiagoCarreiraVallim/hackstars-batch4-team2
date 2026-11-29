@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { configTeste } from './__fixtures__/config';
 import { AppModule } from './app.module';
+import { AssistenteModule } from './assistente/assistente.module';
 import { AuthModule } from './auth/auth.module';
 import { DiretoriaModule } from './diretoria/diretoria.module';
 import { EmprestimosModule } from './emprestimos/emprestimos.module';
@@ -27,6 +28,7 @@ describe('AppModule', () => {
         DiretoriaModule,
         EmprestimosModule,
         VisoesSalvasModule,
+        AssistenteModule,
       ]),
     );
     expect(modulo.controllers).toEqual([SaudeController]);

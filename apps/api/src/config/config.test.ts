@@ -24,6 +24,16 @@ describe('carregarConfig', () => {
     expect(lido.AGENTE_NOTIFICACAO_TOKEN).toBeUndefined();
   });
 
+  it('chat web do assistente (#105): token vazio = ausente', () => {
+    expect(carregarConfig(ENV_TESTE).AGENTE_CHAT_TOKEN).toBeUndefined();
+    expect(
+      carregarConfig({ ...ENV_TESTE, AGENTE_CHAT_TOKEN: ' \r' }).AGENTE_CHAT_TOKEN,
+    ).toBeUndefined();
+    expect(carregarConfig({ ...ENV_TESTE, AGENTE_CHAT_TOKEN: 'segredo\r' }).AGENTE_CHAT_TOKEN).toBe(
+      'segredo',
+    );
+  });
+
   it('checklist semanal: tick desligado por padrão e início da política em Cuiabá', () => {
     const padrao = carregarConfig(ENV_TESTE);
     expect(padrao.CHECKLIST_TICK_INTERVALO_S).toBe(0);
