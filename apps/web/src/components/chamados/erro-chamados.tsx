@@ -5,13 +5,19 @@ import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } fro
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
-export function ErroChamados({ mensagem }: { mensagem: string }) {
+export function ErroChamados({
+  mensagem,
+  titulo = 'Não foi possível carregar os chamados.',
+}: {
+  mensagem: string;
+  titulo?: string;
+}) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   return (
     <Card role="alert" className="border-critico/40">
       <CardHeader>
-        <CardTitle className="text-ink">Não foi possível carregar os chamados.</CardTitle>
+        <CardTitle className="text-ink">{titulo}</CardTitle>
         <CardDescription>{mensagem}</CardDescription>
       </CardHeader>
       <CardContent>

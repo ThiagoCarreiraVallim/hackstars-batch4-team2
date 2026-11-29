@@ -48,6 +48,39 @@ describe('PessoasController (HTTP)', () => {
     expect(invalido.body.erros[0].campo).toBe('telefone');
   });
 
+  it('GET /pessoas/:id: ficha mascarada; revelar só com escopo; C4 e permissão', async () => {
+    const frota = tokenPessoa('sub-frota', 'gestao_frota');
+    const r = await http().get(`/pessoas/${THIAGO.id}`).set('Authorization', frota).expect(200);
+    expect(r.body).toMatchObject({
+      nome: 'Thiago Vallim',
+      cpf: '***.995.350-**',
+      cnh: '*******9900',
+      cnh_validade: '2030-08-15',
+      alerta_cnh: { situacao: 'em_dia' },
+      dados_visiveis: false,
+      posse_atual: null,
+    });
+    expect(r.body.telefones[0]).toMatchObject({ numero: '(66) •••••-0004', principal: true });
+
+    const aberto = await http()
+      .get(`/pessoas/${THIAGO.id}?revelar=true`)
+      .set('Authorization', frota)
+      .expect(200);
+    expect(aberto.body).toMatchObject({ cpf: THIAGO.cpf, dados_visiveis: true });
+    expect(aberto.body.telefones[0].numero).toBe('(66) 99999-0004');
+
+    // sem filial no cadastro, o gestor de filial não vê ninguém (C4): 404, sem revelar
+    await http()
+      .get(`/pessoas/${THIAGO.id}`)
+      .set('Authorization', tokenPessoa('sub-sem-filial', 'gestor_filial'))
+      .expect(404);
+    await http().get(`/pessoas/${THIAGO.id}`).set('Authorization', TOKEN_SERVICO).expect(403);
+    await http()
+      .get('/pessoas/00000000-0000-4000-8000-000000000999')
+      .set('Authorization', frota)
+      .expect(404);
+  });
+
   it('gestão dos telefones: lista, adiciona, duplicado 409, principal, remove', async () => {
     const gestor = tokenPessoa('sub-ana', 'gestor_filial');
     const lista = await http()

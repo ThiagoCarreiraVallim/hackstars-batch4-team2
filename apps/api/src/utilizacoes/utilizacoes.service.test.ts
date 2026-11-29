@@ -1,10 +1,18 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PESSOAS, VEICULOS } from '../__fixtures__/cenario';
+import { NAO_EXISTE, PESSOAS, VEICULOS } from '../__fixtures__/cenario';
+import { pessoa } from '../__fixtures__/ficha-veiculo';
 import { UtilizacoesRepositorioFalso } from '../__fixtures__/utilizacoes';
+import { FILIAL_SINOP } from '../__fixtures__/veiculos';
+import { SERVICO } from '../auth/usuario-atual';
 import { Repetido } from '../comum/idempotencia.interceptor';
 import type { AuditoriaService } from '../core/auditoria.service';
-import { UtilizacoesService } from './utilizacoes.service';
+import { UtilizacoesService, motivoNaoPodeReceber } from './utilizacoes.service';
 import {
   criarUtilizacaoSchema,
   filtrosPossesSchema,
@@ -105,5 +113,104 @@ describe('UtilizacoesService', () => {
         dados: expect.objectContaining({ de: PESSOAS.maria, para: PESSOAS.carlos }),
       }),
     );
+  });
+
+  it('motivoNaoPodeReceber: inativo, bloqueado, CNH vencida; sem validade passa', () => {
+    const agora = new Date('2026-11-28T15:00:00Z');
+    const base = {
+      id: PESSOAS.carlos,
+      filialId: 'f',
+      departamentoId: null,
+      ativo: true,
+      cadastroBloqueado: false,
+      cnhValidade: new Date('2026-11-28T00:00:00Z'),
+    };
+    expect(motivoNaoPodeReceber(base, agora)).toBeNull();
+    expect(motivoNaoPodeReceber({ ...base, cnhValidade: null }, agora)).toBeNull();
+    expect(motivoNaoPodeReceber({ ...base, ativo: false }, agora)).toMatch(/inativo/);
+    expect(motivoNaoPodeReceber({ ...base, cadastroBloqueado: true }, agora)).toMatch(/bloqueado/);
+    expect(
+      motivoNaoPodeReceber({ ...base, cnhValidade: new Date('2026-11-27T00:00:00Z') }, agora),
+    ).toMatch(/vencida/);
+  });
+
+  it('pela sessão: veículo fora da área 404, uso de outro 403; gestão de frota pode', async () => {
+    const condutor = pessoa('condutor', { condutorId: PESSOAS.maria, filialId: FILIAL_SINOP });
+    await servico.registrar(saida(PESSOAS.maria, 'w8'), condutor);
+    await expect(servico.registrar(saida(PESSOAS.carlos, 'w9'), condutor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(
+      servico.registrar(saida(PESSOAS.maria, 'w10'), pessoa('condutor', { filialId: 'outra' })),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    const frota = pessoa('gestao_frota');
+    const r = await servico.registrar(saida(PESSOAS.carlos, 'w11'), frota);
+    expect(r).toMatchObject({ condutorId: PESSOAS.carlos });
+    expect(registrar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ atorId: 'sub-gestao_frota' }),
+    );
+    // serviço (agente) não tem área nem dono
+    await servico.registrar(saida(PESSOAS.carlos, 'w12'), SERVICO);
+  });
+
+  it('passagem pela sessão: fixo exige veiculos:editar; quem recebe na área e apto', async () => {
+    const gestor = pessoa('gestor_filial', { filialId: FILIAL_SINOP });
+    const dados = (extra = {}) =>
+      passagemSchema.parse({ veiculoId: VEICULOS.uno, paraCondutorId: PESSOAS.carlos, ...extra });
+    // condutor só passa o veículo que está com ele
+    const maria = pessoa('condutor', { condutorId: PESSOAS.maria, filialId: FILIAL_SINOP });
+    await expect(servico.passar(dados(), maria)).rejects.toBeInstanceOf(ForbiddenException);
+    await servico.registrar(saida(PESSOAS.maria, 'w30'), maria);
+    expect((await servico.passar(dados(), maria)).aberta.condutorId).toBe(PESSOAS.carlos);
+    await expect(servico.passar(dados(), maria)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(servico.passar(dados({ fixo: true }), gestor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(
+      servico.passar(dados({ paraCondutorId: NAO_EXISTE }), gestor),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    repo.condutores.set(PESSOAS.carlos, {
+      id: PESSOAS.carlos,
+      filialId: 'outra',
+      departamentoId: null,
+      ativo: true,
+      cadastroBloqueado: false,
+      cnhValidade: null,
+    });
+    await expect(servico.passar(dados(), gestor)).rejects.toBeInstanceOf(NotFoundException);
+    // chamada interna (string) não olha a área, mas continua exigindo quem possa dirigir
+    expect((await servico.passar(dados(), 'servico')).aberta.condutorId).toBe(PESSOAS.carlos);
+    repo.condutores.set(PESSOAS.carlos, {
+      id: PESSOAS.carlos,
+      filialId: FILIAL_SINOP,
+      departamentoId: null,
+      ativo: false,
+      cadastroBloqueado: false,
+      cnhValidade: null,
+    });
+    await expect(servico.passar(dados(), gestor)).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+    expect(
+      (
+        await servico.passar(
+          dados({ fixo: true, paraCondutorId: PESSOAS.maria }),
+          pessoa('gestao_frota'),
+        )
+      ).aberta.condutorId,
+    ).toBe(PESSOAS.maria);
+  });
+
+  it('posses: C4 restringe pela área do veículo', async () => {
+    await servico.registrar(saida(PESSOAS.maria, 'w20'), 'servico');
+    expect(await servico.posses(filtrosPossesSchema.parse({}), { filialIds: [] })).toEqual([]);
+    expect(await servico.posses(filtrosPossesSchema.parse({}), { filialIds: ['outra'] })).toEqual(
+      [],
+    );
+    const minhas = await servico.posses(filtrosPossesSchema.parse({}), {
+      filialIds: [FILIAL_SINOP],
+    });
+    expect(minhas).toHaveLength(1);
+    expect(minhas[0]).toHaveProperty('condutorNome');
   });
 });

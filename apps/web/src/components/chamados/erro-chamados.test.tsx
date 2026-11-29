@@ -15,4 +15,10 @@ describe('ErroChamados', () => {
     expect(html).toContain('Ela está no ar?');
     expect(html).toContain('>Tentar de novo</button>');
   });
+
+  it('aceita outro título (aba de ordens de serviço)', () => {
+    const html = renderToStaticMarkup(<ErroChamados mensagem="x" titulo="Sem as OS." />);
+    expect(html).toContain('Sem as OS.');
+    expect(html).not.toContain('os chamados');
+  });
 });

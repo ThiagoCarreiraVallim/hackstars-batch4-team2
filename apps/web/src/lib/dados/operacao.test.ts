@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { etapasPassagem, listarChamados, obterPassagem, obterResumoChamados } from './operacao';
+import { listarChamados, obterResumoChamados } from './operacao';
 
 describe('chamados (mock)', () => {
   it('abertos primeiro pelo SLA mais apertado, resolvidos no fim; liga ao veículo', async () => {
@@ -30,15 +30,5 @@ describe('chamados (mock)', () => {
     const r = await obterResumoChamados();
     expect(r.abertos).toBe(7);
     expect(r.causaMaisComum).toBe('Manutenção');
-  });
-});
-describe('campo (mock)', () => {
-  it('passagem', async () => {
-    const p = await obterPassagem();
-    expect(p.comQuem.cnh).toMatch(/^\*+\d{4}$/);
-    for (const k of p.candidatos) expect(k.cnh).toMatch(/^\*{7}\d{4}$/);
-    expect(p.candidatos.filter((k) => !k.podeReceber)).toHaveLength(1);
-    expect(etapasPassagem('passar').map((e) => e.id)).toEqual(['quem', 'fotos', 'assinaturas']);
-    expect(etapasPassagem('peguei').map((e) => e.id)).toEqual(['fotos', 'assinaturas']);
   });
 });

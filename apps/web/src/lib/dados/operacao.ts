@@ -1,6 +1,6 @@
 // Operação: chamados (F08) e o fluxo do condutor no /campo (F03, F04, I12). Mock: dados
 // SIMULADOS validados com os schemas zod de @frota/domain. Troca futura: API (ADR 0002).
-import { chamadoSchema, mascararCnh, type Chamado } from '@frota/domain';
+import { chamadoSchema, type Chamado } from '@frota/domain';
 import type { Tom } from '@frota/ui';
 import { AGORA } from './__fixtures__/frota';
 import { listarVeiculos } from './veiculos';
@@ -261,93 +261,6 @@ export async function obterResumoChamados(): Promise<ResumoChamados> {
     primeiraResposta: '38 min',
     dentroDoPrazo: '91%',
     causaMaisComum: causa,
-    simulado: true,
-  };
-}
-// --- /campo -----------------------------------------------------------------------------
-
-/** Peguei = começo do uso; devolvi = fim do uso; passar = entrega direto a outro condutor. */
-export type ModoPassagem = 'peguei' | 'devolvi' | 'passar';
-
-export interface CandidatoPassagem {
-  id: string;
-  nome: string;
-  /** CNH sempre mascarada (R1). */
-  cnh: string;
-  validade: string;
-  podeReceber: boolean;
-  tom: Tom;
-  selo: string;
-}
-
-export interface Passagem {
-  placa: string;
-  descricao: string;
-  /** Quem está com o veículo agora (período de posse aberto). */
-  comQuem: { nome: string; desde: string; cnh: string };
-  candidatos: CandidatoPassagem[];
-  fotos: string[];
-  km: number;
-  kmChecklist: { valor: number; quando: string };
-  combustivel: string[];
-  termoHash: string;
-  simulado: true;
-}
-
-export const MODOS_PASSAGEM: Record<ModoPassagem, { rotulo: string; sub: string }> = {
-  peguei: { rotulo: 'Peguei o veículo', sub: 'começa o seu período de uso' },
-  devolvi: { rotulo: 'Devolvi o veículo', sub: 'encerra o seu período de uso' },
-  passar: { rotulo: 'Passar a outro condutor', sub: 'os dois assinam no mesmo celular' },
-};
-
-/** Etapas de cada modo. Peguei e devolvi têm uma assinatura só. */
-export function etapasPassagem(modo: ModoPassagem): { id: string; rotulo: string }[] {
-  const comuns = [
-    { id: 'fotos', rotulo: 'Fotos e km' },
-    { id: 'assinaturas', rotulo: modo === 'passar' ? 'Assinaturas' : 'Assinatura' },
-  ];
-  return modo === 'passar' ? [{ id: 'quem', rotulo: 'Quem recebe' }, ...comuns] : comuns;
-}
-
-export async function obterPassagem(): Promise<Passagem> {
-  return {
-    placa: 'QBX-4F21',
-    descricao: 'Picape 4x4 · Localiza · Sinop',
-    comQuem: { nome: 'João Pereira', desde: '03/11', cnh: mascararCnh('73019264821') },
-    candidatos: [
-      {
-        id: 'marcos',
-        nome: 'Marcos Lima',
-        cnh: mascararCnh('51820447310'),
-        validade: 'válida até 08/2029',
-        podeReceber: true,
-        tom: 'sucesso',
-        selo: 'Pode receber',
-      },
-      {
-        id: 'rafael',
-        nome: 'Rafael Souza',
-        cnh: mascararCnh('60931172208'),
-        validade: 'vence em 12 dias',
-        podeReceber: true,
-        tom: 'atencao',
-        selo: 'Pode · CNH vence',
-      },
-      {
-        id: 'paulo',
-        nome: 'Paulo Henrique',
-        cnh: mascararCnh('44107265517'),
-        validade: 'vencida desde 02/11',
-        podeReceber: false,
-        tom: 'critico',
-        selo: 'Não pode dirigir',
-      },
-    ],
-    fotos: ['Frente', 'Lateral direita', 'Lateral esquerda', 'Traseira'],
-    km: 84_371,
-    kmChecklist: { valor: 84_318, quando: 'checklist de hoje às 07:44' },
-    combustivel: ['1/4', '1/2', '3/4', 'Cheio'],
-    termoHash: '7c2e…b41a',
     simulado: true,
   };
 }
