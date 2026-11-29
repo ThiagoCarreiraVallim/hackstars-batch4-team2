@@ -1,6 +1,6 @@
 // Menus da gestão (desktop) e do /campo. Itens filtrados por permissão; a página ainda
 // checa no servidor (esconder link não é autorização).
-import { can, type Scope } from '@frota/auth';
+import { can, type Role, type Scope } from '@frota/auth';
 import type { NavItem } from '@frota/ui';
 import { podeGerirWhatsapp, type Sessao } from './sessao';
 
@@ -10,6 +10,7 @@ export type IconeMenu =
   | 'gastos'
   | 'bloqueios'
   | 'veiculos'
+  | 'cadastro'
   | 'usuarios'
   | 'integracoes'
   | 'precos-rede'
@@ -32,6 +33,8 @@ export interface ItemMenuGestao extends NavItem {
 interface ItemMenu extends ItemMenuGestao {
   /** Com lista, basta ter qualquer um dos escopos. */
   escopo?: Scope | readonly Scope[];
+  /** Papéis que veem o item mesmo sem o escopo. */
+  papeis?: Role[];
   whatsapp?: boolean;
 }
 
@@ -93,6 +96,14 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: 'acessos:resetar',
   },
   {
+    href: '/cadastro',
+    rotulo: 'Cadastro',
+    icone: 'cadastro',
+    secao: 'Operação',
+    escopo: 'veiculos:editar',
+    papeis: ['gestor_filial'],
+  },
+  {
     href: '/conciliacao',
     rotulo: 'Conciliação de km',
     icone: 'conciliacao',
@@ -128,13 +139,6 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: ['veiculos:editar', 'integracoes:gerir'],
   },
   {
-    href: '/cadastro',
-    rotulo: 'Cadastro',
-    icone: 'veiculos',
-    secao: 'Dados e sistema',
-    escopo: 'veiculos:editar',
-  },
-  {
     href: '/usuarios',
     rotulo: 'Usuários',
     icone: 'usuarios',
@@ -164,7 +168,9 @@ function temEscopo(sessao: Sessao | null, escopo: ItemMenu['escopo']): boolean {
 
 export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
-  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : temEscopo(sessao, i.escopo))).map(
+  const visivel = (i: ItemMenu) =>
+    temEscopo(sessao, i.escopo) || (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false);
+  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : visivel(i))).map(
     ({ href, rotulo, icone, secao, whatsapp }) => ({
       href: whatsapp ? config! : href,
       rotulo,

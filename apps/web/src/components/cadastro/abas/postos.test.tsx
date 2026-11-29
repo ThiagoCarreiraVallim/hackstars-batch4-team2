@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/cadastro/filiais-postos-acoes', () => ({ acaoCorrigirPosto: vi.fn() }));
 
-const { AbaPostos } = await import('./aba-postos');
+const { AbaPostos } = await import('./postos');
 
 const t = new Date('2026-11-29T12:00:00Z');
 
