@@ -62,6 +62,7 @@ class Pessoa(BaseModel):
     cnh_validade: date | None = None
     ativo: bool = True
     simulado: bool = False
+    departamento_ids: list[str] | None = None  # C4; None = sem restrição
 
     @property
     def gestor(self) -> bool:
@@ -89,6 +90,7 @@ class Veiculo(BaseModel):
     combustivel: str | None = None  # gasolina, etanol, diesel ou flex
     cartao: CartaoPrime | None = None
     simulado: bool = False
+    departamento_id: str | None = None
 
     @field_validator("placa")
     @classmethod
