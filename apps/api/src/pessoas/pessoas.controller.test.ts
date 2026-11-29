@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TOKEN_SERVICO, criarAppTeste, tokenPessoa, type AppTeste } from '../__fixtures__/app';
 import { THIAGO } from '../__fixtures__/cenario';
 import { PessoasRepositorioFalso, TELEFONE_EXTRA_THIAGO } from '../__fixtures__/pessoas';
+import { FILIAL_SINOP } from '../__fixtures__/veiculos';
 import { PessoasRepositorio } from './pessoas.repositorio';
 
 describe('PessoasController (HTTP)', () => {
@@ -11,6 +12,13 @@ describe('PessoasController (HTTP)', () => {
 
   beforeAll(async () => {
     t = await criarAppTeste({ provedores: [[PessoasRepositorio, new PessoasRepositorioFalso()]] });
+    // C4: gestor de filial de Sinop, a filial do Thiago (o JIT do teste não acha cadastro)
+    await t.usuarios.salvarDoLogto({
+      logtoId: 'sub-ana',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: FILIAL_SINOP,
+    });
   });
   afterAll(() => t.app.close());
 
@@ -118,7 +126,7 @@ describe('PessoasController (HTTP)', () => {
       .set('Authorization', gestor)
       .send({ telefone: '+55 66 97777-6666' })
       .expect(201);
-    expect(novo.body).toMatchObject({ telefone: '+5566977776666', principal: false });
+    expect(novo.body).toMatchObject({ telefone: '(66) •••••-6666', principal: false });
     await http()
       .post(`/pessoas/${THIAGO.id}/telefones`)
       .set('Authorization', gestor)
@@ -145,5 +153,53 @@ describe('PessoasController (HTTP)', () => {
       .delete(`/pessoas/${THIAGO.id}/telefones/${antigo}`)
       .set('Authorization', gestor)
       .expect(204);
+  });
+
+  it('escritas em telefones: C4 (404), permissão (403) e token de serviço', async () => {
+    const url = `/pessoas/${THIAGO.id}/telefones`;
+    const lista = await http().get(url).set('Authorization', TOKEN_SERVICO).expect(200);
+    const extra = lista.body.find((x: { principal: boolean }) => !x.principal).id;
+
+    // gestor de filial sem filial no cadastro: fora da área
+    const fora = tokenPessoa('sub-sem-filial-escrita', 'gestor_filial');
+    await http().post(url).set('Authorization', fora).send({ telefone: '66955554444' }).expect(404);
+    await http()
+      .patch(`${url}/${extra}`)
+      .set('Authorization', fora)
+      .send({ verificado: true })
+      .expect(404);
+    await http().delete(`${url}/${extra}`).set('Authorization', fora).expect(404);
+
+    // condutor não tem permissão de cadastro
+    const condutor = tokenPessoa('sub-condutor-escrita', 'condutor');
+    await http()
+      .post(url)
+      .set('Authorization', condutor)
+      .send({ telefone: '66955554444' })
+      .expect(403);
+    await http()
+      .patch(`${url}/${extra}`)
+      .set('Authorization', condutor)
+      .send({ verificado: true })
+      .expect(403);
+    await http().delete(`${url}/${extra}`).set('Authorization', condutor).expect(403);
+
+    // token de serviço do agente: como antes, E.164 e sem C4
+    t.auditoria.registrar.mockClear();
+    const novo = await http()
+      .post(url)
+      .set('Authorization', TOKEN_SERVICO)
+      .send({ telefone: '66955554444' })
+      .expect(201);
+    expect(novo.body.telefone).toBe('+5566955554444');
+    const atualizado = await http()
+      .patch(`${url}/${novo.body.id}`)
+      .set('Authorization', TOKEN_SERVICO)
+      .send({ verificado: true })
+      .expect(200);
+    expect(atualizado.body).toMatchObject({ telefone: '+5566955554444', verificado: true });
+    await http().delete(`${url}/${novo.body.id}`).set('Authorization', TOKEN_SERVICO).expect(204);
+    expect(t.auditoria.registrar).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(t.auditoria.registrar.mock.calls)).not.toContain('955554444');
   });
 });

@@ -90,4 +90,6 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   `POST /agente/perguntas` (`agente.pergunta`: tamanho e ferramentas, nunca o texto). O WhatsApp
   do agente de um usuário é o `primaryPhone` do Logto (`/usuarios`, único entre ativos, auditoria
   `usuario.telefone_alterado`). `GET /pessoas/:id/telefones`: E.164 só para o token de serviço;
-  sessão com C4 e mascarado (`revelar` + `dados_pessoais:ler`, auditado).
+  sessão com C4 e mascarado (`revelar` + `dados_pessoais:ler`, auditado). `POST`, `PATCH` e
+  `DELETE` dos telefones: sessão precisa de `podeCadastrar` (403) e de C4 ou do próprio cadastro
+  (404) e recebe o número mascarado; o token de serviço segue sem C4 e em E.164.

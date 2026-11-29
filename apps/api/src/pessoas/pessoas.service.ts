@@ -1,8 +1,14 @@
 import { dentroDoEscopo, formatarCelular, mascararCelular } from '@frota/auth';
 import { situacaoVencimento, variantesTelefoneE164 } from '@frota/domain';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Escopo } from '../auth/escopo';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
+import { podeCadastrar } from '../cadastro/cadastro.service';
 import { diaIso } from '../comum/datas';
 import { revelarDadosPessoais } from '../comum/dados-pessoais';
 import { mascararDadosPessoais } from '../comum/lgpd';
@@ -38,6 +44,13 @@ export function paraPessoa(p: LinhaPessoa, telefone: string | null = p.telefone)
 /** Na auditoria o número sai só com os 4 últimos dígitos (LGPD). */
 export const finalTelefone = (telefone: string) => `***${telefone.slice(-4)}`;
 
+const ehProprio = (usuario: Autenticado, pessoaId: string) =>
+  usuario.condutorId !== null && usuario.condutorId === pessoaId;
+
+/** Sessão recebe o número mascarado; o agente (token de serviço) precisa do E.164. */
+const paraQuemPede = (t: TelefoneResposta, usuario: Autenticado): TelefoneResposta =>
+  usuario.tipo === 'servico' ? t : { ...t, telefone: mascararCelular(t.telefone) };
+
 @Injectable()
 export class PessoasService {
   constructor(
@@ -71,8 +84,7 @@ export class PessoasService {
       return this.repo.telefones(pessoaId);
     }
     const pessoa = await this.repo.pessoa(pessoaId);
-    const propria = usuario.condutorId !== null && usuario.condutorId === pessoaId;
-    if (!pessoa || (!propria && !dentroDoEscopo(pessoa, escopo))) {
+    if (!pessoa || (!ehProprio(usuario, pessoaId) && !dentroDoEscopo(pessoa, escopo))) {
       throw new NotFoundException('Pessoa não encontrada.');
     }
     const lista = await this.repo.telefones(pessoaId);
@@ -89,12 +101,23 @@ export class PessoasService {
     return lista;
   }
 
-  async adicionarTelefone(pessoaId: string, dados: NovoTelefone, ator: string, agora = new Date()) {
-    await this.garantirPessoa(pessoaId);
+  /**
+   * Escritas em telefones. Token de serviço (agente): como sempre, só confere a pessoa.
+   * Sessão: precisa da permissão de cadastro (403) e da pessoa dentro do escopo C4 ou ser o
+   * próprio cadastro (404), e recebe o número mascarado de volta.
+   */
+  async adicionarTelefone(
+    pessoaId: string,
+    dados: NovoTelefone,
+    usuario: Autenticado,
+    escopo: Escopo = {},
+    agora = new Date(),
+  ): Promise<TelefoneResposta> {
+    await this.garantirEscrita(pessoaId, usuario, escopo);
     // número de outra pessoa: o UNIQUE recusa e o PgErrosFilter responde 409
     const novo = await this.repo.adicionarTelefone(pessoaId, dados, agora);
     await this.auditoria.registrar({
-      atorId: ator,
+      atorId: atorId(usuario),
       acao: 'pessoa.telefone_adicionado',
       entidade: 'pessoa',
       entidadeId: pessoaId,
@@ -104,28 +127,36 @@ export class PessoasService {
         principal: novo.principal,
       },
     });
-    return novo;
+    return paraQuemPede(novo, usuario);
   }
 
   async atualizarTelefone(
     pessoaId: string,
     telefoneId: string,
     dados: AtualizarTelefone,
-    ator: string,
+    usuario: Autenticado,
+    escopo: Escopo = {},
   ): Promise<TelefoneResposta> {
+    await this.garantirEscrita(pessoaId, usuario, escopo);
     const depois = await this.repo.atualizarTelefone(pessoaId, telefoneId, dados);
     if (!depois) throw new NotFoundException('Telefone não encontrado.');
     await this.auditoria.registrar({
-      atorId: ator,
+      atorId: atorId(usuario),
       acao: 'pessoa.telefone_atualizado',
       entidade: 'pessoa',
       entidadeId: pessoaId,
       dados: { telefoneId, final: finalTelefone(depois.telefone), ...dados },
     });
-    return depois;
+    return paraQuemPede(depois, usuario);
   }
 
-  async removerTelefone(pessoaId: string, telefoneId: string, ator: string): Promise<void> {
+  async removerTelefone(
+    pessoaId: string,
+    telefoneId: string,
+    usuario: Autenticado,
+    escopo: Escopo = {},
+  ): Promise<void> {
+    await this.garantirEscrita(pessoaId, usuario, escopo);
     const atual = (await this.repo.telefones(pessoaId)).find((t) => t.id === telefoneId);
     if (!atual) throw new NotFoundException('Telefone não encontrado.');
     if (atual.principal) {
@@ -133,12 +164,23 @@ export class PessoasService {
     }
     await this.repo.removerTelefone(pessoaId, telefoneId);
     await this.auditoria.registrar({
-      atorId: ator,
+      atorId: atorId(usuario),
       acao: 'pessoa.telefone_removido',
       entidade: 'pessoa',
       entidadeId: pessoaId,
       dados: { telefoneId, final: finalTelefone(atual.telefone) },
     });
+  }
+
+  private async garantirEscrita(pessoaId: string, usuario: Autenticado, escopo: Escopo) {
+    if (usuario.tipo === 'servico') return this.garantirPessoa(pessoaId);
+    if (!podeCadastrar(usuario)) {
+      throw new ForbiddenException('Seu perfil não altera telefones de cadastro.');
+    }
+    const pessoa = await this.repo.pessoa(pessoaId);
+    if (!pessoa || (!ehProprio(usuario, pessoaId) && !dentroDoEscopo(pessoa, escopo))) {
+      throw new NotFoundException('Pessoa não encontrada.');
+    }
   }
 
   private async garantirPessoa(pessoaId: string) {

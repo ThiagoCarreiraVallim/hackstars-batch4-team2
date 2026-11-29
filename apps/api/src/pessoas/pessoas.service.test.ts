@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NAO_EXISTE, THIAGO, VEICULOS } from '../__fixtures__/cenario';
 import { pessoa } from '../__fixtures__/ficha-veiculo';
@@ -60,7 +60,7 @@ describe('PessoasService', () => {
     const novo = await servico.adicionarTelefone(
       THIAGO.id,
       novoTelefoneSchema.parse({ telefone: '(66) 98888-7777', principal: true }),
-      'sub-ana',
+      SERVICO,
     );
     expect(novo).toMatchObject({ telefone: '+5566988887777', principal: true });
     expect((await servico.telefones(THIAGO.id, SERVICO)).filter((t) => t.principal)).toHaveLength(
@@ -80,12 +80,12 @@ describe('PessoasService', () => {
       THIAGO.id,
       antigo.id,
       { principal: true, verificado: true },
-      'x',
+      SERVICO,
     );
-    await expect(servico.removerTelefone(THIAGO.id, antigo.id, 'x')).rejects.toBeInstanceOf(
+    await expect(servico.removerTelefone(THIAGO.id, antigo.id, SERVICO)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    await servico.removerTelefone(THIAGO.id, novo.id, 'x');
+    await servico.removerTelefone(THIAGO.id, novo.id, SERVICO);
     expect(await servico.telefones(THIAGO.id, SERVICO)).toHaveLength(2);
     expect(registrar).toHaveBeenLastCalledWith(
       expect.objectContaining({ acao: 'pessoa.telefone_removido' }),
@@ -98,13 +98,13 @@ describe('PessoasService', () => {
       servico.adicionarTelefone(
         NAO_EXISTE,
         novoTelefoneSchema.parse({ telefone: '66999990000' }),
-        'x',
+        SERVICO,
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
     await expect(
-      servico.atualizarTelefone(THIAGO.id, NAO_EXISTE, { verificado: true }, 'x'),
+      servico.atualizarTelefone(THIAGO.id, NAO_EXISTE, { verificado: true }, SERVICO),
     ).rejects.toBeInstanceOf(NotFoundException);
-    await expect(servico.removerTelefone(THIAGO.id, NAO_EXISTE, 'x')).rejects.toBeInstanceOf(
+    await expect(servico.removerTelefone(THIAGO.id, NAO_EXISTE, SERVICO)).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
@@ -151,6 +151,97 @@ describe('PessoasService', () => {
       const filial = pessoa('gestor_filial', { filialId: THIAGO.filialId });
       const g = await servico.telefones(THIAGO.id, filial, { filialIds: [THIAGO.filialId] }, true);
       expect(g[0]!.telefone).toBe('(66) •••••-0004');
+    });
+  });
+
+  describe('escritas em telefones por quem pede (C4 e permissão)', () => {
+    const novoNumero = () => novoTelefoneSchema.parse({ telefone: '(66) 98888-1234' });
+    const principal = async () =>
+      (await servico.telefones(THIAGO.id, SERVICO)).find((t) => t.principal)!;
+    const extra = async () =>
+      (await servico.telefones(THIAGO.id, SERVICO)).find((t) => !t.principal)!;
+
+    it('dentro do escopo: adiciona, atualiza e remove; resposta mascarada, auditoria só o final', async () => {
+      const gestor = pessoa('gestor_filial', { filialId: THIAGO.filialId, logtoId: 'sub-g' });
+      const area = { filialIds: [THIAGO.filialId!] };
+      const novo = await servico.adicionarTelefone(THIAGO.id, novoNumero(), gestor, area);
+      expect(novo.telefone).toBe('(66) •••••-1234');
+      const marcado = await servico.atualizarTelefone(
+        THIAGO.id,
+        novo.id,
+        { verificado: true },
+        gestor,
+        area,
+      );
+      expect(marcado).toMatchObject({ telefone: '(66) •••••-1234', verificado: true });
+      await servico.removerTelefone(THIAGO.id, novo.id, gestor, area);
+      expect(registrar.mock.calls.map((c) => c[0].acao)).toEqual([
+        'pessoa.telefone_adicionado',
+        'pessoa.telefone_atualizado',
+        'pessoa.telefone_removido',
+      ]);
+      for (const [evento] of registrar.mock.calls) {
+        expect(evento).toMatchObject({ atorId: 'sub-g', dados: { final: '***1234' } });
+        expect(JSON.stringify(evento)).not.toContain('988881234');
+      }
+    });
+
+    it('fora do escopo C4 ou pessoa inexistente: 404 sem gravar', async () => {
+      const gestor = pessoa('gestor_filial', { filialId: 'outra' });
+      const fora = { filialIds: ['outra'] };
+      const alvo = (await extra()).id;
+      await expect(
+        servico.adicionarTelefone(THIAGO.id, novoNumero(), gestor, fora),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        servico.atualizarTelefone(THIAGO.id, alvo, { verificado: true }, gestor, fora),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(servico.removerTelefone(THIAGO.id, alvo, gestor, fora)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      await expect(
+        servico.adicionarTelefone(NAO_EXISTE, novoNumero(), pessoa('gestao_frota'), {}),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(await servico.telefones(THIAGO.id, SERVICO)).toHaveLength(2);
+      expect(registrar).not.toHaveBeenCalled();
+    });
+
+    it('sem permissão de cadastro: 403, mesmo no próprio cadastro', async () => {
+      const condutor: Autenticado = { ...pessoa('condutor'), condutorId: THIAGO.id };
+      const alvo = (await extra()).id;
+      await expect(
+        servico.adicionarTelefone(THIAGO.id, novoNumero(), condutor, {}),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        servico.atualizarTelefone(THIAGO.id, alvo, { verificado: true }, condutor, {}),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(servico.removerTelefone(THIAGO.id, alvo, condutor, {})).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(registrar).not.toHaveBeenCalled();
+    });
+
+    it('o próprio cadastro passa fora do escopo C4 (com permissão)', async () => {
+      const proprio: Autenticado = { ...pessoa('gestor_filial'), condutorId: THIAGO.id };
+      const novo = await servico.adicionarTelefone(THIAGO.id, novoNumero(), proprio, {
+        filialIds: [],
+      });
+      expect(novo.telefone).toBe('(66) •••••-1234');
+    });
+
+    it('token de serviço: sem C4 nem permissão, número em E.164', async () => {
+      const novo = await servico.adicionarTelefone(THIAGO.id, novoNumero(), SERVICO);
+      expect(novo.telefone).toBe('+5566988881234');
+      const antigo = await principal();
+      const p = await servico.atualizarTelefone(THIAGO.id, novo.id, { principal: true }, SERVICO);
+      expect(p.telefone).toBe('+5566988881234');
+      await servico.removerTelefone(THIAGO.id, antigo.id, SERVICO);
+      expect(registrar).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          atorId: expect.any(String),
+          dados: expect.objectContaining({ final: '***0004' }),
+        }),
+      );
     });
   });
 
