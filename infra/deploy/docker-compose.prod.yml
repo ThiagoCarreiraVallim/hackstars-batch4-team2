@@ -121,6 +121,8 @@ services:
       # app M2M do Logto (gestão de usuários, POST /auth/sincronizar); vazio = /usuarios dá 503
       LOGTO_M2M_APP_ID: ${LOGTO_M2M_APP_ID:-}
       LOGTO_M2M_APP_SECRET: ${LOGTO_M2M_APP_SECRET:-}
+      # #56: assinatura do webhook do Logto (login e bloqueio); sai do pnpm logto:bootstrap
+      LOGTO_WEBHOOK_SIGNING_KEY: ${LOGTO_WEBHOOK_SIGNING_KEY:-}
       # token do agente (BACKEND_TOKEN) e do MCP; mínimo 32 caracteres
       API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:?}
       CORS_ORIGIN: https://app.${DOMAIN}
