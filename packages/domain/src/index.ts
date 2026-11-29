@@ -10,6 +10,7 @@ export * from './regras/documentos';
 export * from './regras/lgpd';
 export * from './regras/telefone';
 export * from './regras/posse';
+export * from './regras/metas';
 export * from './regras/nota-frota';
 export * from './regras/orcamento';
 export * from './regras/regra-abastecimento';
