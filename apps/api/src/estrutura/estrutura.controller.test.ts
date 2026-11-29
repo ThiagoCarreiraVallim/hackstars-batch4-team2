@@ -106,6 +106,39 @@ describe('EstruturaController (HTTP)', () => {
     await t.http().get('/subunidades?tipo=planeta').set('Authorization', TOKEN_SERVICO).expect(400);
   });
 
+  it('PATCH /filiais/:id: só gestão de frota, valida e audita como filial.corrigida', async () => {
+    const url = `/filiais/${FILIAL_SINOP}`;
+    const corpo = { cidade: 'Sinop', nome: 'Sinop Centro' };
+    await t.http().patch(url).set('Authorization', TOKEN_SERVICO).send(corpo).expect(403);
+    await t
+      .http()
+      .patch(url)
+      .set('Authorization', tokenPessoa('sub-carla', 'gestor_filial'))
+      .send(corpo)
+      .expect(403);
+    await t
+      .http()
+      .patch(url)
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({ nome: '' })
+      .expect(400);
+    repo.atualizarFilial.mockResolvedValueOnce({ ...SINOP, nome: 'Sinop Centro' });
+    const r = await t
+      .http()
+      .patch(url)
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send(corpo)
+      .expect(200);
+    expect(r.body.nome).toBe('Sinop Centro');
+    expect(t.auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acao: 'filial.corrigida',
+        atorId: 'sub-ana',
+        entidadeId: SINOP.id,
+      }),
+    );
+  });
+
   it('POST /filiais valida, normaliza UF e audita', async () => {
     await t
       .http()

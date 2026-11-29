@@ -15,3 +15,4 @@ export * from './regras/orcamento';
 export * from './regras/regra-abastecimento';
 export * from './regras/vencimentos';
 export * from './regras/cota-combustivel';
+export * from './regras/preco-posto';
