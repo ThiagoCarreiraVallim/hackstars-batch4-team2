@@ -128,6 +128,23 @@ describe('AuthGuard com @ExigeEscopo', () => {
     ).resolves.toBe(true);
   });
 
+  it('com dois escopos, basta um (veiculos:editar ou integracoes:gerir)', async () => {
+    @ExigeEscopo('veiculos:editar', 'integracoes:gerir')
+    class Importacao {
+      rota() {}
+    }
+    const ctx = {
+      getHandler: () => Importacao.prototype.rota,
+      getClass: () => Importacao,
+      switchToHttp: () => ({ getRequest: () => ({ headers: { authorization: 'Bearer x' } }) }),
+    } as unknown as ExecutionContext;
+    await expect(comPapeis(['gestao_frota']).canActivate(ctx)).resolves.toBe(true);
+    await expect(comPapeis(['admin_ti']).canActivate(ctx)).resolves.toBe(true);
+    await expect(comPapeis(['condutor']).canActivate(ctx)).rejects.toThrow(
+      'veiculos:editar ou integracoes:gerir',
+    );
+  });
+
   it('nega (403) quem não tem o escopo e o token de serviço', async () => {
     await expect(
       comPapeis(['gestao_frota']).canActivate(ctxGestao('Bearer x').c),

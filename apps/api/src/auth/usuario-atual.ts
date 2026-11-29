@@ -63,9 +63,11 @@ export const PermiteSenhaTemporaria = () => SetMetadata(PERMITE_SENHA_TEMPORARIA
 export const ESCOPO = 'frota:escopo';
 /**
  * Exige um escopo de @frota/auth na rota ou no controller (checado no AuthGuard com `can()`).
+ * Com mais de um, basta ter qualquer um deles (ex.: `veiculos:editar` ou `integracoes:gerir`).
  * Rota sem @ExigeEscopo continua só "está autenticado" (RBAC geral ainda é TODO).
  */
-export const ExigeEscopo = (escopo: Scope) => SetMetadata(ESCOPO, escopo);
+export const ExigeEscopo = (escopo: Scope, ...outros: Scope[]) =>
+  SetMetadata(ESCOPO, outros.length > 0 ? [escopo, ...outros] : escopo);
 
 /**
  * Quem chama sem token quando AUTH_DISABLED=1 (só fora de produção): sessão simulada do web.

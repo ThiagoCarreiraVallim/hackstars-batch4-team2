@@ -122,6 +122,15 @@ describe('carregarConfig', () => {
     ).toBe('http://prime');
   });
 
+  it('chave de pseudonimização é opcional (vazia = não informada)', () => {
+    expect(
+      carregarConfig({ ...ENV_TESTE, PRIME_ANONIMIZACAO_CHAVE: '' }).PRIME_ANONIMIZACAO_CHAVE,
+    ).toBeUndefined();
+    expect(
+      carregarConfig({ ...ENV_TESTE, PRIME_ANONIMIZACAO_CHAVE: 'k' }).PRIME_ANONIMIZACAO_CHAVE,
+    ).toBe('k');
+  });
+
   it('usa o endpoint interno do Logto quando existe', () => {
     expect(logtoInterno(carregarConfig(ENV_TESTE))).toBe('http://localhost:3001');
     expect(

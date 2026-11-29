@@ -175,6 +175,8 @@ export const importacaoFonte = pgEnum('importacao_fonte', [
   'outro',
   'planilha_frota',
   'planilha_orcamento',
+  'planilha_pessoas',
+  'planilha_unidades',
 ]);
 export const importacaoSituacao = pgEnum('importacao_situacao', [
   'recebida',
@@ -200,6 +202,7 @@ export const orcamentoCategoria = pgEnum('orcamento_categoria', [
   'locacao_caminhao',
   'locacao_manutencao_multa',
   'rastreador',
+  'manutencao_frota',
 ]);
 export const orcamentoOrigem = pgEnum('orcamento_origem', [
   'cartao_prime',
@@ -337,6 +340,8 @@ export const condutores = pgTable(
       .references(() => filiais.id),
     /** Subunidade do Prime (centro de custo) da pessoa. */
     subunidadeId: uuid().references(() => subunidades.id),
+    /** Setor da pessoa (base de pessoas do cliente); null = sem departamento. */
+    departamentoId: uuid().references(() => departamentos.id),
     /** Empresa onde a pessoa foi importada do Prime (com `codigoPrime` = reg_condutor). */
     empresaId: uuid().references(() => empresas.id),
     codigoPrime: integer(),

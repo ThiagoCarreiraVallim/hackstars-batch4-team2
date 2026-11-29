@@ -21,6 +21,7 @@ const FILIAL: FilialResposta = {
   nome: 'Sinop',
   cidade: 'Sinop',
   uf: 'MT',
+  unidadePrime: null,
   veiculos: 3,
   simulado: true,
   criadoEm: AGORA,

@@ -1,5 +1,5 @@
 {
-  "id": "70dcd2c6-e5ac-4034-87e8-7485b5f881fe",
+  "id": "ac4b7b87-d548-4ae5-b319-0c0a3f195889",
   "prevId": "f9ea810a-53fd-4fe7-9255-50df491ddd29",
   "version": "7",
   "dialect": "postgresql",
@@ -2071,6 +2071,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "departamento_id": {
+          "name": "departamento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "empresa_id": {
           "name": "empresa_id",
           "type": "uuid",
@@ -2236,6 +2242,19 @@
           "tableTo": "subunidades",
           "columnsFrom": [
             "subunidade_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "condutores_departamento_id_departamentos_id_fk": {
+          "name": "condutores_departamento_id_departamentos_id_fk",
+          "tableFrom": "condutores",
+          "tableTo": "departamentos",
+          "columnsFrom": [
+            "departamento_id"
           ],
           "columnsTo": [
             "id"
@@ -3771,162 +3790,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "fonte"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.metas": {
-      "name": "metas",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "filial_id": {
-          "name": "filial_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "departamento_id": {
-          "name": "departamento_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "competencia_inicio": {
-          "name": "competencia_inicio",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "combustivel_litros_mes": {
-          "name": "combustivel_litros_mes",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "manutencao_reais_mes": {
-          "name": "manutencao_reais_mes",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "custo_km_reais": {
-          "name": "custo_km_reais",
-          "type": "numeric(8, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checklist_em_dia_pct": {
-          "name": "checklist_em_dia_pct",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 90
-        },
-        "ativo": {
-          "name": "ativo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "atualizado_por": {
-          "name": "atualizado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "metas_departamento_filial_idx": {
-          "name": "metas_departamento_filial_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "filial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "metas_filial_id_filiais_id_fk": {
-          "name": "metas_filial_id_filiais_id_fk",
-          "tableFrom": "metas",
-          "tableTo": "filiais",
-          "columnsFrom": [
-            "filial_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "metas_departamento_id_departamentos_id_fk": {
-          "name": "metas_departamento_id_departamentos_id_fk",
-          "tableFrom": "metas",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "metas_chave_uq": {
-          "name": "metas_chave_uq",
-          "nullsNotDistinct": true,
-          "columns": [
-            "filial_id",
-            "departamento_id",
-            "competencia_inicio"
           ]
         }
       },
@@ -6814,7 +6677,9 @@
         "multas",
         "outro",
         "planilha_frota",
-        "planilha_orcamento"
+        "planilha_orcamento",
+        "planilha_pessoas",
+        "planilha_unidades"
       ]
     },
     "public.importacao_situacao": {
@@ -6884,7 +6749,8 @@
         "locacao_automovel",
         "locacao_caminhao",
         "locacao_manutencao_multa",
-        "rastreador"
+        "rastreador",
+        "manutencao_frota"
       ]
     },
     "public.orcamento_origem": {
