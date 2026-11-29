@@ -1,6 +1,7 @@
 """Contrato HttpBackend × apps/api: respostas no formato real da API (snake_case, CPF/CNH
 mascarados, enums novos). Se a API mudar o formato, este teste quebra antes da demo."""
 
+import hashlib
 import json
 from datetime import date
 from pathlib import Path
@@ -10,6 +11,7 @@ import respx
 from agent.backend import HttpBackend, criar_backend
 from agent.backend.modelos import (
     AtualizacaoAtendimento,
+    Foto,
     NovaUtilizacao,
     NovoAtendimento,
     NovoChamado,
@@ -26,6 +28,7 @@ API = json.loads(
 )
 P = API["pessoa"]["id"]
 V = API["veiculo"]["id"]
+FOTO = Foto(base64="aGk=", sha256=hashlib.sha256(b"hi").hexdigest())
 
 
 @respx.mock
@@ -106,10 +109,13 @@ async def test_gravacoes_no_formato_da_api():
             aberto_por=P,
             categoria="pneus",
             descricao="pneu furado",
+            foto=FOTO,
             id_mensagem="wamid.2",
         )
     )
     assert ch.tem_foto
+    corpo = json.loads(rotas["chamados"].calls.last.request.content)
+    assert corpo["origem"] == "whatsapp" and corpo["foto"]["sha256"] == FOTO.sha256
     co = await b.registrar_comprovante(
         NovoComprovante(veiculo_id=V, condutor_id=P, observacao="nota", id_mensagem="wamid.4")
     )

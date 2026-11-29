@@ -6,7 +6,9 @@ Regras aplicadas aqui (não só no prompt):
 - CPF/CNH só saem mascarados;
 - gravações são em duas etapas (R10): a tool de captação só monta a prévia e
   `confirmar_registro` grava depois que a pessoa respondeu, com origem="whatsapp" e o
-  id_mensagem da confirmação (idempotência).
+  id_mensagem da confirmação (idempotência);
+- chamado exige foto (imagem ou documento image/*): sem ela a prévia não é montada, e o
+  `confirmar_registro` confere de novo que a foto ainda está na sessão.
 """
 
 import unicodedata
@@ -22,6 +24,7 @@ from agent.backend.modelos import (
     Abastecimento,
     AtualizacaoAtendimento,
     Checklist,
+    Foto,
     NovaUtilizacao,
     NovoChamado,
     NovoChecklist,
@@ -31,7 +34,7 @@ from agent.backend.modelos import (
     Veiculo,
     placa_valida,
 )
-from agent.core.contexto import FUSO_MT, Contexto, Pendente
+from agent.core.contexto import FUSO_MT, Contexto, Pendente, e_imagem, rotulo_midia
 from agent.core.formato import data_br, km_br, mascarar_cnh, reais
 from agent.core.regras import (
     MENSAGEM_PRIME,
@@ -60,6 +63,21 @@ CONTRATOS = {
     "locacao_americas": "Locação Américas",
 }
 STATUS_ABERTOS = {"aberto", "em_andamento", "aguardando"}
+# o que fotografar em cada tipo de chamado (a foto é obrigatória)
+FOTO_DO_CHAMADO = {
+    "funilaria": "do dano",
+    "vidros": "do vidro danificado",
+    "pneus": "do pneu",
+    "mecanica": "da peça com problema ou do painel com a luz acesa",
+    "eletrica": "da peça com problema ou do painel com a luz acesa",
+    "documentacao": "do documento",
+    "limpeza": "do que precisa de limpeza",
+}
+FOTO_PADRAO = "do problema (do dano, da peça ou do painel com a luz acesa)"
+FOTO_PERDIDA = (
+    "NADA GRAVADO: a foto do chamado se perdeu (o sistema reiniciou). Peça desculpas e peça a "
+    "foto do problema de novo; quando ela chegar, chame abrir_chamado outra vez."
+)
 
 
 def contexto_de(config: RunnableConfig) -> Contexto:
@@ -128,9 +146,17 @@ class ArgAbrirChamado(ArgPlaca):
     descricao: str = Field(min_length=3, description="Descrição curta do problema")
     prioridade: str = Field(
         default="media",
-        description="baixa, media, alta ou critica (critica = veículo parado ou risco)",
+        description="baixa, media, alta ou critica (critica = acidente, pessoa ferida, veículo "
+        "parado na estrada ou outro risco)",
     )
-    anexar_foto: bool = Field(default=False, description="true para anexar a última foto enviada")
+    sem_foto: bool = Field(
+        default=False,
+        description="true se a pessoa disse que não consegue mandar foto agora",
+    )
+    urgente: bool = Field(
+        default=False,
+        description="true = acidente, pessoa ferida, veículo parado na estrada ou outro risco",
+    )
 
 
 class ArgComprovante(ArgPlaca):
@@ -748,6 +774,47 @@ def criar_tools(
         )
         return preparar(ctx, "km", dados, resumo)
 
+    def pedir_foto_chamado(ctx: Contexto, categoria: str, sem_foto: bool, urgente: bool) -> str:
+        """Chamado sem foto não é preparado: devolve ao modelo o que dizer à pessoa."""
+        if sem_foto:
+            linhas = [
+                "CHAMADO NÃO ABERTO: sem foto não dá para abrir chamado. Diga à pessoa, com "
+                "educação, que o chamado é aberto assim que ela mandar a foto por aqui."
+            ]
+            if urgente:
+                if setor.contato:
+                    linhas.append(
+                        "É urgente ou há risco: passe o contato do setor de frotas para ela "
+                        f"ligar agora: {setor.contato} (atendimento {setor.horario_texto()})."
+                    )
+                else:
+                    linhas.append(
+                        "É urgente ou há risco e não há telefone do setor configurado: chame "
+                        "encaminhar_setor_frota com urgente=true."
+                    )
+            else:
+                linhas.append("Não insista nem peça outra coisa.")
+            return "\n".join(linhas)
+        alvo = FOTO_DO_CHAMADO.get(categoria.strip().lower(), FOTO_PADRAO)
+        linhas = [
+            "CHAMADO NÃO PREPARADO: falta a foto. Todo chamado precisa de pelo menos uma foto.",
+            f"Peça à pessoa, de forma educada e curta, uma foto {alvo}. Não peça mais nada "
+            "nesta mensagem. Quando a foto chegar, chame abrir_chamado de novo.",
+        ]
+        if ctx.midia is not None and not e_imagem(ctx.midia):
+            linhas.append(
+                f"A pessoa mandou {rotulo_midia(ctx.midia)}, que não vale como foto: explique "
+                "isso em poucas palavras ao pedir a foto."
+            )
+        elif ctx.midia is not None:
+            linhas.append("A imagem enviada não chegou: peça para mandar de novo.")
+        linhas.append(
+            "Se a pessoa disser que não consegue mandar foto agora, chame abrir_chamado com "
+            "sem_foto=true (e urgente=true se houver acidente, pessoa ferida, veículo parado na "
+            "estrada ou outro risco)."
+        )
+        return "\n".join(linhas)
+
     @tool("abrir_chamado", args_schema=ArgAbrirChamado)
     async def abrir_chamado(
         categoria: str,
@@ -755,9 +822,11 @@ def criar_tools(
         config: RunnableConfig,
         placa: str | None = None,
         prioridade: str = "media",
-        anexar_foto: bool = False,
+        sem_foto: bool = False,
+        urgente: bool = False,
     ) -> str:
-        """Prepara a abertura de chamado para dano, defeito ou problema no veículo.
+        """Prepara a abertura de chamado para dano, defeito ou problema no veículo. Exige
+        foto: usa a última imagem enviada nesta conversa; sem ela, diz como pedir a foto.
         Não grava: devolve a prévia para a pessoa confirmar."""
         ctx = contexto_de(config)
         v = await veiculo_alvo(ctx, placa)
@@ -765,18 +834,21 @@ def criar_tools(
             return v
         if prioridade not in ("baixa", "media", "alta", "critica"):
             prioridade = "media"
-        foto = foto_se_pedida(ctx, anexar_foto)
+        foto = ctx.sessao.ultima_foto
+        if foto is None:
+            return pedir_foto_chamado(ctx, categoria, sem_foto, urgente or prioridade == "critica")
         dados = {
             "veiculo_id": v.id,
             "aberto_por": ctx.pessoa.id,
             "categoria": categoria.strip().lower(),
             "prioridade": prioridade,
             "descricao": descricao.strip(),
-            "foto": foto.model_dump() if foto else None,
+            # só o hash vai para o estado (checkpoint); a imagem fica na sessão até o "sim"
+            "foto_sha256": foto.sha256,
         }
         resumo = (
             f"Abrir chamado ({categoria}, prioridade {prioridade}) para {v.modelo} {v.placa}: "
-            f"{descricao.strip()}" + (" · com foto" if foto else "")
+            f"{descricao.strip()} · com foto"
         )
         return preparar(ctx, "chamado", dados, resumo)
 
@@ -928,7 +1000,17 @@ def criar_tools(
             reg = await backend.registrar_km(NovoRegistroKm(**pend.dados, **comum))
             feito = f"Km {km_br(reg.km)} registrado."
         elif pend.tipo == "chamado":
-            ch = await backend.abrir_chamado(NovoChamado(**pend.dados, **comum))
+            dados = dict(pend.dados)
+            sha = dados.pop("foto_sha256", None)
+            antiga = dados.pop("foto", None)  # prévia feita antes da foto obrigatória
+            if sha:
+                foto = ctx.sessao.foto_por_sha256(sha)
+            else:
+                foto = Foto.model_validate(antiga) if antiga else None
+            if foto is None:
+                ctx.sessao.pendente = None
+                return FOTO_PERDIDA
+            ch = await backend.abrir_chamado(NovoChamado(**dados, foto=foto, **comum))
             feito = f"Chamado aberto (protocolo {ch.id[:8].upper()}), status {ch.status}."
         elif pend.tipo == "checklist":
             dados = dict(pend.dados)
@@ -942,12 +1024,17 @@ def criar_tools(
                 )
             await backend.registrar_checklist(NovoChecklist(**dados, fotos=fotos, **comum))
             ctx.sessao.fotos = []
+            # as fotos do checklist já foram usadas: chamado de item com problema pede foto nova
+            ctx.sessao.ultima_foto = None
             feito = (
                 "Checklist semanal registrado e liberado na hora (se o cartão estava travado "
                 "por checklist vencido, já foi liberado)."
             )
             if dados.get("itens_nok"):
-                feito += " Itens com problema: ofereça abrir chamado para cada um."
+                feito += (
+                    " Itens com problema: ofereça abrir chamado para cada um; o chamado exige "
+                    "uma foto do item com problema."
+                )
         elif pend.tipo == "utilizacao":
             await backend.registrar_utilizacao(NovaUtilizacao(**pend.dados, **comum))
             feito = (

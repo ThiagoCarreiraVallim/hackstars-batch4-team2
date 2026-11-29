@@ -147,7 +147,6 @@ async def test_chamado_com_foto_e_cancelamento(tools, backend):
         categoria="Funilaria",
         descricao="Amassado na porta",
         prioridade="urgente",
-        anexar_foto=True,
     )
     assert "com foto" in r and "prioridade media" in r
     ctx2 = await contexto(backend, JOAO, "m2", sessao)

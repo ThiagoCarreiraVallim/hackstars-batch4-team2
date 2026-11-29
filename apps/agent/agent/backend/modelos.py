@@ -7,7 +7,7 @@ import re
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Papel = Literal[
     "condutor",
@@ -194,10 +194,16 @@ class NovoChamado(BaseModel):
     categoria: str = Field(min_length=1)
     prioridade: Prioridade = "media"
     descricao: str = Field(min_length=1)
-    foto: Foto | None = None
+    foto: Foto | None = None  # obrigatória quando origem = "whatsapp"
     origem: Origem = "whatsapp"
     id_mensagem: str
     atendimento_id: str | None = None
+
+    @model_validator(mode="after")
+    def _foto_no_whatsapp(self) -> "NovoChamado":
+        if self.origem == "whatsapp" and self.foto is None:
+            raise ValueError("chamado aberto pelo WhatsApp precisa de foto")
+        return self
 
 
 class NovoChecklist(BaseModel):

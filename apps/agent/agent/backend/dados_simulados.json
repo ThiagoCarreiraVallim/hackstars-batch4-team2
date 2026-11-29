@@ -355,7 +355,8 @@
       "status": "em_andamento",
       "descricao": "Barulho na suspensão dianteira em estrada de chão",
       "aberto_em": "2026-11-20T08:30:00-04:00",
-      "responsavel": "Oficina Sinop Diesel"
+      "responsavel": "Oficina Sinop Diesel",
+      "tem_foto": true
     },
     {
       "id": "ch-2",

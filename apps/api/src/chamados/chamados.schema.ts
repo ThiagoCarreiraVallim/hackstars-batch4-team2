@@ -14,6 +14,7 @@ export const criarChamadoSchema = z.object({
   categoria: z.string().trim().min(1).max(100),
   prioridade: z.enum(PRIORIDADES).default('media'),
   descricao: z.string().trim().min(1).max(4000),
+  /** Obrigatória quando origem = whatsapp (regra em ChamadosService.abrir). */
   foto: fotoBase64Schema.nullish(),
   /** Vira o `canal` do chamado. */
   origem: z.enum(CANAIS_CHAMADO).default('web'),

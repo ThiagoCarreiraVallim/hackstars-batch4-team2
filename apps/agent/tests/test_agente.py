@@ -100,7 +100,7 @@ def test_mensagem_humana_variantes():
     assert foto_de(Midia(tipo="imagem", base64="%%%")) is None
     assert foto_de(Midia(tipo="audio", base64=FOTO)) is None
     audio = mensagem_humana(mensagem(JOAO, "", "1", Midia(tipo="audio")), None)
-    assert "audio" in audio.content
+    assert "um áudio" in audio.content
     loc = mensagem_humana(
         mensagem(JOAO, "aqui", "1", Midia(tipo="localizacao", latitude=-11.8, longitude=-55.5)),
         None,

@@ -27,6 +27,7 @@ TIPOS_MIDIA = {
     "audioMessage": "audio",
     "documentMessage": "documento",
     "videoMessage": "video",
+    "stickerMessage": "figurinha",  # não é baixada: só avisa que não vale como foto
 }
 
 
