@@ -113,8 +113,8 @@ export const CHECKLIST_ITEM_TIPOS = [
   'foto',
   'assinatura',
 ] as const;
-/** Conferência automática da foto contra a foto-modelo. */
-export const VALIDACAO_IA_SITUACOES = ['pendente', 'aprovada', 'recusada'] as const;
+/** Conferência automática da foto (F03). `alerta` = aceita, mas a gestão confere. */
+export const VALIDACAO_IA_SITUACOES = ['pendente', 'aprovada', 'alerta', 'recusada'] as const;
 /** R10/F15: nada vira registro oficial sem a revisão de uma pessoa. */
 export const REVISAO_SITUACOES = ['pendente', 'aprovado', 'recusado'] as const;
 /**

@@ -137,6 +137,9 @@ services:
       S3_REGION: ${S3_REGION:-sa-east-1}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      # F03: validação das fotos do checklist no AWS Rekognition (mesma credencial do S3)
+      VALIDACAO_IA_ATIVA: ${VALIDACAO_IA_ATIVA:-0}
+      REKOGNITION_REGION: ${REKOGNITION_REGION:-us-east-1}
     volumes:
       - api-storage:/app/.storage
     healthcheck:

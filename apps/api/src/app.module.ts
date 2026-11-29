@@ -5,6 +5,7 @@ import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
 import { AuthModule } from './auth/auth.module';
 import { ChecklistsModule } from './checklists/checklists.module';
+import { ChecklistsIaModule } from './checklists/ia/checklists-ia.module';
 import { ChamadosModule } from './chamados/chamados.module';
 import { ComprovantesModule } from './comprovantes/comprovantes.module';
 import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
@@ -45,6 +46,7 @@ export class AppModule {
         ConsultasAgenteModule,
         UtilizacoesModule,
         ChecklistsModule,
+        ChecklistsIaModule,
         GestaoUsuariosModule,
         EstruturaModule,
         CondutoresModule,

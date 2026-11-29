@@ -66,8 +66,19 @@ export const configSchema = z
       .url()
       .default('http://localhost:8000')
       .transform((v) => v.replace(/\/+$/, '')),
-    /** Igual ao NOTIFICACAO_TOKEN do agente. Vazio = os avisos são pulados (com log). */
+    /**
+     * Token do C1 (POST {AGENTE_URL}/notificacoes, header x-notificacao-token), igual ao
+     * NOTIFICACAO_TOKEN do agente. Vazio = o aviso só vai para o log.
+     */
     AGENTE_NOTIFICACAO_TOKEN: opcional(z.string().min(1)),
+    /** F03: `1` liga o worker que valida as fotos do checklist no AWS Rekognition. */
+    VALIDACAO_IA_ATIVA: z
+      .preprocess((v) => (v === '' ? undefined : v), z.enum(['0', '1']).default('0'))
+      .transform((v) => v === '1'),
+    /** Intervalo entre as rodadas do worker de validação, em segundos. */
+    VALIDACAO_IA_INTERVALO_S: z.coerce.number().int().min(1).max(3600).default(5),
+    /** Região do Rekognition (não existe em todas as regiões; o bucket pode estar em outra). */
+    REKOGNITION_REGION: z.string().min(1).default('us-east-1'),
     /**
      * Segundos entre execuções do tick do checklist semanal dentro da API. 0 = desligado (o
      * agendamento externo roda `pnpm checklists:tick`).

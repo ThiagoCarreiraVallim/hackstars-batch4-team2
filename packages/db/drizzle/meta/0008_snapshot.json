@@ -1,5 +1,5 @@
 {
-  "id": "f88cba66-596a-498e-b95f-44372c097c9b",
+  "id": "0f341bac-cf76-49d1-b4da-0b4f402c00ab",
   "prevId": "14e131ef-b64d-49a5-a46d-0740e9baf826",
   "version": "7",
   "dialect": "postgresql",
@@ -803,58 +803,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.checklist_avisos": {
-      "name": "checklist_avisos",
-      "schema": "",
-      "columns": {
-        "id_evento": {
-          "name": "id_evento",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tipo": {
-          "name": "tipo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "veiculo_id": {
-          "name": "veiculo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "checklist_avisos_veiculo_id_veiculos_id_fk": {
-          "name": "checklist_avisos_veiculo_id_veiculos_id_fk",
-          "tableFrom": "checklist_avisos",
-          "tableTo": "veiculos",
-          "columnsFrom": [
-            "veiculo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.checklist_blocos": {
       "name": "checklist_blocos",
       "schema": "",
@@ -1029,6 +977,31 @@
           "primaryKey": false,
           "notNull": false
         },
+        "validacao_ia_detalhe": {
+          "name": "validacao_ia_detalhe",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "validacao_ia_tentativas": {
+          "name": "validacao_ia_tentativas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "validacao_ia_proxima_em": {
+          "name": "validacao_ia_proxima_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "validacao_ia_processando_desde": {
+          "name": "validacao_ia_processando_desde",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "revisao": {
           "name": "revisao",
           "type": "revisao_situacao",
@@ -1082,6 +1055,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "checklist_fotos_validacao_fila_idx": {
+          "name": "checklist_fotos_validacao_fila_idx",
+          "columns": [
+            {
+              "expression": "validacao_ia_proxima_em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"checklist_fotos\".\"validacao_ia\" = 'pendente'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1605,32 +1594,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "prazo_situacao": {
-          "name": "prazo_situacao",
-          "type": "checklist_prazo_situacao",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'no_prazo'"
-        },
-        "aprovacao_ate": {
-          "name": "aprovacao_ate",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aprovado_em": {
-          "name": "aprovado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aprovado_por": {
-          "name": "aprovado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "simulado": {
           "name": "simulado",
           "type": "boolean",
@@ -1664,22 +1627,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "checklists_aprovacao_ate_idx": {
-          "name": "checklists_aprovacao_ate_idx",
-          "columns": [
-            {
-              "expression": "aprovacao_ate",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"checklists\".\"prazo_situacao\" = 'em_aprovacao'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6476,16 +6423,6 @@
         "assinatura"
       ]
     },
-    "public.checklist_prazo_situacao": {
-      "name": "checklist_prazo_situacao",
-      "schema": "public",
-      "values": [
-        "no_prazo",
-        "em_aprovacao",
-        "aprovado_automatico",
-        "aprovado_gestor"
-      ]
-    },
     "public.combustivel": {
       "name": "combustivel",
       "schema": "public",
@@ -6767,6 +6704,7 @@
       "values": [
         "pendente",
         "aprovada",
+        "alerta",
         "recusada"
       ]
     },
