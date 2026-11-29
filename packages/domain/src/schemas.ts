@@ -198,6 +198,10 @@ export const ORIGENS_DADO = ['sistema', 'simulado', 'prime_anonimizado'] as cons
 export const VINCULOS_PRIME = ['proprio', 'locado', 'emprestado'] as const;
 /** Produtos com preço na tabela da rede do Prime (precos_rede). */
 export const PRODUTOS_POSTO = ['gasolina', 'etanol', 'diesel', 'diesel_s10'] as const;
+/** De onde veio o preço do posto: RPA do Prime (ou seed) ou correção manual no Cadastro. */
+export const ORIGENS_PRECO = ['rpa', 'manual'] as const;
+/** Selo do posto no Cadastro (o condutor vê junto do posto recomendado). */
+export const SELOS_POSTO = ['melhor_escolha', 'boa'] as const;
 /** Motivo do bloqueio no Prime (`ParametroBloqueio`), classificado por classificarBloqueioPrime. */
 export const BLOQUEIOS_PRIME = [
   'media_km',
@@ -430,6 +434,8 @@ export type OrigemDado = (typeof ORIGENS_DADO)[number];
 export type AbastecimentoStatus = (typeof ABASTECIMENTO_STATUS)[number];
 export type VinculoPrime = (typeof VINCULOS_PRIME)[number];
 export type ProdutoPosto = (typeof PRODUTOS_POSTO)[number];
+export type OrigemPreco = (typeof ORIGENS_PRECO)[number];
+export type SeloPosto = (typeof SELOS_POSTO)[number];
 export type BloqueioPrime = (typeof BLOQUEIOS_PRIME)[number];
 export type Posto = z.infer<typeof postoSchema>;
 export type PrecoPosto = z.infer<typeof precoPostoSchema>;

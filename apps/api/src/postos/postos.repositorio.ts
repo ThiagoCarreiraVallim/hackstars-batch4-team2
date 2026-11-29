@@ -2,14 +2,33 @@ import { abastecimentos, postos, precosPostos, type Db } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { DB } from '../core/tokens';
-import type { FiltrosPostos, PostoResposta, PrecoAtual } from './postos.schema';
+import type {
+  CorrigirPosto,
+  FiltrosPostos,
+  PostoResposta,
+  PrecoAtual,
+  PrecoManual,
+} from './postos.schema';
+
+/** Campos do cadastro do posto corrigíveis no Cadastro (os preços vão à parte). */
+export type CamposPosto = Omit<CorrigirPosto, 'precos'>;
 
 export abstract class PostosRepositorio {
   abstract listar(filtros: FiltrosPostos): Promise<PostoResposta[]>;
   abstract porId(id: string): Promise<PostoResposta | null>;
+  /** Atualiza o cadastro e grava cada preço como linha manual (agora). null = não existe. */
+  abstract corrigir(
+    id: string,
+    campos: CamposPosto,
+    precos: PrecoManual[],
+    agora: Date,
+  ): Promise<PostoResposta | null>;
 }
 
-/** Último preço por produto: a linha mais recente de cada (posto, produto). */
+/**
+ * Preço vigente por produto: a linha mais recente de cada (posto, produto), seja manual
+ * (Cadastro) ou do RPA do Prime.
+ */
 export function ultimosPrecos(
   linhas: (PrecoAtual & { postoId: string })[],
 ): Map<string, PrecoAtual[]> {
@@ -18,7 +37,12 @@ export function ultimosPrecos(
     const doPosto = porPosto.get(l.postoId) ?? new Map<string, PrecoAtual>();
     const atual = doPosto.get(l.produto);
     if (!atual || atual.atualizadoEm < l.atualizadoEm) {
-      doPosto.set(l.produto, { produto: l.produto, preco: l.preco, atualizadoEm: l.atualizadoEm });
+      doPosto.set(l.produto, {
+        produto: l.produto,
+        preco: l.preco,
+        atualizadoEm: l.atualizadoEm,
+        origem: l.origem,
+      });
     }
     porPosto.set(l.postoId, doPosto);
   }
@@ -57,6 +81,7 @@ export class PostosRepositorioDrizzle extends PostosRepositorio {
             produto: precosPostos.produto,
             preco: precosPostos.preco,
             atualizadoEm: precosPostos.atualizadoEm,
+            origem: precosPostos.origem,
           })
           .from(precosPostos)
           .where(inArray(precosPostos.postoId, ids))
@@ -77,6 +102,8 @@ export class PostosRepositorioDrizzle extends PostosRepositorio {
       longitude: p.longitude,
       horarioFuncionamento: p.horarioFuncionamento,
       situacaoRede: p.situacaoRede,
+      distanciaKm: p.distanciaKm,
+      selo: p.selo,
       precos: ultimos.get(p.id) ?? [],
       abastecimentos: n,
       origemDado: p.origemDado,
@@ -114,6 +141,33 @@ export class PostosRepositorioDrizzle extends PostosRepositorio {
   async porId(id: string) {
     const [p] = await this.montar(eq(postos.id, id), { limite: 1, offset: 0 });
     return p ?? null;
+  }
+
+  async corrigir(id: string, campos: CamposPosto, precos: PrecoManual[], agora: Date) {
+    const existe = await this.db.transaction(async (tx) => {
+      const [alterado] = await tx
+        .update(postos)
+        .set({ ...campos, atualizadoEm: agora })
+        .where(eq(postos.id, id))
+        .returning({ id: postos.id });
+      if (!alterado) return false;
+      if (precos.length) {
+        await tx.insert(precosPostos).values(
+          precos.map((p) => ({
+            postoId: id,
+            produto: p.produto,
+            preco: p.preco,
+            atualizadoEm: agora,
+            coletadoEm: agora,
+            origem: 'manual' as const,
+            origemDado: 'sistema' as const,
+            criadoEm: agora,
+          })),
+        );
+      }
+      return true;
+    });
+    return existe ? this.porId(id) : null;
   }
 }
 
