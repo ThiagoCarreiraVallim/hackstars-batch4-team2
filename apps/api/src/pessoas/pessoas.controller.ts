@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import {
   ApiBearerAuth,
   ApiConflictResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -9,7 +10,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { escopoDaSessao } from '../auth/escopo';
-import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { ExigeEscopo, UsuarioAtual, type Autenticado } from '../auth/usuario-atual';
 import { idPipe } from '../comum/id-pipe';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe, esquemaOpenApi } from '../comum/zod';
 import { PessoasService } from './pessoas.service';
@@ -88,20 +89,32 @@ export class PessoasController {
   }
 
   @Post(':id/telefones')
-  @ApiOperation({ summary: 'Adiciona telefone (E.164); o primeiro vira o principal' })
+  @ApiOperation({
+    summary: 'Adiciona telefone (E.164); o primeiro vira o principal',
+    description:
+      'Sessão: exige permissão de cadastro (403) e C4 (fora da área = 404, salvo o próprio ' +
+      'cadastro); devolve o número mascarado. Token de serviço (agente): sem mudança.',
+  })
   @ApiCorpoZod(novoTelefoneSchema)
   @ApiOkResponse({ schema: telefoneDoc })
   @ApiConflictResponse({ description: 'O número já é de outra pessoa (ou desta).' })
+  @ApiForbiddenResponse({ description: 'Sem permissão de cadastro.' })
+  @ApiNotFoundResponse({ description: 'Pessoa não existe ou está fora da sua área.' })
   adicionar(
     @Param('id', idPipe) id: string,
     @Body(new ZodPipe(novoTelefoneSchema)) dados: NovoTelefone,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.pessoas.adicionarTelefone(id, dados, atorId(usuario));
+    return this.pessoas.adicionarTelefone(id, dados, usuario, escopoDaSessao(usuario));
   }
 
   @Patch(':id/telefones/:telefoneId')
-  @ApiOperation({ summary: 'Marca como principal e/ou verificado' })
+  @ApiOperation({
+    summary: 'Marca como principal e/ou verificado',
+    description:
+      'Sessão: exige permissão de cadastro (403) e C4 (fora da área = 404, salvo o próprio ' +
+      'cadastro); devolve o número mascarado. Token de serviço (agente): sem mudança.',
+  })
   @ApiCorpoZod(atualizarTelefoneSchema)
   @ApiOkResponse({ schema: telefoneDoc })
   atualizar(
@@ -110,12 +123,17 @@ export class PessoasController {
     @Body(new ZodPipe(atualizarTelefoneSchema)) dados: AtualizarTelefone,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.pessoas.atualizarTelefone(id, telefoneId, dados, atorId(usuario));
+    return this.pessoas.atualizarTelefone(id, telefoneId, dados, usuario, escopoDaSessao(usuario));
   }
 
   @Delete(':id/telefones/:telefoneId')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Remove telefone (o principal não: marque outro antes)' })
+  @ApiOperation({
+    summary: 'Remove telefone (o principal não: marque outro antes)',
+    description:
+      'Sessão: exige permissão de cadastro (403) e C4 (fora da área = 404, salvo o próprio ' +
+      'cadastro); devolve o número mascarado. Token de serviço (agente): sem mudança.',
+  })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'É o principal.' })
   remover(
@@ -123,6 +141,6 @@ export class PessoasController {
     @Param('telefoneId', idPipe) telefoneId: string,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.pessoas.removerTelefone(id, telefoneId, atorId(usuario));
+    return this.pessoas.removerTelefone(id, telefoneId, usuario, escopoDaSessao(usuario));
   }
 }
