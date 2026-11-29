@@ -47,7 +47,7 @@ export const DESCRICOES_RESUMO: Record<TipoResumo, string> = {
 /** Quem pode assinar cada resumo (as ferramentas ainda aplicam o escopo C4 de cada pessoa). */
 export const PAPEIS_RESUMO: Record<TipoResumo, readonly Papel[]> = {
   semanal_filial: ['gestor_filial', 'gestao_frota'],
-  mensal_diretoria: ['diretoria', 'gestao_frota', 'financeiro'],
+  mensal_diretoria: ['diretoria', 'gestao_frota'],
   diario_bloqueios: ['gestor_filial', 'gestao_frota'],
 };
 

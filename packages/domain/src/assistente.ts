@@ -33,13 +33,14 @@ export const CODIGOS_ERRO_CHAT = [
   'LIMITE_DE_PASSOS',
 ] as const;
 
-/** Quem conversa com o assistente: todo papel do sistema, menos condutor e prestador. */
+/**
+ * Quem conversa com o assistente (#127): gestor de departamento, gestor de frota e diretoria,
+ * cada um no seu escopo. O Operacional (condutor) não.
+ */
 export const PAPEIS_ASSISTENTE = [
   'gestor_filial',
   'gestao_frota',
   'diretoria',
-  'financeiro',
-  'admin_ti',
 ] as const satisfies readonly Papel[];
 
 export function podeUsarAssistente(papeis: readonly string[]): boolean {

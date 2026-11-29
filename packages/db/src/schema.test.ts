@@ -25,7 +25,7 @@ import {
   ORDEM_SERVICO_TIPOS,
   ORIGENS,
   ORIGENS_DADO,
-  PAPEIS,
+  PAPEIS_BANCO,
   PRIORIDADES,
   ORIGENS_PRECO,
   PRODUTOS_POSTO,
@@ -56,7 +56,8 @@ describe('schema do banco × domínio', () => {
     ['manutencao_tipo', schema.manutencaoTipo.enumValues, MANUTENCAO_TIPOS],
     ['multa_status', schema.multaStatus.enumValues, MULTA_STATUS],
     ['documento_tipo', schema.documentoTipo.enumValues, DOCUMENTO_TIPOS],
-    ['papel', schema.papel.enumValues, PAPEIS],
+    // #127: os valores legados (financeiro, prestador, admin_ti) ficam no enum, sem uso
+    ['papel', schema.papel.enumValues, PAPEIS_BANCO],
     ['origem', schema.origem.enumValues, ORIGENS],
     ['combustivel', schema.combustivel.enumValues, COMBUSTIVEIS],
     ['cartao_status', schema.cartaoStatus.enumValues, CARTAO_STATUS],
