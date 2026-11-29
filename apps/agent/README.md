@@ -206,6 +206,37 @@ Oroch 45 L se o cadastro não trouxer), 05:00–21:00, 120 min entre abastecimen
 ser menor que o anterior e no máximo 3 por dia. Quando a F14 existir no `packages/domain`,
 as duas implementações precisam bater.
 
+## Grafo analítico (gestores, diretoria, financeiro e TI, #101)
+
+Quem não é condutor (ou um gestor no "modo gestor") e já respondeu SIM ao termo da #100 é
+atendido pelo grafo de `agent/analitico/`, com `BACKEND_MODO=api`:
+
+```
+START → hidratar → [planejar] → agente ⇄ ferramentas
+          agente ├─ ferramenta falhou ──→ refletir → agente   (máx. 2 dicas)
+                 ├─ passou de 8 voltas ─→ orcamento → agente (resumo parcial) | fechar
+                 ├─ sem ferramenta ────→ validar → agente (1 vez) | fechar → END
+                 └─ escrita pedida ────→ portao (interrupt sim/não) → ferramentas | agente
+```
+
+- A cada mensagem o agente pede `POST /auth/token-delegado` (token de 15 min, guardado só
+  na memória do processo) e chama o `/mcp` (`tools/list`, `tools/call`) com ele. A API
+  aplica papel, escopo e filial/setores (C4). O token não entra no estado nem no checkpoint.
+- O modelo lê só o texto curto de cada ferramenta; o artefato (`structuredContent`) fica no
+  estado e o canal WhatsApp (`analitico/whatsapp.py`) o desenha abaixo da resposta: `metric`
+  em uma linha, `bars` top 5, `series` últimos 5 pontos, `report` e `list` até 10 linhas,
+  tudo em até 900 caracteres.
+- `validar` confere se toda quantia (R$) e todo percentual da resposta existe num artefato
+  ou no texto de uma ferramenta do turno; senão o modelo refaz uma vez.
+- `aprovar_checklists` (só gestor de filial e gestão de frota) para no `portao`; "sim"
+  executa a chamada guardada pela rota `POST /checklists/{id}/aprovar` com o token delegado.
+  "não" recusa; outra mensagem recusa e vira pergunta nova.
+- Quem é condutor e gestor troca com **modo gestor** / **modo condutor** (`core/roteamento.py`).
+  Gestor de filial, gestão de frota e diretoria com cadastro de condutor começam no modo
+  gestor; o condutor começa no modo condutor. A escolha fica na memória do processo.
+- `AGENTE_PLANEJADOR=1` liga o planejador (2 a 5 passos, uma chamada a mais ao modelo).
+- Thread no checkpointer: `analitico:whatsapp:<usuario_id>`.
+
 ## Memória da conversa (Postgres)
 
 O agente guarda o histórico de cada número (`thread_id` = telefone), o registro que espera
