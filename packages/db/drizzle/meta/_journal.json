@@ -71,6 +71,13 @@
       "when": 1795924149381,
       "tag": "0009_deep_the_executioner",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795925884841,
+      "tag": "0010_usuarios_troca_senha",
+      "breakpoints": true
     }
   ]
 }
