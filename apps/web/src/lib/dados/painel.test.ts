@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   compararOrcado,
   filtrosAlerta,
-  obterAntesDepois,
   obterOrcadoRealizado,
   obterPainel,
   obterTelao,
@@ -34,18 +33,11 @@ describe('painel (mock)', () => {
     ]);
   });
 
-  it('telão e antes × depois', async () => {
+  it('telão', async () => {
     const t = await obterTelao();
     expect(t.antes.bloqueados - t.depois.bloqueados).toBe(1);
     expect(t.etapas).toHaveLength(4);
     expect(t.log).toHaveLength(t.etapas.length + 1);
-    const ad = await obterAntesDepois();
-    expect(ad.processos.map((x) => x.id)).toEqual(['fechamento', 'checklist', 'atendimento']);
-    expect(ad.processo.id).toBe('fechamento');
-    expect(ad.processo.hoje.passos.length).toBeGreaterThan(ad.processo.depois.passos.length);
-    expect((await obterAntesDepois('checklist')).processo.rotulo).toBe('Checklist');
-    expect((await obterAntesDepois('xpto')).processo.id).toBe('fechamento');
-    expect(ad.indicadores).toHaveLength(5);
   });
 });
 

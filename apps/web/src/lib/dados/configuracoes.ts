@@ -1,130 +1,11 @@
-// Configurações editáveis pela gestão de frota, sem novo deploy (VALIDACAO-CLIENTE §3.5):
-// regras de abastecimento fora do normal (F14) e cadastros de subunidades (filial,
-// departamento, centro de custo) usados em filtros e agrupamentos. Mock em memória, validado
-// com zod. Troca futura: GET/PUT /configuracoes/abastecimento e GET/POST /subunidades.
+// Cadastros de subunidades (filial, departamento, centro de custo) usados em filtros e
+// agrupamentos (VALIDACAO-CLIENTE §3.5). Mock em memória, validado com zod. As regras de
+// abastecimento (F14) já vêm da API: src/lib/configuracoes. Troca futura: GET/POST /subunidades.
 import { z } from 'zod';
-import { AGORA, departamentos, filiais, veiculos } from './__fixtures__/frota';
+import { departamentos, filiais, veiculos } from './__fixtures__/frota';
 import { EMPRESAS_GRUPO, empresaDaCidade } from './veiculos';
 
-const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM.');
-const kmL = z.coerce.number({ error: 'Número inválido.' }).positive('Precisa ser maior que 0.');
-const faixa = z
-  .object({ min: kmL, max: kmL })
-  .refine((f) => f.min < f.max, { message: 'O mínimo precisa ser menor que o máximo.' });
-
-export const COMBUSTIVEIS = ['etanol', 'gasolina', 'diesel'] as const;
-export type Combustivel = (typeof COMBUSTIVEIS)[number];
-
-export const regrasAbastecimentoSchema = z
-  .object({
-    janela: z.object({ inicio: hora, fim: hora, fuso: z.literal('America/Cuiaba') }),
-    intervaloMinimoMin: z.coerce
-      .number({ error: 'Número inválido.' })
-      .int('Use minutos inteiros.')
-      .min(0)
-      .max(1440, 'No máximo 1440 min (24 h).'),
-    maximoPorDia: z.coerce
-      .number({ error: 'Número inválido.' })
-      .int('Use um número inteiro.')
-      .min(1, 'Pelo menos 1 por dia.')
-      .max(20),
-    faixasKmPorLitro: z.object({ etanol: faixa, gasolina: faixa, diesel: faixa }),
-    tanques: z
-      .array(
-        z.object({
-          modelo: z.string().min(1),
-          litros: z.coerce
-            .number({ error: 'Número inválido.' })
-            .int()
-            .min(20, 'Tanque com pelo menos 20 L.')
-            .max(200),
-        }),
-      )
-      .min(1),
-    atualizadoPor: z.string().min(1),
-    atualizadoEm: z.coerce.date(),
-  })
-  .refine((r) => r.janela.inicio < r.janela.fim, {
-    message: 'O início da janela precisa ser antes do fim.',
-    path: ['janela'],
-  });
-
-export type RegrasAbastecimento = z.infer<typeof regrasAbastecimentoSchema>;
-
-/** Valores iniciais passados pelo cliente (manual de bloqueios, 28/11). */
-const REGRAS_INICIAIS: RegrasAbastecimento = regrasAbastecimentoSchema.parse({
-  janela: { inicio: '05:00', fim: '21:00', fuso: 'America/Cuiaba' },
-  intervaloMinimoMin: 120,
-  maximoPorDia: 3,
-  faixasKmPorLitro: {
-    etanol: { min: 6, max: 12 },
-    gasolina: { min: 9, max: 13 },
-    diesel: { min: 5, max: 13 },
-  },
-  tanques: [
-    { modelo: 'Strada', litros: 58 },
-    { modelo: 'Oroch', litros: 45 },
-    { modelo: 'Uno', litros: 48 },
-    { modelo: 'Polo', litros: 52 },
-  ],
-  atualizadoPor: 'Ana Ribeiro',
-  atualizadoEm: new Date('2026-11-28T10:01:00-04:00'),
-});
-
-let regras: RegrasAbastecimento = REGRAS_INICIAIS;
-
-export async function obterRegrasAbastecimento(): Promise<RegrasAbastecimento> {
-  return regras;
-}
-
 export type Erros = Record<string, string>;
-
-/**
- * Lê o formulário (campos planos: janelaInicio, janelaFim, intervalo, maximoDia,
- * etanolMin, etanolMax, …, tanque:<modelo>) e grava se for válido.
- */
-export async function salvarRegrasAbastecimento(
-  entrada: Record<string, string>,
-  atualizadoPor: string,
-): Promise<{ ok: true; regras: RegrasAbastecimento } | { ok: false; erros: Erros }> {
-  const candidato = {
-    janela: { inicio: entrada.janelaInicio, fim: entrada.janelaFim, fuso: 'America/Cuiaba' },
-    intervaloMinimoMin: entrada.intervalo,
-    maximoPorDia: entrada.maximoDia,
-    faixasKmPorLitro: Object.fromEntries(
-      COMBUSTIVEIS.map((c) => [c, { min: entrada[`${c}Min`], max: entrada[`${c}Max`] }]),
-    ),
-    tanques: regras.tanques.map((t) => ({
-      modelo: t.modelo,
-      litros: entrada[`tanque:${t.modelo}`] ?? t.litros,
-    })),
-    atualizadoPor,
-    atualizadoEm: AGORA,
-  };
-  const r = regrasAbastecimentoSchema.safeParse(candidato);
-  if (!r.success) {
-    const erros: Erros = {};
-    for (const i of r.error.issues) {
-      const [a, b] = i.path.map(String);
-      const chave =
-        a === 'janela'
-          ? 'janela'
-          : a === 'intervaloMinimoMin'
-            ? 'intervalo'
-            : a === 'maximoPorDia'
-              ? 'maximoDia'
-              : a === 'faixasKmPorLitro'
-                ? `${b}`
-                : a === 'tanques'
-                  ? `tanque:${regras.tanques[Number(b)]?.modelo}`
-                  : (a ?? 'form');
-      erros[chave] ??= i.message;
-    }
-    return { ok: false, erros };
-  }
-  regras = r.data;
-  return { ok: true, regras };
-}
 
 // --- subunidades ------------------------------------------------------------------------
 
@@ -237,6 +118,5 @@ export async function cadastrarSubunidade(
 
 /** Só para testes. */
 export function reiniciarConfiguracoes(): void {
-  regras = REGRAS_INICIAIS;
   subunidades = undefined;
 }
