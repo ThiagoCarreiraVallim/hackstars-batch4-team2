@@ -1,7 +1,7 @@
 // Servidor MCP só de leitura (#99): JSON-RPC 2.0 no transporte Streamable HTTP, sem sessão e
 // com resposta JSON (sem SSE). Métodos: initialize, ping, tools/list e tools/call; as
 // notificações (sem `id`) só recebem 202. Cada pedido roda com a sessão de quem pergunta.
-import { artefatoSchema } from '@frota/domain';
+import { artefatoSchema, type Artefato } from '@frota/domain';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
@@ -46,6 +46,10 @@ export interface ResultadoChamada {
   structuredContent?: Record<string, unknown>;
   isError?: true;
 }
+
+/** Resultado de `consultar`: o artefato ou o erro (categoria de `erros.ts`). */
+export type ResultadoConsulta =
+  { ok: true; artefato: Artefato } | { ok: false; categoria: CategoriaErro; mensagem: string };
 
 const falha = (categoria: CategoriaErro, mensagem: string): ResultadoChamada => ({
   content: [{ type: 'text', text: textoErro(categoria, mensagem) }],
@@ -97,6 +101,11 @@ export class McpService {
     };
   }
 
+  /** A ferramenta, se existe e a pessoa pode usar; senão `null`. */
+  ferramenta(nome: string, usuario: Autenticado): Ferramenta | null {
+    return this.disponiveis(usuario).find((x) => x.nome === nome) ?? null;
+  }
+
   /** tools/call. `null` = ferramenta desconhecida ou fora do perfil (erro de protocolo). */
   async chamar(
     nome: string,
@@ -104,7 +113,7 @@ export class McpService {
     usuario: Autenticado,
     agora = new Date(),
   ): Promise<ResultadoChamada | null> {
-    const f = this.disponiveis(usuario).find((x) => x.nome === nome);
+    const f = this.ferramenta(nome, usuario);
     if (!f) return null;
     const inicio = Date.now();
     let resultado: ResultadoChamada;
@@ -113,28 +122,66 @@ export class McpService {
       erro = 'RATE_LIMITED';
       resultado = falha(erro, 'Muitas consultas seguidas.');
     } else {
-      try {
-        const entrada = f.entrada.parse(chavesParaCamel(args));
-        const { resumo, artefato } = await f.executar(entrada, { usuario, agora });
-        resultado = { content: [{ type: 'text', text: cortarResumo(resumo) }] };
-        const valido = artefatoSchema.safeParse(artefato);
-        if (valido.success && valido.data.kind === f.artefato) {
-          resultado.structuredContent = valido.data as Record<string, unknown>;
-        } else {
-          // defeito de quem montou o artefato: o texto segue, o cartão não sai torto
-          this.log.error(`artefato inválido em ${f.nome}: ${valido.error?.message ?? 'kind'}`);
-        }
-      } catch (e) {
-        const { categoria, mensagem } = categorizar(e);
-        if (categoria === 'INTERNAL') {
-          this.log.error(`ferramenta ${f.nome} falhou: ${(e as Error)?.stack ?? String(e)}`);
-        }
-        erro = categoria;
-        resultado = falha(categoria, mensagem);
+      const r = await this.executar(f, args, usuario, agora);
+      if (r.ok) {
+        resultado = { content: [{ type: 'text', text: cortarResumo(r.resumo) }] };
+        if (r.artefato) resultado.structuredContent = r.artefato;
+      } else {
+        erro = r.categoria;
+        resultado = falha(r.categoria, r.mensagem);
       }
     }
     await this.auditar(f.nome, args, usuario, Date.now() - inicio, erro);
     return resultado;
+  }
+
+  /**
+   * Uma consulta fora do protocolo, para os widgets dos dashboards (#107): mesma checagem de
+   * perfil, de entrada e de artefato, com a sessão de quem vê. Sem o limite e sem o
+   * `agente.ferramenta` do agente (quem limita e audita é o `DashboardsService`).
+   */
+  async consultar(
+    nome: string,
+    args: Record<string, unknown>,
+    usuario: Autenticado,
+    agora = new Date(),
+  ): Promise<ResultadoConsulta> {
+    const f = this.ferramenta(nome, usuario);
+    if (!f) {
+      return { ok: false, categoria: 'UNAUTHORIZED', mensagem: 'Consulta fora do seu perfil.' };
+    }
+    const r = await this.executar(f, args, usuario, agora);
+    if (!r.ok) return r;
+    if (!r.artefato) return { ok: false, categoria: 'INTERNAL', mensagem: 'Resultado inválido.' };
+    return { ok: true, artefato: r.artefato as Artefato };
+  }
+
+  private async executar(
+    f: Ferramenta,
+    args: Record<string, unknown>,
+    usuario: Autenticado,
+    agora: Date,
+  ): Promise<
+    | { ok: true; resumo: string; artefato?: Record<string, unknown> }
+    | { ok: false; categoria: CategoriaErro; mensagem: string }
+  > {
+    try {
+      const entrada = f.entrada.parse(chavesParaCamel(args));
+      const { resumo, artefato } = await f.executar(entrada, { usuario, agora });
+      const valido = artefatoSchema.safeParse(artefato);
+      if (valido.success && valido.data.kind === f.artefato) {
+        return { ok: true, resumo, artefato: valido.data as Record<string, unknown> };
+      }
+      // defeito de quem montou o artefato: o texto segue, o cartão não sai torto
+      this.log.error(`artefato inválido em ${f.nome}: ${valido.error?.message ?? 'kind'}`);
+      return { ok: true, resumo };
+    } catch (e) {
+      const { categoria, mensagem } = categorizar(e);
+      if (categoria === 'INTERNAL') {
+        this.log.error(`ferramenta ${f.nome} falhou: ${(e as Error)?.stack ?? String(e)}`);
+      }
+      return { ok: false, categoria, mensagem };
+    }
   }
 
   private async auditar(

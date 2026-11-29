@@ -103,3 +103,11 @@ Cada arquivo grava `relatorio.gerado` (tipo, formato, filtros, linhas, tamanho) 
 7 dias no bucket (`infra/terraform/modules/s3-evidencias`, regra `relatorios-temporarios`);
 sem S3, link HMAC para `GET /arquivos/temporarios` a partir de `API_PUBLIC_URL`. Fonte Inter
 em TTF de `@expo-google-fonts/inter` (`arquivos/marca.ts`).
+
+## Dashboards (#107)
+
+`McpService.consultar(nome, args, usuario)` roda uma ferramenta fora do protocolo para os
+widgets de `src/dashboards/`: mesma checagem de perfil, de entrada e de artefato, com a sessão
+de quem vê o dashboard. Não conta no limite de 60/min nem grava `agente.ferramenta` (o
+`DashboardsService` tem limite próprio). Ferramenta nova do catálogo vira widget sozinha, menos
+as de `FERRAMENTAS_FORA_DO_DASHBOARD` (`@frota/domain` › `dashboards.ts`) e as de `file`.

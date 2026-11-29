@@ -46,6 +46,7 @@ import { SaudeController } from './saude/saude.controller';
 import { UtilizacoesModule } from './utilizacoes/utilizacoes.module';
 import { VeiculosModule } from './veiculos/veiculos.module';
 import { VisoesSalvasModule } from './visoes-salvas/visoes-salvas.module';
+import { DashboardsModule } from './dashboards/dashboards.module';
 
 /** Módulo raiz. Módulo novo: importe aqui (um por recurso, como VeiculosModule). */
 @Module({})
@@ -97,6 +98,7 @@ export class AppModule {
         EmprestimosModule,
         VisoesSalvasModule,
         McpModule,
+        DashboardsModule,
         AssistenteModule,
       ],
       controllers: [SaudeController],

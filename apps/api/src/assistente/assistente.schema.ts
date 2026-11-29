@@ -24,6 +24,12 @@ export const historicoAgenteSchema = z.object({
       texto: z.string(),
       /** Os mesmos `data` do evento `artifact` do stream. */
       artefatos: z.array(eventoArtifactSchema).optional(),
+      /** A chamada de cada artefato (#107: o "Fixar no painel" precisa da consulta). */
+      chamadas: z
+        .array(
+          z.object({ id: z.string(), nome: z.string(), args: z.record(z.string(), z.unknown()) }),
+        )
+        .optional(),
     }),
   ),
   pendente: z
