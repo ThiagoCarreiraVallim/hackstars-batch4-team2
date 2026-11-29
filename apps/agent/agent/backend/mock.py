@@ -277,7 +277,12 @@ class MockBackend:
         from agent.core.checklist_semanal import situacao_semana
 
         do_veiculo = [c for c in self.checklists if c.veiculo_id == veiculo_id]
-        entregues = [c.realizado_em for c in do_veiculo if c.prazo_situacao != "em_aprovacao"]
+        # recusado pela gestão não conta como entrega
+        entregues = [
+            c.realizado_em
+            for c in do_veiculo
+            if c.prazo_situacao not in ("em_aprovacao", "recusado")
+        ]
         em_aprovacao = [c for c in do_veiculo if c.prazo_situacao == "em_aprovacao"]
         pendente = max(em_aprovacao, key=lambda c: c.realizado_em, default=None)
         par = (pendente.realizado_em, pendente.aprovacao_ate) if pendente else None

@@ -114,8 +114,18 @@ class ItemFotoReprovada(_Item):
     dados: DadosFotoReprovada
 
 
+class DadosChecklistRecusado(_ComPlaca):
+    checklist_id: str = Field(min_length=1, max_length=100)
+    motivo: str = Field(min_length=5, max_length=500)
+
+
+class ItemChecklistRecusado(_Item):
+    tipo: Literal["checklist_recusado"]
+    dados: DadosChecklistRecusado
+
+
 ItemNotificacao = Annotated[
-    ItemChecklist | ItemChamado | ItemEmprestimo | ItemFotoReprovada,
+    ItemChecklist | ItemChamado | ItemEmprestimo | ItemFotoReprovada | ItemChecklistRecusado,
     Field(discriminator="tipo"),
 ]
 

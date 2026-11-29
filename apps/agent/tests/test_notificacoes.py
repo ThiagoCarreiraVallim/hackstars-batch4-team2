@@ -153,6 +153,38 @@ async def test_bloqueio_respeita_departamento_da_gestora():
     assert not await registro.reservar("b:s10:ana", "checklist_bloqueio")
 
 
+def _recusado(motivo="Fotos de outro veículo"):
+    return item(
+        "checklist_recusado:c1:p-joao",
+        JOAO,
+        "p-joao",
+        tipo="checklist_recusado",
+        placa="rqx-1a23",
+        checklist_id="c1",
+        motivo=motivo,
+    )
+
+
+async def test_checklist_recusado_avisa_o_condutor():
+    itens = pedido(_recusado())
+    assert itens[0].dados.placa == "RQX1A23"
+    registro, _, obter = await preparar(itens)
+    cliente = ClienteFalso()
+    await processar_notificacoes(itens, cliente, registro, obter)
+    assert cliente.textos == [
+        (
+            JOAO,
+            "Seu checklist do veículo *RQX1A23* foi recusado: Fotos de outro veículo. "
+            "Faça um novo pelo app.",
+        )
+    ]
+
+
+def test_checklist_recusado_exige_motivo():
+    with pytest.raises(ValidationError):
+        pedido(_recusado(motivo="ruim"))
+
+
 async def test_emprestimo_chega_a_gestora_de_outro_departamento():
     # F01 (#45): o veículo emprestado é de outro setor; a API já escolheu quem recebe
     itens = pedido(

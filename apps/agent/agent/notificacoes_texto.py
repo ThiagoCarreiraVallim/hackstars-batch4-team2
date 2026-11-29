@@ -155,6 +155,11 @@ def texto_aviso(tipo: str, dados: dict, pessoa: Pessoa, agora: datetime | None =
     `agora` (padrão: agora em UTC) separa "Lembrete amigável" de "Prazo próximo".
     """
     gestor = eh_gestor(pessoa)
+    if tipo == "checklist_recusado":
+        return (
+            f"Seu checklist do veículo *{dados['placa']}* foi recusado: {dados['motivo']}. "
+            "Faça um novo pelo app."
+        )
     if tipo.startswith("checklist_") and tipo != "checklist_foto_reprovada":
         return _checklist(tipo, dados, gestor, agora or datetime.now(UTC))
     if tipo == "checklist_foto_reprovada":

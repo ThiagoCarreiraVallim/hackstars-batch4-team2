@@ -328,6 +328,7 @@ precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Dock
   | `chamado_atualizado`                                                                       | `protocolo`, `status`, `responsavel?`                  |
   | `emprestimo_atualizado`                                                                    | `codigo`, `situacao`, `placa`                          |
   | `checklist_foto_reprovada`                                                                 | `placa`, `checklist_id`, `posicoes` (1 a 7), `motivo?` |
+  | `checklist_recusado`                                                                       | `placa`, `checklist_id`, `motivo` (5 a 500)            |
 
   Responde `200 {"aceitos": n, "ignorados": m}` e envia em background, com texto fixo por
   tipo (`agent/notificacoes_texto.py`, sem LLM; variante de condutor e de gestor). Ignora
