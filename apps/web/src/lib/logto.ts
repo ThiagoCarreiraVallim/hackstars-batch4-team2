@@ -72,14 +72,16 @@ export const CONTA_PATH = '/conta';
 /** Depois do login: a raiz decide entre o painel e o /campo pelo papel. */
 export const INICIO_PATH = '/';
 export const LOGIN_PATH = '/login';
+/** Tela nossa do login por celular (#56): resolve o celular e abre o Logto com o código. */
+export const ENTRAR_PATH = '/entrar';
 export const LOGIN_ERRO_PATH = `${CONTA_PATH}?erro=login`;
 
 /**
- * Para onde mandar quem abre /conta sem sessão: direto para o login. Depois de uma falha
+ * Para onde mandar quem abre /conta sem sessão: o /entrar (celular). Depois de uma falha
  * no login (`?erro=login`) devolve null: a página mostra o aviso, sem redirect em loop.
  */
 export function destinoSemSessao(erro: string | undefined): string | null {
-  return erro === 'login' ? null : LOGIN_PATH;
+  return erro === 'login' ? null : ENTRAR_PATH;
 }
 
 /**
