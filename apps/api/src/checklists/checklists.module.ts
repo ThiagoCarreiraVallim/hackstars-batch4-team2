@@ -1,6 +1,15 @@
 import { Module } from '@nestjs/common';
+import { ChamadosModule } from '../chamados/chamados.module';
 import type { Config } from '../config/config';
 import { CONFIG } from '../core/tokens';
+import { ChecklistKmController } from './checklist-km.controller';
+import { ChecklistKmRepositorio, ChecklistKmRepositorioDrizzle } from './checklist-km.repositorio';
+import { ChecklistKmService } from './checklist-km.service';
+import { ChecklistModelosController } from './checklist-modelos.controller';
+import {
+  ChecklistModelosRepositorio,
+  ChecklistModelosRepositorioDrizzle,
+} from './checklist-modelos.repositorio';
 import { ChecklistsController, ChecklistsVeiculoController } from './checklists.controller';
 import { ChecklistsRepositorio, ChecklistsRepositorioDrizzle } from './checklists.repositorio';
 import { ChecklistsService } from './checklists.service';
@@ -19,16 +28,25 @@ import {
 import { ESCOPO, ESCOPO_STUB } from './semanal/escopo.stub';
 
 @Module({
-  controllers: [ChecklistsController, ChecklistsVeiculoController],
+  imports: [ChamadosModule],
+  controllers: [
+    ChecklistsController,
+    ChecklistsVeiculoController,
+    ChecklistModelosController,
+    ChecklistKmController,
+  ],
   providers: [
     { provide: ChecklistsRepositorio, useClass: ChecklistsRepositorioDrizzle },
     { provide: ChecklistSemanalRepositorio, useClass: ChecklistSemanalRepositorioDrizzle },
+    { provide: ChecklistModelosRepositorio, useClass: ChecklistModelosRepositorioDrizzle },
+    { provide: ChecklistKmRepositorio, useClass: ChecklistKmRepositorioDrizzle },
     { provide: PRIME, useFactory: (c: Config) => criarPrime(c), inject: [CONFIG] },
     { provide: AGENTE, useFactory: (c: Config) => criarAgente(c), inject: [CONFIG] },
     { provide: OPCOES_SEMANAL, useFactory: (c: Config) => opcoesSemanal(c), inject: [CONFIG] },
     { provide: ESCOPO, useValue: ESCOPO_STUB },
     ChecklistSemanalService,
     ChecklistsService,
+    ChecklistKmService,
   ],
 })
 export class ChecklistsModule {}

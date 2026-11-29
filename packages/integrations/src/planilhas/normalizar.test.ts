@@ -31,6 +31,7 @@ describe('normalização de textos da planilha', () => {
     expect(normalizarDepartamento('Corporativo ADM')).toBe('corporativo');
     expect(normalizarDepartamento('SERVIÇOS CORPORATIVO')).toBe('corporativo');
     expect(normalizarDepartamento('consorcio')).toBe('consorcio');
+    expect(normalizarDepartamento('Diretoria')).toBe('administrativo');
     expect(normalizarDepartamento('SEM DEPARTAMENTO FIXO')).toBeNull();
     expect(normalizarDepartamento('')).toBeNull();
     expect(normalizarDepartamento('Cozinha')).toBeUndefined();
