@@ -96,8 +96,15 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1795931085618,
-      "tag": "0013_importacao_pessoas_unidades",
+      "when": 1795930420867,
+      "tag": "0013_postos_preco_manual",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795931380269,
+      "tag": "0014_importacao_pessoas_unidades",
       "breakpoints": true
     }
   ]

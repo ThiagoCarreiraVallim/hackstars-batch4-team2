@@ -112,6 +112,13 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: ['veiculos:editar', 'integracoes:gerir'],
   },
   {
+    href: '/cadastro',
+    rotulo: 'Cadastro',
+    icone: 'veiculos',
+    secao: 'Dados e sistema',
+    escopo: 'veiculos:editar',
+  },
+  {
     href: '/usuarios',
     rotulo: 'Usuários',
     icone: 'usuarios',
