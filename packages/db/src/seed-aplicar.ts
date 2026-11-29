@@ -29,6 +29,7 @@ import {
   veiculos,
 } from './schema';
 import { SEMENTE_PADRAO, gerarSeed } from './seed';
+import { aplicarEscopoSeed } from './seed-escopo';
 
 const excluded = (coluna: string) => sqlTag.raw(`excluded."${coluna}"`);
 
@@ -98,6 +99,7 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
           origemDado: excluded('origem_dado'),
         },
       });
+    await aplicarEscopoSeed(tx, dados); // setor das pessoas (C4), depois de veículos e pessoas
     await tx.insert(contratos).values(dados.contratos).onConflictDoNothing();
     await tx.insert(regrasAbastecimento).values(dados.regrasAbastecimento).onConflictDoNothing();
     await tx.insert(checklistModelos).values(dados.checklistModelos).onConflictDoNothing();

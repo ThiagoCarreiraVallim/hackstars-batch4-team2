@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TOKEN_SERVICO, criarAppModulo, type AppModulo } from '../__fixtures__/modulo';
+import { TOKEN_SERVICO, criarAppModulo, tokenPessoa, type AppModulo } from '../__fixtures__/modulo';
+import { UsuariosRepositorioFalso } from '../__fixtures__/usuarios';
+import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
 import { AbastecimentosRepositorio } from '../abastecimentos/abastecimentos.repositorio';
 import { PainelModule } from './painel.module';
 import { PainelRepositorio } from './painel.repositorio';
@@ -10,7 +12,7 @@ describe('PainelController (HTTP)', () => {
   const repo = {
     empresas: vazio,
     filiais: vazio,
-    veiculos: vazio,
+    veiculos: vi.fn().mockResolvedValue([]),
     chamados: vazio,
     condutores: vazio,
     liberacoesAtivas: vazio,
@@ -19,10 +21,21 @@ describe('PainelController (HTTP)', () => {
   };
   const abast = { listar: vazio, paraConsumo: vazio, regrasAtivas: vazio };
 
+  const FILIAL = '7a000000-0000-4000-8000-000000000001';
+  const SETOR = '7a000000-0000-4000-8000-0000000000d1';
   beforeAll(async () => {
+    const usuarios = new UsuariosRepositorioFalso();
+    const gil = await usuarios.salvarDoLogto({
+      logtoId: 'sub-gil',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: FILIAL,
+    });
+    usuarios.departamentos.set(gil.id, [SETOR]);
     t = await criarAppModulo(PainelModule, [
       [PainelRepositorio, repo],
       [AbastecimentosRepositorio, abast],
+      [UsuariosRepositorio, usuarios],
     ]);
   });
   afterAll(() => t.fechar());
@@ -66,5 +79,39 @@ describe('PainelController (HTTP)', () => {
       .get('/painel/nota-frota?peso_tempo=-1')
       .set('Authorization', TOKEN_SERVICO)
       .expect(400);
+  });
+
+  it('escopo: o gestor de filial consulta só a filial e o setor dele; frota e serviço, tudo', async () => {
+    repo.veiculos.mockClear();
+    await t
+      .http()
+      .get('/painel')
+      .set('Authorization', tokenPessoa('sub-gil', 'gestor_filial'))
+      .expect(200);
+    expect(repo.veiculos).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        restricao: {
+          filialIds: [FILIAL],
+          departamentoIds: [SETOR],
+          incluirSemDepartamento: true,
+          vazio: false,
+        },
+      }),
+    );
+    // filial pedida fora do escopo: restrição vazia, sem 403
+    await t
+      .http()
+      .get('/painel/nota-frota?filial_id=7a000000-0000-4000-8000-000000000002')
+      .set('Authorization', tokenPessoa('sub-gil', 'gestor_filial'))
+      .expect(200);
+    expect(repo.veiculos).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restricao: expect.objectContaining({ vazio: true }) }),
+    );
+    for (const auth of [tokenPessoa('sub-f', 'gestao_frota'), TOKEN_SERVICO]) {
+      await t.http().get('/painel').set('Authorization', auth).expect(200);
+      expect(repo.veiculos).toHaveBeenLastCalledWith(
+        expect.objectContaining({ restricao: { vazio: false } }),
+      );
+    }
   });
 });

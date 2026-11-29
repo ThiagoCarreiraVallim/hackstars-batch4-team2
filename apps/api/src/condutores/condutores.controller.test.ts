@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TOKEN_SERVICO, criarAppModulo, tokenPessoa, type AppModulo } from '../__fixtures__/modulo';
+import { UsuariosRepositorioFalso } from '../__fixtures__/usuarios';
+import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
 import { CondutoresModule } from './condutores.module';
 import { CondutoresRepositorio } from './condutores.repositorio';
 
@@ -24,13 +26,38 @@ const LINHA = {
 
 describe('CondutoresController (HTTP)', () => {
   let t: AppModulo;
+  // repositório que respeita a restrição de filial, como o Drizzle
+  const naFilial = (r?: { vazio: boolean; filialIds?: string[] }) =>
+    !r || (!r.vazio && (!r.filialIds || r.filialIds.includes(LINHA.filialId)));
   const repo = {
-    listar: vi.fn(async () => [structuredClone(LINHA)]),
-    porId: vi.fn(async (id: string) => (id === LINHA.id ? structuredClone(LINHA) : null)),
+    listar: vi.fn(async (_f: unknown, _hoje: Date, r?: { vazio: boolean; filialIds?: string[] }) =>
+      naFilial(r) ? [structuredClone(LINHA)] : [],
+    ),
+    porId: vi.fn(async (id: string, r?: { vazio: boolean; filialIds?: string[] }) =>
+      id === LINHA.id && naFilial(r) ? structuredClone(LINHA) : null,
+    ),
   };
 
   beforeAll(async () => {
-    t = await criarAppModulo(CondutoresModule, [[CondutoresRepositorio, repo]]);
+    const usuarios = new UsuariosRepositorioFalso();
+    const gil = await usuarios.salvarDoLogto({
+      logtoId: 'sub-gil',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: LINHA.filialId,
+    });
+    usuarios.departamentos.set(gil.id, ['7a000000-0000-4000-8000-0000000000d1']);
+    const outro = await usuarios.salvarDoLogto({
+      logtoId: 'sub-outra-filial',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: '7a000000-0000-4000-8000-000000000002',
+    });
+    usuarios.departamentos.set(outro.id, []);
+    t = await criarAppModulo(CondutoresModule, [
+      [CondutoresRepositorio, repo],
+      [UsuariosRepositorio, usuarios],
+    ]);
   });
   afterAll(() => t.fechar());
 
@@ -50,6 +77,7 @@ describe('CondutoresController (HTTP)', () => {
     expect(repo.listar).toHaveBeenCalledWith(
       expect.objectContaining({ cnh: 'alerta', ativo: true, diasAlerta: 30 }),
       expect.any(Date),
+      { vazio: false },
     );
     await t.http().get('/condutores?cnh=talvez').set('Authorization', TOKEN_SERVICO).expect(400);
   });
@@ -58,7 +86,7 @@ describe('CondutoresController (HTTP)', () => {
     const semEscopo = await t
       .http()
       .get(`/condutores/${LINHA.id}?revelar=true`)
-      .set('Authorization', tokenPessoa('sub-a', 'gestor_filial'))
+      .set('Authorization', tokenPessoa('sub-gil', 'gestor_filial'))
       .expect(200);
     expect(semEscopo.body.cpf).toBe('***.982.247-**');
     const comEscopo = await t
@@ -72,5 +100,25 @@ describe('CondutoresController (HTTP)', () => {
       .get('/condutores/c0000000-0000-4000-8000-000000000999')
       .set('Authorization', TOKEN_SERVICO)
       .expect(404);
+  });
+
+  it('escopo: gestor da filial vê a pessoa; gestor de outra filial recebe lista vazia e 404', async () => {
+    const dele = tokenPessoa('sub-gil', 'gestor_filial');
+    const deOutra = tokenPessoa('sub-outra-filial', 'gestor_filial');
+    expect(
+      (await t.http().get('/condutores').set('Authorization', dele).expect(200)).body,
+    ).toHaveLength(1);
+    await t.http().get(`/condutores/${LINHA.id}`).set('Authorization', dele).expect(200);
+    expect(
+      (await t.http().get('/condutores').set('Authorization', deOutra).expect(200)).body,
+    ).toEqual([]);
+    await t.http().get(`/condutores/${LINHA.id}`).set('Authorization', deOutra).expect(404);
+    // gestão de frota e serviço veem tudo
+    await t.http().get('/condutores').set('Authorization', TOKEN_SERVICO).expect(200);
+    await t
+      .http()
+      .get(`/condutores/${LINHA.id}`)
+      .set('Authorization', tokenPessoa('sub-f', 'gestao_frota'))
+      .expect(200);
   });
 });

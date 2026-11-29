@@ -1,6 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FILIAL_SINOP, POLO, VeiculosRepositorioFalso } from '../__fixtures__/veiculos';
+import {
+  DEPTO_SERVICOS,
+  FILIAL_SINOP,
+  FILIAL_SORRISO,
+  POLO,
+  UNO,
+  VeiculosRepositorioFalso,
+} from '../__fixtures__/veiculos';
 import { DESENVOLVIMENTO, SERVICO, type Autenticado } from '../auth/usuario-atual';
 import type { AuditoriaService } from '../core/auditoria.service';
 import { VeiculosService, diferencas, paraUsuario } from './veiculos.service';
@@ -95,5 +102,85 @@ describe('VeiculosService', () => {
 
   it('diferencas ignora atualizadoEm', () => {
     expect(diferencas({ a: 1, atualizadoEm: 1 }, { a: 1, atualizadoEm: 2 })).toEqual({});
+  });
+
+  describe('escopo por setor (C4)', () => {
+    const OUTRO_SETOR = '7a000000-0000-4000-8000-0000000000d2';
+    const gestor = (departamentoIds: string[], filialId: string | null = FILIAL_SINOP) =>
+      ({
+        ...SERVICO,
+        tipo: 'pessoa',
+        logtoId: 'sub-gil',
+        papeis: ['gestor_filial'],
+        filialId,
+        departamentoIds,
+      }) as Autenticado;
+    const frota = {
+      ...SERVICO,
+      tipo: 'pessoa',
+      logtoId: 'sub-ana',
+      papeis: ['gestao_frota'],
+    } as Autenticado;
+
+    beforeEach(() => {
+      // veículo da mesma filial sem departamento e outro de outro setor
+      repo.linhas.push(
+        {
+          ...structuredClone(POLO),
+          id: 'c1000000-0000-4000-8000-000000000007',
+          placa: 'AAA1A11',
+          departamentoId: null,
+        },
+        {
+          ...structuredClone(POLO),
+          id: 'c1000000-0000-4000-8000-000000000008',
+          placa: 'BBB2B22',
+          departamentoId: OUTRO_SETOR,
+        },
+      );
+    });
+
+    it('gestor com setor vê a filial dele: o setor e os veículos sem setor', async () => {
+      const placas = (await servico.listar(filtros(), gestor([DEPTO_SERVICOS]))).map(
+        (v) => v.placa,
+      );
+      expect(placas).toEqual(['AAA1A11', 'RQP3E45']);
+    });
+
+    it('gestor sem setores vê a filial inteira, mas não a de outra filial', async () => {
+      const placas = (await servico.listar(filtros(), gestor([]))).map((v) => v.placa);
+      expect(placas).toEqual(['AAA1A11', 'BBB2B22', 'RQP3E45']);
+    });
+
+    it('filtro fora do escopo devolve lista vazia, sem erro', async () => {
+      expect(await servico.listar(filtros({ filialId: FILIAL_SORRISO }), gestor([]))).toEqual([]);
+      expect(
+        await servico.listar(filtros({ departamentoId: OUTRO_SETOR }), gestor([DEPTO_SERVICOS])),
+      ).toEqual([]);
+    });
+
+    it('gestor sem filial não vê nada (fail-closed)', async () => {
+      expect(await servico.listar(filtros(), gestor([DEPTO_SERVICOS], null))).toEqual([]);
+      await expect(servico.detalhe(POLO.id, gestor([], null))).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('detalhe e placa de outro setor ou de outra filial dão 404; do setor dele, 200', async () => {
+      const g = gestor([DEPTO_SERVICOS]);
+      expect((await servico.detalhe(POLO.id, g)).placa).toBe('RQP3E45');
+      expect((await servico.porPlaca('AAA1A11', g)).placa).toBe('AAA1A11');
+      await expect(
+        servico.detalhe('c1000000-0000-4000-8000-000000000008', g),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(servico.porPlaca('BBB2B22', g)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(servico.detalhe(UNO.id, gestor([]))).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('gestão de frota e token de serviço veem tudo', async () => {
+      expect(await servico.listar(filtros(), frota)).toHaveLength(4);
+      expect(await servico.listar(filtros(), SERVICO)).toHaveLength(4);
+      expect((await servico.detalhe(UNO.id, frota)).placa).toBe('SBU5F67');
+    });
   });
 });

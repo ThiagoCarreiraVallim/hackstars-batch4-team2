@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SERVICO, type Autenticado } from '../auth/usuario-atual';
 import type { AbastecimentosRepositorio, LinhaConsumo } from './abastecimentos.repositorio';
 import { AbastecimentosService } from './abastecimentos.service';
 
@@ -60,12 +61,12 @@ describe('AbastecimentosService', () => {
   const servico = new AbastecimentosService(repo as unknown as AbastecimentosRepositorio);
 
   it('lista repassa os filtros', async () => {
-    await servico.listar({ limite: 10, offset: 0 });
-    expect(repo.listar).toHaveBeenCalledWith({ limite: 10, offset: 0 });
+    await servico.listar({ limite: 10, offset: 0 }, SERVICO);
+    expect(repo.listar).toHaveBeenCalledWith({ limite: 10, offset: 0 }, { vazio: false });
   });
 
   it('consumo por veículo com a faixa da regra mais específica', async () => {
-    const [diesel, flex] = await servico.consumo({});
+    const [diesel, flex] = await servico.consumo({}, SERVICO);
     expect(diesel).toMatchObject({
       placa: 'AAA1A11',
       faixa: { min: 5, max: 13 },
@@ -81,6 +82,47 @@ describe('AbastecimentosService', () => {
       recusados: 1,
       kmPorLitro: 10,
       foraDaFaixa: true,
+    });
+  });
+
+  describe('escopo por setor (C4)', () => {
+    const SETOR = '7a000000-0000-4000-8000-0000000000d1';
+    const gestor = (departamentoIds: string[], filialId: string | null = F1) =>
+      ({
+        ...SERVICO,
+        tipo: 'pessoa',
+        logtoId: 'sub-gil',
+        papeis: ['gestor_filial'],
+        filialId,
+        departamentoIds,
+      }) as Autenticado;
+
+    it('gestor: o repositório recebe a filial e os setores dele (pelo veículo)', async () => {
+      repo.listar.mockClear();
+      repo.paraConsumo.mockClear();
+      await servico.listar({ limite: 10, offset: 0 }, gestor([SETOR]));
+      await servico.consumo({}, gestor([SETOR]));
+      const restricao = {
+        filialIds: [F1],
+        departamentoIds: [SETOR],
+        incluirSemDepartamento: true,
+        vazio: false,
+      };
+      expect(repo.listar).toHaveBeenCalledWith({ limite: 10, offset: 0 }, restricao);
+      expect(repo.paraConsumo).toHaveBeenCalledWith({}, restricao);
+    });
+
+    it('filial fora do escopo ou gestor sem filial: vazio, sem consultar', async () => {
+      repo.listar.mockClear();
+      repo.paraConsumo.mockClear();
+      const outra = '7a000000-0000-4000-8000-000000000002';
+      expect(await servico.listar({ limite: 10, offset: 0, filialId: outra }, gestor([]))).toEqual(
+        [],
+      );
+      expect(await servico.consumo({ filialId: outra }, gestor([SETOR]))).toEqual([]);
+      expect(await servico.consumo({}, gestor([SETOR], null))).toEqual([]);
+      expect(repo.listar).not.toHaveBeenCalled();
+      expect(repo.paraConsumo).not.toHaveBeenCalled();
     });
   });
 });

@@ -5,6 +5,8 @@ import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
 export class UsuariosRepositorioFalso extends UsuariosRepositorio {
   readonly linhas: Usuario[] = [];
   readonly condutores: { id: string; filialId: string; email?: string; telefone?: string }[] = [];
+  /** usuario.id → departamentos que ele acompanha. */
+  readonly departamentos = new Map<string, string[]>();
   acessos = 0;
 
   async porLogtoId(logtoId: string) {
@@ -42,6 +44,10 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
     this.acessos++;
     const u = this.linhas.find((x) => x.id === id);
     if (u) u.ultimoAcessoEm = quando;
+  }
+
+  async departamentosDoUsuario(usuarioId: string) {
+    return [...(this.departamentos.get(usuarioId) ?? [])];
   }
 
   async condutorPorContato({

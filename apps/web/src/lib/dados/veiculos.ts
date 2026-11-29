@@ -9,7 +9,6 @@ import {
   mascararCnh,
   veiculoSchema,
   type ContratoTipo,
-  type DepartamentoCodigo,
   type VeiculoSituacao,
 } from '@frota/domain';
 import type { Origem, Tom } from '@frota/ui';
@@ -121,7 +120,8 @@ export interface VeiculoResumo {
   filial: string;
   empresa: EmpresaGrupo;
   empresaNome: string;
-  departamento: DepartamentoCodigo;
+  /** Código (slug) do departamento; os departamentos são editáveis. */
+  departamento: string;
   departamentoNome: string;
   contrato: ContratoTipoWeb;
   /** Sem condutor fixo = uso coletivo (planilha: "SEM CONDUTOR FIXO" / "USO COLETIVO"). */

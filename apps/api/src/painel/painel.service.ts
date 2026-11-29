@@ -12,7 +12,9 @@ import {
 import { Injectable } from '@nestjs/common';
 import { AbastecimentosService } from '../abastecimentos/abastecimentos.service';
 import type { ConsumoResposta } from '../abastecimentos/abastecimentos.schema';
+import type { Autenticado } from '../auth/usuario-atual';
 import { dataIso, fimDiaMt, inicioDiaMt, mesAtual, mesSeguinte } from '../comum/consulta';
+import { restricaoDaSessao, type FiltroRestrito } from '../comum/escopo-sql';
 import { PainelRepositorio } from './painel.repositorio';
 import type {
   AlertaDados,
@@ -53,8 +55,13 @@ const num = (n: number, casas = 2) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 /** Período do painel: período explícito, senão o mês (padrão: mês atual em MT). */
-export function resolverEscopo(f: FiltrosPainel, agora: Date): Escopo & { rotulo: string } {
+export function resolverEscopo(
+  f: FiltrosPainel,
+  agora: Date,
+  restricao?: FiltroRestrito,
+): Escopo & { rotulo: string } {
   const base = {
+    restricao,
     empresaId: f.empresaId,
     filialId: f.filialId,
     departamentoId: f.departamentoId,
@@ -97,8 +104,9 @@ export class PainelService {
     private readonly abastecimentos: AbastecimentosService,
   ) {}
 
-  async painel(f: FiltrosPainel, agora = new Date()) {
-    const escopo = resolverEscopo(f, agora);
+  /** Escopo C4: o gestor de filial só soma a filial e os setores dele. */
+  async painel(f: FiltrosPainel, usuario: Autenticado, agora = new Date()) {
+    const escopo = resolverEscopo(f, agora, restricaoDaSessao(f, usuario));
     const [veiculos, filiais] = await Promise.all([
       this.repo.veiculos(escopo),
       this.repo.filiais(escopo),
@@ -112,27 +120,35 @@ export class PainelService {
       totalFiliais: filiais.length,
     };
     if (f.visao === 'estrategica')
-      return { ...base, ...(await this.estrategica(escopo, veiculos)) };
+      return { ...base, ...(await this.estrategica(escopo, veiculos, usuario)) };
     if (f.visao === 'diretoria') {
-      return { ...base, ...(await this.diretoria(escopo, f, veiculos, filiais, agora)) };
+      return { ...base, ...(await this.diretoria(escopo, f, veiculos, filiais, usuario, agora)) };
     }
-    return { ...base, ...(await this.operacional(escopo, veiculos, agora)) };
+    return { ...base, ...(await this.operacional(escopo, veiculos, usuario, agora)) };
   }
 
   // --- operacional: o que precisa de ação hoje -------------------------------------------
 
-  private async operacional(escopo: Escopo, veiculos: VeiculoPainel[], agora: Date) {
+  private async operacional(
+    escopo: Escopo,
+    veiculos: VeiculoPainel[],
+    usuario: Autenticado,
+    agora: Date,
+  ) {
     const [chamados, liberacoes, multas, condutores, recusados] = await Promise.all([
       this.repo.chamados(escopo),
       this.repo.liberacoesAtivas(escopo, agora),
       this.repo.multasComPrazo(escopo),
       this.repo.condutores(escopo),
-      this.abastecimentos.listar({
-        ...this.filtrosAbastecimento(escopo),
-        status: 'recusado',
-        limite: 200,
-        offset: 0,
-      }),
+      this.abastecimentos.listar(
+        {
+          ...this.filtrosAbastecimento(escopo),
+          status: 'recusado',
+          limite: 200,
+          offset: 0,
+        },
+        usuario,
+      ),
     ]);
     const ids = new Set(veiculos.map((v) => v.id));
     const atrasados = veiculos
@@ -290,9 +306,9 @@ export class PainelService {
 
   // --- estratégica: consumo, custo e orçamento ---------------------------------------------
 
-  private async estrategica(escopo: Escopo, veiculos: VeiculoPainel[]) {
+  private async estrategica(escopo: Escopo, veiculos: VeiculoPainel[], usuario: Autenticado) {
     const [consumo, orcamento] = await Promise.all([
-      this.consumo(escopo, veiculos),
+      this.consumo(escopo, veiculos, usuario),
       this.repo.orcamento(escopo),
     ]);
     const tot = totalConsumo(consumo);
@@ -365,14 +381,16 @@ export class PainelService {
     f: FiltrosPainel,
     veiculos: VeiculoPainel[],
     filiais: { id: string; nome: string; cidade: string; empresaId: string | null }[],
+    usuario: Autenticado,
     agora: Date,
   ) {
     const [consumo, orcamento, empresas, notas] = await Promise.all([
-      this.consumo(escopo, veiculos),
+      this.consumo(escopo, veiculos, usuario),
       this.repo.orcamento(escopo),
       this.repo.empresas(),
       this.notaFrota(
         { ...f, pesoChecklists: 25, pesoChamados: 25, pesoCadastros: 25, pesoTempo: 25 },
+        usuario,
         agora,
       ),
     ]);
@@ -441,8 +459,8 @@ export class PainelService {
 
   // --- Nota da Frota -----------------------------------------------------------------------
 
-  async notaFrota(f: FiltrosNota, agora = new Date()) {
-    const escopo = resolverEscopo(f, agora);
+  async notaFrota(f: FiltrosNota, usuario: Autenticado, agora = new Date()) {
+    const escopo = resolverEscopo(f, agora, restricaoDaSessao(f, usuario));
     const pesos: PesosNota = {
       checklists_em_dia: f.pesoChecklists,
       chamados_no_prazo: f.pesoChamados,
@@ -511,9 +529,9 @@ export class PainelService {
     return { veiculoId: e.veiculoId, filialId: e.filialId, empresaId: e.empresaId, desde, ate };
   }
 
-  private async consumo(e: Escopo, veiculos: VeiculoPainel[]) {
+  private async consumo(e: Escopo, veiculos: VeiculoPainel[], usuario: Autenticado) {
     const ids = new Set(veiculos.map((v) => v.id));
-    const consumo = await this.abastecimentos.consumo(this.filtrosAbastecimento(e));
+    const consumo = await this.abastecimentos.consumo(this.filtrosAbastecimento(e), usuario);
     return consumo.filter((c) => ids.has(c.veiculoId));
   }
 }

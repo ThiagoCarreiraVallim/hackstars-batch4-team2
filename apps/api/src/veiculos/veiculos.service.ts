@@ -2,6 +2,7 @@ import { normalizarPlaca, placaValida } from '@frota/domain';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Autenticado } from '../auth/usuario-atual';
 import { podeVerDadosPessoais } from '../comum/dados-pessoais';
+import { restricaoDaSessao } from '../comum/escopo-sql';
 import { AuditoriaService } from '../core/auditoria.service';
 import { VeiculosRepositorio } from './veiculos.repositorio';
 import type {
@@ -29,12 +30,19 @@ export class VeiculosService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
+  /** Escopo C4: gestor de filial vê só a filial e os setores dele (e veículo sem setor). */
   async listar(filtros: FiltrosVeiculos, usuario: Autenticado): Promise<VeiculoResposta[]> {
-    return (await this.repo.listar(filtros)).map((v) => paraUsuario(v, usuario));
+    const restricao = restricaoDaSessao(filtros, usuario);
+    if (restricao.vazio) return [];
+    return (await this.repo.listar(filtros, restricao)).map((v) => paraUsuario(v, usuario));
   }
 
+  /** Fora do escopo responde 404, como se o veículo não existisse. */
   async detalhe(id: string, usuario: Autenticado): Promise<VeiculoResposta> {
-    return paraUsuario(await this.buscar(id), usuario);
+    const restricao = restricaoDaSessao({}, usuario);
+    const veiculo = restricao.vazio ? null : await this.repo.porId(id, restricao);
+    if (!veiculo) throw new NotFoundException('Veículo não encontrado.');
+    return paraUsuario(veiculo, usuario);
   }
 
   private async buscar(id: string): Promise<VeiculoResposta> {
@@ -45,7 +53,10 @@ export class VeiculosService {
 
   async porPlaca(placa: string, usuario: Autenticado): Promise<VeiculoResposta> {
     if (!placaValida(placa)) throw new BadRequestException('Placa inválida.');
-    const veiculo = await this.repo.porPlaca(normalizarPlaca(placa));
+    const restricao = restricaoDaSessao({}, usuario);
+    const veiculo = restricao.vazio
+      ? null
+      : await this.repo.porPlaca(normalizarPlaca(placa), restricao);
     if (!veiculo) throw new NotFoundException('Veículo não encontrado.');
     return paraUsuario(veiculo, usuario);
   }

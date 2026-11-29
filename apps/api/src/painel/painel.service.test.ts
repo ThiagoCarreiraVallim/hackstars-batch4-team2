@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SERVICO, type Autenticado } from '../auth/usuario-atual';
 import type { AbastecimentosService } from '../abastecimentos/abastecimentos.service';
 import type { PainelRepositorio } from './painel.repositorio';
 import { filtrosNotaSchema, filtrosPainelSchema, type VeiculoPainel } from './painel.schema';
@@ -214,7 +215,11 @@ describe('resolverEscopo', () => {
 describe('PainelService', () => {
   it('operacional: exceções do dia, checklists atrasados, chamados e bloqueios', async () => {
     const { servico, abastecimentos } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'operacional' }), AGORA);
+    const p = await servico.painel(
+      filtrosPainelSchema.parse({ visao: 'operacional' }),
+      SERVICO,
+      AGORA,
+    );
     expect(p).toMatchObject({
       visao: 'operacional',
       mes: 'novembro/2026',
@@ -249,12 +254,17 @@ describe('PainelService', () => {
         desde: new Date('2026-11-01T00:00:00Z'),
         ate: new Date('2026-11-30T00:00:00Z'),
       }),
+      SERVICO,
     );
   });
 
   it('estratégica: consumo, custo por km, orçado × realizado e desvios', async () => {
     const { servico } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'estrategica' }), AGORA);
+    const p = await servico.painel(
+      filtrosPainelSchema.parse({ visao: 'estrategica' }),
+      SERVICO,
+      AGORA,
+    );
     if (!('desvios' in p)) throw new Error('visão errada');
     // km/l total = 1000 km ÷ (80 + 50) L
     expect(p.consumo).toMatchObject({
@@ -281,7 +291,11 @@ describe('PainelService', () => {
 
   it('diretoria: agregados por empresa e filial com a nota', async () => {
     const { servico } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'diretoria' }), AGORA);
+    const p = await servico.painel(
+      filtrosPainelSchema.parse({ visao: 'diretoria' }),
+      SERVICO,
+      AGORA,
+    );
     if (!('porEmpresa' in p)) throw new Error('visão errada');
     expect(p.kpis.map((k) => k.rotulo)).toEqual([
       'Nota da Frota',
@@ -300,7 +314,7 @@ describe('PainelService', () => {
 
   it('nota da frota por filial com os quatro componentes e pesos', async () => {
     const { servico } = criar();
-    const n = await servico.notaFrota(filtrosNotaSchema.parse({ pesoTempo: '0' }), AGORA);
+    const n = await servico.notaFrota(filtrosNotaSchema.parse({ pesoTempo: '0' }), SERVICO, AGORA);
     expect(n.pesos.tempo_resposta).toBe(0);
     const sinop = n.filiais.find((f) => f.filial === 'Sinop')!;
     expect(sinop.componentes.map((c) => [c.codigo, c.valor])).toEqual([
@@ -328,5 +342,62 @@ describe('auxiliares', () => {
       kmPorLitro: null,
       custoPorKm: null,
     });
+  });
+});
+
+describe('escopo por setor (C4)', () => {
+  const F1 = '7a000000-0000-4000-8000-000000000001';
+  const SETOR = '7a000000-0000-4000-8000-0000000000d1';
+  const gestor = (departamentoIds: string[], filialId: string | null = F1) =>
+    ({
+      ...SERVICO,
+      tipo: 'pessoa',
+      logtoId: 'sub-gil',
+      papeis: ['gestor_filial'],
+      filialId,
+      departamentoIds,
+    }) as Autenticado;
+
+  it('resolverEscopo carrega a restrição da sessão', () => {
+    const restricao = { filialIds: [F1], vazio: false };
+    expect(resolverEscopo(filtrosPainelSchema.parse({}), AGORA, restricao).restricao).toBe(
+      restricao,
+    );
+  });
+
+  it.each(['operacional', 'estrategica', 'diretoria'] as const)(
+    'visão %s: o gestor consulta só a filial e os setores dele',
+    async (visao) => {
+      const { repo, servico } = criar();
+      await servico.painel(filtrosPainelSchema.parse({ visao }), gestor([SETOR]), AGORA);
+      const restricao = {
+        filialIds: [F1],
+        departamentoIds: [SETOR],
+        incluirSemDepartamento: true,
+        vazio: false,
+      };
+      expect(repo.veiculos).toHaveBeenCalledWith(expect.objectContaining({ restricao }));
+      expect(repo.filiais).toHaveBeenCalledWith(expect.objectContaining({ restricao }));
+    },
+  );
+
+  it('nota da frota respeita o escopo; gestão de frota e serviço não restringem', async () => {
+    const { repo, servico } = criar();
+    await servico.notaFrota(filtrosNotaSchema.parse({}), gestor([]), AGORA);
+    expect(repo.veiculos).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restricao: { filialIds: [F1], vazio: false } }),
+    );
+    await servico.notaFrota(filtrosNotaSchema.parse({}), SERVICO, AGORA);
+    expect(repo.veiculos).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restricao: { vazio: false } }),
+    );
+  });
+
+  it('gestor sem filial: restrição vazia (a consulta não devolve nada)', async () => {
+    const { repo, servico } = criar();
+    await servico.painel(filtrosPainelSchema.parse({}), gestor([SETOR], null), AGORA);
+    expect(repo.veiculos).toHaveBeenCalledWith(
+      expect.objectContaining({ restricao: expect.objectContaining({ vazio: true }) }),
+    );
   });
 });

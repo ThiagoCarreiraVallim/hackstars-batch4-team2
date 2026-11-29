@@ -1,13 +1,18 @@
 import { condutores, filiais, veiculos, type Db } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, gte, ilike, inArray, lt, lte, type SQL } from 'drizzle-orm';
+import { condicaoEscopo, type FiltroRestrito } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type { CondutorLinha, FiltrosCondutores } from './condutores.schema';
 
 export abstract class CondutoresRepositorio {
   /** `hoje` = dia atual em MT (00:00 UTC), base do filtro de CNH. */
-  abstract listar(filtros: FiltrosCondutores, hoje: Date): Promise<CondutorLinha[]>;
-  abstract porId(id: string): Promise<CondutorLinha | null>;
+  abstract listar(
+    filtros: FiltrosCondutores,
+    hoje: Date,
+    restricao?: FiltroRestrito,
+  ): Promise<CondutorLinha[]>;
+  abstract porId(id: string, restricao?: FiltroRestrito): Promise<CondutorLinha | null>;
 }
 
 const DIA_MS = 86_400_000;
@@ -71,10 +76,20 @@ export class CondutoresRepositorioDrizzle extends CondutoresRepositorio {
     }));
   }
 
-  listar(f: FiltrosCondutores, hoje: Date) {
+  /** Escopo C4: filial e setor da pessoa (sem setor continua visível ao gestor da filial). */
+  private escopo(restricao?: FiltroRestrito) {
+    return condicaoEscopo(restricao, {
+      filialId: condutores.filialId,
+      departamentoId: condutores.departamentoId,
+    });
+  }
+
+  listar(f: FiltrosCondutores, hoje: Date, restricao?: FiltroRestrito) {
     return this.consulta(
       and(
+        this.escopo(restricao),
         f.filialId ? eq(condutores.filialId, f.filialId) : undefined,
+        f.departamentoId ? eq(condutores.departamentoId, f.departamentoId) : undefined,
         f.papel ? eq(condutores.papel, f.papel) : undefined,
         f.ativo !== undefined ? eq(condutores.ativo, f.ativo) : undefined,
         f.busca ? ilike(condutores.nome, `%${f.busca}%`) : undefined,
@@ -85,8 +100,8 @@ export class CondutoresRepositorioDrizzle extends CondutoresRepositorio {
     );
   }
 
-  async porId(id: string) {
-    const [linha] = await this.consulta(eq(condutores.id, id), 1);
+  async porId(id: string, restricao?: FiltroRestrito) {
+    const [linha] = await this.consulta(and(eq(condutores.id, id), this.escopo(restricao)), 1);
     return linha ?? null;
   }
 }

@@ -1,6 +1,7 @@
 import { departamentos, empresas, filiais, subunidades, type Db } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, like, or, sql } from 'drizzle-orm';
+import { condicaoEscopo, semSetor, type FiltroRestrito } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AtualizarFilial,
@@ -15,10 +16,15 @@ import type {
   SubunidadeResposta,
 } from './estrutura.schema';
 
+export interface FiltroDepartamentosRepo {
+  incluirInativos: boolean;
+  ids?: string[];
+}
+
 export abstract class EstruturaRepositorio {
   abstract empresas(): Promise<EmpresaResposta[]>;
   abstract empresaPorId(id: string): Promise<EmpresaResposta | null>;
-  abstract filiais(filtros: FiltrosFiliais): Promise<FilialResposta[]>;
+  abstract filiais(filtros: FiltrosFiliais, restricao?: FiltroRestrito): Promise<FilialResposta[]>;
   abstract filialPorId(id: string): Promise<FilialResposta | null>;
   abstract criarFilial(dados: CriarFilial, agora: Date): Promise<FilialResposta>;
   abstract atualizarFilial(
@@ -26,7 +32,22 @@ export abstract class EstruturaRepositorio {
     dados: AtualizarFilial,
     agora: Date,
   ): Promise<FilialResposta | null>;
-  abstract departamentos(): Promise<DepartamentoResposta[]>;
+  /** `ids` restringe aos departamentos do escopo; sem `incluirInativos` só vêm os ativos. */
+  abstract departamentos(filtro: FiltroDepartamentosRepo): Promise<DepartamentoResposta[]>;
+  abstract departamentoPorId(id: string): Promise<DepartamentoResposta | null>;
+  /** Departamento com esse nome, sem diferença de caixa. */
+  abstract departamentoPorNome(nome: string): Promise<{ id: string } | null>;
+  /** Códigos já usados que são `base` ou `base_N` (para escolher o próximo slug livre). */
+  abstract codigosDepartamento(base: string): Promise<string[]>;
+  abstract criarDepartamento(
+    dados: { codigo: string; nome: string },
+    agora: Date,
+  ): Promise<DepartamentoResposta>;
+  abstract atualizarDepartamento(
+    id: string,
+    dados: { nome?: string; ativo?: boolean },
+    agora: Date,
+  ): Promise<DepartamentoResposta | null>;
   abstract subunidades(filtros: FiltrosSubunidades): Promise<SubunidadeResposta[]>;
   abstract subunidadePorId(id: string): Promise<SubunidadeResposta | null>;
   abstract criarSubunidade(dados: CriarSubunidade, agora: Date): Promise<SubunidadeResposta>;
@@ -41,8 +62,8 @@ export abstract class EstruturaRepositorio {
  * Subconsulta correlacionada de contagem. Nomes escritos por extenso: numa consulta sem
  * join o Drizzle não qualifica as colunas e `"id"` seria o da subconsulta. Só constantes.
  */
-const contar = (tabela: string, coluna: string, pai: string) =>
-  sql<number>`(select cast(count(*) as int) from ${sql.raw(`"${tabela}" as "sub"`)} where ${sql.raw(`"sub"."${coluna}" = "${pai}"."id"`)})`;
+const contar = (tabela: string, coluna: string, pai: string, extra = '') =>
+  sql<number>`(select cast(count(*) as int) from ${sql.raw(`"${tabela}" as "sub"`)} where ${sql.raw(`"sub"."${coluna}" = "${pai}"."id"${extra}`)})`;
 
 @Injectable()
 export class EstruturaRepositorioDrizzle extends EstruturaRepositorio {
@@ -88,11 +109,15 @@ export class EstruturaRepositorioDrizzle extends EstruturaRepositorio {
       .from(filiais);
   }
 
-  filiais(f: FiltrosFiliais) {
+  filiais(f: FiltrosFiliais, restricao?: FiltroRestrito) {
     const busca = f.busca && `%${f.busca}%`;
     return this.consultaFiliais()
       .where(
         and(
+          condicaoEscopo(semSetor(restricao), {
+            empresaId: filiais.empresaId,
+            filialId: filiais.id,
+          }),
           f.empresaId ? eq(filiais.empresaId, f.empresaId) : undefined,
           busca ? or(ilike(filiais.nome, busca), ilike(filiais.cidade, busca)) : undefined,
         ),
@@ -122,18 +147,66 @@ export class EstruturaRepositorioDrizzle extends EstruturaRepositorio {
     return alterada ? this.filialPorId(id) : null;
   }
 
-  departamentos() {
+  private consultaDepartamentos() {
     return this.db
       .select({
         id: departamentos.id,
         codigo: departamentos.codigo,
         nome: departamentos.nome,
-        veiculos: contar('veiculos', 'departamento_id', 'departamentos'),
+        ativo: departamentos.ativo,
+        pessoas: contar('condutores', 'departamento_id', 'departamentos', ' and "sub"."ativo"'),
+        veiculos: contar(
+          'veiculos',
+          'departamento_id',
+          'departamentos',
+          ` and "sub"."situacao" <> 'inativo'`,
+        ),
       })
-      .from(departamentos)
-      .orderBy(asc(departamentos.nome));
+      .from(departamentos);
   }
-
+  departamentos({ incluirInativos, ids }: FiltroDepartamentosRepo) {
+    return this.consultaDepartamentos()
+      .where(
+        and(
+          incluirInativos ? undefined : eq(departamentos.ativo, true),
+          ids ? inArray(departamentos.id, ids) : undefined,
+        ),
+      )
+      .orderBy(desc(departamentos.ativo), asc(departamentos.nome));
+  }
+  async departamentoPorId(id: string) {
+    const [linha] = await this.consultaDepartamentos().where(eq(departamentos.id, id));
+    return linha ?? null;
+  }
+  async departamentoPorNome(nome: string) {
+    const [linha] = await this.db
+      .select({ id: departamentos.id })
+      .from(departamentos)
+      .where(sql`lower(${departamentos.nome}) = lower(${nome})`);
+    return linha ?? null;
+  }
+  async codigosDepartamento(base: string) {
+    const linhas = await this.db
+      .select({ codigo: departamentos.codigo })
+      .from(departamentos)
+      .where(or(eq(departamentos.codigo, base), like(departamentos.codigo, `${base}\\_%`)));
+    return linhas.map((l) => l.codigo);
+  }
+  async criarDepartamento(dados: { codigo: string; nome: string }, agora: Date) {
+    const [novo] = await this.db
+      .insert(departamentos)
+      .values({ ...dados, criadoEm: agora, atualizadoEm: agora })
+      .returning({ id: departamentos.id });
+    return (await this.departamentoPorId(novo!.id))!;
+  }
+  async atualizarDepartamento(id: string, dados: { nome?: string; ativo?: boolean }, agora: Date) {
+    const [alterado] = await this.db
+      .update(departamentos)
+      .set({ ...dados, atualizadoEm: agora })
+      .where(eq(departamentos.id, id))
+      .returning({ id: departamentos.id });
+    return alterado ? this.departamentoPorId(id) : null;
+  }
   private consultaSubunidades() {
     return this.db
       .select({

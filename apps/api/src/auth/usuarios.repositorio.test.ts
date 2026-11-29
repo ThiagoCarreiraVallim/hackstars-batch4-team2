@@ -1,3 +1,4 @@
+import { departamentos, usuarioDepartamentos } from '@frota/db';
 import { afterAll, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco, sufixo } from '../__fixtures__/banco';
 import { UsuariosRepositorioDrizzle } from './usuarios.repositorio';
@@ -46,5 +47,15 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
     expect((await repo.condutorPorContato({ telefone: '556699990001' }))?.id).toBe(joao);
     expect((await repo.condutorPorContato({ telefone: '5566999990021' }))?.id).toBe(joao);
     expect(await repo.condutorPorContato({ telefone: '5566900000000' })).toBeNull();
+  });
+
+  it('lista os setores que o usuário acompanha', async () => {
+    const u = await repo.salvarDoLogto({ logtoId: `teste-${sufixo()}`, papeisLogto: [] });
+    expect(await repo.departamentosDoUsuario(u.id)).toEqual([]);
+    const [d] = await conexao.db.select({ id: departamentos.id }).from(departamentos).limit(1);
+    await conexao.db
+      .insert(usuarioDepartamentos)
+      .values({ usuarioId: u.id, departamentoId: d!.id });
+    expect(await repo.departamentosDoUsuario(u.id)).toEqual([d!.id]);
   });
 });

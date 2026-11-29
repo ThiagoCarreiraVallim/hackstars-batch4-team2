@@ -8,6 +8,7 @@ export const SITUACOES_CNH = ['vencida', 'vencendo', 'alerta', 'em_dia'] as cons
 
 export const filtrosCondutoresSchema = z.object({
   filialId: z.uuid().optional(),
+  departamentoId: z.uuid().optional(),
   papel: z.enum(PAPEIS).optional(),
   ativo: booleanoConsulta.optional(),
   /** Trecho do nome. */

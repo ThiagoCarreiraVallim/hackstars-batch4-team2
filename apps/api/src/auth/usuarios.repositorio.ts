@@ -1,4 +1,4 @@
-import { condutores, telefonesPessoa, usuarios, type Db } from '@frota/db';
+import { condutores, telefonesPessoa, usuarioDepartamentos, usuarios, type Db } from '@frota/db';
 import { variantesTelefoneE164 } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, inArray, or, sql } from 'drizzle-orm';
@@ -16,6 +16,8 @@ export abstract class UsuariosRepositorio {
   /** Insere ou, se o logtoId já existe, atualiza os dados vindos do Logto. */
   abstract salvarDoLogto(dados: DadosUsuario, acessoEm?: Date): Promise<Usuario>;
   abstract registrarAcesso(id: string, quando: Date): Promise<void>;
+  /** Ids dos departamentos que o usuário acompanha (`usuario_departamentos`). */
+  abstract departamentosDoUsuario(usuarioId: string): Promise<string[]>;
   /**
    * Cadastro único (condutores) com o mesmo e-mail ou com o telefone entre os da pessoa
    * (telefones_pessoa; aceita com ou sem o nono dígito).
@@ -65,6 +67,14 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
 
   async registrarAcesso(id: string, quando: Date) {
     await this.db.update(usuarios).set({ ultimoAcessoEm: quando }).where(eq(usuarios.id, id));
+  }
+
+  async departamentosDoUsuario(usuarioId: string) {
+    const linhas = await this.db
+      .select({ id: usuarioDepartamentos.departamentoId })
+      .from(usuarioDepartamentos)
+      .where(eq(usuarioDepartamentos.usuarioId, usuarioId));
+    return linhas.map((l) => l.id);
   }
 
   async condutorPorContato({

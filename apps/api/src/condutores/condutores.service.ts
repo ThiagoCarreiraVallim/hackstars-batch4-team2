@@ -3,6 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
 import { dataIso } from '../comum/consulta';
 import { revelarDadosPessoais } from '../comum/dados-pessoais';
+import { restricaoDaSessao } from '../comum/escopo-sql';
 import { mascararDadosPessoais } from '../comum/lgpd';
 import { AuditoriaService } from '../core/auditoria.service';
 import { CondutoresRepositorio } from './condutores.repositorio';
@@ -25,7 +26,9 @@ export class CondutoresService {
     usuario: Autenticado,
     agora = new Date(),
   ): Promise<CondutorResposta[]> {
-    const linhas = await this.repo.listar(filtros, new Date(diaEmMt(agora)));
+    const restricao = restricaoDaSessao(filtros, usuario);
+    if (restricao.vazio) return [];
+    const linhas = await this.repo.listar(filtros, new Date(diaEmMt(agora)), restricao);
     return this.responder(linhas, filtros, usuario, agora);
   }
 
@@ -35,7 +38,9 @@ export class CondutoresService {
     usuario: Autenticado,
     agora = new Date(),
   ): Promise<CondutorResposta> {
-    const linha = await this.repo.porId(id);
+    // fora do escopo responde 404, como se a pessoa não existisse
+    const restricao = restricaoDaSessao({}, usuario);
+    const linha = restricao.vazio ? null : await this.repo.porId(id, restricao);
     if (!linha) throw new NotFoundException('Condutor não encontrado.');
     const [resposta] = await this.responder([linha], consulta, usuario, agora);
     return resposta!;

@@ -12,6 +12,7 @@ import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
 import { CondutoresModule } from './condutores/condutores.module';
 import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.module';
 import { CoreModule, type OpcoesCore } from './core/core.module';
+import { EscopoModule } from './escopo/escopo.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
@@ -49,6 +50,7 @@ export class AppModule {
         ChecklistsIaModule,
         GestaoUsuariosModule,
         EstruturaModule,
+        EscopoModule,
         CondutoresModule,
         AbastecimentosModule,
         RegrasAbastecimentoModule,

@@ -1,6 +1,6 @@
 // DTOs da estrutura organizacional: empresas do grupo, filiais (cidade), departamentos e
 // subunidades (regional, centro de custo / área do orçamento...). JSON em snake_case.
-import { DEPARTAMENTOS, EMPRESAS, SUBUNIDADE_TIPOS, filialSchema } from '@frota/domain';
+import { EMPRESAS, SUBUNIDADE_TIPOS, filialSchema } from '@frota/domain';
 import { z } from 'zod';
 import { booleanoConsulta } from '../comum/consulta';
 
@@ -96,11 +96,45 @@ export type FilialResposta = z.output<typeof filialRespostaSchema>;
 
 export const departamentoRespostaSchema = z.object({
   id: z.uuid(),
-  codigo: z.enum(DEPARTAMENTOS),
+  /** Slug estável; renomear muda só o nome. */
+  codigo: z.string(),
   nome: z.string(),
+  ativo: z.boolean(),
+  /** Condutores ativos do departamento. */
+  pessoas: z.number().int(),
+  /** Veículos não inativos do departamento. */
   veiculos: z.number().int(),
 });
 export type DepartamentoResposta = z.output<typeof departamentoRespostaSchema>;
+
+export const filtrosDepartamentosSchema = z.object({
+  /** Só quem tem `veiculos:editar` pode pedir os descontinuados. */
+  incluirInativos: booleanoConsulta.optional(),
+});
+export type FiltrosDepartamentos = z.output<typeof filtrosDepartamentosSchema>;
+
+const nomeDepartamentoSchema = z
+  .string()
+  .trim()
+  .min(2, 'O nome precisa ter ao menos 2 caracteres.')
+  .max(60, 'O nome pode ter até 60 caracteres.');
+
+export const criarDepartamentoSchema = z.object({ nome: nomeDepartamentoSchema });
+export type CriarDepartamento = z.output<typeof criarDepartamentoSchema>;
+
+export const atualizarDepartamentoSchema = z
+  .object({
+    nome: nomeDepartamentoSchema,
+    ativo: z.boolean(),
+    /** Confirma descontinuar um departamento que ainda tem pessoas ou veículos. */
+    confirmar: z.boolean(),
+  })
+  .partial()
+  .refine(
+    (v) => v.nome !== undefined || v.ativo !== undefined,
+    'Informe o nome ou a situação (ativo).',
+  );
+export type AtualizarDepartamento = z.output<typeof atualizarDepartamentoSchema>;
 
 export const subunidadeRespostaSchema = z.object({
   id: z.uuid(),

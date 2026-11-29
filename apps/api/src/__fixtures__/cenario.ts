@@ -41,6 +41,7 @@ export const THIAGO: LinhaPessoa = {
   motivoBloqueio: null,
   ativo: true,
   cnhCategoria: 'B',
+  departamentoId: null,
   subunidadeId: null,
   empresaId: null,
   codigoPrime: null,

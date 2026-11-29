@@ -8,6 +8,7 @@ import { aplicarSeedSimulado } from './seed-aplicar';
 function dbFalso() {
   const inserts: { tabela: string; linhas: number; conflito: string | null }[] = [];
   const tx = {
+    update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
     insert(tabela: Table) {
       const registro = { tabela: getTableName(tabela), linhas: 0, conflito: null as string | null };
       inserts.push(registro);

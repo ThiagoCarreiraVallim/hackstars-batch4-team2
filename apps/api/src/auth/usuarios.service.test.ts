@@ -67,6 +67,21 @@ describe('UsuariosService.garantir (JIT)', () => {
     expect(eu).toMatchObject({ email: 'joao@frota.local', condutorId: 'c1', filialId: 'f1' });
   });
 
+  it('carrega os setores do usuário e os mantém em cache até sincronizarUm', async () => {
+    const { repo, servico } = montar();
+    const t0 = new Date('2026-11-28T12:00:00Z');
+    const primeiro = await servico.garantir(token('sub-4', ['gestor_filial']), t0);
+    expect(primeiro.departamentoIds).toEqual([]);
+
+    repo.departamentos.set(primeiro.usuarioId!, ['d1', 'd2']);
+    const emCache = await servico.garantir(token('sub-4', ['gestor_filial']), t0);
+    expect(emCache.departamentoIds).toEqual([]);
+
+    await servico.sincronizarUm('sub-4', t0); // sem M2M, só limpa o cache
+    const depois = await servico.garantir(token('sub-4', ['gestor_filial']), t0);
+    expect(depois.departamentoIds).toEqual(['d1', 'd2']);
+  });
+
   it('usa cache e registra acesso no máximo a cada 5 min', async () => {
     const { repo, servico } = montar();
     const t0 = new Date('2026-11-28T12:00:00Z');

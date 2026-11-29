@@ -3,6 +3,7 @@
 import type { PRIORIDADES } from '@frota/domain';
 import { z } from 'zod';
 import { diaSchema, mesSchema } from '../comum/consulta';
+import type { FiltroRestrito } from '../comum/escopo-sql';
 
 export const VISOES = ['operacional', 'estrategica', 'diretoria'] as const;
 export type Visao = (typeof VISOES)[number];
@@ -40,6 +41,8 @@ export interface Escopo {
   filialId?: string;
   departamentoId?: string;
   veiculoId?: string;
+  /** Escopo de dados da sessão (C4), já cruzado com os filtros pedidos. */
+  restricao?: FiltroRestrito;
   inicio: Date;
   fim: Date;
 }

@@ -31,4 +31,31 @@ describeComBanco('PainelRepositorioDrizzle (Postgres real)', () => {
     expect(orc.length).toBeGreaterThan(0);
     expect(typeof orc[0]!.previsto).toBe('number');
   });
+
+  it('aplica o escopo da sessão (filial e setores) nas consultas do painel', async () => {
+    const todos = await repo.veiculos(escopo);
+    const um = todos.find((v) => v.departamentoId)!;
+    const restricao = {
+      filialIds: [um.filialId],
+      departamentoIds: [um.departamentoId!],
+      incluirSemDepartamento: true as const,
+      vazio: false,
+    };
+    const dele = await repo.veiculos({ ...escopo, restricao });
+    expect(dele.map((v) => v.id)).toContain(um.id);
+    expect(dele.every((v) => v.filialId === um.filialId)).toBe(true);
+    expect(
+      dele.every((v) => v.departamentoId === null || v.departamentoId === um.departamentoId),
+    ).toBe(true);
+    expect((await repo.filiais({ ...escopo, restricao })).map((f) => f.id)).toEqual([um.filialId]);
+    // orçamento e filiais não têm setor: só a filial vale
+    expect(
+      (await repo.orcamento({ ...escopo, restricao })).every((o) => o.filialId === um.filialId),
+    ).toBe(true);
+    expect(
+      (await repo.condutores({ ...escopo, restricao })).every((c) => c.filialId === um.filialId),
+    ).toBe(true);
+    expect(await repo.veiculos({ ...escopo, restricao: { vazio: true } })).toEqual([]);
+    expect(await repo.chamados({ ...escopo, restricao: { vazio: true } })).toEqual([]);
+  });
 });

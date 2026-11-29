@@ -8,7 +8,6 @@ import {
   CHECKLIST_ITEM_TIPOS,
   COMBUSTIVEIS,
   CONTRATO_TIPOS,
-  DEPARTAMENTOS,
   DOCUMENTO_TIPOS,
   EMPRESAS,
   FECHAMENTO_SITUACOES,
@@ -45,7 +44,6 @@ describe('schema do banco × domínio', () => {
   it.each([
     ['contrato_tipo', schema.contratoTipo.enumValues, CONTRATO_TIPOS],
     ['veiculo_situacao', schema.veiculoSituacao.enumValues, VEICULO_SITUACOES],
-    ['departamento_codigo', schema.departamentoCodigo.enumValues, DEPARTAMENTOS],
     ['chamado_status', schema.chamadoStatus.enumValues, CHAMADO_STATUS],
     ['prioridade', schema.prioridade.enumValues, PRIORIDADES],
     ['manutencao_tipo', schema.manutencaoTipo.enumValues, MANUTENCAO_TIPOS],
@@ -82,6 +80,22 @@ describe('schema do banco × domínio', () => {
     ['produto_posto', schema.produtoPosto.enumValues, PRODUTOS_POSTO],
   ])('enum %s igual ao domínio', (_nome, banco, dominio) => {
     expect(banco).toEqual([...dominio]);
+  });
+
+  it('departamentos.codigo é texto único (não é mais enum) e o nome é único sem caixa', () => {
+    expect(schema.departamentos.codigo.columnType).toBe('PgText');
+    expect(schema.departamentos.codigo.isUnique).toBe(true);
+    const { indexes } = getTableConfig(schema.departamentos);
+    expect(indexes.map((i) => i.config.name)).toContain('departamentos_nome_uq');
+  });
+
+  it('usuario_departamentos tem PK composta e condutores.departamento_id existe', () => {
+    const { primaryKeys } = getTableConfig(schema.usuarioDepartamentos);
+    expect(primaryKeys[0]!.columns.map((c) => c.name).sort()).toEqual([
+      'departamentoId',
+      'usuarioId',
+    ]);
+    expect(schema.condutores.departamentoId.notNull).toBe(false);
   });
 
   it('registros gravados pelo agente têm id_mensagem único (idempotência)', () => {

@@ -15,7 +15,12 @@ export const VEICULO_SITUACOES = [
   'inativo',
   'sinistrado',
 ] as const;
-/** Departamento dentro da filial (a planilha traz Cidade - Departamento). */
+/**
+ * Códigos de departamento conhecidos das planilhas e do Prime (a planilha traz
+ * Cidade - Departamento). Os importadores usam esta lista para normalizar texto. Os
+ * departamentos do sistema são editáveis na tabela `departamentos`; o código é um slug livre
+ * (`departamentoSchema`), então esta constante não é mais um enum do banco.
+ */
 export const DEPARTAMENTOS = [
   'servicos',
   'comercial',
@@ -210,8 +215,10 @@ export const filialSchema = z.object({
 
 export const departamentoSchema = z.object({
   id,
-  codigo: z.enum(DEPARTAMENTOS),
+  /** Slug estável; renomear o departamento muda só o `nome`. */
+  codigo: z.string().regex(/^[a-z0-9_]{1,50}$/),
   nome: z.string().min(1),
+  ativo: z.boolean(),
 });
 
 export const condutorSchema = z.object({

@@ -42,4 +42,23 @@ describeComBanco('AbastecimentosRepositorioDrizzle (Postgres real)', () => {
     const regras = await repo.regrasAtivas();
     expect(regras.some((r) => r.escopo === 'geral')).toBe(true);
   });
+
+  it('aplica o escopo da sessão pela filial e pelo setor do veículo', async () => {
+    const todos = await repo.listar(f());
+    const um = todos[0]!;
+    const restricao = { filialIds: [um.filialId], vazio: false };
+    const dela = await repo.listar(f(), restricao);
+    expect(dela.length).toBeGreaterThan(0);
+    expect(dela.every((a) => a.filialId === um.filialId)).toBe(true);
+    const consumo = await repo.paraConsumo({}, restricao);
+    expect(consumo.every((l) => l.filialId === um.filialId)).toBe(true);
+    // setor que não existe: nada, mas registro de veículo sem setor continuaria passando
+    const semSetor = await repo.listar(f(), {
+      filialIds: [um.filialId],
+      departamentoIds: ['00000000-0000-4000-8000-000000000000'],
+      vazio: false,
+    });
+    expect(semSetor.length).toBeLessThanOrEqual(dela.length);
+    expect(await repo.listar(f(), { vazio: true })).toEqual([]);
+  });
 });

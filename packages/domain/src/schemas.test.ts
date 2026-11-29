@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { placaSchema, veiculoSchema } from './schemas';
+import { departamentoSchema, placaSchema, veiculoSchema } from './schemas';
 
 describe('schemas', () => {
+  it('departamento aceita slug livre e exige ativo', () => {
+    const base = { id: '3f2b8c1e-5a4d-4c8e-9a41-0b7c2d9e6f10', nome: 'Locação de máquinas' };
+    expect(
+      departamentoSchema.safeParse({ ...base, codigo: 'locacao_de_maquinas', ativo: true }).success,
+    ).toBe(true);
+    expect(departamentoSchema.safeParse({ ...base, codigo: 'Locação', ativo: true }).success).toBe(
+      false,
+    );
+    expect(
+      departamentoSchema.safeParse({ ...base, codigo: 'x'.repeat(51), ativo: true }).success,
+    ).toBe(false);
+    expect(departamentoSchema.safeParse({ ...base, codigo: 'servicos' }).success).toBe(false);
+  });
+
   it('placaSchema normaliza e valida', () => {
     expect(placaSchema.parse('abc-1d23')).toBe('ABC1D23');
     expect(placaSchema.safeParse('XX-0').success).toBe(false);

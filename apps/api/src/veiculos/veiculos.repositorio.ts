@@ -2,6 +2,7 @@ import { contratos, filiais, subunidades, tanquesModelo, veiculos, type Db } fro
 import type { ContratoTipo } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { condicaoEscopo, type FiltroRestrito } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AtualizarVeiculo,
@@ -15,9 +16,10 @@ import type {
  * a implementação Drizzle fica abaixo e, nos testes, entra um repositório em memória.
  */
 export abstract class VeiculosRepositorio {
-  abstract listar(filtros: FiltrosVeiculos): Promise<VeiculoResposta[]>;
-  abstract porId(id: string): Promise<VeiculoResposta | null>;
-  abstract porPlaca(placa: string): Promise<VeiculoResposta | null>;
+  /** `restricao` = escopo da sessão (filial e setores); sem ela, sem restrição de dados. */
+  abstract listar(filtros: FiltrosVeiculos, restricao?: FiltroRestrito): Promise<VeiculoResposta[]>;
+  abstract porId(id: string, restricao?: FiltroRestrito): Promise<VeiculoResposta | null>;
+  abstract porPlaca(placa: string, restricao?: FiltroRestrito): Promise<VeiculoResposta | null>;
   abstract criar(dados: CriarVeiculo, agora: Date): Promise<VeiculoResposta>;
   abstract atualizar(
     id: string,
@@ -110,9 +112,18 @@ export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
       .where(onde);
   }
 
-  async listar(f: FiltrosVeiculos) {
+  private escopo(restricao?: FiltroRestrito) {
+    return condicaoEscopo(restricao, {
+      empresaId: veiculos.empresaId,
+      filialId: veiculos.filialId,
+      departamentoId: veiculos.departamentoId,
+    });
+  }
+
+  async listar(f: FiltrosVeiculos, restricao?: FiltroRestrito) {
     const busca = f.busca && `%${f.busca}%`;
     const onde = and(
+      this.escopo(restricao),
       f.empresaId ? eq(veiculos.empresaId, f.empresaId) : undefined,
       f.filialId ? eq(veiculos.filialId, f.filialId) : undefined,
       f.centroCustoId ? eq(veiculos.centroCustoId, f.centroCustoId) : undefined,
@@ -144,13 +155,13 @@ export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
     return linhas.map(paraResposta);
   }
 
-  async porId(id: string) {
-    const [linha] = await this.consulta(eq(veiculos.id, id));
+  async porId(id: string, restricao?: FiltroRestrito) {
+    const [linha] = await this.consulta(and(eq(veiculos.id, id), this.escopo(restricao)));
     return linha ? paraResposta(linha) : null;
   }
 
-  async porPlaca(placa: string) {
-    const [linha] = await this.consulta(eq(veiculos.placa, placa));
+  async porPlaca(placa: string, restricao?: FiltroRestrito) {
+    const [linha] = await this.consulta(and(eq(veiculos.placa, placa), this.escopo(restricao)));
     return linha ? paraResposta(linha) : null;
   }
 

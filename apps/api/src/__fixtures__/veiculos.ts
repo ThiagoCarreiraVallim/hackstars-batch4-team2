@@ -1,3 +1,4 @@
+import { dentroDoEscopo, type FiltroRestrito } from '../comum/escopo-sql';
 import { VeiculosRepositorio } from '../veiculos/veiculos.repositorio';
 import type {
   AtualizarVeiculo,
@@ -71,11 +72,12 @@ export class VeiculosRepositorioFalso extends VeiculosRepositorio {
     super();
   }
 
-  async listar(f: FiltrosVeiculos) {
+  async listar(f: FiltrosVeiculos, restricao?: FiltroRestrito) {
     const busca = f.busca?.toLowerCase();
     return this.linhas
       .filter(
         (v) =>
+          dentroDoEscopo(restricao, v) &&
           (!f.empresaId || v.empresaId === f.empresaId) &&
           (!f.filialId || v.filialId === f.filialId) &&
           (!f.centroCustoId || v.centroCustoId === f.centroCustoId) &&
@@ -92,13 +94,13 @@ export class VeiculosRepositorioFalso extends VeiculosRepositorio {
   }
 
   // devolve cópias, como um banco de verdade (o service compara antes × depois)
-  async porId(id: string) {
-    const v = this.linhas.find((x) => x.id === id);
+  async porId(id: string, restricao?: FiltroRestrito) {
+    const v = this.linhas.find((x) => x.id === id && dentroDoEscopo(restricao, x));
     return v ? structuredClone(v) : null;
   }
 
-  async porPlaca(placa: string) {
-    const v = this.linhas.find((x) => x.placa === placa);
+  async porPlaca(placa: string, restricao?: FiltroRestrito) {
+    const v = this.linhas.find((x) => x.placa === placa && dentroDoEscopo(restricao, x));
     return v ? structuredClone(v) : null;
   }
 

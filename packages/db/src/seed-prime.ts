@@ -3,7 +3,7 @@
 // condutor, vínculo (próprio/locado), saldo do cartão, postos com CNPJ fictício, preços da rede
 // e transações bloqueadas com o texto cortado do ParametroBloqueio. Roda depois do seed base,
 // sem faker (não mexe na sequência dos IDs antigos). Tudo `simulado = true`.
-import { classificarBloqueioPrime, completarCnpj, type DepartamentoCodigo } from '@frota/domain';
+import { classificarBloqueioPrime, completarCnpj } from '@frota/domain';
 import type { DadosSeed } from './seed';
 import type { postos, precosPostos } from './schema';
 
@@ -29,7 +29,7 @@ export function siglaCidade(cidade: string): string {
   return sigla.toUpperCase();
 }
 
-const DEPTO_PRIME: Partial<Record<DepartamentoCodigo, string>> = {
+const DEPTO_PRIME: Partial<Record<string, string>> = {
   servicos: 'SERVICOS',
   comercial: 'COMERCIAL',
   pecas: 'PECAS',
@@ -77,7 +77,7 @@ export function aplicarFormatoPrime(dados: DadosSeed, referencia: Date): void {
     f.origemDado = 'simulado';
   }
   const filialPorId = new Map(dados.filiais.map((f) => [f.id!, f]));
-  const subunidade = (filialId: string, depto: DepartamentoCodigo | null | undefined) => {
+  const subunidade = (filialId: string, depto: string | null | undefined) => {
     const filial = filialPorId.get(filialId)!;
     const nome = `${filial.unidadePrime} - ${DEPTO_PRIME[depto ?? 'servicos'] ?? 'SERVICOS'}`;
     let sid = subPorChave.get(nome);

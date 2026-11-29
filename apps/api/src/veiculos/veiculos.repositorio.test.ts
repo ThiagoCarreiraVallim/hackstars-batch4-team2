@@ -111,4 +111,28 @@ describeComBanco('VeiculosRepositorioDrizzle (Postgres real)', () => {
       await repo.atualizar('00000000-0000-4000-8000-000000000000', { kmAtual: 1 }, agora),
     ).toBeNull();
   });
+
+  it('aplica o escopo (filial e setores, com veículo sem setor) na lista e no detalhe', async () => {
+    const polo = (await repo.porPlaca('RQP3E45'))!;
+    const filtros = filtrosVeiculosSchema.parse({});
+    const dele = {
+      filialIds: [polo.filialId],
+      departamentoIds: [polo.departamentoId!],
+      incluirSemDepartamento: true as const,
+      vazio: false,
+    };
+    const lista = await repo.listar(filtros, dele);
+    expect(lista.map((v) => v.placa)).toContain('RQP3E45');
+    expect(lista.every((v) => v.filialId === polo.filialId)).toBe(true);
+    expect(
+      lista.every((v) => v.departamentoId === null || v.departamentoId === polo.departamentoId),
+    ).toBe(true);
+    expect(await repo.porId(polo.id, dele)).toMatchObject({ placa: 'RQP3E45' });
+    expect(await repo.porPlaca('RQP3E45', dele)).toMatchObject({ id: polo.id });
+
+    const outraFilial = { filialIds: ['00000000-0000-4000-8000-000000000000'], vazio: false };
+    expect(await repo.listar(filtros, outraFilial)).toEqual([]);
+    expect(await repo.porId(polo.id, outraFilial)).toBeNull();
+    expect(await repo.porPlaca('RQP3E45', { vazio: true })).toBeNull();
+  });
 });

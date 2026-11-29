@@ -35,7 +35,10 @@ function dadosDoLogto(u: UsuarioLogto | null) {
 
 @Injectable()
 export class UsuariosService {
-  private readonly cache = new Map<string, { usuario: Usuario; ate: number }>();
+  private readonly cache = new Map<
+    string,
+    { usuario: Usuario; departamentoIds: string[]; ate: number }
+  >();
 
   constructor(
     private readonly repo: UsuariosRepositorio,
@@ -47,7 +50,8 @@ export class UsuariosService {
   async garantir(token: VerifiedToken, agora = new Date()): Promise<Autenticado> {
     const papeis = token.roles.filter((r) => (PAPEIS as readonly string[]).includes(r));
     const emCache = this.cache.get(token.sub);
-    let usuario = emCache && emCache.ate > agora.getTime() ? emCache.usuario : null;
+    const valido = emCache && emCache.ate > agora.getTime() ? emCache : null;
+    let usuario = valido?.usuario ?? null;
 
     usuario ??= await this.repo.porLogtoId(token.sub);
     if (!usuario) {
@@ -59,7 +63,9 @@ export class UsuariosService {
       await this.repo.registrarAcesso(usuario.id, agora);
       usuario = { ...usuario, ultimoAcessoEm: agora };
     }
-    this.cache.set(token.sub, { usuario, ate: agora.getTime() + CACHE_MS });
+    const departamentoIds =
+      valido?.departamentoIds ?? (await this.repo.departamentosDoUsuario(usuario.id));
+    this.cache.set(token.sub, { usuario, departamentoIds, ate: agora.getTime() + CACHE_MS });
 
     const todosPapeis = papeis.length ? papeis : usuario.papeisLogto;
     return {
@@ -73,6 +79,7 @@ export class UsuariosService {
       escopos: token.scopes,
       condutorId: usuario.condutorId,
       filialId: usuario.filialId,
+      departamentoIds,
     };
   }
 
@@ -132,6 +139,8 @@ export class UsuariosService {
    * usuários depois de criar ou alterar). Sem credencial M2M, não faz nada.
    */
   async sincronizarUm(logtoId: string, agora = new Date()): Promise<void> {
+    // limpa o cache mesmo sem M2M: quem mudou os setores precisa ver o efeito já
+    this.cache.delete(logtoId);
     if (!this.logto.configurado) return;
     const [u, papeis] = await Promise.all([
       this.logto.usuario(logtoId),

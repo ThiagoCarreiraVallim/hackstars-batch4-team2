@@ -58,7 +58,11 @@ describe('CondutoresService', () => {
       cnhValidade: '2026-12-10',
       alertaCnh: { situacao: 'vencendo', dias: 12 },
     });
-    expect(repo.listar).toHaveBeenCalledWith(expect.any(Object), new Date('2026-11-28T00:00:00Z'));
+    expect(repo.listar).toHaveBeenCalledWith(
+      expect.any(Object),
+      new Date('2026-11-28T00:00:00Z'),
+      expect.any(Object),
+    );
     expect(registrar).not.toHaveBeenCalled();
   });
 
@@ -84,5 +88,72 @@ describe('CondutoresService', () => {
         gestor,
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe('escopo por setor (C4)', () => {
+    const SETOR = '7a000000-0000-4000-8000-0000000000d1';
+    const gestorFilial = (departamentoIds: string[], filialId: string | null = LINHA.filialId) =>
+      ({
+        ...SERVICO,
+        tipo: 'pessoa',
+        logtoId: 'sub-gil',
+        papeis: ['gestor_filial'],
+        filialId,
+        departamentoIds,
+      }) as Autenticado;
+
+    it('gestor com setores: passa filial, setores e "sem setor" ao repositório', async () => {
+      await servico.listar(filtros(), gestorFilial([SETOR]), AGORA);
+      expect(repo.listar).toHaveBeenCalledWith(expect.any(Object), expect.any(Date), {
+        filialIds: [LINHA.filialId],
+        departamentoIds: [SETOR],
+        incluirSemDepartamento: true,
+        vazio: false,
+      });
+    });
+
+    it('gestor sem setores: a filial inteira', async () => {
+      await servico.listar(filtros(), gestorFilial([]), AGORA);
+      expect(repo.listar).toHaveBeenCalledWith(expect.any(Object), expect.any(Date), {
+        filialIds: [LINHA.filialId],
+        vazio: false,
+      });
+    });
+
+    it('filtro de outra filial ou gestor sem filial: lista vazia, sem consultar', async () => {
+      const outra = '7a000000-0000-4000-8000-000000000002';
+      expect(await servico.listar(filtros({ filialId: outra }), gestorFilial([]), AGORA)).toEqual(
+        [],
+      );
+      expect(await servico.listar(filtros(), gestorFilial([SETOR], null), AGORA)).toEqual([]);
+      expect(repo.listar).not.toHaveBeenCalled();
+    });
+
+    it('detalhe fora do escopo dá 404 (o repositório não acha)', async () => {
+      repo.porId.mockResolvedValueOnce(null);
+      await expect(
+        servico.detalhe(LINHA.id, { revelar: false, diasAlerta: 30 }, gestorFilial([SETOR]), AGORA),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(repo.porId).toHaveBeenCalledWith(
+        LINHA.id,
+        expect.objectContaining({ filialIds: [LINHA.filialId], departamentoIds: [SETOR] }),
+      );
+      await expect(
+        servico.detalhe(
+          LINHA.id,
+          { revelar: false, diasAlerta: 30 },
+          gestorFilial([], null),
+          AGORA,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('gestão de frota e token de serviço: sem restrição', async () => {
+      await servico.listar(filtros(), gestor, AGORA);
+      await servico.listar(filtros(), SERVICO, AGORA);
+      for (const chamada of repo.listar.mock.calls.slice(-2)) {
+        expect(chamada[2]).toEqual({ vazio: false });
+      }
+    });
   });
 });

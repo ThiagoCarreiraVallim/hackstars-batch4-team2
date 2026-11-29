@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { UsuarioAtual, type Autenticado } from '../auth/usuario-atual';
 import { respostaLista } from '../comum/respostas';
 import { ApiConsultaZod, ZodPipe } from '../comum/zod';
 import { AbastecimentosService } from './abastecimentos.service';
@@ -24,15 +25,21 @@ export class AbastecimentosController {
   })
   @ApiConsultaZod(filtrosAbastecimentosSchema)
   @ApiOkResponse(respostaLista(abastecimentoRespostaSchema))
-  listar(@Query(new ZodPipe(filtrosAbastecimentosSchema)) filtros: FiltrosAbastecimentos) {
-    return this.abastecimentos.listar(filtros);
+  listar(
+    @Query(new ZodPipe(filtrosAbastecimentosSchema)) filtros: FiltrosAbastecimentos,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.abastecimentos.listar(filtros, usuario);
   }
 
   @Get('consumo')
   @ApiOperation({ summary: 'Consumo km/l e custo por km por veículo no período (F06/F14)' })
   @ApiConsultaZod(filtrosConsumoSchema)
   @ApiOkResponse(respostaLista(consumoRespostaSchema))
-  consumo(@Query(new ZodPipe(filtrosConsumoSchema)) filtros: FiltrosConsumo) {
-    return this.abastecimentos.consumo(filtros);
+  consumo(
+    @Query(new ZodPipe(filtrosConsumoSchema)) filtros: FiltrosConsumo,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.abastecimentos.consumo(filtros, usuario);
   }
 }

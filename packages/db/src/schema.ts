@@ -14,6 +14,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   time,
   timestamp,
@@ -38,16 +39,6 @@ export const veiculoSituacao = pgEnum('veiculo_situacao', [
   'bloqueado',
   'inativo',
   'sinistrado',
-]);
-export const departamentoCodigo = pgEnum('departamento_codigo', [
-  'servicos',
-  'comercial',
-  'pecas',
-  'administrativo',
-  'oficina',
-  'corporativo',
-  'estoque',
-  'consorcio',
 ]);
 export const empresaCodigo = pgEnum('empresa_codigo', ['amazonia', 'araguaia', 'tratormaq']);
 export const veiculoUso = pgEnum('veiculo_uso', ['individual', 'coletivo']);
@@ -277,11 +268,24 @@ export const filiais = pgTable(
   (t) => [uniqueIndex('filiais_empresa_unidade_prime_uq').on(t.empresaId, t.unidadePrime)],
 );
 
-export const departamentos = pgTable('departamentos', {
-  id: uuid().primaryKey().defaultRandom(),
-  codigo: departamentoCodigo().notNull().unique(),
-  nome: text().notNull(),
-});
+/**
+ * Departamento (setor) editável. `codigo` é um slug estável (`^[a-z0-9_]{1,50}$`): renomear
+ * muda só o `nome`. Os códigos conhecidos das planilhas e do Prime estão em `DEPARTAMENTOS`
+ * (packages/domain). Descontinuado (`ativo = false`) sai das listas e dos novos cadastros, mas
+ * continua nos registros antigos.
+ */
+export const departamentos = pgTable(
+  'departamentos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    codigo: text().notNull().unique(),
+    nome: text().notNull(),
+    ativo: boolean().notNull().default(true),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('departamentos_nome_uq').on(sql`lower(${t.nome})`)],
+);
 
 /**
  * Entidades de agrupamento para filtros e orçamento: regional, centro de custo / área
@@ -327,6 +331,8 @@ export const condutores = pgTable(
     filialId: uuid()
       .notNull()
       .references(() => filiais.id),
+    /** Setor da pessoa. Null = sem departamento (continua visível ao gestor da filial). */
+    departamentoId: uuid().references(() => departamentos.id),
     /** Subunidade do Prime (centro de custo) da pessoa. */
     subunidadeId: uuid().references(() => subunidades.id),
     /** Empresa onde a pessoa foi importada do Prime (com `codigoPrime` = reg_condutor). */
@@ -357,6 +363,7 @@ export const condutores = pgTable(
   },
   (t) => [
     index('condutores_filial_idx').on(t.filialId),
+    index('condutores_departamento_idx').on(t.departamentoId),
     uniqueIndex('condutores_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
   ],
 );
@@ -408,6 +415,28 @@ export const usuarios = pgTable('usuarios', {
   sincronizadoEm: timestamp({ withTimezone: true }),
   ...timestamps,
 });
+
+/**
+ * Setores que o gestor de filial acompanha (escopo C4). Sem linhas = vê a filial inteira.
+ * Departamento descontinuado continua valendo no escopo de quem já o tem.
+ */
+export const usuarioDepartamentos = pgTable(
+  'usuario_departamentos',
+  {
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    departamentoId: uuid()
+      .notNull()
+      .references(() => departamentos.id),
+    criadoEm: timestamps.criadoEm,
+    criadoPor: text(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.usuarioId, t.departamentoId] }),
+    index('usuario_departamentos_departamento_idx').on(t.departamentoId),
+  ],
+);
 
 // --- veículos ---------------------------------------------------------------------------
 
