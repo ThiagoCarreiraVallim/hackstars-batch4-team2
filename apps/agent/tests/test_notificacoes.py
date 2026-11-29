@@ -153,6 +153,30 @@ async def test_bloqueio_respeita_departamento_da_gestora():
     assert not await registro.reservar("b:s10:ana", "checklist_bloqueio")
 
 
+async def test_emprestimo_chega_a_gestora_de_outro_departamento():
+    # F01 (#45): o veículo emprestado é de outro setor; a API já escolheu quem recebe
+    itens = pedido(
+        item(
+            "emprestimo:e1:emprestado:p-ana",
+            ANA,
+            "p-ana",
+            tipo="emprestimo_atualizado",
+            codigo="EMP-0002",
+            situacao="emprestado",
+            placa="QBF3D45",  # d-comercial: fora dos setores da Ana
+            departamento_destino="Serviços",
+            devolucao_prevista="2025-12-05T21:00:00Z",
+            papel_destinatario="solicitante",
+        ),
+    )
+    registro, _, obter = await preparar(itens)
+    cliente = ClienteFalso()
+    await processar_notificacoes(itens, cliente, registro, obter)
+    assert cliente.textos == [
+        (ANA, "*QBF3D45* emprestado ao Serviços (*EMP-0002*). Devolução prevista: 05/12 às 17:00.")
+    ]
+
+
 async def test_pessoa_trocada_ou_sem_veiculo_nao_envia():
     itens = pedido(
         item("e1", JOAO, "p-maria"),

@@ -59,6 +59,18 @@ class DadosChamado(BaseModel):
 class DadosEmprestimo(_ComPlaca):
     codigo: str = Field(min_length=1, max_length=60)
     situacao: str = Field(min_length=1, max_length=60)
+    # opcionais do F01 (#45): o texto encurta sem eles
+    departamento_origem: str | None = Field(default=None, max_length=120)
+    departamento_destino: str | None = Field(default=None, max_length=120)
+    dias: int | None = Field(default=None, ge=1, le=365)
+    motivo: str | None = Field(default=None, max_length=500)
+    motivo_recusa: str | None = Field(default=None, max_length=500)
+    devolucao_prevista: AwareDatetime | None = None
+    km_rodados: int | None = Field(default=None, ge=0)
+    problemas_novos: list[Annotated[str, Field(max_length=200)]] | None = Field(
+        default=None, max_length=50
+    )
+    papel_destinatario: str | None = Field(default=None, max_length=40)
 
 
 class DadosFotoReprovada(_ComPlaca):
@@ -145,7 +157,8 @@ async def _destinatario(item: ItemNotificacao, agente: Agente) -> tuple[Pessoa |
         veiculo = await agente.backend.veiculo_por_placa(placa)
         if veiculo is None:
             return None, "sem_veiculo"
-        if not pode_receber_aviso(pessoa, veiculo):
+        # empréstimo: o veículo é de outro setor por definição; a API já escolheu quem recebe
+        if not isinstance(item, ItemEmprestimo) and not pode_receber_aviso(pessoa, veiculo):
             return None, "fora_do_escopo"
     return pessoa, ""
 
