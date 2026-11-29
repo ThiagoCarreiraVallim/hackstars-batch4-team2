@@ -137,6 +137,38 @@ describe('processarEnvio', () => {
     });
   });
 
+  it('C2 na resposta: em_aprovacao com aprovacao_ate da API', async () => {
+    criarChecklist.mockResolvedValueOnce({
+      id: 'ck',
+      km: 1,
+      liberacao: null,
+      chamadosAbertos: [],
+      fotos: [],
+      prazoSituacao: 'em_aprovacao',
+      aprovacaoAte: new Date('2026-11-25T14:09:00Z'),
+    });
+    const r = await processarEnvio(form(), { sessao: CONDUTORA as never, api, agora: AGORA });
+    expect(r.ok && r.em_aprovacao).toEqual({
+      enviado_em: AGORA.toISOString(),
+      aprovacao_ate: '2026-11-25T14:09:00.000Z',
+    });
+    criarChecklist.mockResolvedValueOnce({
+      id: 'ck',
+      km: 1,
+      liberacao: null,
+      chamadosAbertos: [],
+      fotos: [],
+      prazoSituacao: 'no_prazo',
+      aprovacaoAte: null,
+    });
+    const sabado = new Date('2026-11-28T12:00:00Z');
+    const noPrazo = await processarEnvio(form({ realizado_em: sabado.toISOString() }), {
+      sessao: CONDUTORA as never,
+      api,
+      agora: sabado,
+    });
+    expect(noPrazo.ok && noPrazo.em_aprovacao).toBeNull();
+  });
   it('sem permissão, km menor, sem resposta ou sem foto obrigatória: não chama a API', async () => {
     expect(await processarEnvio(form(), { sessao: GESTAO_DIRETORIA as never, api })).toMatchObject({
       ok: false,

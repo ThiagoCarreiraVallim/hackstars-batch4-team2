@@ -70,6 +70,9 @@ export const respostaChecklistSchema = z
       .array(z.object({ id: z.string(), categoria: z.string(), protocolo: z.string().nullable() }))
       .nullish(),
     fotos: z.array(z.object({ id: z.string(), posicao: z.string() })).default([]),
+    /** C2 (#60): no_prazo | em_aprovacao | aprovado_*. */
+    prazo_situacao: z.string().nullish(),
+    aprovacao_ate: z.coerce.date().nullish(),
   })
   .transform((r) => ({
     id: r.id,
@@ -77,6 +80,8 @@ export const respostaChecklistSchema = z
     liberacao: r.liberacao ?? null,
     chamadosAbertos: r.chamados_abertos ?? [],
     fotos: r.fotos,
+    prazoSituacao: r.prazo_situacao ?? null,
+    aprovacaoAte: r.aprovacao_ate ?? null,
   }));
 export type RespostaChecklist = z.output<typeof respostaChecklistSchema>;
 

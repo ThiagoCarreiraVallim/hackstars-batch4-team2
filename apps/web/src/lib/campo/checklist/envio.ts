@@ -186,8 +186,12 @@ export async function processarEnvio(form: FormData, deps: Deps): Promise<Result
       dados.id,
     );
     const agora = deps.agora ?? new Date();
-    // TODO(C2): trocar pela situação do GET /checklists/semana quando estiver no main
-    const foraDoPrazo = dados.realizado_em.getTime() > semanaDe(dados.realizado_em).prazo.getTime();
+    // C2 (#60) devolve a situação do prazo; sem ela (API antiga), cópia local da regra da sexta 17h.
+    // TODO(C2): remover a cópia local quando toda API em uso tiver prazo_situacao
+    const foraDoPrazo = r.prazoSituacao
+      ? r.prazoSituacao === 'em_aprovacao'
+      : dados.realizado_em.getTime() > semanaDe(dados.realizado_em).prazo.getTime();
+    const aprovacaoAte = r.aprovacaoAte ?? new Date(agora.getTime() + 10 * 60_000);
     return {
       ok: true,
       id: r.id,
@@ -196,7 +200,7 @@ export async function processarEnvio(form: FormData, deps: Deps): Promise<Result
       em_aprovacao: foraDoPrazo
         ? {
             enviado_em: agora.toISOString(),
-            aprovacao_ate: new Date(agora.getTime() + 10 * 60_000).toISOString(),
+            aprovacao_ate: aprovacaoAte.toISOString(),
           }
         : null,
     };
