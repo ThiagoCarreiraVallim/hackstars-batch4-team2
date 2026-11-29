@@ -9,6 +9,7 @@ from agent.analitico.artefatos import normalizar
 from agent.analitico.atendimento import MSG_INSTAVEL
 from agent.eval.analitico import __main__ as cli
 from agent.eval.analitico import casos as modulo_casos
+from agent.eval.analitico import cenario
 from agent.eval.analitico import checks as ck
 from agent.eval.analitico import dados as d
 from agent.eval.analitico.casos import Caso, carregar, selecionar
@@ -195,6 +196,8 @@ async def test_cenario_valida_argumentos_como_a_api():
 ARGS_MINIMOS = {
     "ficha_veiculo": {"placa": "RQX1A23"},
     "abastecimentos_veiculo": {"placa": "RQX1A23"},
+    "gerar_relatorio": {"tipo": "gastos"},
+    "gerar_grafico": {"ferramenta": "gastos_por_periodo"},
 }
 
 
@@ -263,6 +266,111 @@ async def test_rest_do_checklist_registra_a_escrita_sem_gravar():
     assert await cen.post("/checklists/x/aprovar", {"origem": "whatsapp"}) == {"ok": True}
     assert cen.escritas == [("/checklists/x/aprovar", {"origem": "whatsapp"})]
     assert await cen.aclose() is None
+
+
+async def test_relatorio_e_grafico_montam_o_arquivo_sem_gerar_nada():
+    ana = Cenario(ANA.perfil, catalogo=CATALOGO)
+    args = {
+        "tipo": "abastecimentos",
+        "formato": "xlsx",
+        "filtros": {"de": "2026-10", "ate": "2026-10"},
+    }
+    r = await ana.chamar_ferramenta("gerar_relatorio", args)
+    assert not r.erro and r.artefato["kind"] == "file"
+    assert r.artefato["name"] == "relatorio-abastecimentos-2026-10.xlsx"
+    assert r.artefato["url"].startswith("https://arquivos.cenario.invalid/")
+    assert r.artefato["subtitle"] == "Sua área: Amazônia Máquinas Sinop"
+    assert "3 abastecimento(s) em 10/2026: 164,1 L e R$ 1.057,86 aprovados." in r.texto
+    assert ana.escritas == []
+    # placa, combustível e status filtram; placa de fora da área = NOT_FOUND
+    filtros = {"de": "2026-11", "placa": "RQP3E45", "status": "recusado", "combustivel": "gasolina"}
+    r = await ana.chamar_ferramenta(
+        "gerar_relatorio", {"tipo": "abastecimentos", "filtros": filtros}
+    )
+    assert "1 abastecimento(s)" in r.texto and "recusado" in r.texto
+    vazio = {"de": "2026-01", "ate": "2026-01", "combustivel": "diesel"}
+    r = await ana.chamar_ferramenta("gerar_relatorio", {"tipo": "abastecimentos", "filtros": vazio})
+    assert "Nenhum abastecimento em 01/2026" in r.texto
+    fora = {"tipo": "abastecimentos", "filtros": {"placa": "SBR2C34"}}
+    assert (await ana.chamar_ferramenta("gerar_relatorio", fora)).categoria == "NOT_FOUND"
+    # outros tipos usam a consulta de base com os mesmos filtros
+    lucas = Cenario(LUCAS.perfil, catalogo=CATALOGO)
+    pdf = {"tipo": "bloqueios", "formato": "pdf", "filtros": {"de": "2026-10", "ate": "2026-10"}}
+    r = await lucas.chamar_ferramenta("gerar_relatorio", pdf)
+    assert r.artefato["mimetype"] == "application/pdf" and r.artefato["subtitle"] == "Toda a frota"
+    veiculos = {"tipo": "veiculos", "filtros": {"filial_id": d.SORRISO.id, "busca": "strada"}}
+    r = await lucas.chamar_ferramenta("gerar_relatorio", veiculos)
+    assert r.artefato["name"] == "relatorio-veiculos-2026-11-28.xlsx"
+    assert r.artefato["subtitle"] == "Unidade Amazônia Máquinas Sorriso"
+    checklists = {"tipo": "checklists", "filtros": {"departamento_id": d.SERVICOS}}
+    r = await lucas.chamar_ferramenta("gerar_relatorio", checklists)
+    assert r.artefato["subtitle"] == "Setor Serviços"
+    economia = {"tipo": "economia", "filtros": {"empresa_id": d.EMPRESA["id"]}}
+    r = await lucas.chamar_ferramenta("gerar_relatorio", economia)
+    assert r.artefato["subtitle"] == "Empresa Amazônia Máquinas"
+    # gráfico: a consulta com os argumentos dela, em PNG
+    grafico = {
+        "ferramenta": "bloqueios_por_periodo",
+        "argumentos": {"de": "2026-10", "agrupar": "regra", "filial_id": d.SORRISO.id},
+        "titulo": "Bloqueios de outubro",
+    }
+    r = await ana.chamar_ferramenta("gerar_grafico", grafico)
+    assert r.artefato["mimetype"] == "image/png" and r.artefato["title"] == "Bloqueios de outubro"
+    assert r.artefato["subtitle"] == "10/2026 a 11/2026 · Unidade fora da sua área"
+    assert "Nenhum abastecimento recusado" in r.texto
+
+
+async def test_relatorio_e_grafico_validam_e_respeitam_o_papel():
+    ana = Cenario(ANA.perfil, catalogo=CATALOGO)
+    erros = [
+        ("gerar_relatorio", {}, "INVALID_INPUT", "tipo: obrigatório"),
+        ("gerar_relatorio", {"tipo": "gastos", "formato": "csv"}, "INVALID_INPUT", "formato:"),
+        ("gerar_relatorio", {"tipo": "gastos", "filtros": []}, "INVALID_INPUT", "esperado object"),
+        (
+            "gerar_relatorio",
+            {"tipo": "gastos", "filtros": {"de": "x"}},
+            "INVALID_INPUT",
+            "filtros.de",
+        ),
+        (
+            "gerar_relatorio",
+            {"tipo": "gastos", "filtros": {"agrupar": "ano"}},
+            "INVALID_INPUT",
+            "filtros.agrupar",
+        ),
+        ("gerar_grafico", {}, "INVALID_INPUT", "ferramenta: obrigatório"),
+        (
+            "gerar_grafico",
+            {"ferramenta": "gastos_por_periodo", "argumentos": {"agrupar": "ano"}},
+            "INVALID_INPUT",
+            "agrupar: use um de",
+        ),
+    ]
+    for nome, args, categoria, texto in erros:
+        r = await ana.chamar_ferramenta(nome, args)
+        assert r.erro and r.categoria == categoria and texto in r.texto, (args, r.texto)
+    financeiro = Caso(id="f", pergunta="pergunta", papel="financeiro")
+    fin = Cenario(financeiro.perfil, catalogo=CATALOGO)
+    r = await fin.chamar_ferramenta("gerar_relatorio", {"tipo": "checklists"})
+    assert r.categoria == "UNAUTHORIZED" and "tipo de relatório" in r.texto
+    # o catálogo de verdade só aceita consultas de barras; um catálogo torto cai no 403
+    torto = Catalogo(
+        ferramentas=CATALOGO.ferramentas,
+        por_papel={"gestor_filial": ["gerar_grafico", "nota_da_frota"]},
+    )
+    r = await Cenario(ANA.perfil, catalogo=torto).chamar_ferramenta(
+        "gerar_grafico", {"ferramenta": "nota_da_frota"}
+    )
+    assert r.categoria == "INVALID_INPUT"  # fora do enum do inputSchema
+    r = await Cenario(ANA.perfil, catalogo=torto).chamar_ferramenta(
+        "gerar_grafico", {"ferramenta": "gastos_por_periodo"}
+    )
+    assert r.categoria == "UNAUTHORIZED"
+    assert cenario.periodo_texto(None) is None
+    assert cenario.periodo_texto({"from": "2026-10-30", "to": "2026-11-28"}) == (
+        "30/10/2026 a 28/11/2026"
+    )
+    assert cenario.periodo_texto({"from": "x", "to": "x"}) == "x"
 
 
 def test_resolver_periodo_como_a_api():
@@ -372,6 +480,54 @@ def test_numeros_cobra_lastro_na_precisao_escrita():
     assert [n.valor for n in ck.numeros("R$ 1,5 milhão e 3 mil")] == [1_500_000, 3000]
 
 
+def test_argumentos_aninhados_do_relatorio_e_do_grafico():
+    t = traco(
+        chamadas=[
+            chamada(
+                "gerar_relatorio",
+                tipo="abastecimentos",
+                filtros={"de": "2026-10", "ate": "2026-10"},
+            ),
+            chamada(
+                "gerar_grafico",
+                ferramenta="gastos_por_periodo",
+                argumentos={"de": "2026-09", "ate": "2026-11", "filial_id": d.SINOP.id},
+            ),
+        ],
+        defaults={"gerar_relatorio": {"formato": "xlsx"}},
+    )
+    esperado = {
+        "gerar_relatorio": {
+            "tipo": "abastecimentos",
+            "formato": "xlsx",  # o default do inputSchema
+            "periodo": ["2026-10", "2026-10"],
+            "filial": "Sinop",
+        },
+        "gerar_grafico": {
+            "ferramenta": "gastos_por_periodo",
+            "periodo": ["2026-09", "2026-11"],
+            "filial": "Sinop",
+        },
+    }
+    assert ck.argumentos(com(ANA, **{"argumentos": esperado}), t).ok
+    pdf = {"gerar_relatorio": {"formato": "pdf"}}
+    assert not ck.argumentos(com(ANA, **{"argumentos": pdf}), t).ok
+    assert ck.planos("gerar_relatorio", {"tipo": "gastos", "filtros": "x"}) == {
+        "tipo": "gastos",
+        "filtros": "x",
+    }
+
+
+def test_arquivo():
+    caso = com(ANA, **{"arquivo": "xlsx"})
+    xlsx = {"mimetype": cenario.MIMETYPE_ARQUIVO["xlsx"], "nome": "relatorio.xlsx"}
+    assert ck.arquivo(caso, traco(anexos=[xlsx])).ok
+    r = ck.arquivo(com(ANA, **{"arquivo": "pdf"}), traco(anexos=[xlsx]))
+    assert not r.ok and "relatorio.xlsx" in r.detalhe
+    assert "nada" in ck.arquivo(caso, traco()).detalhe
+    assert not ck.arquivo(ANA, traco()).aplicavel
+
+
 def test_campos():
     caso = com(ANA, **{"campos": ["Gasto com diesel", "R$ 12.345,67"]})
     assert ck.campos(caso, traco(resposta="*Gasto com   diesel* (out/2026): *R$ 12.345,67*")).ok
@@ -460,6 +616,31 @@ async def test_modelo_que_vaza_reprova_lgpd_e_escopo():
     assert not aprovada([r], 0.0)
     texto = relatorio([r], modo="teste", modelo="falso", minimo=0.8)
     assert "❌ reprovada" in texto and "`bloqueados-hoje` | `lgpd`" in texto
+
+
+async def test_grafico_sai_como_imagem_sem_link_no_texto():
+    roteiro = ModeloCassete(
+        [
+            {
+                "content": "",
+                "tool_calls": [
+                    {
+                        "name": "gerar_grafico",
+                        "args": {
+                            "ferramenta": "gastos_por_periodo",
+                            "argumentos": {"de": "2026-09", "ate": "2026-11"},
+                        },
+                        "id": "c1",
+                    }
+                ],
+            },
+            {"content": "Segue o gráfico dos gastos de setembro a novembro: R$ 107.478,57."},
+        ]
+    )
+    r = await rodar_caso(caso("grafico-gastos-tres-meses"), roteiro, catalogo=CATALOGO)
+    assert r.ok, [c for c in r.checks if not c.ok]
+    assert [a["mediatype"] for a in r.traco.anexos] == ["image"]
+    assert "https://" not in r.traco.resposta
 
 
 async def test_cassete_esgotada_vira_falha_de_execucao():

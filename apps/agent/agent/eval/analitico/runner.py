@@ -2,8 +2,9 @@
 
 O caminho é o do WhatsApp inteiro: `ResponderAnalitico` (token delegado → grafo → canal), o
 mesmo `construir_grafo`, prompt, política de ferramentas, `validar`, `portao` e
-`CanalWhatsApp`. Mudam só o `/mcp` (o `Cenario`, com os dados simulados) e o modelo (cassete
-no modo rápido, OpenRouter no completo). Cada caso tem checkpointer próprio, em memória.
+`CanalWhatsApp`. Mudam só o `/mcp` (o `Cenario`, com os dados simulados), o modelo (cassete
+no modo rápido, OpenRouter no completo) e a Evolution (`EnviadorCenario`: guarda o anexo e não
+manda nada). Cada caso tem checkpointer próprio, em memória.
 """
 
 from __future__ import annotations
@@ -54,6 +55,28 @@ class DelegadorCenario:
         return Delegacao(token=TOKEN_CENARIO, perfil=self.perfil, expira=1e12)
 
 
+class EnviadorCenario:
+    """`sendMedia` do cenário: só registra o anexo (relatório e gráfico, #102), sem rede."""
+
+    def __init__(self) -> None:
+        self.midias: list[dict[str, Any]] = []
+
+    async def enviar_midia(
+        self,
+        numero: str,
+        *,
+        mediatype: str,
+        mimetype: str,
+        media: str,
+        nome: str,
+        legenda: str = "",
+    ) -> dict[str, Any]:
+        self.midias.append(
+            {"mediatype": mediatype, "mimetype": mimetype, "url": media, "nome": nome}
+        )
+        return {"key": {"id": f"eval-{len(self.midias)}"}}
+
+
 def _defaults(catalogo: Catalogo) -> dict[str, dict[str, Any]]:
     return {
         f["name"]: {
@@ -80,7 +103,8 @@ async def rodar_caso(
     perfil = caso.perfil
     catalogo = catalogo or Catalogo.carregar()
     cenario = Cenario(perfil, catalogo=catalogo)
-    canal = CanalWhatsApp()
+    enviador = EnviadorCenario()
+    canal = CanalWhatsApp(enviador=enviador)
     grafo = construir_grafo(modelo, MemorySaver())
     responder = ResponderAnalitico(
         grafo,
@@ -99,6 +123,7 @@ async def rodar_caso(
         perfil_filial=caso.escopo.filial,
         perfil_setores=list(caso.escopo.setores),
         defaults=_defaults(catalogo),
+        anexos=enviador.midias,
     )
     inicio = time.monotonic()
     for n, texto in enumerate([caso.pergunta, *caso.seguintes]):

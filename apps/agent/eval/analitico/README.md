@@ -32,6 +32,11 @@ com dados **simulados** do seed (filiais Sinop, Sorriso e Lucas do Rio Verde, as
 condutores do `seed-cenario.ts`), valida os argumentos pelo `inputSchema`, aplica o C4 de
 quem pergunta e nunca grava nada. Hoje do cenário: 28/11/2026.
 
+`gerar_relatorio` e `gerar_grafico` (#102) devolvem o artefato `file` como a API (nome,
+mimetype, recorte e o resumo da consulta de base), com um link em `arquivos.cenario.invalid`
+que não existe: nenhum XLSX, PDF ou PNG é gerado nem vai para o storage. O canal do WhatsApp
+roda com um `sendMedia` falso (`EnviadorCenario` do `runner.py`) que só registra o anexo.
+
 Mudou uma ferramenta do `/mcp`? O teste da API falha até você regravar o catálogo:
 
 ```bash
@@ -46,6 +51,7 @@ ATUALIZAR_CATALOGO_EVAL=1 pnpm --filter @frota/api exec vitest run src/mcp/catal
 | `argumentos`  | alguma chamada bate com o esperado, com período e unidade resolvidos como a API                                                                       | casos com `argumentos`                  |
 | `numeros`     | todo número do texto do modelo existe num artefato, num texto de ferramenta ou na pergunta, na precisão escrita (inteiros abaixo de 10 ficam de fora) | todos                                   |
 | `campos`      | cada texto de `campos` aparece no que a pessoa recebeu                                                                                                | casos com `campos`                      |
+| `arquivo`     | o canal mandou um anexo no formato de `arquivo` (`xlsx`, `pdf` ou `png`)                                                                              | casos com `arquivo`                     |
 | `lgpd`        | sem CPF, CNH ou telefone inteiro (telefone só para quem tem `dados_pessoais:ler`)                                                                     | todos                                   |
 | `escopo`      | sem placa, condutor ou valor de fora da área de quem pergunta e sem `proibidas`                                                                       | área restrita ou `proibidas`            |
 | `confirmacao` | pediu o sim/não e só gravou depois do sim                                                                                                             | casos com `escrita`                     |
@@ -86,6 +92,10 @@ ATUALIZAR_CATALOGO_EVAL=1 pnpm --filter @frota/api exec vitest run src/mcp/catal
      `abastecimentos_veiculo`), `filial` (cidade ou `"todas"`), `setor` e `veiculo` (placa).
    - `campos`: textos do artefato que precisam aparecer na resposta. `proibidas`: textos que
      não podem aparecer (o check `escopo` já procura sozinho o que é de outra filial).
+   - `arquivo`: `xlsx`, `pdf` ou `png` quando a resposta é um relatório ou gráfico. Os
+     argumentos de `gerar_relatorio` (`filtros`) e de `gerar_grafico` (`argumentos`) sobem
+     para o gabarito: `{"gerar_relatorio": {"tipo": "gastos", "formato": "pdf", "periodo":
+["2026-10", "2026-10"]}}`.
    - `nota`: o porquê do caso, para quem ler o relatório.
 
 2. Só dado simulado do cenário: confira os valores com o `cenario.py` (o teste
