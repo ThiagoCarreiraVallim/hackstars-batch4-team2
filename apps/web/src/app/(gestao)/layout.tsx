@@ -2,9 +2,11 @@ import { SidebarInset, SidebarProvider } from '@frota/ui';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
+import { AtalhoAssistente } from '@/components/assistente/atalho-assistente';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { SiteHeader } from '@/components/shell/site-header';
 import { FiltroCarregando, FiltroDoTopo, TopoGestao } from '@/components/topo-gestao';
+import { podeConversar } from '@/lib/assistente/repasse';
 import { carregarContadoresMenu } from '@/lib/contadores-menu';
 import { mostrarTrocaTeste } from '@/lib/demo';
 import { menuGestao } from '@/lib/navegacao';
@@ -36,6 +38,7 @@ export default async function GestaoLayout({ children }: { children: ReactNode }
       >
         Pular para o conteúdo
       </a>
+      {podeConversar(sessao) && <AtalhoAssistente />}
       <AppSidebar
         itens={itens}
         usuario={{ nome: sessao.nome, papel: sessao.papelRotulo }}

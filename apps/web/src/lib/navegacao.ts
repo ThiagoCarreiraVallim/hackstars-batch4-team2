@@ -1,6 +1,7 @@
 // Menus da gestão (desktop) e do /campo. Itens filtrados por permissão; a página ainda
 // checa no servidor (esconder link não é autorização).
 import { can, type Role, type Scope } from '@frota/auth';
+import { PAPEIS_ASSISTENTE } from '@frota/domain';
 import type { NavItem } from '@frota/ui';
 import { podeGerirWhatsapp, type Sessao } from './sessao';
 
@@ -24,7 +25,8 @@ export type IconeMenu =
   | 'metas'
   | 'diretoria'
   | 'economia'
-  | 'departamentos';
+  | 'departamentos'
+  | 'assistente';
 
 /** Áreas do trilho de ícones da sidebar, na ordem; cada uma abre o painel com os sub-itens. */
 export const SECOES_MENU = [
@@ -87,6 +89,14 @@ const MENU_GESTAO: ItemMenu[] = [
     secao: 'Painel',
     escopo: 'painel:ler',
     somentePapeis: ['gestao_frota', 'diretoria'],
+  },
+  {
+    href: '/assistente',
+    rotulo: 'Assistente',
+    icone: 'assistente',
+    secao: 'Painel',
+    // gestão, diretoria, financeiro e TI (condutor e prestador não conversam com o assistente)
+    somentePapeis: [...PAPEIS_ASSISTENTE],
   },
   {
     href: '/veiculos',
