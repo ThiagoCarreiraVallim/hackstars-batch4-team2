@@ -59,6 +59,19 @@ describe('carregarConfig', () => {
     );
   });
 
+  it('resumos agendados: sem valor, herda o tick do checklist (opcoesResumos)', () => {
+    expect(carregarConfig(ENV_TESTE).RESUMOS_TICK_INTERVALO_S).toBeUndefined();
+    expect(
+      carregarConfig({ ...ENV_TESTE, RESUMOS_TICK_INTERVALO_S: '' }).RESUMOS_TICK_INTERVALO_S,
+    ).toBeUndefined();
+    expect(
+      carregarConfig({ ...ENV_TESTE, RESUMOS_TICK_INTERVALO_S: '0' }).RESUMOS_TICK_INTERVALO_S,
+    ).toBe(0);
+    expect(() => carregarConfig({ ...ENV_TESTE, RESUMOS_TICK_INTERVALO_S: '-5' })).toThrow(
+      /RESUMOS_TICK_INTERVALO_S/,
+    );
+  });
+
   it('validação das fotos por IA: desligada por padrão, us-east-1 e 5 s', () => {
     const padrao = carregarConfig(ENV_TESTE);
     expect(padrao.VALIDACAO_IA_ATIVA).toBe(false);

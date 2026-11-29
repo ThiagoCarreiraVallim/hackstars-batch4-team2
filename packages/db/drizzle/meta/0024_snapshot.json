@@ -1,5 +1,5 @@
 {
-  "id": "daa7d356-e87d-429c-8ddf-2e1be54c6683",
+  "id": "f7d95d43-19fc-4593-8c1d-15177a5ecebc",
   "prevId": "463592dd-d4cd-436f-9ea8-ded1396704b2",
   "version": "7",
   "dialect": "postgresql",
@@ -300,8 +300,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.assistente_conversas": {
-      "name": "assistente_conversas",
+    "public.agente_assinaturas": {
+      "name": "agente_assinaturas",
       "schema": "",
       "columns": {
         "id": {
@@ -317,11 +317,37 @@
           "primaryKey": false,
           "notNull": true
         },
-        "titulo": {
-          "name": "titulo",
+        "tipo": {
+          "name": "tipo",
+          "type": "resumo_tipo",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "horario": {
+          "name": "horario",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "dia": {
+          "name": "dia",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ultimo_envio_em": {
+          "name": "ultimo_envio_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "criado_em": {
           "name": "criado_em",
@@ -339,8 +365,8 @@
         }
       },
       "indexes": {
-        "assistente_conversas_usuario_idx": {
-          "name": "assistente_conversas_usuario_idx",
+        "agente_assinaturas_usuario_tipo_uq": {
+          "name": "agente_assinaturas_usuario_tipo_uq",
           "columns": [
             {
               "expression": "usuario_id",
@@ -349,22 +375,38 @@
               "nulls": "last"
             },
             {
-              "expression": "atualizado_em",
+              "expression": "tipo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agente_assinaturas_ativas_idx": {
+          "name": "agente_assinaturas_ativas_idx",
+          "columns": [
+            {
+              "expression": "tipo",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
+          "where": "\"agente_assinaturas\".\"ativo\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "assistente_conversas_usuario_id_usuarios_id_fk": {
-          "name": "assistente_conversas_usuario_id_usuarios_id_fk",
-          "tableFrom": "assistente_conversas",
+        "agente_assinaturas_usuario_id_usuarios_id_fk": {
+          "name": "agente_assinaturas_usuario_id_usuarios_id_fk",
+          "tableFrom": "agente_assinaturas",
           "tableTo": "usuarios",
           "columnsFrom": [
             "usuario_id"
@@ -380,9 +422,13 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "assistente_conversas_titulo_ck": {
-          "name": "assistente_conversas_titulo_ck",
-          "value": "char_length(\"assistente_conversas\".\"titulo\") between 1 and 60"
+        "agente_assinaturas_horario_ck": {
+          "name": "agente_assinaturas_horario_ck",
+          "value": "\"agente_assinaturas\".\"horario\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        },
+        "agente_assinaturas_dia_ck": {
+          "name": "agente_assinaturas_dia_ck",
+          "value": "(\"agente_assinaturas\".\"tipo\" = 'diario_bloqueios' and \"agente_assinaturas\".\"dia\" is null)\n        or (\"agente_assinaturas\".\"tipo\" = 'semanal_filial' and \"agente_assinaturas\".\"dia\" between 1 and 7)\n        or (\"agente_assinaturas\".\"tipo\" = 'mensal_diretoria' and \"agente_assinaturas\".\"dia\" between 1 and 28)"
         }
       },
       "isRLSEnabled": false
@@ -8615,6 +8661,15 @@
         "geral",
         "filial",
         "veiculo"
+      ]
+    },
+    "public.resumo_tipo": {
+      "name": "resumo_tipo",
+      "schema": "public",
+      "values": [
+        "semanal_filial",
+        "mensal_diretoria",
+        "diario_bloqueios"
       ]
     },
     "public.revisao_situacao": {

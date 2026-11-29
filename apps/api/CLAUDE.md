@@ -103,3 +103,9 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   `GET /assistente/conversas` e `GET /assistente/conversas/:id` (`@Res()`: artefatos em
   camelCase, como no stream). Auditoria `assistente_conversa.criada` e `assistente.pergunta`
   (tamanho, ferramentas e status; nunca o texto).
+- **Resumos agendados (#104)** (`src/agente-assinaturas/`): `GET|PUT /agente/assinaturas` da
+  própria pessoa (sessão ou token delegado; serviço = 403), tabela `agente_assinaturas`, regra
+  de agenda e período em `@frota/domain` › `resumos-agendados.ts`. Tick no padrão do checklist
+  (`RESUMOS_TICK_INTERVALO_S`, vazio = `CHECKLIST_TICK_INTERVALO_S`; `pnpm resumos:tick`):
+  reserva com UPDATE condicional em `ultimo_envio_em` (idempotente por período) e chama
+  `AgenteClient.enviarResumos` (`POST /resumos`, mesmo token do C1).

@@ -31,6 +31,7 @@ from agent.notificacoes import (
     processar_notificacoes,
 )
 from agent.notificacoes_registro import RegistroNotificacoes, criar_registro
+from agent.resumos import ItemResumo, PedidoResumos, ProcessarResumos, processar_resumos
 from agent.whatsapp.evolution import EvolutionClient
 from agent.whatsapp.processamento import CacheDedupe, ClienteWhatsApp, processar
 from agent.whatsapp.webhook import numero_permitido, parse_webhook
@@ -61,6 +62,14 @@ async def _notificacoes_padrao(
     await processar_notificacoes(itens, cliente, registro, obter_agente)
 
 
+async def _resumos_padrao(
+    itens: list[ItemResumo], cliente: ClienteWhatsApp, registro: RegistroNotificacoes
+) -> None:
+    from agent.core import obter_agente
+
+    await processar_resumos(itens, cliente, registro, obter_agente)
+
+
 def _hoje_mt() -> str:
     from agent.core.contexto import FUSO_MT
 
@@ -76,6 +85,7 @@ def criar_app(
     lembretes: ProcessarLembretes | None = None,
     notificacoes: ProcessarNotificacoes | None = None,
     registro: RegistroNotificacoes | None = None,
+    resumos: ProcessarResumos | None = None,
     hoje: Callable[[], str] = _hoje_mt,
     chat: ObterServico | None = None,
 ) -> FastAPI:
@@ -85,6 +95,7 @@ def criar_app(
     dedupe = dedupe or CacheDedupe()
     lembretes = lembretes or _lembretes_padrao
     notificacoes = notificacoes or _notificacoes_padrao
+    resumos = resumos or _resumos_padrao
     # idempotência do C1; sem injeção, criado no primeiro pedido (Postgres ou memória)
     registros: list[RegistroNotificacoes] = [registro] if registro else []
     trava_registro = asyncio.Lock()
@@ -106,6 +117,7 @@ def criar_app(
             responder is _responder_padrao,
             lembretes is _lembretes_padrao,
             notificacoes is _notificacoes_padrao,
+            resumos is _resumos_padrao,
         )
         if any(padroes):
             from agent.core import encerrar
@@ -213,6 +225,24 @@ def criar_app(
             tarefas.add_task(notificacoes, lote, evolution, reg)
         ignorados = len(pedido.itens) - len(lote)
         log.info("avisos aceitos=%s ignorados=%s", len(lote), ignorados)
+        return {"aceitos": len(lote), "ignorados": ignorados}
+
+    @app.post("/resumos", dependencies=[Depends(conferir_token_notificacao)])
+    async def resumos_agendados(pedido: PedidoResumos, tarefas: BackgroundTasks) -> dict[str, int]:
+        # #104: mesmo token e mesmo registro de idempotência do C1
+        reg = await obter_registro()
+        lote: list[ItemResumo] = []
+        vistos: set[str] = set()
+        for item in pedido.itens:
+            if item.id_evento in vistos or not aceita(item.telefone):
+                continue
+            vistos.add(item.id_evento)
+            if await reg.reservar(item.id_evento, item.tipo):
+                lote.append(item)
+        if lote:
+            tarefas.add_task(resumos, lote, evolution, reg)
+        ignorados = len(pedido.itens) - len(lote)
+        log.info("resumos aceitos=%s ignorados=%s", len(lote), ignorados)
         return {"aceitos": len(lote), "ignorados": ignorados}
 
     return app

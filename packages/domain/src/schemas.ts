@@ -166,6 +166,12 @@ export const EMPRESTIMO_SITUACAO_ROTULOS: Record<EmprestimoSituacao, string> = {
   devolvido: 'Devolvido',
   cancelado: 'Cancelado',
 };
+/**
+ * #104: resumos agendados que o gestor assina para receber pelo WhatsApp (tabela
+ * `agente_assinaturas`). Agenda e período em `regras/resumos-agendados.ts`.
+ */
+export const TIPOS_RESUMO = ['semanal_filial', 'mensal_diretoria', 'diario_bloqueios'] as const;
+export type TipoResumo = (typeof TIPOS_RESUMO)[number];
 export const SUBUNIDADE_TIPOS = [
   'regional',
   'filial',

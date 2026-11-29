@@ -31,6 +31,8 @@ class ContextoAnalitico:
     resumo_parcial: bool = True
     # canal que grava (`origem` das escritas na API): whatsapp | web
     origem: str = "whatsapp"
+    # resumo agendado (#104): só leituras; as escritas (CONFIRMABLE) nem vão ao modelo
+    somente_leitura: bool = False
 
 
 class Estado(TypedDict, total=False):

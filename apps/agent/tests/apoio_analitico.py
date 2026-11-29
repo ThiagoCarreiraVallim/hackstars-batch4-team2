@@ -86,6 +86,10 @@ class ApiFalsa:
         self.me = me if me is not None else sessao(GESTORA)
         self.chamadas: list[tuple[str, dict]] = []
         self.posts: list[tuple[str, dict]] = []
+        self.puts: list[tuple[str, dict]] = []
+        # GET/PUT de outras rotas (ex.: /agente/assinaturas, #104)
+        self.rotas: dict[str, Any] = {}
+        self.ao_put: Callable[[str, dict], Any] | None = None
         self.gets: list[str] = []
         self.fechada = 0
 
@@ -103,6 +107,11 @@ class ApiFalsa:
 
     async def get(self, caminho: str, params: dict | None = None) -> Any:
         self.gets.append(caminho)
+        if caminho in self.rotas:
+            resposta = self.rotas[caminho]
+            if isinstance(resposta, Exception):
+                raise resposta
+            return resposta
         if caminho == "/me":
             if isinstance(self.me, Exception):
                 raise self.me
@@ -116,6 +125,12 @@ class ApiFalsa:
             raise httpx.HTTPStatusError(
                 "409", request=req, response=httpx.Response(409, request=req)
             )
+        return {"ok": True}
+
+    async def put(self, caminho: str, corpo: dict[str, Any]) -> Any:
+        self.puts.append((caminho, corpo))
+        if self.ao_put is not None:
+            return self.ao_put(caminho, corpo)
         return {"ok": True}
 
     async def aclose(self) -> None:

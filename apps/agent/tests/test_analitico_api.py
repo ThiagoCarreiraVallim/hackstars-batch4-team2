@@ -158,6 +158,13 @@ async def test_rest_com_token_delegado():
     assert await api.post("/checklists/ck/aprovar", {"origem": "whatsapp"}) == {"id": "ck"}
     assert post.calls[0].request.headers["authorization"] == "Bearer delegado"
     assert await api.post("/vazio", {}) is None and vazio.called
+    put = respx.put(f"{BASE}/agente/assinaturas").mock(
+        return_value=httpx.Response(200, json={"assinaturas": []})
+    )
+    corpo = {"itens": [{"tipo": "semanal_filial", "ativo": True}]}
+    assert await api.put("/agente/assinaturas", corpo) == {"assinaturas": []}
+    assert put.calls[0].request.headers["authorization"] == "Bearer delegado"
+    assert json.loads(put.calls[0].request.content) == corpo
     await api.aclose()
 
 
