@@ -40,6 +40,19 @@ describe('MensagemChat', () => {
     expect(html).toContain('<strong class="font-semibold text-ink">R$ 12.345,67</strong>');
     expect(html).toContain('Plano de passos');
     expect(html).toContain('Gasto com diesel');
+    // #107: o cartão com a consulta ganha o "Fixar no painel"
+    expect(html).toContain('Fixar no painel');
+  });
+
+  it('sem a chamada (ou em curso) não há "Fixar no painel"', () => {
+    expect(render({ artefatos: [evento(METRIC, 'c1')] })).not.toContain('Fixar no painel');
+    expect(
+      render({
+        emCurso: true,
+        artefatos: [evento(METRIC, 'c1')],
+        ferramentas: [{ id: 'c1', nome: 'gastos_por_periodo', args: {} }],
+      }),
+    ).not.toContain('Fixar no painel');
   });
 
   it('em curso sem texto: "Pensando…" ou a ferramenta em uso', () => {

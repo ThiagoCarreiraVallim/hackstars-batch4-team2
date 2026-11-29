@@ -11,6 +11,7 @@ import {
 } from '@frota/domain';
 import { z } from 'zod';
 import { ApiError, mensagemDeErro } from '../usuarios/api';
+import type { ChamadaFerramenta } from './estado';
 
 export { ApiError };
 
@@ -37,17 +38,36 @@ const artefatosValidos = z
     }),
   );
 
+/** A chamada de cada artefato (#107: o "Fixar no painel" do histórico precisa da consulta). */
+const chamadaSchema = z.object({
+  id: z.string(),
+  nome: z.string(),
+  args: z.record(z.string(), z.unknown()),
+});
+const chamadasValidas = z
+  .array(z.unknown())
+  .optional()
+  .transform((lista) =>
+    (lista ?? []).flatMap((c) => {
+      const lida = chamadaSchema.safeParse(c);
+      return lida.success ? [lida.data] : [];
+    }),
+  );
+
 const mensagemHistoricoSchema = z.object({
   id: z.string().nullable(),
   papel: z.enum(['usuario', 'assistente']),
   texto: z.string(),
   artefatos: artefatosValidos,
+  chamadas: chamadasValidas,
 });
 export interface MensagemHistorico {
   id: string | null;
   papel: 'usuario' | 'assistente';
   texto: string;
   artefatos: EventoArtifact[];
+  /** A chamada de cada artefato (pode faltar em conversa antiga). */
+  chamadas?: ChamadaFerramenta[];
 }
 
 const pendenteSchema = z

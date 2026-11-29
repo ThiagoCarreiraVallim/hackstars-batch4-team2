@@ -2,9 +2,11 @@ import { cn } from '@frota/ui';
 import { CircleAlertIcon, SparklesIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import type { NomesRecorte } from '@/lib/assistente/destino';
+import { consultaDoCartao } from '@/lib/dashboards/fixar';
 import { textoDaMensagem, type MensagemTela } from '@/lib/assistente/estado';
 import { textoConsultando } from '@/lib/assistente/sugestoes';
 import { blocosDoTexto, type Trecho } from '@/lib/assistente/texto';
+import { FixarNoPainel } from '../dashboards/fixar-no-painel';
 import { Artefato } from './artefatos/artefato';
 import { CartaoConfirmacao } from './confirmacao';
 import { PlanoPassos } from './plano';
@@ -119,15 +121,20 @@ export function MensagemChat({
         {consultando && (
           <Pensando texto={ultimaFerramenta ? textoConsultando(ultimaFerramenta) : 'Pensando…'} />
         )}
-        {m.artefatos.map((a) => (
-          <Artefato
-            key={a.toolCallId}
-            artefato={a}
-            chamada={m.ferramentas.find((f) => f.id === a.toolCallId)}
-            permitidos={permitidos}
-            nomes={nomes}
-          />
-        ))}
+        {m.artefatos.map((a) => {
+          const chamada = m.ferramentas.find((f) => f.id === a.toolCallId);
+          const consulta = consultaDoCartao(a, chamada);
+          return (
+            <Artefato
+              key={a.toolCallId}
+              artefato={a}
+              chamada={chamada}
+              permitidos={permitidos}
+              nomes={nomes}
+              acoes={consulta && !m.emCurso ? <FixarNoPainel consulta={consulta} /> : undefined}
+            />
+          );
+        })}
         {m.confirmacao && (
           <CartaoConfirmacao
             confirmacao={m.confirmacao}

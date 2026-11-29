@@ -8,6 +8,7 @@ export function ArtefatoSeries({
   artefato: a,
   recorte,
   destino,
+  acoes,
 }: PropsArtefato<ArtefatoDe<'series'>>) {
   const d = dadosDaSerie(a);
   const nota = [
@@ -20,7 +21,14 @@ export function ArtefatoSeries({
     <ChartCard
       titulo={a.title}
       descricao={a.subtitle}
-      rodape={<RodapeArtefato recorte={recorte} destino={destino} nota={nota || undefined} />}
+      rodape={
+        <RodapeArtefato
+          recorte={recorte}
+          destino={destino}
+          acoes={acoes}
+          nota={nota || undefined}
+        />
+      }
     >
       {d.linhas.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Nada no período.</p>

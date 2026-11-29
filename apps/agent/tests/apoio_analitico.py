@@ -90,6 +90,8 @@ class ApiFalsa:
         # GET/PUT de outras rotas (ex.: /agente/assinaturas, #104)
         self.rotas: dict[str, Any] = {}
         self.ao_put: Callable[[str, dict], Any] | None = None
+        # POST de rotas com resposta própria (ex.: /dashboards/fixar, #107); exceção = erro
+        self.rotas_post: dict[str, Any] = {}
         self.gets: list[str] = []
         self.fechada = 0
 
@@ -120,6 +122,11 @@ class ApiFalsa:
 
     async def post(self, caminho: str, corpo: dict[str, Any]) -> Any:
         self.posts.append((caminho, corpo))
+        if caminho in self.rotas_post:
+            resposta = self.rotas_post[caminho]
+            if isinstance(resposta, Exception):
+                raise resposta
+            return resposta
         if "conflito" in caminho:
             req = httpx.Request("POST", caminho)
             raise httpx.HTTPStatusError(

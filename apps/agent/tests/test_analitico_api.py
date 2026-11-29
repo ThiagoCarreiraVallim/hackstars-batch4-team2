@@ -172,8 +172,18 @@ def test_catalogo_por_papel():
     ferramentas = [ferramenta_de(t) for t in TOOLS[:2]]
     gestora = montar_catalogo(ferramentas, GESTORA)
     assert nomes_por_tipo(gestora, "leitura") == {"gastos_por_periodo"}
-    assert nomes_por_tipo(gestora, "confirmavel") == {"aprovar_checklists"}
-    assert nomes_por_tipo(montar_catalogo(ferramentas, DIRETORIA), "confirmavel") == set()
+    assert nomes_por_tipo(gestora, "confirmavel") == {
+        "aprovar_checklists",
+        "fixar_no_painel",
+        "criar_dashboard",
+    }
+    # a diretoria não aprova checklist, mas monta dashboards (#107)
+    assert nomes_por_tipo(montar_catalogo(ferramentas, DIRETORIA), "confirmavel") == {
+        "fixar_no_painel",
+        "criar_dashboard",
+    }
+    condutor = GESTORA.model_copy(update={"papel": "condutor"})
+    assert nomes_por_tipo(montar_catalogo(ferramentas, condutor), "confirmavel") == set()
 
 
 SEMANA = [

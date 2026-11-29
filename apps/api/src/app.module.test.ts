@@ -4,6 +4,7 @@ import { AgenteAssinaturasModule } from './agente-assinaturas/agente-assinaturas
 import { AppModule } from './app.module';
 import { AssistenteModule } from './assistente/assistente.module';
 import { AuthModule } from './auth/auth.module';
+import { DashboardsModule } from './dashboards/dashboards.module';
 import { DiretoriaModule } from './diretoria/diretoria.module';
 import { EmprestimosModule } from './emprestimos/emprestimos.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
@@ -31,6 +32,7 @@ describe('AppModule', () => {
         VisoesSalvasModule,
         AssistenteModule,
         AgenteAssinaturasModule,
+        DashboardsModule,
       ]),
     );
     expect(modulo.controllers).toEqual([SaudeController]);

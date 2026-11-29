@@ -29,3 +29,4 @@ export * from './visao-personalizada';
 export * from './artefatos';
 export * from './assistente';
 export * from './regras/resumos-agendados';
+export * from './dashboards';

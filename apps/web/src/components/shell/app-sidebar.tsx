@@ -30,6 +30,7 @@ import {
   FuelIcon,
   LandmarkIcon,
   LayoutDashboardIcon,
+  LayoutGridIcon,
   MessageSquareWarningIcon,
   NetworkIcon,
   PanelLeftCloseIcon,
@@ -83,6 +84,7 @@ export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   metas: TargetIcon,
   diretoria: BriefcaseBusinessIcon,
   assistente: SparklesIcon,
+  dashboards: LayoutGridIcon,
 };
 
 export const ICONES_AREA: Record<SecaoMenu, LucideIcon> = {

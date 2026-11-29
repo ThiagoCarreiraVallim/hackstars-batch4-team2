@@ -100,6 +100,7 @@ export function estadoDoHistorico(conversa: ConversaAssistente): EstadoChat {
     ...mensagem(m.id ?? `h${i}`, m.papel),
     segmentos: m.texto ? [{ id: m.id ?? `h${i}`, texto: m.texto }] : [],
     artefatos: m.artefatos,
+    ferramentas: m.chamadas ?? [],
   }));
   if (conversa.pendente) {
     const ultima = mensagens.at(-1);

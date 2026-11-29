@@ -107,5 +107,7 @@ export function montarFerramentas(...s: unknown[]) {
     { provide: FERRAMENTAS, useFactory: montarFerramentas, inject: [...SERVICOS] },
     McpService,
   ],
+  // os dashboards (#107) rodam as mesmas ferramentas com a sessão de quem vê
+  exports: [McpService],
 })
 export class McpModule {}

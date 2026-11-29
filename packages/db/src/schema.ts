@@ -221,6 +221,16 @@ export const resumoTipo = pgEnum('resumo_tipo', [
   'mensal_diretoria',
   'diario_bloqueios',
 ]);
+/** #107: formato do widget de dashboard (espelha KINDS_WIDGET: artefatos menos `file`). */
+export const dashboardWidgetKind = pgEnum('dashboard_widget_kind', [
+  'metric',
+  'bars',
+  'series',
+  'report',
+  'comparison',
+  'list',
+  'timeline',
+]);
 
 // --- colunas comuns ---------------------------------------------------------------------
 
@@ -515,6 +525,62 @@ export const visoesSalvas = pgTable(
     uniqueIndex('visoes_salvas_usuario_nome_uq').on(t.usuarioId, sql`lower(${t.nome})`),
     index('visoes_salvas_usuario_idx').on(t.usuarioId),
     check('visoes_salvas_nome_ck', sql`char_length(${t.nome}) between 1 and 60`),
+  ],
+);
+
+/**
+ * Dashboards salvos (#107). O dono edita; `compartilhado_com` (papéis) só vê, e cada um vê o
+ * próprio escopo: os widgets guardam a consulta, que roda de novo com a sessão de quem abre.
+ * `layout` = configuração da grade (`layoutDashboardSchema`); as posições ficam nos widgets.
+ */
+export const dashboards = pgTable(
+  'dashboards',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    nome: text().notNull(),
+    compartilhadoCom: papel()
+      .array()
+      .notNull()
+      .default(sql`'{}'::papel[]`),
+    layout: jsonb().$type<Record<string, unknown>>().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('dashboards_usuario_nome_uq').on(t.usuarioId, sql`lower(${t.nome})`),
+    index('dashboards_usuario_idx').on(t.usuarioId, t.atualizadoEm),
+    index('dashboards_compartilhado_idx').using('gin', t.compartilhadoCom),
+    check('dashboards_nome_ck', sql`char_length(${t.nome}) between 1 and 60`),
+  ],
+);
+
+/** Widget = consulta do /mcp (ferramenta + argumentos), nunca o resultado. Grade de 12 colunas. */
+export const dashboardWidgets = pgTable(
+  'dashboard_widgets',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    dashboardId: uuid()
+      .notNull()
+      .references(() => dashboards.id, { onDelete: 'cascade' }),
+    ferramenta: text().notNull(),
+    argumentos: jsonb().$type<Record<string, unknown>>().notNull(),
+    kind: dashboardWidgetKind().notNull(),
+    titulo: text().notNull(),
+    x: integer().notNull(),
+    y: integer().notNull(),
+    w: integer().notNull(),
+    h: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index('dashboard_widgets_dashboard_idx').on(t.dashboardId),
+    check('dashboard_widgets_titulo_ck', sql`char_length(${t.titulo}) between 1 and 80`),
+    check(
+      'dashboard_widgets_posicao_ck',
+      sql`${t.x} >= 0 and ${t.y} >= 0 and ${t.w} between 1 and 12 and ${t.h} between 1 and 24 and ${t.x} + ${t.w} <= 12`,
+    ),
   ],
 );
 

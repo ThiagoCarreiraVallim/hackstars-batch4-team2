@@ -36,6 +36,7 @@ export function ArtefatoReport({
   artefato: a,
   recorte,
   destino,
+  acoes,
 }: PropsArtefato<ArtefatoDe<'report'>>) {
   const direita = new Set(a.columns.filter((c) => numerica(a, c.key)).map((c) => c.key));
   const nota = [
@@ -54,17 +55,22 @@ export function ArtefatoReport({
       destino={destino}
       nota={nota || undefined}
       acoes={
-        a.rows.length > 0 ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-11 sm:h-9"
-            onClick={() => baixarCsv(a)}
-          >
-            <DownloadIcon aria-hidden="true" />
-            Baixar CSV
-          </Button>
+        a.rows.length > 0 || acoes ? (
+          <>
+            {a.rows.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11 sm:h-9"
+                onClick={() => baixarCsv(a)}
+              >
+                <DownloadIcon aria-hidden="true" />
+                Baixar CSV
+              </Button>
+            ) : null}
+            {acoes}
+          </>
         ) : null
       }
     >

@@ -27,6 +27,8 @@ export interface PropsArtefato<A> {
   recorte: Recorte;
   /** href do "Abrir no painel"; `null` = sem tela equivalente (ou a pessoa não vê a tela). */
   destino: string | null;
+  /** Botões extras no rodapé (ex.: "Fixar no painel", #107). */
+  acoes?: ReactNode;
 }
 
 /** "out/2026 · Empresa: X · Unidade: Y · Setor: Z"; sem área escolhida, "toda a sua área". */
