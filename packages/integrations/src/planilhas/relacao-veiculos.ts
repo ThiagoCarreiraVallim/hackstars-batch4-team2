@@ -30,6 +30,13 @@ export interface ErroPlanilha extends ErroImportacao {
 
 export interface ResultadoPlanilha<T> extends ResultadoImportacao<T> {
   erros: ErroPlanilha[];
+  /** O que ficou de fora sem ser erro (coluna desconhecida, linha ignorada...). */
+  avisos: string[];
+}
+
+/** Aviso padrão de coluna do cabeçalho que nenhum importador conhece. */
+export function avisoColunaIgnorada(cabecalho: Celula | undefined, aba: string): string {
+  return `coluna ignorada: "${texto(cabecalho)}" (aba ${aba})`;
 }
 
 /** Valores de CONDUTOR que significam "sem condutor fixo" (não viram pessoa). */
@@ -89,7 +96,9 @@ function acharCabecalho(linhas: Celula[][]) {
       const idx = chaves.findIndex((c) => (nomes as readonly string[]).includes(c));
       if (idx >= 0) mapa[coluna] = idx;
     }
-    return { indice: i, mapa };
+    const usadas = new Set(Object.values(mapa));
+    const desconhecidas = chaves.flatMap((c, j) => (c !== '' && !usadas.has(j) ? [j] : []));
+    return { indice: i, mapa, desconhecidas };
   }
   return null;
 }
@@ -127,6 +136,7 @@ export function importarRelacaoVeiculos(abas: Aba[]): ResultadoPlanilha<LinhaRel
   const resultado: ResultadoPlanilha<LinhaRelacaoVeiculo> = {
     validos: [],
     erros: [],
+    avisos: [],
     totalLinhas: 0,
   };
   const placasVistas = new Map<string, string>();
@@ -156,6 +166,11 @@ export function importarRelacaoVeiculos(abas: Aba[]): ResultadoPlanilha<LinhaRel
         ],
       });
       continue;
+    }
+
+    const linhaCabecalho = aba.linhas[cabecalho.indice] ?? [];
+    for (const j of cabecalho.desconhecidas) {
+      resultado.avisos.push(avisoColunaIgnorada(linhaCabecalho[j], aba.nome));
     }
 
     const col = (linha: Celula[], c: Coluna) => {

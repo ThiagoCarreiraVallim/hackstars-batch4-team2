@@ -162,6 +162,8 @@ export const IMPORTACAO_FONTES = [
   'outro',
   'planilha_frota',
   'planilha_orcamento',
+  'planilha_pessoas',
+  'planilha_unidades',
 ] as const;
 export const IMPORTACAO_SITUACOES = ['recebida', 'validada', 'importada', 'falhou'] as const;
 export const FECHAMENTO_SITUACOES = [
@@ -183,6 +185,8 @@ export const ORCAMENTO_CATEGORIAS = [
   'locacao_caminhao',
   'locacao_manutencao_multa',
   'rastreador',
+  /** Manutenção da frota própria (planilha de custo operacional). */
+  'manutencao_frota',
 ] as const;
 /** Quem lança o valor: cartão Prime (gestão de frota), financeiro local ou locadora. */
 export const ORCAMENTO_ORIGENS = ['cartao_prime', 'financeiro_local', 'locadora'] as const;
