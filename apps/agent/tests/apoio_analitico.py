@@ -96,6 +96,40 @@ class ApiFalsa:
         self.fechada += 1
 
 
+# Artefato `file` como o /mcp devolve em gerar_relatorio (#102). Dados simulados.
+RELATORIO_XLSX = {
+    "kind": "file",
+    "title": "Relatório de gastos (XLSX)",
+    "subtitle": "Sua área: AM Sinop",
+    "period": {"from": "2026-10", "to": "2026-10"},
+    "url": "https://bucket.s3.test/relatorios/u-ana/1.xlsx?X-Amz-Signature=abc",
+    "name": "relatorio-gastos-2026-10.xlsx",
+    "mimetype": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "size": 6120,
+}
+GRAFICO_PNG = {
+    "kind": "file",
+    "title": "Bloqueios de outubro",
+    "url": "https://bucket.s3.test/relatorios/u-ana/2.png?X-Amz-Signature=def",
+    "name": "grafico-bloqueios-2026-10.png",
+    "mimetype": "image/png",
+}
+
+
+class EvolutionFalsa:
+    """`sendMedia` falso: guarda o que foi enviado; `falhar=True` simula a Evolution fora."""
+
+    def __init__(self, falhar: bool = False) -> None:
+        self.falhar = falhar
+        self.midias: list[dict[str, Any]] = []
+
+    async def enviar_midia(self, numero: str, **kw: Any) -> dict[str, Any]:
+        if self.falhar:
+            raise RuntimeError("evolution fora")
+        self.midias.append({"numero": numero, **kw})
+        return {"key": {"id": f"m{len(self.midias)}"}}
+
+
 class DelegadorFalso:
     def __init__(self, perfil: PerfilDelegado = GESTORA, falhar: bool = False) -> None:
         self.perfil = perfil
@@ -114,7 +148,12 @@ def contexto(api: ApiFalsa, perfil: PerfilDelegado = GESTORA, **kw: Any) -> Cont
 
 
 def responder(
-    modelo, api: ApiFalsa, perfil: PerfilDelegado = GESTORA, checkpointer=None, **kw: Any
+    modelo,
+    api: ApiFalsa,
+    perfil: PerfilDelegado = GESTORA,
+    checkpointer=None,
+    canal: CanalWhatsApp | None = None,
+    **kw: Any,
 ) -> tuple[ResponderAnalitico, list[str]]:
     tokens: list[str] = []
 
@@ -126,7 +165,7 @@ def responder(
         construir_grafo(modelo, checkpointer or MemorySaver()),
         DelegadorFalso(perfil),
         fabrica,
-        CanalWhatsApp(),
+        canal or CanalWhatsApp(),
         hoje=lambda: HOJE,
         **kw,
     )

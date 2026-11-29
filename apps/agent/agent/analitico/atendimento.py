@@ -3,7 +3,9 @@ já deu o consentimento.
 
 A cada mensagem: token delegado (15 min, em memória) → `ApiDelegada` no runtime context →
 grafo na thread da conversa (`analitico:<canal>:<usuario_id>`, no mesmo checkpointer do
-agente) → o canal desenha a resposta ou o pedido de confirmação.
+agente) → o canal manda os arquivos do turno (relatório e gráfico, #102) como anexo e desenha
+a resposta ou o pedido de confirmação. O anexo sai antes do texto (o texto volta para quem
+chamou e é enviado depois); com anexo, o texto leva só o resumo.
 
 Com uma confirmação pendente (o `portao` parou), a mensagem seguinte é a resposta: "sim"
 executa a chamada guardada, "não" recusa e qualquer outra coisa recusa e segue como pergunta
@@ -125,6 +127,12 @@ class ResponderAnalitico:
             acoes = (final.interrupts[0].value or {}).get("acoes") or []
             return RespostaUsuario(texto=self.canal.pedir_confirmacao(acoes), ferramentas=usadas)
         artefatos = [a["artefato"] for a in valores.get("artefatos") or [] if a.get("artefato")]
+        arquivos = [a for a in artefatos if a.get("kind") == "file"]
+        enviados = [a for a in arquivos if await self.canal.enviar_arquivo(msg.numero, a)]
+        if enviados:
+            # o arquivo já foi: o texto fica só com o resumo (e o link do que não saiu)
+            artefatos = [a for a in arquivos if a not in enviados]
+            log.info("arquivos enviados id=%s n=%s", msg.id_mensagem, len(enviados))
         texto = self.canal.renderizar_resposta(
             texto_final(valores.get("messages") or []),
             artefatos,

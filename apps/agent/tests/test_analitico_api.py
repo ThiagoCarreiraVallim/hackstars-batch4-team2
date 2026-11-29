@@ -235,3 +235,7 @@ def test_disponivel_e_fabrica():
     r = criar_responder(s, modelo(), MemorySaver())
     assert r.planejar and r.canal.nome == "whatsapp" and r.canal.limite == 900
     assert isinstance(r.fabrica_api("t"), ApiDelegadaHttp)
+    # relatórios e gráficos saem como anexo pela Evolution (#102)
+    from agent.whatsapp.evolution import EvolutionClient
+
+    assert isinstance(r.canal.enviador, EvolutionClient)

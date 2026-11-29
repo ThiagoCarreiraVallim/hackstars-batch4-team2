@@ -32,6 +32,35 @@ async def test_enviar_texto(cliente):
 
 
 @respx.mock
+async def test_enviar_midia_documento_e_imagem(cliente):
+    rota = respx.post(f"{BASE}/message/sendMedia/frota").mock(
+        return_value=httpx.Response(201, json={"key": {"id": "m"}})
+    )
+    url = "https://bucket.s3.test/relatorios/u1/a.xlsx?X-Amz-Signature=1"
+    await cliente.enviar_midia(
+        "5566999990001",
+        mediatype="document",
+        mimetype="application/pdf",
+        media=url,
+        nome="relatorio-gastos-2026-10.pdf",
+        legenda="*Relatório de gastos*",
+    )
+    assert corpo(rota) == {
+        "number": "5566999990001",
+        "mediatype": "document",
+        "mimetype": "application/pdf",
+        "media": url,
+        "fileName": "relatorio-gastos-2026-10.pdf",
+        "caption": "*Relatório de gastos*",
+    }
+    await cliente.enviar_midia(
+        "5566999990001", mediatype="image", mimetype="image/png", media=url, nome="g.png"
+    )
+    assert "caption" not in corpo(rota)
+    assert corpo(rota)["mediatype"] == "image"
+
+
+@respx.mock
 async def test_presenca(cliente):
     rota = respx.post(f"{BASE}/chat/sendPresence/frota").mock(return_value=httpx.Response(201))
     assert await cliente.enviar_presenca("5566999990001") == {}

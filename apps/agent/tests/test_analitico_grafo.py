@@ -19,12 +19,17 @@ from agent.backend.modelos import IdentidadeAgente
 from agent.core.gestores import MSG_ATIVADO, AtendimentoGestor
 from tests.apoio_agente import backend_mock, chamar, mensagem, modelo
 from tests.apoio_analitico import (
+    CATALOGO,
     DIRETORIA,
     GASTOS,
+    GRAFICO_PNG,
     HOJE,
+    RELATORIO_XLSX,
     TOKEN,
     ApiFalsa,
     DelegadorFalso,
+    EvolutionFalsa,
+    ferramenta,
     responder,
 )
 
@@ -398,3 +403,69 @@ async def test_token_nao_vai_para_o_checkpoint():
     gravado = repr(checkpointer.storage) + repr(checkpointer.writes) + repr(checkpointer.blobs)
     assert "aprovar_checklists" in gravado  # o checkpoint tem a conversa...
     assert TOKEN not in gravado  # ...e não tem o token
+
+
+# --- relatórios e gráficos pelo WhatsApp (#102) ---------------------------------------------
+
+RESUMO_RELATORIO = (
+    "Arquivo relatorio-gastos-2026-10.xlsx pronto (3 linhas, 10/2026, Sua área: AM Sinop); "
+    "ele vai junto da sua resposta. Gasto de 10/2026: R$ 12.345,67."
+)
+
+
+async def test_relatorio_vai_como_documento_e_o_texto_fica_so_com_o_resumo():
+    m = modelo(
+        chamar(
+            "gerar_relatorio", {"tipo": "gastos", "formato": "xlsx", "filtros": {"de": "2026-10"}}
+        ),
+        "Segue a planilha de gastos de outubro de 2026 da sua filial: R$ 12.345,67 no total.",
+    )
+    api = ApiFalsa(
+        {"gerar_relatorio": [ResultadoMcp(texto=RESUMO_RELATORIO, artefato=RELATORIO_XLSX)]},
+        catalogo=[*CATALOGO, ferramenta("gerar_relatorio")],
+    )
+    evo = EvolutionFalsa()
+    r, _ = responder(m, api, canal=CanalWhatsApp(enviador=evo))
+    resposta = await r(ANA, mensagem("5566999990001", "me manda a planilha de gastos", "q1"))
+
+    assert [x["mediatype"] for x in evo.midias] == ["document"]
+    assert evo.midias[0]["numero"] == "5566999990001"
+    assert evo.midias[0]["media"] == RELATORIO_XLSX["url"]
+    assert resposta.texto == (
+        "Segue a planilha de gastos de outubro de 2026 da sua filial: R$ 12.345,67 no total."
+    )
+    assert "https://" not in resposta.texto
+    assert resposta.ferramentas == ["gerar_relatorio"]
+
+
+async def test_grafico_vai_como_imagem_e_sem_evolution_o_link_vai_no_texto():
+    def roteiro():
+        return modelo(
+            chamar("gerar_grafico", {"ferramenta": "bloqueios_por_periodo"}),
+            "Aqui está o gráfico dos bloqueios de outubro.",
+        )
+
+    def api():
+        return ApiFalsa(
+            {"gerar_grafico": [ResultadoMcp(texto="Imagem pronta.", artefato=GRAFICO_PNG)]},
+            catalogo=[*CATALOGO, ferramenta("gerar_grafico")],
+        )
+
+    evo = EvolutionFalsa()
+    r, _ = responder(roteiro(), api(), canal=CanalWhatsApp(enviador=evo))
+    ok = await r(ANA, mensagem("5566", "manda um gráfico dos bloqueios", "q1"))
+    assert evo.midias[0]["mediatype"] == "image" and evo.midias[0]["mimetype"] == "image/png"
+    assert ok.texto == "Aqui está o gráfico dos bloqueios de outubro."
+
+    fora = EvolutionFalsa(falhar=True)
+    r2, _ = responder(roteiro(), api(), canal=CanalWhatsApp(enviador=fora))
+    sem_anexo = await r2(ANA, mensagem("5566", "manda um gráfico dos bloqueios", "q2"))
+    assert sem_anexo.texto.endswith(f"📎 *grafico-bloqueios-2026-10.png*: {GRAFICO_PNG['url']}")
+
+
+def test_prompt_manda_usar_as_ferramentas_de_arquivo():
+    from agent.analitico.prompt import prompt_sistema
+
+    texto = prompt_sistema({"nome": "Ana", "papel": "gestor_filial"}, HOJE, limite=900)
+    assert "gerar_relatorio" in texto and "gerar_grafico" in texto
+    assert "2 linhas" in texto
