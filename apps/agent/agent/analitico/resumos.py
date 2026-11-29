@@ -5,7 +5,8 @@ pessoa (mesmo escopo C4 de uma pergunta dela). As datas vêm prontas da API (rel
 Cuiabá); o modelo não calcula período.
 
 PDF do fechamento mensal (#102): quando o catálogo tiver `gerar_relatorio`, a pergunta do
-`mensal_diretoria` pede o PDF e o canal manda o arquivo (artefato `file`) junto do texto.
+`mensal_diretoria` pede o PDF e o `resumir` manda o arquivo (artefato `file`) como documento
+no WhatsApp, antes do texto.
 """
 
 from __future__ import annotations

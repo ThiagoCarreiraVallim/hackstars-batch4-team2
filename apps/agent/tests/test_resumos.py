@@ -111,6 +111,7 @@ async def test_envia_marca_e_audita_as_ferramentas():
     assert cliente.textos == [(HELENA, "*Fechamento mensal da diretoria* · outubro")]
     usuario, pedido = responder.pedidos[0]
     assert usuario == "u-diretoria"
+    assert pedido.telefone == HELENA  # o PDF do mensal vai para o mesmo número
     assert (pedido.tipo, pedido.id_evento, pedido.anterior.de.isoformat()) == (
         "mensal_diretoria",
         EVENTO,

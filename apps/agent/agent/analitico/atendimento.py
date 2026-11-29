@@ -14,7 +14,9 @@ nova.
 Resumos agendados (#104): "assinar resumo semanal", "parar resumos" e "meus resumos" vão
 direto para `/agente/assinaturas` (sem o modelo). O `resumir` roda a pergunta fixa do tipo numa
 thread só do envio (`analitico:resumo:<id_evento>`, apagada no fim), só com leituras, e grava o
-resumo enviado na conversa da pessoa para ela poder pedir detalhes.
+resumo enviado na conversa da pessoa para ela poder pedir detalhes. O PDF do fechamento mensal
+(`gerar_relatorio`, #102) vai como documento para o telefone do pedido antes do texto; se não
+sair, o link fica no fim do texto.
 """
 
 from __future__ import annotations
@@ -65,6 +67,8 @@ class PedidoResumo:
     tipo: TipoResumo
     periodo: Intervalo
     anterior: Intervalo | None = None
+    # para onde vai o anexo (o PDF do mensal); sem ele, o arquivo vai como link no texto
+    telefone: str | None = None
 
 
 def hoje_mt() -> date:
@@ -208,9 +212,18 @@ class ResponderAnalitico:
             await self._apagar_thread(thread)
         valores = final.values or {}
         artefatos = [a["artefato"] for a in valores.get("artefatos") or [] if a.get("artefato")]
-        corpo = canal.renderizar_resposta(texto_final(valores.get("messages") or []), artefatos)
-        if not corpo.strip():
-            return None
+        resposta = texto_final(valores.get("messages") or [])
+        outros = [a for a in artefatos if a.get("kind") != "file"]
+        if not canal.renderizar_resposta(resposta, outros).strip():
+            return None  # antes do anexo: o resumo que não sai não deixa PDF solto
+        # o PDF (#102) vai como documento; o que não sair entra como link no fim do texto
+        pendentes = [
+            a
+            for a in artefatos
+            if a.get("kind") == "file"
+            and not (pedido.telefone and await self.canal.enviar_arquivo(pedido.telefone, a))
+        ]
+        corpo = canal.renderizar_resposta(resposta, [*outros, *pendentes])
         enviado = mensagem(pedido.tipo, pedido.periodo, corpo)
         await self._lembrar(usuario_id, enviado)
         return RespostaUsuario(
