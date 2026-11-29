@@ -152,6 +152,8 @@ services:
       # F04: tick do checklist semanal (lembrete, bloqueio, aprovação automática)
       CHECKLIST_TICK_INTERVALO_S: ${CHECKLIST_TICK_INTERVALO_S:-60}
       CHECKLIST_POLITICA_INICIO: ${CHECKLIST_POLITICA_INICIO:-}
+      # #104: resumos agendados por WhatsApp; vazio = o mesmo intervalo do checklist
+      RESUMOS_TICK_INTERVALO_S: ${RESUMOS_TICK_INTERVALO_S:-}
     volumes:
       - api-storage:/app/.storage
     healthcheck:

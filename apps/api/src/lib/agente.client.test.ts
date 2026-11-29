@@ -79,6 +79,41 @@ describe('agente.client (C1)', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('POST /resumos (#104) com o mesmo token e o período em snake_case', async () => {
+    const fetch = vi.fn().mockResolvedValue(resposta(200, { aceitos: 1, ignorados: 0 }));
+    const r = await cliente(fetch).enviarResumos([
+      {
+        idEvento: 'resumo:semanal_filial:u1:2026-11-23',
+        tipo: 'semanal_filial',
+        usuarioId: 'u1',
+        telefone: '+5566999990004',
+        periodo: { de: '2026-11-16', ate: '2026-11-22' },
+        anterior: { de: '2026-11-09', ate: '2026-11-15' },
+      },
+    ]);
+    expect(r).toEqual({ aceitos: 1, ignorados: 0 });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('http://agente:8000/resumos');
+    expect(init.headers).toMatchObject({ 'x-notificacao-token': 'segredo' });
+    expect(JSON.parse(init.body)).toEqual({
+      itens: [
+        {
+          id_evento: 'resumo:semanal_filial:u1:2026-11-23',
+          tipo: 'semanal_filial',
+          usuario_id: 'u1',
+          telefone: '+5566999990004',
+          periodo: { de: '2026-11-16', ate: '2026-11-22' },
+          anterior: { de: '2026-11-09', ate: '2026-11-15' },
+        },
+      ],
+    });
+    const recusou = vi.fn().mockResolvedValue(resposta(500, {}));
+    await expect(cliente(recusou).enviarResumos([])).rejects.toMatchObject({
+      status: 502,
+      message: 'Agente recusou os resumos (HTTP 500)',
+    });
+  });
+
   it('usa o fetch global quando nenhum é passado', () => {
     expect(new AgenteClient({ url: 'http://agente:8000' }).configurado).toBe(false);
   });
