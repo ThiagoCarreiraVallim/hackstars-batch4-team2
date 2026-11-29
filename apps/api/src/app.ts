@@ -35,6 +35,7 @@ export function configurarApp(app: INestApplication, config: Config): INestAppli
 
 export async function criarApp(opcoes: OpcoesCore): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule.forRoot(opcoes), {
+    rawBody: true,
     logger: opcoes.config.NODE_ENV === 'test' ? false : undefined,
   });
   return configurarApp(app, opcoes.config);

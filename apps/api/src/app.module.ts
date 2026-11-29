@@ -1,5 +1,6 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AcessosModule } from './acessos/acessos.module';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
@@ -58,6 +59,7 @@ export class AppModule {
         ManutencaoModule,
         MultasDocumentosModule,
         PostosModule,
+        AcessosModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

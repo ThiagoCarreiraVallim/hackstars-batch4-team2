@@ -37,6 +37,15 @@ export interface NovoUsuarioLogto {
   name: string;
   password: string;
   primaryEmail?: string;
+  /** Só dígitos com DDI (ex.: 5565999990001), como o Logto aceita. */
+  primaryPhone?: string;
+  customData?: Record<string, unknown>;
+}
+
+/** Resultado de check-password: códigos do Logto (password_rejected.*) que falharam. */
+export interface ChecagemSenha {
+  ok: boolean;
+  codigos: string[];
 }
 
 type Consulta = Record<string, string | number | undefined>;
@@ -115,15 +124,7 @@ export class LogtoManagement {
     for (const [chave, valor] of Object.entries(opcoes.consulta ?? {})) {
       if (valor !== undefined) url.searchParams.set(chave, String(valor));
     }
-    const comCorpo = opcoes.corpo !== undefined;
-    const resposta = await this.chamarLogto(url.toString(), {
-      method: metodo,
-      headers: {
-        authorization: `Bearer ${await this.obterToken()}`,
-        ...(comCorpo ? { 'content-type': 'application/json' } : {}),
-      },
-      body: comCorpo ? JSON.stringify(opcoes.corpo) : undefined,
-    });
+    const resposta = await this.cru(metodo, url.toString(), opcoes.corpo);
     if (!resposta.ok) throw await this.erroDe(resposta, metodo, caminho);
     const texto = resposta.status === 204 ? '' : await resposta.text();
     const total = resposta.headers.get('total-number');
@@ -131,6 +132,18 @@ export class LogtoManagement {
       dados: (texto ? JSON.parse(texto) : undefined) as T,
       total: total === null ? null : Number(total),
     };
+  }
+
+  private async cru(metodo: string, url: string, corpo?: unknown): Promise<Response> {
+    const comCorpo = corpo !== undefined;
+    return this.chamarLogto(url, {
+      method: metodo,
+      headers: {
+        authorization: `Bearer ${await this.obterToken()}`,
+        ...(comCorpo ? { 'content-type': 'application/json' } : {}),
+      },
+      body: comCorpo ? JSON.stringify(corpo) : undefined,
+    });
   }
 
   private async erroDe(resposta: Response, metodo: string, caminho: string) {
@@ -201,6 +214,50 @@ export class LogtoManagement {
     await this.requisitar('PATCH', `/users/${encodeURIComponent(id)}/password`, {
       corpo: { password: senha },
     });
+  }
+
+  /** POST /users/:id/password/verify: 204 = confere, 422 = não confere. */
+  async verificarSenha(id: string, senha: string): Promise<boolean> {
+    const caminho = `/users/${encodeURIComponent(id)}/password/verify`;
+    const resposta = await this.cru('POST', `${logtoInterno(this.config)}/api${caminho}`, {
+      password: senha,
+    });
+    if (resposta.status === 204) return true;
+    if (resposta.status === 422) return false;
+    throw await this.erroDe(resposta, 'POST', caminho);
+  }
+
+  /** Política de senha da tela de login (check-password), sem gravar nada. */
+  async checarPoliticaSenha(senha: string, userId?: string): Promise<ChecagemSenha> {
+    const caminho = '/sign-in-exp/default/check-password';
+    const resposta = await this.cru('POST', `${logtoInterno(this.config)}/api${caminho}`, {
+      password: senha,
+      ...(userId ? { userId } : {}),
+    });
+    if (!resposta.ok && resposta.status !== 400) throw await this.erroDe(resposta, 'POST', caminho);
+    const corpo = (await resposta.json().catch(() => ({}))) as {
+      result?: boolean;
+      issues?: { code?: string }[];
+      data?: { issues?: { code?: string }[] };
+    };
+    const issues = corpo.issues ?? corpo.data?.issues ?? [];
+    const codigos = issues.map((i) => i.code ?? '').filter(Boolean);
+    return { ok: resposta.ok && corpo.result !== false && codigos.length === 0, codigos };
+  }
+
+  /**
+   * Desbloqueia o identificador no sentinel (POST /sentinel-activities/delete). Devolve
+   * false se a versão do Logto não tiver o endpoint (404), para a tela avisar do prazo.
+   */
+  async desbloquear(username: string): Promise<boolean> {
+    const caminho = '/sentinel-activities/delete';
+    const resposta = await this.cru('POST', `${logtoInterno(this.config)}/api${caminho}`, {
+      targetType: 'User',
+      targets: [username],
+    });
+    if (resposta.ok) return true;
+    if (resposta.status === 404 || resposta.status === 405) return false;
+    throw await this.erroDe(resposta, 'POST', caminho);
   }
 
   async definirSuspensao(id: string, suspenso: boolean): Promise<void> {

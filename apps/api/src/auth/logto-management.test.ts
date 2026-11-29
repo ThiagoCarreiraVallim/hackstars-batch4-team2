@@ -165,3 +165,43 @@ describe('LogtoManagement (gestão de usuários)', () => {
     await expect(semM2M.excluirUsuario('x')).rejects.toMatchObject({ status: 503 });
   });
 });
+
+describe('LogtoManagement (senha e sentinel, #56)', () => {
+  it('verificarSenha: 204 confere, 422 não confere, outro status é erro', async () => {
+    const respostas = [new Response(null, { status: 204 }), json({}, 422), json({}, 500)];
+    const { m, chamadas } = logtoFalso(() => respostas.shift()!);
+    expect(await m.verificarSenha('u1', 'x')).toBe(true);
+    expect(await m.verificarSenha('u1', 'x')).toBe(false);
+    await expect(m.verificarSenha('u1', 'x')).rejects.toMatchObject({ status: 502 });
+    expect(chamadas[0]).toMatchObject({ metodo: 'POST', corpo: { password: 'x' } });
+    expect(chamadas[0]!.url.pathname).toBe('/api/users/u1/password/verify');
+  });
+
+  it('checarPoliticaSenha devolve os códigos recusados', async () => {
+    const respostas = [
+      json({ result: true }),
+      json({ result: false, issues: [{ code: 'password_rejected.pwned' }] }),
+      json({ data: { issues: [{ code: 'password_rejected.too_short' }] } }, 400),
+    ];
+    const { m, chamadas } = logtoFalso(() => respostas.shift()!);
+    expect(await m.checarPoliticaSenha('boa', 'u1')).toEqual({ ok: true, codigos: [] });
+    expect(await m.checarPoliticaSenha('fraca')).toEqual({
+      ok: false,
+      codigos: ['password_rejected.pwned'],
+    });
+    expect((await m.checarPoliticaSenha('a')).codigos).toEqual(['password_rejected.too_short']);
+    expect(chamadas[0]!.corpo).toEqual({ password: 'boa', userId: 'u1' });
+  });
+
+  it('desbloquear: true no sucesso, false sem o endpoint', async () => {
+    const respostas = [new Response(null, { status: 204 }), json({}, 404), json({}, 500)];
+    const { m, chamadas } = logtoFalso(() => respostas.shift()!);
+    expect(await m.desbloquear('p_x')).toBe(true);
+    expect(await m.desbloquear('p_x')).toBe(false);
+    await expect(m.desbloquear('p_x')).rejects.toMatchObject({ status: 502 });
+    expect(chamadas[0]).toMatchObject({
+      metodo: 'POST',
+      corpo: { targetType: 'User', targets: ['p_x'] },
+    });
+  });
+});

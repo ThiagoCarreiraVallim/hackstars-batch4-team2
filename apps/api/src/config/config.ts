@@ -23,6 +23,10 @@ export const configSchema = z
     /** App machine-to-machine para a Management API (POST /auth/sincronizar e /usuarios). */
     LOGTO_M2M_APP_ID: opcional(z.string().min(1)),
     LOGTO_M2M_APP_SECRET: opcional(z.string().min(1)),
+    /** Chave de assinatura do webhook "FrotAI API" do Logto (pnpm logto:bootstrap). Vazio = 503. */
+    LOGTO_WEBHOOK_SIGNING_KEY: opcional(z.string().min(1)),
+    /** URL pública da API, vista pelo Logto (webhook POST /auth/eventos-logto). */
+    API_PUBLIC_URL: opcional(z.url()),
     /** Token fixo do agente de WhatsApp e do MCP (Authorization: Bearer). */
     API_SERVICE_TOKEN: z.string().min(32, 'API_SERVICE_TOKEN precisa de pelo menos 32 caracteres'),
     /**
