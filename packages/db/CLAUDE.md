@@ -16,6 +16,10 @@
   (`src/seed.ts`, semente e data de referência fixas).
 - `DATABASE_URL` em `packages/db/.env` (modelo: `.env.example`).
 - Carga do export real do Prime: `pnpm --filter @frota/db importar:prime -- --dir <pasta>`
-  `--empresa <código>` (`src/importar-prime-*.ts`). Sempre anonimiza (sem`n  `PRIME_ANONIMIZACAO_CHAVE`aborta), upsert por`chave_anonima`/`codigo_prime`, grava`n `origem_dado = 'prime_anonimizado'`. Só contra banco local com dado sintético; ensaio com`n  `src/**fixtures**/prime-export.ts`. Mapa e lacunas: `docs/DADOS-REAIS.md`.
+  `--empresa <código>` (`src/importar-prime-*.ts`). Sempre anonimiza (sem
+  `PRIME_ANONIMIZACAO_CHAVE` aborta), faz upsert por `chave_anonima`/`codigo_prime` e grava
+  `origem_dado = 'prime_anonimizado'`. Agentes rodam só contra banco local com dado sintético
+  (ensaio: `src/__fixtures__/prime-export.ts`); a carga em produção é feita por uma pessoa.
+  Mapa e lacunas: `docs/DADOS-REAIS.md`.
 
 Skill: `schema-banco`.
