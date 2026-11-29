@@ -64,12 +64,11 @@ class Pessoa(BaseModel):
     cnh_validade: date | None = None
     ativo: bool = True
     simulado: bool = False
+    departamento_ids: list[str] | None = None  # C4; None = sem restrição
 
     @property
     def gestor(self) -> bool:
         return self.papel in ("gestor_filial", "gestao_frota")
-
-    departamento_ids: list[str] | None = None  # C4; None = sem restrição
 
     @property
     def modo_gestor(self) -> bool:

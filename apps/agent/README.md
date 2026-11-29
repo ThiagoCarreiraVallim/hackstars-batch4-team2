@@ -73,6 +73,7 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `EVOLUTION_INSTANCE`                                     | nome da instância (padrão `frota`)                                 |
 | `WEBHOOK_TOKEN`                                          | se definido, o webhook exige `x-webhook-token` ou `?token=`        |
 | `LEMBRETE_TOKEN`                                         | segredo do `POST /lembretes/checklist`; vazio = endpoint desligado |
+| `NOTIFICACAO_TOKEN`                                      | segredo do `POST /notificacoes` (C1); vazio = endpoint desligado   |
 | `AGENTE_AMBIENTE`                                        | `teste` (padrão): só responde aos números de teste; `producao`     |
 | `NUMEROS_PERMITIDOS`                                     | números de teste extras; em `producao`, allowlist opcional         |
 | `MOCK_TELEFONES`                                         | `telefone=pessoa_id`: seu número real fala como pessoa do mock     |
@@ -228,6 +229,41 @@ precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Dock
   (sem tools; texto fixo se ela falhar), o texto vai pelo WhatsApp e entra no histórico do
   número, para o agente saber do que se trata quando a pessoa responder. Ignora número fora
   da allowlist e número que já recebeu lembrete no dia (dedupe em memória: some no restart).
+
+- `POST /notificacoes` (`agent/notificacoes.py`, contrato C1): avisos ativos que a API manda
+  (checklist semanal, chamado, empréstimo, foto do checklist reprovada). Exige o header
+  `x-notificacao-token` igual a `NOTIFICACAO_TOKEN` (`503` sem a variável, `401` com token
+  errado, `422` com corpo inválido).
+
+  ```json
+  {
+    "itens": [
+      {
+        "id_evento": "checklist_bloqueio:<veiculo>:<prazo>:<pessoa>",
+        "tipo": "checklist_bloqueio",
+        "pessoa_id": "<uuid>",
+        "telefone": "+5566999990001",
+        "dados": { "placa": "RQX1A23", "prazo": "2025-12-05T21:00:00.000Z" }
+      }
+    ]
+  }
+  ```
+
+  | `tipo`                                                                                     | `dados`                                                |
+  | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+  | `checklist_lembrete`, `checklist_bloqueio`, `checklist_em_aprovacao`, `checklist_liberado` | `placa`, `prazo` (ISO com fuso), `aprovacao_ate?`      |
+  | `chamado_atualizado`                                                                       | `protocolo`, `status`, `responsavel?`                  |
+  | `emprestimo_atualizado`                                                                    | `codigo`, `situacao`, `placa`                          |
+  | `checklist_foto_reprovada`                                                                 | `placa`, `checklist_id`, `posicoes` (1 a 7), `motivo?` |
+
+  Responde `200 {"aceitos": n, "ignorados": m}` e envia em background, com texto fixo por
+  tipo (`agent/notificacoes_texto.py`, sem LLM; variante de condutor e de gestor). Ignora
+  número fora da allowlist e `id_evento` repetido (no lote ou já enviado: tabela
+  `notificacoes_enviadas` no Postgres do `CHECKPOINT_DB_URL`, só id, tipo e datas). No
+  background, não envia se o telefone não for da `pessoa_id`, se o veículo não existir ou se
+  a gestora de filial não cuidar do departamento do veículo; a foto reprovada não vai a
+  gestor. Falha da Evolution libera o `id_evento` para a API reenviar. O aviso entra no
+  histórico do número, para o agente entender a resposta ("aprovar", "checklist").
 
 ## Regras do webhook
 

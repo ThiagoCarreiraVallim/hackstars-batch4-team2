@@ -57,26 +57,27 @@ def mt(dia: int, h: int, m: int = 0) -> datetime:
     return datetime(2026, 11, dia, h, m, tzinfo=FUSO_MT)
 
 
-async def test_resumo_da_gestora_so_da_filial(tools, backend):
+async def test_resumo_da_gestora_so_da_filial_e_dos_departamentos(tools, backend):
     r = await rodar(tools, "resumo_gestao", await contexto(backend, ANA))
-    assert "Escopo: Amazônia Máquinas Sinop" in r
-    assert "entregues 2 de 5 (prazo: sexta, 27/11 às 17:00)" in r
-    assert "Bloqueados: 2 (QBF3D45, RQA8J90)" in r
+    assert "Escopo: Amazônia Máquinas Sinop (seus departamentos)" in r
+    assert "entregues 2 de 4 (prazo: sexta, 27/11 às 17:00)" in r
+    assert "Bloqueados: 1 (RQA8J90)" in r
     assert "Em aprovação: 1 (QBA7H89, libera às 12:05)" in r
     assert "Vencem em menos de 24 h: 0\n" in r
-    assert "Chamados atrasados: 1" in r  # ch-2: aberto 18/11 + 72 h
-    # locação simulada: Hilux, Polo e Amarok (Localiza) · manutenção 5 × 420
-    assert "manutenção R$ 2.100,00 · locação R$ 9.450,00" in r
-    assert "SBR2C34" not in r and "SBU5F67" not in r
+    assert "Chamados atrasados: 1" in r  # ch-1 da Hilux: aberto 20/11 + 72 h
+    # locação simulada: Hilux, Polo e Amarok (Localiza) · manutenção 4 × 420
+    assert "manutenção R$ 1.680,00 · locação R$ 9.450,00" in r
+    # a S10 é do d-comercial e a Strada/Uno são de Sorriso: ficam fora
+    assert "QBF3D45" not in r and "SBR2C34" not in r and "SBU5F67" not in r
 
 
-async def test_resumo_da_gestora_so_dos_departamentos_dela(tools, backend):
+async def test_resumo_da_gestora_sem_departamento_ve_a_filial_toda(tools, backend):
     ctx = await contexto(backend, ANA)
-    ctx.pessoa = ctx.pessoa.model_copy(update={"departamento_ids": ["d-comercial"]})
+    ctx.pessoa = ctx.pessoa.model_copy(update={"departamento_ids": None})
     r = await rodar(tools, "resumo_gestao", ctx)
-    assert "(seus departamentos)" in r and "entregues 2 de 3" in r
-    assert "Bloqueados: 0" in r and "QBF3D45" not in r and "Chamados atrasados: 0" in r
-    assert "manutenção R$ 1.260,00" in r
+    assert "Escopo: Amazônia Máquinas Sinop\n" in r and "entregues 2 de 5" in r
+    assert "Bloqueados: 2 (QBF3D45, RQA8J90)" in r and "manutenção R$ 2.100,00" in r
+    assert "SBR2C34" not in r
 
 
 async def test_gestao_frota_e_diretoria_veem_todas_as_filiais(tools, backend):
@@ -98,12 +99,13 @@ async def test_condutor_recebe_acesso_negado(tools, backend):
 
 async def test_checklists_bloqueados_com_primeiro_nome(tools, backend):
     r = await rodar(tools, "checklists_bloqueados", await contexto(backend, ANA))
-    linhas = r.splitlines()
-    assert linhas[0] == (
-        "- QBF3D45 · S10 · Pós-venda · Carlos · não entregue até sexta, 27/11 às 17:00"
-    )
-    assert "RQA8J90 · Amarok · Pós-venda · sem usuário" in r
-    assert "QBA7H89 · Saveiro · Comercial" in r and "(em aprovação, libera às 12:05)" in r
+    assert r.splitlines() == [
+        "- RQA8J90 · Amarok · Operações · sem usuário · não entregue até sexta, 27/11 às 17:00",
+        "- QBA7H89 · Saveiro · Operações · sem usuário · não entregue até sexta, 27/11 às 17:00"
+        " (em aprovação, libera às 12:05)",
+    ]
+    r = await rodar(tools, "checklists_bloqueados", await contexto(backend, LUCAS))
+    assert "- QBF3D45 · S10 · Comercial · Carlos · não entregue até sexta, 27/11" in r
     assert "Eduardo" not in r and "Lima" not in r  # LGPD: só o primeiro nome
 
     async def nenhum(**_):
@@ -142,13 +144,14 @@ async def test_chamados_atrasados_usam_prazo_em_ou_sla(tools, backend):
     assert linhas == [
         "- BBBB2222 · RQA8J90 · mecanica · aberto em 19/11/2026 · atrasado há 8 dias"
         " · sem responsável",
-        "- CH-2 · QBF3D45 · mecanica · aberto em 18/11/2026 · atrasado há 7 dias"
+        "- CH-1 · RQX1A23 · mecanica · aberto em 20/11/2026 · atrasado há 5 dias"
         " · Oficina Sinop Diesel",
         "- AAAA1111 · RQP3E45 · mecanica · aberto em 20/11/2026 · atrasado há 4 horas"
         " · sem responsável",
     ]
     lucas = await contexto(backend, LUCAS)
-    assert "FFFF6666 · SBR2C34" in await rodar(tools, "chamados_atrasados", lucas)
+    r = await rodar(tools, "chamados_atrasados", lucas)
+    assert "FFFF6666 · SBR2C34" in r and "CH-2" not in r  # ch-2: prazo_em 01/12
 
 
 def test_regras_de_atraso_e_listas():
@@ -175,13 +178,14 @@ async def test_gasto_indisponivel_nao_quebra_o_resumo(tools, backend):
         backend.gastos_mes = falha
         r = await rodar(tools, "resumo_gestao", await contexto(backend, ANA))
         assert r.endswith("Gasto do mês: indisponível no momento.")
-        assert "entregues 2 de 5" in r
+        assert "entregues 2 de 4" in r
 
 
 async def test_aprovar_previa_sim_e_nao_repete(tools, backend):
     sessao = Sessao()
     ctx1 = await contexto(backend, ANA, "g1", sessao)
-    for placa in ("SBR2C34", "QBF3D45"):  # fora do escopo e fora de aprovação: mesma resposta
+    # fora da filial, fora do departamento e bloqueado (não em aprovação): mesma resposta
+    for placa in ("SBR2C34", "QBF3D45", "RQA8J90"):
         r = await rodar(tools, "aprovar_checklists", ctx1, placas=[placa])
         assert r.startswith(SEM_APROVACAO.format(placa))
     r = await rodar(tools, "aprovar_checklists", ctx1, placas=["qba-7h89"])
@@ -322,7 +326,7 @@ async def test_grafo_resumo_e_aprovacao_pelo_whatsapp(backend):
     ag = Agente(backend=backend, modelo=m, hoje=lambda: HOJE)
     assert "entregues" in await ag.responder(mensagem(ANA, "resumo", "w1"))
     tool_msg = next(x for x in m.recebidas[1] if isinstance(x, ToolMessage))
-    assert "entregues 2 de 5" in tool_msg.content and "Em aprovação: 1" in tool_msg.content
+    assert "entregues 2 de 4" in tool_msg.content and "Em aprovação: 1" in tool_msg.content
     await ag.responder(mensagem(ANA, "aprovar", "w2"))
     assert await ag.responder(mensagem(ANA, "sim", "w3")) == "Aprovado. O veículo foi liberado."
     assert next(c for c in backend.checklists if c.id == "c-saveiro").prazo_situacao == (

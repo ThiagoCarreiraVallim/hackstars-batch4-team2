@@ -176,3 +176,9 @@ def lembrete_reserva(primeiro_nome: str, placa: str) -> str:
         "Lembrando que o checklist atrasado pode bloquear o cartão de combustível. "
         "Responda aqui para fazer agora."
     )
+
+
+MARCA_AVISO = (
+    "[aviso automático do sistema: a Central de Frota enviou o aviso abaixo; a pessoa não "
+    "escreveu esta mensagem]"
+)

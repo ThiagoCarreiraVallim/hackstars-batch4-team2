@@ -35,7 +35,12 @@ from agent.core.contexto import (
 from agent.core.formato import para_whatsapp
 from agent.core.grafo import construir_grafo
 from agent.core.memoria import Fechar, criar_checkpointer
-from agent.core.prompt import MARCA_LEMBRETE, lembrete_reserva, prompt_lembrete_checklist
+from agent.core.prompt import (
+    MARCA_AVISO,
+    MARCA_LEMBRETE,
+    lembrete_reserva,
+    prompt_lembrete_checklist,
+)
 from agent.core.regras import PADRAO, Parametros, SetorFrota
 from agent.core.tools import criar_tools
 
@@ -293,6 +298,15 @@ class Agente:
         await self.grafo.aupdate_state(
             {"configurable": {"thread_id": telefone}},
             {"messages": [HumanMessage(MARCA_LEMBRETE), AIMessage(texto)]},
+            as_node="agente",
+        )
+
+    async def registrar_aviso(self, telefone: str, texto: str) -> None:
+        """Grava o aviso ativo (C1) no histórico do número, para o agente entender a resposta
+        ("aprovar", "checklist")."""
+        await self.grafo.aupdate_state(
+            {"configurable": {"thread_id": telefone}},
+            {"messages": [HumanMessage(MARCA_AVISO), AIMessage(texto)]},
             as_node="agente",
         )
 
