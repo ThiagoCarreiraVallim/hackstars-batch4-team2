@@ -3,6 +3,7 @@
 // de @frota/domain.
 import type { Tom } from '@frota/ui';
 import { z } from 'zod';
+import { lerFiltroGlobal, type FiltroGlobal } from '../filtro-global/estado';
 import { ApiError, type IndicadoresApi } from '../metas/api';
 import { mesAtualMt, somarMeses } from '../metas/filtros';
 
@@ -124,6 +125,11 @@ export interface FiltrosConciliacao {
   /** Padrão: só os desvios acima da tolerância ainda não aprovados. */
   soDesvios: boolean;
   placa?: string;
+  /**
+   * Filtro global do topo. A API recorta por unidade e setor; empresa ainda não (fica na URL
+   * para os links da tela manterem a seleção).
+   */
+  global?: FiltroGlobal;
 }
 
 export function lerFiltros(busca: Busca, agora: Date): FiltrosConciliacao {
@@ -132,6 +138,7 @@ export function lerFiltros(busca: Busca, agora: Date): FiltrosConciliacao {
     mes: mes && MES.test(mes) ? mes : mesAtualMt(agora),
     soDesvios: um(busca.todos) !== '1',
     placa: um(busca.placa),
+    global: lerFiltroGlobal(busca),
   };
 }
 
@@ -148,7 +155,12 @@ export async function carregarConciliacao(
   f: FiltrosConciliacao,
 ): Promise<Carga<{ dados: Conciliacao }>> {
   try {
-    return { ok: true, dados: await api.get('/conciliacao', conciliacaoSchema, { mes: f.mes }) };
+    const consulta = {
+      mes: f.mes,
+      filial_id: f.global?.filialId,
+      departamento_id: f.global?.departamento,
+    };
+    return { ok: true, dados: await api.get('/conciliacao', conciliacaoSchema, consulta) };
   } catch (e) {
     return {
       ok: false,

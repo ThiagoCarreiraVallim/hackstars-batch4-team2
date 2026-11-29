@@ -8,6 +8,7 @@ import {
   hashCurto,
   lerFiltros,
   mesesDoSeletor,
+  recortarFechamento,
 } from './tela';
 
 const AGORA = new Date('2026-11-28T12:00:00Z');
@@ -20,10 +21,15 @@ describe('fechamento: dados e filtros', () => {
   });
 
   it('mês padrão é o anterior; seletor com o atual e 6 anteriores', () => {
-    expect(lerFiltros({}, AGORA)).toEqual({ mes: '2026-10', filial: undefined });
-    expect(lerFiltros({ mes: '2026-08', filial: F1 }, AGORA)).toEqual({
+    expect(lerFiltros({}, AGORA)).toEqual({
+      mes: '2026-10',
+      selecionada: undefined,
+      global: { empresas: [] },
+    });
+    expect(lerFiltros({ mes: '2026-08', selecionada: F1, filial_id: F2 }, AGORA)).toEqual({
       mes: '2026-08',
-      filial: F1,
+      selecionada: F1,
+      global: { empresas: [], filialId: F2 },
     });
     expect(lerFiltros({ mes: 'x' }, AGORA).mes).toBe('2026-10');
     const meses = mesesDoSeletor(AGORA);
@@ -39,6 +45,28 @@ describe('fechamento: dados e filtros', () => {
     expect(filialSelecionada([dados.filiais[2]!], undefined)?.filialId).toBe(F3);
     expect(filialSelecionada([], undefined)).toBeNull();
     expect(hashCurto('a'.repeat(20) + 'bcdefg')).toBe('aaaaaa…bcdefg');
+  });
+
+  it('recorta pelo filtro global (unidade ou empresas) e refaz o resumo', () => {
+    const E1 = 'ea000000-0000-4000-8000-000000000001';
+    const E2 = 'ea000000-0000-4000-8000-000000000002';
+    const unidades = [
+      { id: F1, nome: 'Sinop', cidade: 'Sinop', codigo: null, empresaId: E1 },
+      { id: F2, nome: 'Sorriso', cidade: 'Sorriso', codigo: null, empresaId: E1 },
+      { id: F3, nome: 'Cuiabá', cidade: 'Cuiabá', codigo: null, empresaId: E2 },
+    ];
+    expect(recortarFechamento(dados, { empresas: [] }, unidades)).toBe(dados);
+    const uma = recortarFechamento(dados, { empresas: [], filialId: F2 }, unidades);
+    expect(uma.filiais.map((f) => f.filialId)).toEqual([F2]);
+    expect(uma.resumo).toEqual({
+      filiais: 1,
+      porSituacao: { coletando: 0, em_revisao: 1, pronto: 0, assinado: 0, enviado: 0 },
+      pendencias: 1,
+      total: 1_000,
+    });
+    const daE1 = recortarFechamento(dados, { empresas: [E1] }, unidades);
+    expect(daE1.filiais.map((f) => f.filialId)).toEqual([F1, F2]);
+    expect(daE1.resumo).toMatchObject({ filiais: 2, pendencias: 1, total: 7_030 });
   });
 
   it('carrega o mês e trata erro', async () => {

@@ -21,7 +21,8 @@ describe('carregarPagina', () => {
     if (!p.ok) throw new Error('esperava ok');
     expect(p.ctx.local).toBe('filial');
     expect(p.filtro.resumo).toBe('Empresa A · 12 meses completos');
-    expect(p.filtro.ativos).toBe(1);
+    // empresa conta no botão do topo (filtro global), não no "Filtros (n)" da tela
+    expect(p.filtro.ativos).toBe(0);
     expect(p.filtro.atalhos).toHaveLength(3);
     expect(p.escopo.travado).toBe(false);
   });

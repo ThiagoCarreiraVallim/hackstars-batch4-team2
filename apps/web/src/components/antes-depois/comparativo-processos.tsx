@@ -7,6 +7,11 @@ import {
   type PassoProcesso,
   type ProcessoAntesDepois,
 } from '@/lib/antes-depois/processos';
+import {
+  FILTRO_GLOBAL_VAZIO,
+  comFiltroGlobal,
+  type FiltroGlobal,
+} from '@/lib/filtro-global/estado';
 
 function Passos({ passos, destaque }: { passos: PassoProcesso[]; destaque: boolean }) {
   return (
@@ -35,7 +40,14 @@ function Passos({ passos, destaque }: { passos: PassoProcesso[]; destaque: boole
   );
 }
 
-export function ComparativoProcessos({ processo: p }: { processo: ProcessoAntesDepois }) {
+/** `filtro`: o filtro global do topo, mantido nos links dos processos. */
+export function ComparativoProcessos({
+  processo: p,
+  filtro = FILTRO_GLOBAL_VAZIO,
+}: {
+  processo: ProcessoAntesDepois;
+  filtro?: FiltroGlobal;
+}) {
   return (
     <section aria-labelledby="comparativo" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -55,7 +67,7 @@ export function ComparativoProcessos({ processo: p }: { processo: ProcessoAntesD
             {PROCESSOS.map((x) => (
               <Link
                 key={x.id}
-                href={`/antes-depois?processo=${x.id}`}
+                href={comFiltroGlobal(`/antes-depois?processo=${x.id}`, filtro)}
                 scroll={false}
                 aria-current={x.id === p.id ? 'page' : undefined}
                 className={cx(

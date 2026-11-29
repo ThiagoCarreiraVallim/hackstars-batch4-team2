@@ -4,7 +4,15 @@ import type { Metadata } from 'next';
 import { TelaFechamento } from '@/components/fechamento/tela-fechamento';
 import { EstadoErro } from '@/components/metas/estado-erro';
 import { fecharMesAcao, reabrirMesAcao } from '@/lib/fechamento/acoes';
-import { carregarFechamento, lerFiltros, mesesDoSeletor, type Busca } from '@/lib/fechamento/tela';
+import {
+  carregarFechamento,
+  lerFiltros,
+  mesesDoSeletor,
+  recortarFechamento,
+  type Busca,
+} from '@/lib/fechamento/tela';
+import { comFiltroGlobal } from '@/lib/filtro-global/estado';
+import { filtroGlobalDaPagina } from '@/lib/filtro-global/opcoes';
 import { obterIndicadoresApi } from '@/lib/metas/cliente';
 import { obterSessao } from '@/lib/sessao';
 
@@ -18,18 +26,24 @@ export default async function FechamentoPage({ searchParams }: { searchParams: P
   if (!podeFechar && !podeReabrir)
     return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê o fechamento." />;
   const agora = new Date();
-  const filtros = lerFiltros(await searchParams, agora);
+  const busca = await searchParams;
+  // empresa e unidade vêm do filtro global do topo (já ajustado à trava do gestor)
+  const { filtro, opcoes } = await filtroGlobalDaPagina(busca);
+  const filtros = { ...lerFiltros(busca, agora), global: filtro };
   const carga = await carregarFechamento(obterIndicadoresApi('pagina'), filtros);
   if (!carga.ok)
     return (
       <>
         <PaginaCabecalho titulo="Fechamento mensal" />
-        <EstadoErro href={`/fechamento?mes=${filtros.mes}`} detalhe={carga.erro} />
+        <EstadoErro
+          href={comFiltroGlobal(`/fechamento?mes=${filtros.mes}`, filtro)}
+          detalhe={carga.erro}
+        />
       </>
     );
   return (
     <TelaFechamento
-      dados={carga.dados}
+      dados={recortarFechamento(carga.dados, filtro, opcoes.unidades)}
       filtros={filtros}
       meses={mesesDoSeletor(agora)}
       podeFechar={podeFechar}

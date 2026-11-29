@@ -235,18 +235,23 @@ export function montarOrcado(
   };
 }
 
-/** O orçamento é por ano: o período vai do 1º mês pedido dentro do ano de `ate` até `ate`. */
+/**
+ * O orçamento é por ano: o período vai do 1º mês pedido dentro do ano de `ate` até `ate`.
+ * `/orcamentos/resumo` aceita uma empresa só: com várias no filtro global, vai sem empresa
+ * (a unidade, se escolhida, continua valendo).
+ */
 export function consultaOrcamento(f: FiltrosTela, agora: Date) {
   const { de, ate } = periodoDaApi(f, agora);
   const ano = ate.slice(0, 4);
   const deMes = de.slice(0, 4) === ano ? de : `${ano}-01`;
+  const empresas = f.empresa?.split(',') ?? [];
   return {
     consulta: {
       agrupar: 'area_categoria',
       ano,
       de_mes: deMes,
       ate_mes: ate,
-      empresa_id: f.empresa,
+      empresa_id: empresas.length === 1 ? empresas[0] : undefined,
       filial_id: f.filial,
     },
     rotulo: rotuloPeriodo({ de: deMes, ate }),

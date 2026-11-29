@@ -1,57 +1,46 @@
 import { ROLES, ROLE_LABELS } from '@frota/auth';
-import { Badge, Button, Skeleton } from '@frota/ui';
-import { Building2Icon } from 'lucide-react';
+import { Button } from '@frota/ui';
 import type { ReactNode } from 'react';
+import { BotaoFiltroGlobal, FiltroGlobalTopo } from '@/components/shell/filtro-global';
 import { trocarPapelDemo, trocarUsuarioTeste } from '@/lib/acoes-demo';
 import { CONTAS_TESTE } from '@/lib/demo';
-import { obterOperacaoApi } from '@/lib/operacao-api/cliente';
-import { carregarResumoFiliais, type ResumoFiliais } from '@/lib/operacao-api/filiais';
+import { opcoesFiltroGlobal } from '@/lib/filtro-global/opcoes';
 import type { Sessao } from '@/lib/sessao';
 
 const CLASSE_SELECT =
   'h-11 max-w-36 rounded-lg border border-input bg-card px-2 text-sm shadow-xs md:h-9 md:max-w-none';
 
-/** Selo "Filial: …" do cabeçalho; `null` = carregando. */
-export function SeloFilial({ resumo }: { resumo: ResumoFiliais | null }) {
-  let valor: ReactNode;
-  if (!resumo) valor = <Skeleton aria-label="Carregando filiais" className="h-4 w-16" />;
-  else if (resumo.tipo === 'ok') valor = resumo.rotulo;
-  else if (resumo.tipo === 'nenhuma') valor = 'nenhuma na sua área';
-  else valor = <span title={resumo.mensagem}>indisponível</span>;
-  return (
-    <Badge variant="outline" className="hidden h-9 gap-1.5 rounded-lg px-3 text-sm lg:inline-flex">
-      <Building2Icon aria-hidden="true" className="size-4! text-muted-foreground" />
-      <span className="text-muted-foreground">Filial:</span>
-      <span className="font-semibold text-ink">{valor}</span>
-    </Badge>
-  );
+/**
+ * Botão do filtro global com as opções da API (vai dentro de um Suspense: a casca não espera
+ * /indicadores/opcoes para aparecer).
+ */
+export async function FiltroDoTopo() {
+  return <FiltroGlobalTopo opcoes={await opcoesFiltroGlobal()} />;
 }
 
-/** Busca as filiais da área da sessão na API (vai dentro de um Suspense). */
-export async function FilialDoTopo({ sessao }: { sessao: Sessao }) {
-  return (
-    <SeloFilial resumo={await carregarResumoFiliais(obterOperacaoApi('pagina'), sessao.papeis)} />
-  );
+/** Enquanto as opções carregam. */
+export function FiltroCarregando() {
+  return <BotaoFiltroGlobal resumo="Carregando…" travado={false} ativos={0} disabled />;
 }
 
 /**
- * Ações do cabeçalho da gestão: filial (`filial`, selo carregado da API); na sessão simulada,
- * troca de papel para testes; no modo demonstração com usuário `demo_*` (`trocaTeste`,
- * decidido no servidor), troca de usuário de teste. Nome e papel de quem está logado ficam no
- * rodapé da sidebar (NavUser).
+ * Ações do cabeçalho da gestão: filtro global (empresa, unidade e setor, em `filtro`); na
+ * sessão simulada, troca de papel para testes; no modo demonstração com usuário `demo_*`
+ * (`trocaTeste`, decidido no servidor), troca de usuário de teste. Nome e papel de quem está
+ * logado ficam no rodapé da sidebar (NavUser).
  */
 export function TopoGestao({
   sessao,
-  filial,
+  filtro,
   trocaTeste = false,
 }: {
   sessao: Sessao;
-  filial: ReactNode;
+  filtro: ReactNode;
   trocaTeste?: boolean;
 }) {
   return (
     <>
-      {filial}
+      {filtro}
       {sessao.simulada && (
         <form action={trocarPapelDemo} className="flex items-center gap-2">
           <label htmlFor="papel-demo" className="hidden text-sm text-muted-foreground sm:inline">

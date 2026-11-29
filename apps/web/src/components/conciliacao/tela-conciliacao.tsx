@@ -1,6 +1,7 @@
 // Conciliação de km (F06) com os dados de GET /conciliacao: resumo, tabela por veículo e painel
 // do veículo escolhido (barras das fontes, o que pode explicar e a aprovação do desvio).
-// Server Component; a escolha do veículo, do mês e do filtro vão na URL.
+// Server Component; a escolha do veículo, do mês e do filtro vão na URL (os links mantêm o
+// filtro global do topo).
 import {
   EstadoVazio,
   KpiCard,
@@ -14,6 +15,7 @@ import {
 import Link from 'next/link';
 import { FormAcao } from '@/components/form-acao';
 import type { EstadoForm } from '@/lib/estado-form';
+import { FILTRO_GLOBAL_VAZIO, comFiltroGlobal } from '@/lib/filtro-global/estado';
 import { formatarDataHora, formatarKm, formatarNumero, formatarPlaca } from '@/lib/formatar';
 import {
   ROTULO_STATUS,
@@ -45,7 +47,7 @@ function href(f: FiltrosConciliacao, mudar: Partial<FiltrosConciliacao>) {
   const p = new URLSearchParams({ mes: q.mes });
   if (!q.soDesvios) p.set('todos', '1');
   if (q.placa) p.set('placa', q.placa);
-  return `/conciliacao?${p}`;
+  return comFiltroGlobal(`/conciliacao?${p}`, q.global ?? FILTRO_GLOBAL_VAZIO);
 }
 
 function Detalhe({

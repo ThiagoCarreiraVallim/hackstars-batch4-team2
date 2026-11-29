@@ -5,18 +5,17 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { ErroChamados } from '@/components/chamados/erro-chamados';
 import { ChamadosSemPermissao } from '@/components/chamados/estados-chamados';
-import { FiltroChamados } from '@/components/chamados/filtro-chamados';
 import { KanbanChamados } from '@/components/chamados/kanban-chamados';
 import { OrdensCarregando, OrdensServico } from '@/components/chamados/ordens-servico';
 import { obterChamadosApi } from '@/lib/chamados-api/cliente';
 import {
   carregarKanban,
-  carregarOpcoesFiltro,
   hrefChamados,
   lerFiltrosPagina,
   podeFiltrarChamados,
   podeReabrirChamado,
 } from '@/lib/chamados-api/kanban';
+import { opcoesFiltroGlobal } from '@/lib/filtro-global/opcoes';
 import { obterOperacaoApi } from '@/lib/operacao-api/cliente';
 import { carregarOrdens, hojeMt } from '@/lib/operacao-api/ordens-servico';
 import { exigirEscopo } from '@/lib/permissao';
@@ -69,10 +68,9 @@ export default async function ChamadosPage({
 
   const agora = new Date();
   const api = obterChamadosApi('pagina');
-  const [resultado, opcoes] = await Promise.all([
-    carregarKanban(api, filtros, agora, podeFiltrar),
-    podeFiltrar ? carregarOpcoesFiltro(api) : null,
-  ]);
+  // empresa, unidade e setor vêm do filtro global do topo (opções divididas com a casca)
+  const { unidades } = await opcoesFiltroGlobal();
+  const resultado = await carregarKanban(api, filtros, agora, podeFiltrar, unidades);
 
   const chipAtrasados = (
     <Link
@@ -91,17 +89,7 @@ export default async function ChamadosPage({
   return (
     <>
       {cabecalho}
-      {opcoes ? (
-        <FiltroChamados
-          filiais={opcoes.filiais}
-          departamentos={opcoes.departamentos}
-          filial={filtros.filial}
-          departamento={filtros.departamento}
-          acoes={chipAtrasados}
-        />
-      ) : (
-        <div className="flex">{chipAtrasados}</div>
-      )}
+      <div className="flex">{chipAtrasados}</div>
       {resultado.ok ? (
         <KanbanChamados
           dados={resultado.dados}

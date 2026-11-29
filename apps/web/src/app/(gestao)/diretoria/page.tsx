@@ -85,10 +85,7 @@ export default async function DiretoriaPage({ searchParams }: { searchParams: Pr
         titulo="Resumo da diretoria"
         subtitulo={`${tela.rotuloPeriodo} · todas as empresas do grupo no seu escopo`}
       />
-      <FiltroBarUrl
-        periodo={filtros.periodo}
-        filtros={selectsDoFiltro(tela.opcoes, filtros, { comDepartamento: false })}
-      />
+      <FiltroBarUrl periodo={filtros.periodo} filtros={selectsDoFiltro(tela.opcoes, filtros)} />
       {filtros.mes && (
         <p className="text-sm text-muted-foreground">
           Detalhando {rotuloMes(filtros.mes)}.{' '}
@@ -197,7 +194,7 @@ export default async function DiretoriaPage({ searchParams }: { searchParams: Pr
                     return (
                       <li key={e.empresaId ?? e.empresa}>
                         <Link
-                          href={href({ empresa: e.empresaId ?? undefined, filial: undefined })}
+                          href={href({ empresa: e.empresaId ?? undefined, filial_id: undefined })}
                           className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-1 hover:bg-muted"
                         >
                           <span className="flex min-w-0 flex-col">
@@ -221,12 +218,12 @@ export default async function DiretoriaPage({ searchParams }: { searchParams: Pr
             <ListaFiliais
               titulo="As 3 melhores filiais"
               itens={r.melhores}
-              href={(filial) => href({ filial })}
+              href={(filial) => href({ filial_id: filial })}
             />
             <ListaFiliais
               titulo="As 3 piores filiais"
               itens={r.piores}
-              href={(filial) => href({ filial })}
+              href={(filial) => href({ filial_id: filial })}
               vazio="Poucas filiais no recorte para separar as piores."
             />
             <Card className="gap-3">

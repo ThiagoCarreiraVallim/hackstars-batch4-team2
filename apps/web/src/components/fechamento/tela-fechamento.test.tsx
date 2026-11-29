@@ -35,19 +35,19 @@ describe('TelaFechamento', () => {
   });
 
   it('pronta: fecha sem justificativa', () => {
-    const html = tela({ filtros: { mes: '2026-10', filial: F1 } });
+    const html = tela({ filtros: { mes: '2026-10', selecionada: F1 } });
     expect(html).toContain('Nada pendente.');
     expect(html).toContain('Fechar out/2026 de Sinop');
     expect(html).not.toContain('Por que fechar com pendências?');
   });
 
   it('fechada: hash que confere e reabrir só para quem aprova', () => {
-    const sem = tela({ filtros: { mes: '2026-10', filial: F3 } });
+    const sem = tela({ filtros: { mes: '2026-10', selecionada: F3 } });
     expect(sem).toContain('Pacote verificável');
     expect(sem).toContain('✓ Confere');
     expect(sem).not.toContain('Reabrir o mês');
     const com = tela({
-      filtros: { mes: '2026-10', filial: F3 },
+      filtros: { mes: '2026-10', selecionada: F3 },
       podeReabrir: true,
       podeFechar: false,
     });
@@ -64,6 +64,15 @@ describe('TelaFechamento', () => {
       ],
     });
     expect(tela({ dados: alterado })).toContain('✗ Não confere');
+  });
+
+  it('links da tabela abrem a filial no painel e mantêm o filtro global', () => {
+    const E1 = 'ea000000-0000-4000-8000-000000000001';
+    const html = tela({ filtros: { mes: '2026-10', global: { empresas: [E1] } } });
+    expect(html).toContain(
+      `href="/fechamento?mes=2026-10&amp;selecionada=${F1}&amp;empresa=${E1}"`,
+    );
+    expect(html).toContain(`href="/fechamento?mes=2026-11&amp;empresa=${E1}"`);
   });
 
   it('reaberta e sem filiais na área', () => {

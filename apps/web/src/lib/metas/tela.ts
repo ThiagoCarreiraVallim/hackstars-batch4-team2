@@ -34,48 +34,25 @@ export function mesesDoPeriodo(p: { de: string; ate: string }): string[] {
   return meses;
 }
 
-/** Selects da FiltroBar: empresa, cidade, filial (da empresa/cidade escolhida) e departamento. */
-export function selectsDoFiltro(
-  opcoes: OpcoesFiltro,
-  f: FiltrosTela,
-  { comDepartamento = true } = {},
-): FiltroSelect[] {
+/**
+ * Selects da FiltroBar da tela: só a cidade (das unidades das empresas escolhidas no topo).
+ * Empresa, unidade e setor ficam no filtro global; com uma unidade escolhida, a cidade some.
+ */
+export function selectsDoFiltro(opcoes: OpcoesFiltro, f: FiltrosTela): FiltroSelect[] {
+  if (f.filial) return [];
+  const empresas = f.empresa?.split(',') ?? [];
   const filiais = opcoes.filiais.filter(
-    (fl) => (!f.empresa || fl.empresaId === f.empresa) && (!f.cidade || fl.cidade === f.cidade),
+    (fl) => !empresas.length || (!!fl.empresaId && empresas.includes(fl.empresaId)),
   );
-  const cidades = [...new Set(opcoes.filiais.map((fl) => fl.cidade))].sort((a, b) =>
-    a.localeCompare(b),
-  );
-  const selects: FiltroSelect[] = [
-    {
-      chave: 'empresa',
-      rotulo: 'Empresa',
-      valor: f.empresa,
-      opcoes: opcoes.empresas.map((e) => ({ valor: e.id, rotulo: e.nome })),
-    },
+  const cidades = [...new Set(filiais.map((fl) => fl.cidade))].sort((a, b) => a.localeCompare(b));
+  return [
     {
       chave: 'cidade',
       rotulo: 'Cidade',
       valor: f.cidade,
       opcoes: cidades.map((c) => ({ valor: c, rotulo: c })),
     },
-    {
-      chave: 'filial',
-      rotulo: 'Filial',
-      valor: f.filial,
-      opcoes: filiais.map((fl) => ({ valor: fl.id, rotulo: fl.cidade })),
-    },
   ];
-  if (comDepartamento) {
-    selects.push({
-      chave: 'departamento',
-      rotulo: 'Departamento',
-      valor: f.departamento,
-      rotuloTodos: 'Todos',
-      opcoes: opcoes.departamentos.map((d) => ({ valor: d.id, rotulo: d.nome })),
-    });
-  }
-  return selects;
 }
 
 export interface TelaMetas {

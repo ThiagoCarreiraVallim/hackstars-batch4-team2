@@ -110,6 +110,18 @@ describe('lista de veículos', () => {
     expect(html).toContain('name="departamento" value="d1"');
   });
 
+  it('a busca leva o filtro global do topo (empresa, unidade e setor) adiante', () => {
+    const html = renderToStaticMarkup(
+      <FiltrosVeiculos
+        chips={[{ id: '', rotulo: 'Todos', total: 0 }]}
+        filtros={{ ...vazio, empresa: 'e1,e2', filial_id: 'f1' }}
+      />,
+    );
+    expect(html).toContain('name="empresa" value="e1,e2"');
+    expect(html).toContain('name="filial_id" value="f1"');
+    expect(html).not.toContain('name="departamento"');
+  });
+
   it('paginação só com mais de uma página', () => {
     const lista = Array.from({ length: 30 }, (_, i) => ({ ...POLO, id: `v${i}` }));
     expect(

@@ -2,6 +2,8 @@
 // URL e rótulos. Fechar e reabrir ficam em ./acoes.ts.
 import type { Tom } from '@frota/ui';
 import { z } from 'zod';
+import { unidadesDasEmpresas, type UnidadeOpcao } from '../filtro-global/cascata';
+import { lerFiltroGlobal, type FiltroGlobal } from '../filtro-global/estado';
 import { ApiError, type IndicadoresApi } from '../metas/api';
 import { mesAtualMt, somarMeses } from '../metas/filtros';
 
@@ -91,7 +93,10 @@ const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export interface FiltrosFechamento {
   mes: string;
-  filial?: string;
+  /** Filial aberta no painel lateral (`?selecionada=`); não é filtro, só a escolha na tabela. */
+  selecionada?: string;
+  /** Filtro global do topo (empresa e unidade recortam a tabela; setor não se aplica). */
+  global?: FiltroGlobal;
 }
 
 /** Padrão: o mês anterior (o que está em fechamento). */
@@ -99,7 +104,42 @@ export function lerFiltros(busca: Busca, agora: Date): FiltrosFechamento {
   const mes = um(busca.mes);
   return {
     mes: mes && MES.test(mes) ? mes : somarMeses(mesAtualMt(agora), -1),
-    filial: um(busca.filial),
+    selecionada: um(busca.selecionada),
+    global: lerFiltroGlobal(busca),
+  };
+}
+
+/**
+ * Recorta o mês pelo filtro global: a unidade escolhida ou as unidades das empresas escolhidas
+ * (GET /fechamentos traz a área toda da sessão). O resumo é refeito com as filiais que ficam,
+ * na mesma conta da API.
+ */
+export function recortarFechamento(
+  dados: Fechamento,
+  global: FiltroGlobal,
+  unidades: readonly UnidadeOpcao[],
+): Fechamento {
+  if (!global.filialId && !global.empresas.length) return dados;
+  const ids = new Set(
+    global.filialId
+      ? [global.filialId]
+      : unidadesDasEmpresas(unidades, global.empresas).map((u) => u.id),
+  );
+  const filiais = dados.filiais.filter((l) => ids.has(l.filialId));
+  const porSituacao = Object.fromEntries(SITUACOES.map((s) => [s, 0])) as Record<
+    SituacaoFechamento,
+    number
+  >;
+  for (const l of filiais) porSituacao[l.situacao] += 1;
+  return {
+    ...dados,
+    resumo: {
+      filiais: filiais.length,
+      porSituacao,
+      pendencias: filiais.reduce((t, l) => t + l.pendencias.length, 0),
+      total: Math.round(filiais.reduce((t, l) => t + l.total, 0) * 100) / 100,
+    },
+    filiais,
   };
 }
 

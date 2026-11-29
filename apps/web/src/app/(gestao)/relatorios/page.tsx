@@ -46,9 +46,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
       {abas}
       <FiltroBarUrl
         periodo={tela.filtros.periodo}
-        filtros={selectsDoFiltro(tela.opcoes, tela.filtros, {
-          comDepartamento: aba !== 'orcamento',
-        })}
+        filtros={selectsDoFiltro(tela.opcoes, tela.filtros)}
       />
       {dados.aba === 'gastos' && (
         <AbaGastos dados={dados.gastos} rotuloPeriodo={tela.rotuloPeriodo} />

@@ -1,14 +1,17 @@
 // Filtros das telas de metas, Nota da Frota e diretoria, ligados aos searchParams:
 // período (Mês atual / 3 meses / 6 meses / Ano), empresa, cidade, filial e departamento.
 import type { PeriodoFiltro } from '@frota/ui';
+import { lerFiltroGlobal } from '../filtro-global/estado';
 import type { Consulta } from './api';
 
 export type Busca = Record<string, string | string[] | undefined>;
 
 export interface FiltrosTela {
   periodo: PeriodoFiltro;
+  /** Empresas do filtro global, `a,b` (a API aceita a lista). */
   empresa?: string;
   cidade?: string;
+  /** Unidade do filtro global (`filial_id` na URL). */
   filial?: string;
   departamento?: string;
   /** Detalhe de um mês (AAAA-MM), ex.: clique no gráfico da diretoria. */
@@ -16,25 +19,25 @@ export interface FiltrosTela {
 }
 
 const PERIODOS: PeriodoFiltro[] = ['mes', '3m', '6m', 'ano'];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
-const uuid = (v: string | string[] | undefined) => {
-  const s = um(v);
-  return s && UUID.test(s) ? s : undefined;
-};
 
+/**
+ * Lê os filtros da URL. Empresa (lista `a,b`), unidade (`filial_id`) e setor (`departamento`)
+ * vêm do filtro global do topo (lib/filtro-global); período, cidade e mês são da tela.
+ */
 export function lerFiltros(busca: Busca): FiltrosTela {
   const periodo = um(busca.periodo) as PeriodoFiltro | undefined;
   const mes = um(busca.mes);
   const cidade = um(busca.cidade);
+  const global = lerFiltroGlobal(busca);
   return {
     periodo: periodo && PERIODOS.includes(periodo) ? periodo : 'mes',
-    empresa: uuid(busca.empresa),
+    empresa: global.empresas.length ? global.empresas.join(',') : undefined,
     cidade: cidade && cidade.length <= 100 ? cidade : undefined,
-    filial: uuid(busca.filial),
-    departamento: uuid(busca.departamento),
+    filial: global.filialId,
+    departamento: global.departamento,
     mes: mes && MES.test(mes) ? mes : undefined,
   };
 }

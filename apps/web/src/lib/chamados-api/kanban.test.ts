@@ -4,7 +4,6 @@ import { ApiError, type FiltrosChamados } from './api';
 import { chamado } from './__fixtures__/chamado';
 import {
   carregarKanban,
-  carregarOpcoesFiltro,
   codigoCurto,
   consultasKanban,
   hrefChamados,
@@ -18,6 +17,11 @@ import {
 } from './kanban';
 
 const AGORA = new Date('2026-11-27T12:00:00.000Z');
+const F1 = 'f1000000-0000-4000-8000-000000000001';
+const F2 = 'f2000000-0000-4000-8000-000000000002';
+const D1 = 'd1000000-0000-4000-8000-000000000001';
+const D2 = 'd2000000-0000-4000-8000-000000000002';
+const E1 = 'e1000000-0000-4000-8000-000000000001';
 
 describe('ordenarChamados', () => {
   it('põe os atrasados primeiro e depois os mais recentes', () => {
@@ -101,30 +105,44 @@ describe('filtros da URL', () => {
   it('lê os searchParams com padrões seguros', () => {
     expect(lerFiltrosPagina({})).toEqual({
       aba: 'chamados',
+      empresas: [],
       filial: undefined,
       departamento: undefined,
       soAtrasados: false,
       mais: 0,
     });
+    // empresa, unidade e setor vêm do filtro global do topo (filial_id, departamento)
     expect(
       lerFiltrosPagina({
         aba: 'os',
-        filial: 'f1',
-        departamento: ['d1', 'd2'],
+        empresa: E1,
+        filial_id: F1,
+        departamento: [D1, D2],
         atrasados: '1',
         mais: '2',
       }),
-    ).toEqual({ aba: 'os', filial: 'f1', departamento: 'd1', soAtrasados: true, mais: 2 });
+    ).toEqual({
+      aba: 'os',
+      empresas: [E1],
+      filial: F1,
+      departamento: D1,
+      soAtrasados: true,
+      mais: 2,
+    });
+    expect(lerFiltrosPagina({ filial: F1, filial_id: 'x' }).filial).toBeUndefined();
     expect(lerFiltrosPagina({ mais: 'x' }).mais).toBe(0);
     expect(lerFiltrosPagina({ mais: '-3' }).mais).toBe(0);
     expect(lerFiltrosPagina({ mais: '999' }).mais).toBe(20);
   });
   it('monta a URL trocando só o que mudou', () => {
-    const f = lerFiltrosPagina({ filial: 'f1', atrasados: '1' });
-    expect(hrefChamados(f)).toBe('/chamados?filial=f1&atrasados=1');
-    expect(hrefChamados(f, { soAtrasados: false })).toBe('/chamados?filial=f1');
+    const f = lerFiltrosPagina({ filial_id: F1, atrasados: '1' });
+    expect(hrefChamados(f)).toBe(`/chamados?filial_id=${F1}&atrasados=1`);
+    expect(hrefChamados(f, { soAtrasados: false })).toBe(`/chamados?filial_id=${F1}`);
     expect(hrefChamados(f, { aba: 'os', mais: 1 })).toBe(
-      '/chamados?aba=os&filial=f1&atrasados=1&mais=1',
+      `/chamados?aba=os&filial_id=${F1}&atrasados=1&mais=1`,
+    );
+    expect(hrefChamados(lerFiltrosPagina({ empresa: E1, departamento: D1 }))).toBe(
+      `/chamados?empresa=${E1}&departamento=${D1}`,
     );
     expect(hrefChamados(lerFiltrosPagina({}))).toBe('/chamados');
   });
@@ -143,11 +161,11 @@ describe('consultasKanban', () => {
     expect(consultasKanban(lerFiltrosPagina({ mais: '2' }), AGORA, true).resolvido.limite).toBe(61);
   });
   it('aplica atrasados sempre e filial/departamento só para quem pode filtrar', () => {
-    const f = lerFiltrosPagina({ filial: 'f1', departamento: 'd1', atrasados: '1' });
+    const f = lerFiltrosPagina({ filial_id: F1, departamento: D1, atrasados: '1' });
     expect(consultasKanban(f, AGORA, true).novo).toMatchObject({
       atrasado: true,
-      filialId: 'f1',
-      departamentoId: 'd1',
+      filialId: F1,
+      departamentoId: D1,
     });
     const semFiltro = consultasKanban(f, AGORA, false).novo;
     expect(semFiltro.atrasado).toBe(true);
@@ -172,6 +190,22 @@ describe('carregarKanban', () => {
     expect(r.dados.colunas.em_tratamento).toEqual([]);
     expect(r.dados.colunas.resolvido).toHaveLength(20);
     expect(r.dados.maisResolvidos).toBe(true);
+  });
+  it('empresa do topo sem unidade: só os chamados das unidades dela', async () => {
+    const unidades = [
+      { id: F1, nome: 'Um', cidade: 'Um', codigo: null, empresaId: E1 },
+      { id: F2, nome: 'Dois', cidade: 'Dois', codigo: null, empresaId: 'outra' },
+    ];
+    const listar = vi.fn(async () => [
+      chamado({ id: 'a', filial_id: F1 }),
+      chamado({ id: 'b', filial_id: F2 }),
+    ]);
+    const f = lerFiltrosPagina({ empresa: E1 });
+    const r = await carregarKanban({ listar }, f, AGORA, true, unidades);
+    expect(r.ok && r.dados.colunas.novo.map((c) => c.id)).toEqual(['a']);
+    // sem poder filtrar (gestor de filial), a API já aplica o escopo dele
+    const sem = await carregarKanban({ listar }, f, AGORA, false, unidades);
+    expect(sem.ok && sem.dados.colunas.novo).toHaveLength(2);
   });
   it('sem "ver mais" quando cabe no limite', async () => {
     const r = await carregarKanban({ listar: async () => [] }, lerFiltrosPagina({}), AGORA, false);
@@ -201,25 +235,5 @@ describe('carregarKanban', () => {
     await expect(
       carregarKanban({ listar: async () => Promise.reject(new Error('bug')) }, f, AGORA, false),
     ).rejects.toThrow('bug');
-  });
-});
-
-describe('carregarOpcoesFiltro', () => {
-  it('mapeia filiais e departamentos para opções', async () => {
-    const r = await carregarOpcoesFiltro({
-      filiais: async () => [{ id: 'f1', nome: 'Filial Teste' }],
-      departamentos: async () => [{ id: 'd1', codigo: 'agro', nome: 'Agro' }],
-    });
-    expect(r).toEqual({
-      filiais: [{ valor: 'f1', rotulo: 'Filial Teste' }],
-      departamentos: [{ valor: 'd1', rotulo: 'Agro' }],
-    });
-  });
-  it('sem opções quando a API falha', async () => {
-    const falha = async () => Promise.reject(new ApiError(500, 'x'));
-    expect(await carregarOpcoesFiltro({ filiais: falha, departamentos: falha })).toEqual({
-      filiais: [],
-      departamentos: [],
-    });
   });
 });

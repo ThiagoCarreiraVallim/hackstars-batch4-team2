@@ -5,6 +5,7 @@ import { TelaConciliacao } from '@/components/conciliacao/tela-conciliacao';
 import { EstadoErro } from '@/components/metas/estado-erro';
 import { aprovarConciliacaoAcao } from '@/lib/conciliacao/acoes';
 import { carregarConciliacao, lerFiltros, mesesRecentes, type Busca } from '@/lib/conciliacao/tela';
+import { FILTRO_GLOBAL_VAZIO, comFiltroGlobal } from '@/lib/filtro-global/estado';
 import { obterIndicadoresApi } from '@/lib/metas/cliente';
 import { exigirEscopo } from '@/lib/permissao';
 
@@ -22,7 +23,13 @@ export default async function ConciliacaoPage({ searchParams }: { searchParams: 
     return (
       <>
         <PaginaCabecalho titulo="Conciliação de km" />
-        <EstadoErro href={`/conciliacao?mes=${filtros.mes}`} detalhe={carga.erro} />
+        <EstadoErro
+          href={comFiltroGlobal(
+            `/conciliacao?mes=${filtros.mes}`,
+            filtros.global ?? FILTRO_GLOBAL_VAZIO,
+          )}
+          detalhe={carga.erro}
+        />
       </>
     );
   return (

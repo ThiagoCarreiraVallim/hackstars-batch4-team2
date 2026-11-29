@@ -16,8 +16,6 @@ export function novaConsulta(atual: string, chave: string, valor: string): strin
   if (!valor || valor === FILTRO_TODOS) q.delete(chave);
   else q.set(chave, valor);
   if (chave === 'periodo') q.delete('mes');
-  // trocar a empresa pode deixar a filial escolhida fora dela
-  if (chave === 'empresa' || chave === 'cidade') q.delete('filial');
   return q.toString();
 }
 

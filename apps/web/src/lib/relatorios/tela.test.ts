@@ -100,7 +100,7 @@ describe('relatórios pela API', () => {
 
   it('gastos: total por categoria e série com todos os meses do período', async () => {
     const { api, get } = apiFalsa();
-    const r = await carregarRelatorios(api, 'gastos', { periodo: '3m', filial: F1 }, AGORA);
+    const r = await carregarRelatorios(api, 'gastos', { periodo: '3m', filial_id: F1 }, AGORA);
     if (!r.ok || r.dados.aba !== 'gastos') throw new Error('esperava gastos');
     expect(get).toHaveBeenCalledWith('/indicadores/gastos', expect.anything(), {
       de: '2026-09',
@@ -157,6 +157,11 @@ describe('relatórios pela API', () => {
       consulta: { ano: '2027', de_mes: '2027-01', ate_mes: '2027-01' },
       rotulo: 'jan/27',
     });
+    // a API do orçamento aceita uma empresa só
+    expect(consultaOrcamento({ periodo: 'mes', empresa: F1 }, AGORA).consulta.empresa_id).toBe(F1);
+    expect(
+      consultaOrcamento({ periodo: 'mes', empresa: `${F1},${F2}` }, AGORA).consulta.empresa_id,
+    ).toBeUndefined();
     expect(compararOrcado({ previsto: 100, realizado: 103, apurado: 100 }).tom).toBe('atencao');
     expect(compararOrcado({ previsto: 100, realizado: 90, apurado: 100 }).tom).toBe('sucesso');
     expect(

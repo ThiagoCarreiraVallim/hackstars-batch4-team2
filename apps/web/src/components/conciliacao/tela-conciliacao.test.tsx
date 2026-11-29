@@ -46,6 +46,14 @@ describe('TelaConciliacao', () => {
     expect(html).not.toContain('Aprovar desvio');
   });
 
+  it('links do mês e do veículo mantêm a unidade do filtro global', () => {
+    const unidade = '7a000000-0000-4000-8000-000000000001';
+    const html = tela({
+      filtros: { mes: '2026-11', soDesvios: true, global: { empresas: [], filialId: unidade } },
+    });
+    expect(html).toContain(`href="/conciliacao?mes=2026-10&amp;filial_id=${unidade}"`);
+  });
+
   it('nenhum pendente: aviso com link para ver todos; mês sem dados: estado vazio', () => {
     const semPendente = { ...dados, linhas: dados.linhas.filter((l) => l.aprovacao) };
     expect(tela({ dados: semPendente })).toContain('Nenhum desvio pendente.');

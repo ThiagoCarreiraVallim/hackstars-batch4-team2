@@ -22,9 +22,18 @@ export type IconeMenu =
   | 'relatorios'
   | 'configuracoes'
   | 'metas'
-  | 'diretoria';
+  | 'diretoria'
+  | 'economia'
+  | 'departamentos';
 
-export const SECOES_MENU = ['Visão geral', 'Operação', 'Financeiro', 'Dados e sistema'] as const;
+/** Áreas do trilho de ícones da sidebar, na ordem; cada uma abre o painel com os sub-itens. */
+export const SECOES_MENU = [
+  'Painel',
+  'Gestão',
+  'Resultados',
+  'Financeiro',
+  'Configuração',
+] as const;
 export type SecaoMenu = (typeof SECOES_MENU)[number];
 
 export interface ItemMenuGestao extends NavItem {
@@ -47,73 +56,35 @@ const MENU_GESTAO: ItemMenu[] = [
     href: '/painel',
     rotulo: 'Painel',
     icone: 'painel',
-    secao: 'Visão geral',
+    secao: 'Painel',
     escopo: 'painel:ler',
   },
   {
     href: '/gastos/total',
     rotulo: 'Gastos',
     icone: 'gastos',
-    secao: 'Visão geral',
+    secao: 'Painel',
     escopo: 'painel:ler',
   },
   {
     href: '/bloqueios',
     rotulo: 'Bloqueios',
     icone: 'bloqueios',
-    secao: 'Visão geral',
+    secao: 'Painel',
     escopo: 'painel:ler',
   },
   {
-    href: '/antes-depois',
-    rotulo: 'Antes × Depois',
-    icone: 'antes-depois',
-    secao: 'Visão geral',
+    href: '/painel/economia',
+    rotulo: 'Economia',
+    icone: 'economia',
+    secao: 'Painel',
     escopo: 'painel:ler',
-  },
-  {
-    href: '/telao',
-    rotulo: 'Telão da operação',
-    icone: 'telao',
-    secao: 'Visão geral',
-    escopo: 'painel:ler',
-  },
-  {
-    href: '/metas',
-    rotulo: 'Metas e resultado',
-    icone: 'metas',
-    secao: 'Visão geral',
-    escopo: 'painel:ler',
-  },
-  {
-    href: '/filiais-nota',
-    rotulo: 'Filiais e Nota da Frota',
-    icone: 'metas',
-    secao: 'Visão geral',
-    escopo: 'painel:ler',
-    somentePapeis: ['gestao_frota', 'diretoria'],
-  },
-  {
-    href: '/diretoria',
-    rotulo: 'Resumo da diretoria',
-    icone: 'diretoria',
-    secao: 'Visão geral',
-    escopo: 'painel:ler',
-    somentePapeis: ['diretoria', 'gestao_frota'],
-  },
-  {
-    href: '/diretoria/ranking',
-    rotulo: 'Melhores e piores filiais',
-    icone: 'diretoria',
-    secao: 'Visão geral',
-    escopo: 'painel:ler',
-    somentePapeis: ['diretoria', 'gestao_frota'],
   },
   {
     href: '/visao-personalizada',
     rotulo: 'Visão personalizada',
     icone: 'relatorios',
-    secao: 'Visão geral',
+    secao: 'Painel',
     escopo: 'painel:ler',
     somentePapeis: ['gestao_frota', 'diretoria'],
   },
@@ -121,43 +92,95 @@ const MENU_GESTAO: ItemMenu[] = [
     href: '/veiculos',
     rotulo: 'Veículos',
     icone: 'veiculos',
-    secao: 'Operação',
+    secao: 'Gestão',
     escopo: 'veiculos:ler',
   },
   {
     href: '/chamados',
     rotulo: 'Chamados',
     icone: 'chamados',
-    secao: 'Operação',
+    secao: 'Gestão',
     escopo: 'chamados:gerir',
   },
   {
     href: '/emprestimos',
     rotulo: 'Empréstimos',
     icone: 'veiculos',
-    secao: 'Operação',
+    secao: 'Gestão',
     somentePapeis: ['gestor_filial', 'gestao_frota', 'diretoria'],
   },
   {
     href: '/pessoas-senhas',
     rotulo: 'Pessoas e senhas',
     icone: 'usuarios',
-    secao: 'Operação',
+    secao: 'Gestão',
     escopo: 'acessos:resetar',
   },
   {
     href: '/cadastro',
     rotulo: 'Cadastro',
     icone: 'cadastro',
-    secao: 'Operação',
+    secao: 'Gestão',
     escopo: 'veiculos:editar',
     papeis: ['gestor_filial'],
+  },
+  {
+    href: '/departamentos',
+    rotulo: 'Departamentos',
+    icone: 'departamentos',
+    secao: 'Gestão',
+    escopo: 'veiculos:editar',
+  },
+  {
+    href: '/metas',
+    rotulo: 'Metas e resultado',
+    icone: 'metas',
+    secao: 'Resultados',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/filiais-nota',
+    rotulo: 'Filiais e Nota da Frota',
+    icone: 'metas',
+    secao: 'Resultados',
+    escopo: 'painel:ler',
+    somentePapeis: ['gestao_frota', 'diretoria'],
+  },
+  {
+    href: '/diretoria',
+    rotulo: 'Resumo da diretoria',
+    icone: 'diretoria',
+    secao: 'Resultados',
+    escopo: 'painel:ler',
+    somentePapeis: ['diretoria', 'gestao_frota'],
+  },
+  {
+    href: '/diretoria/ranking',
+    rotulo: 'Melhores e piores filiais',
+    icone: 'diretoria',
+    secao: 'Resultados',
+    escopo: 'painel:ler',
+    somentePapeis: ['diretoria', 'gestao_frota'],
+  },
+  {
+    href: '/antes-depois',
+    rotulo: 'Antes × Depois',
+    icone: 'antes-depois',
+    secao: 'Resultados',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/telao',
+    rotulo: 'Telão da operação',
+    icone: 'telao',
+    secao: 'Resultados',
+    escopo: 'painel:ler',
   },
   {
     href: '/conciliacao',
     rotulo: 'Conciliação de km',
     icone: 'conciliacao',
-    secao: 'Operação',
+    secao: 'Financeiro',
     escopo: 'painel:ler',
   },
   {
@@ -185,28 +208,21 @@ const MENU_GESTAO: ItemMenu[] = [
     href: '/importacao',
     rotulo: 'Integrações',
     icone: 'integracoes',
-    secao: 'Dados e sistema',
+    secao: 'Configuração',
     escopo: ['veiculos:editar', 'integracoes:gerir'],
-  },
-  {
-    href: '/departamentos',
-    rotulo: 'Departamentos',
-    icone: 'configuracoes',
-    secao: 'Dados e sistema',
-    escopo: 'veiculos:editar',
   },
   {
     href: '/usuarios',
     rotulo: 'Usuários',
     icone: 'usuarios',
-    secao: 'Dados e sistema',
+    secao: 'Configuração',
     escopo: 'usuarios:gerir',
   },
   {
     href: '/configuracoes',
     rotulo: 'Configurações',
     icone: 'configuracoes',
-    secao: 'Dados e sistema',
+    secao: 'Configuração',
     whatsapp: true,
   },
 ];
@@ -243,7 +259,10 @@ export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   );
 }
 
-/** Agrupa o menu nas seções da sidebar, na ordem de SECOES_MENU, sem seção vazia. */
+/**
+ * Agrupa o menu nas áreas do trilho, na ordem de SECOES_MENU. Área sem item visível para o
+ * perfil não aparece.
+ */
 export function agruparMenu(
   itens: ItemMenuGestao[],
 ): { secao: SecaoMenu; itens: ItemMenuGestao[] }[] {
@@ -251,6 +270,15 @@ export function agruparMenu(
     secao,
     itens: itens.filter((i) => i.secao === secao),
   })).filter((g) => g.itens.length > 0);
+}
+
+/**
+ * Área do trilho da página atual (a do item ativo). Fora do menu (ex.: /pessoas/1), a primeira
+ * área visível.
+ */
+export function areaAtiva(caminho: string, itens: ItemMenuGestao[]): SecaoMenu | undefined {
+  const ativo = itemAtivo(caminho, itens);
+  return itens.find((i) => i.href === ativo)?.secao ?? agruparMenu(itens)[0]?.secao;
 }
 
 /** Título da página atual pelo menu (para o cabeçalho); fora do menu, `padrao`. */

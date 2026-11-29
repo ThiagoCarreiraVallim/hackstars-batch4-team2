@@ -63,10 +63,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PaginaCabecalho titulo="Melhores e piores filiais" subtitulo={tela.rotuloPeriodo} />
-      <FiltroBarUrl
-        periodo={filtros.periodo}
-        filtros={selectsDoFiltro(tela.opcoes, filtros, { comDepartamento: false })}
-      />
+      <FiltroBarUrl periodo={filtros.periodo} filtros={selectsDoFiltro(tela.opcoes, filtros)} />
       {n === 0 ? (
         <EstadoVazio titulo="Sem dados no período." descricao="Troque o período ou os filtros." />
       ) : (
@@ -97,7 +94,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
                         <TableCell className="tabular-nums">{f.posicao}</TableCell>
                         <TableCell className="font-medium">
                           <Link
-                            href={hrefCom('/diretoria', busca, { filial: f.filialId })}
+                            href={hrefCom('/diretoria', busca, { filial_id: f.filialId })}
                             className="inline-flex min-h-11 items-center text-primary hover:underline"
                           >
                             {f.cidade}

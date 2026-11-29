@@ -14,6 +14,8 @@ import {
 } from './tela';
 
 const AGORA = new Date('2026-11-28T12:00:00Z');
+const F_UNIDADE = '7a000000-0000-4000-8000-000000000001';
+const F_SETOR = 'd0000000-0000-4000-8000-000000000001';
 const dados = conciliacaoSchema.parse(CONCILIACAO);
 const linha = (o: Record<string, unknown> = {}) => linhaConciliacaoSchema.parse(linhaApi(o));
 
@@ -32,11 +34,22 @@ describe('conciliação: dados e filtros', () => {
   });
 
   it('lê a URL: mês válido, padrão o atual; "todos" desliga o filtro', () => {
-    expect(lerFiltros({}, AGORA)).toEqual({ mes: '2026-11', soDesvios: true, placa: undefined });
-    expect(lerFiltros({ mes: '2026-09', todos: '1', placa: 'X' }, AGORA)).toEqual({
+    expect(lerFiltros({}, AGORA)).toEqual({
+      mes: '2026-11',
+      soDesvios: true,
+      placa: undefined,
+      global: { empresas: [] },
+    });
+    expect(lerFiltros({ mes: '2026-09', todos: '1', placa: 'X' }, AGORA)).toMatchObject({
       mes: '2026-09',
       soDesvios: false,
       placa: 'X',
+    });
+    // unidade e setor vêm do filtro global do topo
+    expect(lerFiltros({ filial_id: F_UNIDADE, departamento: F_SETOR }, AGORA).global).toEqual({
+      empresas: [],
+      filialId: F_UNIDADE,
+      departamento: F_SETOR,
     });
     expect(lerFiltros({ mes: '2026-13' }, AGORA).mes).toBe('2026-11');
     expect(mesesRecentes(AGORA, 3)).toEqual(['2026-11', '2026-10', '2026-09']);
@@ -85,7 +98,21 @@ describe('carregarConciliacao', () => {
     const api = { get } as unknown as IndicadoresApi;
     const r = await carregarConciliacao(api, { mes: '2026-10', soDesvios: true });
     expect(r.ok).toBe(true);
-    expect(get).toHaveBeenCalledWith('/conciliacao', expect.anything(), { mes: '2026-10' });
+    expect(get).toHaveBeenCalledWith('/conciliacao', expect.anything(), {
+      mes: '2026-10',
+      filial_id: undefined,
+      departamento_id: undefined,
+    });
+    await carregarConciliacao(api, {
+      mes: '2026-10',
+      soDesvios: true,
+      global: { empresas: [], filialId: F_UNIDADE, departamento: F_SETOR },
+    });
+    expect(get).toHaveBeenLastCalledWith('/conciliacao', expect.anything(), {
+      mes: '2026-10',
+      filial_id: F_UNIDADE,
+      departamento_id: F_SETOR,
+    });
     get.mockRejectedValueOnce(new ApiError(403, 'Sem acesso.'));
     expect(await carregarConciliacao(api, { mes: '2026-10', soDesvios: true })).toEqual({
       ok: false,

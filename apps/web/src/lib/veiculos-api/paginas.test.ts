@@ -52,10 +52,23 @@ function apiFalsa(mudar: Partial<Record<keyof VeiculosApi, unknown>> = {}) {
 }
 
 describe('carregarLista', () => {
-  it('situação ATIVO por padrão; chips da lista inteira; KPIs seguem o departamento', async () => {
-    const api = apiFalsa();
+  const D2 = 'd2000000-0000-4000-8000-000000000002';
+  const E1 = 'e1000000-0000-4000-8000-000000000001';
+  const F1 = 'f1000000-0000-4000-8000-000000000001';
+
+  it('situação ATIVO por padrão; chips da lista inteira; KPIs seguem o setor do topo', async () => {
+    const api = apiFalsa({
+      gestao: vi.fn().mockResolvedValue([
+        camel(veiculoGestaoSchema, VEICULO_GESTAO_JSON),
+        {
+          ...camel(veiculoGestaoSchema, VEICULO_GESTAO_JSON),
+          id: 'v2',
+          departamento: { id: D2, nome: 'Comercial' },
+        },
+      ]),
+    });
     const r = await carregarLista(
-      { busca: 'polo', situacao: undefined, departamento: 'd2', pagina: undefined },
+      { busca: 'polo', situacao: undefined, departamento: D2, pagina: undefined },
       api,
     );
     expect(api.gestao).toHaveBeenCalledWith({ busca: 'polo', situacao: 'ativo' });
@@ -68,6 +81,21 @@ describe('carregarLista', () => {
     expect(r.kpis.total).toBe(1);
     expect(r.pagina.itens.map((v) => v.id)).toEqual(['v2']);
     expect(r.semana.get(V)?.status).toBe('entregue');
+  });
+
+  it('lê o filtro global: unidade vai para a API, empresa filtra a lista e os chips', async () => {
+    const polo = camel(veiculoGestaoSchema, VEICULO_GESTAO_JSON);
+    const api = apiFalsa({
+      gestao: vi.fn().mockResolvedValue([
+        { ...polo, empresaId: E1, filial: { ...polo.filial, id: F1 } },
+        { ...polo, id: 'v2', empresaId: null, filial: { ...polo.filial, id: F1 } },
+      ]),
+    });
+    const r = await carregarLista({ empresa: E1, filial_id: F1 }, api);
+    expect(api.gestao).toHaveBeenCalledWith({ busca: undefined, situacao: 'ativo', filialId: F1 });
+    if (!r.ok) throw new Error('esperava ok');
+    expect(r.pagina.itens.map((v) => v.id)).toEqual([V]);
+    expect(r.chips[0]).toMatchObject({ rotulo: 'Todos', total: 1 });
   });
 
   it('erro da API vira estado de erro com "Tentar de novo" na mesma URL', async () => {

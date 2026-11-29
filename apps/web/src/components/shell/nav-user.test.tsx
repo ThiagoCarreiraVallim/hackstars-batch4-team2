@@ -27,4 +27,15 @@ describe('NavUser', () => {
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain('>LF<');
   });
+
+  it('compacto (pé do trilho) mostra só o avatar, com o nome no rótulo do botão', () => {
+    const html = renderToStaticMarkup(
+      <SidebarProvider>
+        <NavUser usuario={{ nome: 'Lucas Ferraz', papel: 'Administrador de TI' }} compacto />
+      </SidebarProvider>,
+    );
+    expect(html).toContain('aria-label="Conta de Lucas Ferraz"');
+    expect(html).toContain('>LF<');
+    expect(html).not.toContain('Administrador de TI');
+  });
 });

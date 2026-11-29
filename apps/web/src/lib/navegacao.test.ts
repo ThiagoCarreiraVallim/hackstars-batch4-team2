@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MENU_CAMPO,
   agruparMenu,
+  areaAtiva,
   hrefConfiguracoes,
   inicioPorSessao,
   itemAtivo,
@@ -103,26 +104,72 @@ describe('menuGestao', () => {
 });
 
 describe('agruparMenu', () => {
-  it('agrupa nas seções da sidebar, na ordem, e cada item tem ícone', () => {
+  it('agrupa nas cinco áreas do trilho, na ordem, e cada item tem ícone', () => {
     const menu = menuGestao(sessaoSimulada('gestao_frota', {}));
     const grupos = agruparMenu(menu);
     expect(grupos.map((g) => g.secao)).toEqual([
-      'Visão geral',
-      'Operação',
+      'Painel',
+      'Gestão',
+      'Resultados',
       'Financeiro',
-      'Dados e sistema',
+      'Configuração',
     ]);
-    expect(grupos[0]!.itens[0]).toMatchObject({ href: '/painel', icone: 'painel' });
+    const hrefsDa = (secao: string) =>
+      grupos.find((g) => g.secao === secao)!.itens.map((i) => i.href);
+    expect(hrefsDa('Painel')).toEqual([
+      '/painel',
+      '/gastos/total',
+      '/bloqueios',
+      '/painel/economia',
+      '/visao-personalizada',
+    ]);
+    expect(hrefsDa('Gestão')).toEqual([
+      '/veiculos',
+      '/chamados',
+      '/emprestimos',
+      '/pessoas-senhas',
+      '/cadastro',
+      '/departamentos',
+    ]);
+    expect(hrefsDa('Resultados')).toEqual([
+      '/metas',
+      '/filiais-nota',
+      '/diretoria',
+      '/diretoria/ranking',
+      '/antes-depois',
+      '/telao',
+    ]);
+    expect(hrefsDa('Financeiro')).toEqual([
+      '/conciliacao',
+      '/relatorios',
+      '/fechamento',
+      '/precos-rede',
+    ]);
+    expect(hrefsDa('Configuração')).toEqual(['/importacao', '/configuracoes']);
     expect(grupos.flatMap((g) => g.itens)).toHaveLength(menu.length);
   });
 
-  it('não mostra seção vazia', () => {
+  it('não mostra área vazia (sem item visível para o perfil)', () => {
     const grupos = agruparMenu([
-      { href: '/painel', rotulo: 'Painel', icone: 'painel', secao: 'Visão geral' },
-      { href: '/usuarios', rotulo: 'Usuários', icone: 'usuarios', secao: 'Dados e sistema' },
+      { href: '/painel', rotulo: 'Painel', icone: 'painel', secao: 'Painel' },
+      { href: '/usuarios', rotulo: 'Usuários', icone: 'usuarios', secao: 'Configuração' },
     ]);
-    expect(grupos.map((g) => g.secao)).toEqual(['Visão geral', 'Dados e sistema']);
+    expect(grupos.map((g) => g.secao)).toEqual(['Painel', 'Configuração']);
     expect(agruparMenu([])).toEqual([]);
+    const condutor = agruparMenu(menuGestao(sessaoSimulada('condutor', {})));
+    expect(condutor.every((g) => g.itens.length > 0)).toBe(true);
+  });
+});
+
+describe('areaAtiva', () => {
+  it('área do item da rota; fora do menu, a primeira visível', () => {
+    const menu = menuGestao(sessaoSimulada('gestao_frota', {}));
+    expect(areaAtiva('/veiculos/QBX4F21', menu)).toBe('Gestão');
+    expect(areaAtiva('/painel/economia', menu)).toBe('Painel');
+    expect(areaAtiva('/diretoria/ranking', menu)).toBe('Resultados');
+    expect(areaAtiva('/configuracoes/whatsapp', menu)).toBe('Configuração');
+    expect(areaAtiva('/pessoas/1', menu)).toBe('Painel');
+    expect(areaAtiva('/painel', [])).toBeUndefined();
   });
 });
 

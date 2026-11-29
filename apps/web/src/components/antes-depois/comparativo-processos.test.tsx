@@ -16,4 +16,17 @@ describe('ComparativoProcessos', () => {
     expect(html).toContain('aria-current="page"');
     expect(html).toContain('href="/antes-depois?processo=fechamento"');
   });
+
+  it('links dos processos mantêm a unidade e o setor do filtro global', () => {
+    const u = '7a000000-0000-4000-8000-000000000001';
+    const html = renderToStaticMarkup(
+      <ComparativoProcessos
+        processo={processoPorId('checklist')}
+        filtro={{ empresas: [], filialId: u, departamento: u }}
+      />,
+    );
+    expect(html).toContain(
+      `href="/antes-depois?processo=fechamento&amp;filial_id=${u}&amp;departamento=${u}"`,
+    );
+  });
 });

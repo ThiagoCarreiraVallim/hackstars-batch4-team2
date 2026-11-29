@@ -1,12 +1,12 @@
 // Filtros do painel em searchParams (`de`, `ate`, `empresa`, `cidade`, `filial_id`,
 // `departamento`) e o recorte que cada perfil vê. O servidor da API aplica o escopo de novo (C4).
 import type { Role } from '@frota/auth';
+import { lerFiltroGlobal } from '../filtro-global/estado';
 import type { ConsultaIndicadores, OpcoesIndicadores } from '../indicadores/api';
 import type { Periodo } from './periodo';
 
 export type Busca = Record<string, string | string[] | undefined>;
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface FiltrosPainel {
   empresa: string[];
@@ -39,23 +39,24 @@ export function escopoPainel(sessao: ComPapeis): EscopoPainel {
   return { travado: gestorFilial && !rede };
 }
 
-/** Lê e valida os filtros; quem está travado não escolhe empresa, unidade nem setor. */
+/**
+ * Lê e valida os filtros. Empresa, unidade e setor vêm do filtro global do topo
+ * (lib/filtro-global). Quem está travado não escolhe empresa nem unidade; o setor vale (a API
+ * confere se é um dos setores da sessão, C4).
+ */
 export function lerFiltros(busca: Busca, escopo: EscopoPainel): FiltrosPainel {
+  const global = lerFiltroGlobal(busca);
   if (escopo.travado) {
-    return { empresa: [] };
+    return global.departamento
+      ? { empresa: [], departamento: global.departamento }
+      : { empresa: [] };
   }
-  const empresa = (um(busca.empresa) ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => RE_UUID.test(s));
   const cidade = um(busca.cidade)?.trim().slice(0, 80) || undefined;
-  const filialId = um(busca.filial_id);
-  const departamento = um(busca.departamento);
   return {
-    empresa: [...new Set(empresa)],
+    empresa: global.empresas,
     cidade,
-    filialId: filialId && RE_UUID.test(filialId) ? filialId : undefined,
-    departamento: departamento && RE_UUID.test(departamento) ? departamento : undefined,
+    filialId: global.filialId,
+    departamento: global.departamento,
   };
 }
 
@@ -70,15 +71,12 @@ export function consulta(f: FiltrosPainel, p: { de: string; ate: string }): Cons
   };
 }
 
-/** Quantos filtros de recorte estão ligados (botão "⚙ Filtros (n)"). */
+/**
+ * Quantos filtros da própria tela estão ligados (botão "⚙ Filtros (n)"): cidade (drill) e
+ * período. Empresa, unidade e setor contam no botão do topo (filtro global).
+ */
 export function filtrosAtivos(f: FiltrosPainel, periodo: Periodo): number {
-  return (
-    (f.empresa.length ? 1 : 0) +
-    (f.cidade ? 1 : 0) +
-    (f.filialId ? 1 : 0) +
-    (f.departamento ? 1 : 0) +
-    (periodo.atalho === '12m' ? 0 : 1)
-  );
+  return (f.cidade ? 1 : 0) + (periodo.atalho === '12m' ? 0 : 1);
 }
 
 export type DimensaoLocal = 'empresa' | 'cidade' | 'filial';

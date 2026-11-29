@@ -8,8 +8,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => caminho }));
 const { SiteHeader } = await import('./site-header');
 
 const itens: ItemMenuGestao[] = [
-  { href: '/painel', rotulo: 'Painel', icone: 'painel', secao: 'Visão geral' },
-  { href: '/veiculos', rotulo: 'Veículos', icone: 'veiculos', secao: 'Operação' },
+  { href: '/painel', rotulo: 'Painel', icone: 'painel', secao: 'Painel' },
+  { href: '/veiculos', rotulo: 'Veículos', icone: 'veiculos', secao: 'Gestão' },
 ];
 
 const render = () =>

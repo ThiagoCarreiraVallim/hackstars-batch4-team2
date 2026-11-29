@@ -1,20 +1,25 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { OPCOES } from '@/lib/filtro-global/__fixtures__/opcoes';
 import { sessaoDeClaims, sessaoSimulada } from '@/lib/sessao';
 
 vi.mock('@/lib/acoes-demo', () => ({ trocarPapelDemo: vi.fn(), trocarUsuarioTeste: vi.fn() }));
-const filiais = vi.fn();
-vi.mock('@/lib/operacao-api/cliente', () => ({ obterOperacaoApi: () => ({ filiais }) }));
-const { FilialDoTopo, SeloFilial, TopoGestao } = await import('./topo-gestao');
+vi.mock('@/lib/filtro-global/opcoes', () => ({ opcoesFiltroGlobal: async () => OPCOES }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/painel',
+  useSearchParams: () => new URLSearchParams(),
+}));
+const { FiltroCarregando, FiltroDoTopo, TopoGestao } = await import('./topo-gestao');
 
-const todas = <SeloFilial resumo={{ tipo: 'ok', rotulo: 'Todas (20)' }} />;
+const filtro = <span>filtro global</span>;
 
 describe('TopoGestao', () => {
-  it('sessão simulada mostra o selo e a troca de papel', () => {
+  it('sessão simulada mostra o filtro global e a troca de papel', () => {
     const html = renderToStaticMarkup(
-      <TopoGestao sessao={sessaoSimulada('gestao_frota', {})} filial={todas} />,
+      <TopoGestao sessao={sessaoSimulada('gestao_frota', {})} filtro={filtro} />,
     );
-    expect(html).toContain('Todas (20)');
+    expect(html).toContain('filtro global');
     expect(html).toContain('Papel (demo)');
     expect(html).toContain('Administrador de TI');
     expect(html).not.toContain('Trocar usuário (teste)');
@@ -22,16 +27,16 @@ describe('TopoGestao', () => {
 
   it('sessão real não mostra troca de papel nem de usuário de teste', () => {
     const html = renderToStaticMarkup(
-      <TopoGestao sessao={sessaoDeClaims({ name: 'Ana', roles: ['diretoria'] })} filial={todas} />,
+      <TopoGestao sessao={sessaoDeClaims({ name: 'Ana', roles: ['diretoria'] })} filtro={filtro} />,
     );
     expect(html).not.toContain('Papel (demo)');
     expect(html).not.toMatch(/Trocar usuário|demo_/);
-    expect(html).toContain('Todas (20)');
+    expect(html).toContain('filtro global');
   });
 
   it('usuário demo_* no modo demonstração troca de usuário de teste', () => {
     const sessao = sessaoDeClaims({ username: 'demo_gestao_frota', roles: ['gestao_frota'] });
-    const html = renderToStaticMarkup(<TopoGestao sessao={sessao} filial={todas} trocaTeste />);
+    const html = renderToStaticMarkup(<TopoGestao sessao={sessao} filtro={filtro} trocaTeste />);
     expect(html).toContain('Trocar usuário (teste)');
     expect(html).toContain('name="usuario"');
     for (const u of ['demo_condutor', 'demo_gestor_filial', 'demo_gestao_frota', 'demo_diretoria'])
@@ -42,21 +47,11 @@ describe('TopoGestao', () => {
   });
 });
 
-describe('SeloFilial', () => {
-  it('carregando, nenhuma e indisponível', () => {
-    expect(renderToStaticMarkup(<SeloFilial resumo={null} />)).toContain('Carregando filiais');
-    expect(renderToStaticMarkup(<SeloFilial resumo={{ tipo: 'nenhuma' }} />)).toContain(
-      'nenhuma na sua área',
-    );
-    const erro = renderToStaticMarkup(<SeloFilial resumo={{ tipo: 'erro', mensagem: 'fora' }} />);
-    expect(erro).toContain('indisponível');
-    expect(erro).toContain('title="fora"');
-  });
-
-  it('FilialDoTopo busca na API com os papéis da sessão', async () => {
-    filiais.mockResolvedValue([{ id: 'f1', nome: 'Filial Teste' }]);
-    const sessao = sessaoDeClaims({ name: 'Carla', roles: ['gestor_filial'] });
-    const html = renderToStaticMarkup(await FilialDoTopo({ sessao: sessao! }));
-    expect(html).toContain('Filial Teste');
+describe('filtro do topo', () => {
+  it('carregando: botão desabilitado; carregado: resumo das opções da API', async () => {
+    const carregando = renderToStaticMarkup(<FiltroCarregando />);
+    expect(carregando).toContain('Carregando…');
+    expect(carregando).toContain('disabled');
+    expect(renderToStaticMarkup(await FiltroDoTopo())).toContain('Toda a frota');
   });
 });

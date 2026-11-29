@@ -1,10 +1,12 @@
 // Fechamento mensal (F05) com os dados de GET /fechamentos: situação de cada filial, totais do
 // mês (Prime, faturas das locadoras, notas do financeiro local), pendências e o pacote com
-// SHA-256. Fechar e reabrir são Server Actions passadas pela página. Server Component.
+// SHA-256. Fechar e reabrir são Server Actions passadas pela página. Server Component. Os links
+// mantêm o filtro global do topo; a filial aberta no painel vai em `?selecionada=`.
 import { EstadoVazio, Secao, StatusBadge, buttonVariants, cx } from '@frota/ui';
 import Link from 'next/link';
 import { FormAcao } from '@/components/form-acao';
 import type { EstadoForm } from '@/lib/estado-form';
+import { FILTRO_GLOBAL_VAZIO, comFiltroGlobal } from '@/lib/filtro-global/estado';
 import {
   SITUACAO_FECHAMENTO,
   SITUACOES,
@@ -29,8 +31,11 @@ export interface TelaFechamentoProps {
   acaoReabrir: Acao;
 }
 
-const href = (mes: string, filial?: string) =>
-  `/fechamento?mes=${mes}${filial ? `&filial=${encodeURIComponent(filial)}` : ''}`;
+function href(f: FiltrosFechamento, mes: string, selecionada?: string) {
+  const q = new URLSearchParams({ mes });
+  if (selecionada) q.set('selecionada', selecionada);
+  return comFiltroGlobal(`/fechamento?${q}`, f.global ?? FILTRO_GLOBAL_VAZIO);
+}
 const fechado = (l: LinhaFechamento) => l.situacao === 'assinado' || l.situacao === 'enviado';
 
 function Campo({ nome, rotulo }: { nome: string; rotulo: string }) {
@@ -184,7 +189,7 @@ function Detalhe({
 
 export function TelaFechamento(props: TelaFechamentoProps) {
   const { dados, filtros, meses } = props;
-  const sel = filialSelecionada(dados.filiais, filtros.filial);
+  const sel = filialSelecionada(dados.filiais, filtros.selecionada);
   const r = dados.resumo;
   return (
     <>
@@ -201,7 +206,7 @@ export function TelaFechamento(props: TelaFechamentoProps) {
         {meses.map((m) => (
           <Link
             key={m}
-            href={href(m)}
+            href={href(filtros, m)}
             aria-current={m === dados.mes ? 'true' : undefined}
             className={cx(
               'inline-flex min-h-11 items-center rounded-md px-4 text-sm whitespace-nowrap',
@@ -257,7 +262,7 @@ export function TelaFechamento(props: TelaFechamentoProps) {
                       >
                         <td className="px-1.5">
                           <Link
-                            href={href(dados.mes, x.filialId)}
+                            href={href(filtros, dados.mes, x.filialId)}
                             aria-current={on ? 'true' : undefined}
                             scroll={false}
                             className="inline-flex min-h-11 items-center font-bold text-primary hover:underline"
