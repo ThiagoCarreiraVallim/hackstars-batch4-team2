@@ -13,6 +13,7 @@ describe('ChecklistEmprestimo', () => {
     expect(html).toContain('TST1A11');
     expect(html).toContain('Strada · Comercial → Serviços');
     expect(html).toContain('Tirar foto: Frente');
+    expect(html).toContain('Enquadre: Frente');
     expect(html).toContain('Traseira');
     expect(html).toContain('capture="environment"');
     expect(html).toContain('Hodômetro (km)');

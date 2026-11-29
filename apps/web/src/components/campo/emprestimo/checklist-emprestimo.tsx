@@ -8,7 +8,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { ListaErros } from '@/components/cadastro/lista-erros';
-import { VisorCamera } from '@/components/visor-camera';
 import { comprimir, lerGeo, prepararFoto } from '@/lib/campo/checklist/camera';
 import type { Tarefa } from '@/lib/emprestimos/api';
 import {
@@ -97,14 +96,18 @@ export function ChecklistEmprestimo({ tarefa }: { tarefa: Tarefa }) {
 
       {fotoAtual && (
         <section className="flex flex-col gap-2" aria-label="Fotos">
-          <VisorCamera
-            estado={previas[fotoAtual.posicao] ? 'boa' : 'captura'}
-            titulo={fotoAtual.rotulo}
-            painel={fotoAtual.posicao === 'painel_hodometro'}
-            anterior={null}
-            gps="GPS opcional"
-            foto={previas[fotoAtual.posicao]}
-          />
+          <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl bg-ink text-white">
+            {previas[fotoAtual.posicao] ? (
+              // eslint-disable-next-line @next/next/no-img-element -- blob: local, sem otimização
+              <img
+                src={previas[fotoAtual.posicao]}
+                alt={`Foto tirada: ${fotoAtual.rotulo}`}
+                className="absolute inset-0 size-full object-cover"
+              />
+            ) : (
+              <p className="p-6 text-center text-base">Enquadre: {fotoAtual.rotulo}</p>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">{fotoAtual.instrucao}</p>
           <input
             ref={entrada}
