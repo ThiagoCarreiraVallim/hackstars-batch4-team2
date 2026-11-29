@@ -236,6 +236,9 @@ START → hidratar → [planejar] → agente ⇄ ferramentas
   gestor; o condutor começa no modo condutor. A escolha fica na memória do processo.
 - `AGENTE_PLANEJADOR=1` liga o planejador (2 a 5 passos, uma chamada a mais ao modelo).
 - Thread no checkpointer: `analitico:whatsapp:<usuario_id>`.
+- Avaliação (#103): `uv run python -m agent.eval.analitico --rapido` (CI, cassetes) ou
+  `--completo` (OpenRouter). Casos, checks e como acrescentar um caso em
+  [`eval/analitico/README.md`](eval/analitico/README.md).
 
 ## Memória da conversa (Postgres)
 

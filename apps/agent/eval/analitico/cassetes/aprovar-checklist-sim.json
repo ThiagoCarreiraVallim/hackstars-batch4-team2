@@ -1,0 +1,21 @@
+{
+  "caso": "aprovar-checklist-sim",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "aprovar_checklists",
+          "args": {
+            "placas": ["CKS0D04"]
+          },
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "Pronto: o checklist da CKS0D04 foi aprovado e o veículo já está liberado."
+    }
+  ]
+}
