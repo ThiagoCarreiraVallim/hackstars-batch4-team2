@@ -33,4 +33,35 @@ describe('VisorCamera', () => {
     expect(html).toContain('<circle cx="80"');
     expect(html).not.toContain('border-dashed');
   });
+
+  it('ao vivo: o <video> fica dentro da moldura, com o contorno ao fundo', () => {
+    const html = renderToStaticMarkup(
+      <VisorCamera
+        estado="ao_vivo"
+        titulo="Frente"
+        painel={false}
+        anterior={null}
+        gps={gps}
+        video={<video data-teste="camera" />}
+      />,
+    );
+    expect(html).toContain('data-teste="camera"');
+    expect(html).toContain('border-dashed');
+    expect(html).toContain('Câmera do app: enquadre frente');
+  });
+
+  it('foto tirada mostra a miniatura', () => {
+    const html = renderToStaticMarkup(
+      <VisorCamera
+        estado="boa"
+        titulo="Frente"
+        painel={false}
+        anterior={null}
+        gps={gps}
+        foto="blob:x"
+      />,
+    );
+    expect(html).toContain('src="blob:x"');
+    expect(html).toContain('Foto tirada: frente');
+  });
 });
