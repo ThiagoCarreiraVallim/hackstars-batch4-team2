@@ -1,5 +1,4 @@
 import {
-  AvisoSimulado,
   Secao,
   SecaoCabecalho,
   DataTable,
@@ -59,7 +58,6 @@ export default async function ConfiguracoesPage({
       <PaginaCabecalho
         titulo="Configurações"
         subtitulo="A gestão de frota muda regras e cadastros aqui, sem novo deploy."
-        acoes={<AvisoSimulado />}
       />
       <AbasNav
         rotulo="Seções de configurações"

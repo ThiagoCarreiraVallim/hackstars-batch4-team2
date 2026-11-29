@@ -57,6 +57,8 @@ services:
       LOGTO_APP_SECRET: ${LOGTO_APP_SECRET:-}
       LOGTO_COOKIE_SECRET: ${LOGTO_COOKIE_SECRET:-}
       LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://api.frota.local}
+      # modo demonstração (#71): contas de teste no /entrar e troca de usuário demo_*
+      DEMO_ACESSO_RAPIDO: ${DEMO_ACESSO_RAPIDO:-0}
       # servidor do Next -> API pela rede interna, com o access token do usuário (Logto)
       API_URL: http://api:4000
       PRIME_API_URL: ${PRIME_API_URL:-http://prime-mock:4010}

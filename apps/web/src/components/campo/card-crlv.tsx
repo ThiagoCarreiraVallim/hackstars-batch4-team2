@@ -1,15 +1,6 @@
 // "Documento do veículo (CRLV)" (crlvCard) no Início: pílula Em dia / Vence em breve, a
 // tabela placa/exercício/validade, o CRLV digital e o "Baixar CRLV" quando há arquivo.
-import {
-  AvisoSimulado,
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  buttonVariants,
-  cn,
-} from '@frota/ui';
+import { Badge, Card, CardContent, CardHeader, CardTitle, buttonVariants, cn } from '@frota/ui';
 import type { Crlv } from '@/lib/campo/crlv';
 import { formatarPlaca } from '@/lib/formatar';
 import { DialogCrlv } from './dialog-crlv';
@@ -45,7 +36,6 @@ export function CardCrlv({ crlv }: { crlv: Crlv }) {
                 </div>
               ))}
             </dl>
-            {crlv.dados.simulado && <AvisoSimulado texto="documento simulado" />}
             {crlv.dados.url && (
               <a
                 href={crlv.dados.url}

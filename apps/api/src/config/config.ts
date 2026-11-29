@@ -2,9 +2,18 @@
 // Variável nova: adicione aqui, no .env.example e no CLAUDE.md da pasta.
 import { z } from 'zod';
 
-/** `VAR=` vazio no .env conta como não informado. */
+/** `VAR=` vazio (ou só com espaços e `\r`) no .env conta como não informado. */
 const opcional = <T extends z.ZodType>(schema: T) =>
-  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    schema.optional(),
+  );
+
+/**
+ * Credencial, token ou nome de recurso: sem espaços nem `\r` nas pontas. Um `.env` salvo no
+ * Windows deixa `\r` no fim do valor, e a assinatura da AWS (S3, Rekognition) quebra.
+ */
+const credencial = () => z.string().trim().min(1);
 
 export const configSchema = z
   .object({
@@ -19,16 +28,19 @@ export const configSchema = z
     /** URL do Logto vista de dentro do container (JWKS e Management API). Padrão: LOGTO_ENDPOINT. */
     LOGTO_ENDPOINT_INTERNO: opcional(z.url()),
     /** Indicador do recurso de API no Logto (audience do token). */
-    LOGTO_API_RESOURCE: z.string().min(1),
+    LOGTO_API_RESOURCE: credencial(),
     /** App machine-to-machine para a Management API (POST /auth/sincronizar e /usuarios). */
-    LOGTO_M2M_APP_ID: opcional(z.string().min(1)),
-    LOGTO_M2M_APP_SECRET: opcional(z.string().min(1)),
+    LOGTO_M2M_APP_ID: opcional(credencial()),
+    LOGTO_M2M_APP_SECRET: opcional(credencial()),
     /** Chave de assinatura do webhook "FrotAI API" do Logto (pnpm logto:bootstrap). Vazio = 503. */
-    LOGTO_WEBHOOK_SIGNING_KEY: opcional(z.string().min(1)),
+    LOGTO_WEBHOOK_SIGNING_KEY: opcional(credencial()),
     /** URL pública da API, vista pelo Logto (webhook POST /auth/eventos-logto). */
     API_PUBLIC_URL: opcional(z.url()),
     /** Token fixo do agente de WhatsApp e do MCP (Authorization: Bearer). */
-    API_SERVICE_TOKEN: z.string().min(32, 'API_SERVICE_TOKEN precisa de pelo menos 32 caracteres'),
+    API_SERVICE_TOKEN: z
+      .string()
+      .trim()
+      .min(32, 'API_SERVICE_TOKEN precisa de pelo menos 32 caracteres'),
     /**
      * Só desenvolvimento: `1` aceita requisição sem token como um admin de desenvolvimento
      * (sessão simulada do web). Ignorado com NODE_ENV=production (ver `authDesativada`).
@@ -50,13 +62,13 @@ export const configSchema = z
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
     /** Pasta local das evidências quando não há S3 (desenvolvimento). */
     STORAGE_DIR: z.string().min(1).default('./.storage'),
-    S3_BUCKET: opcional(z.string().min(1)),
-    S3_REGION: opcional(z.string().min(1)),
+    S3_BUCKET: opcional(credencial()),
+    S3_REGION: opcional(credencial()),
     /** Só para S3 compatível (MinIO, LocalStack); vazio = AWS. */
     S3_ENDPOINT: opcional(z.url()),
     /** Vazios = credenciais da role da instância (cadeia padrão do SDK da AWS). */
-    S3_ACCESS_KEY_ID: opcional(z.string().min(1)),
-    S3_SECRET_ACCESS_KEY: opcional(z.string().min(1)),
+    S3_ACCESS_KEY_ID: opcional(credencial()),
+    S3_SECRET_ACCESS_KEY: opcional(credencial()),
     /** Tamanho máximo do corpo JSON (fotos do agente e 5 evidências de 10 MB em base64). */
     LIMITE_CORPO_JSON: z
       .string()
@@ -64,12 +76,12 @@ export const configSchema = z
       .default('70mb'),
     /** API do Prime para liberar o cartão quando o checklist chega. Vazio = só no banco. */
     PRIME_API_URL: opcional(z.url()),
-    PRIME_API_TOKEN: opcional(z.string().min(1)),
+    PRIME_API_TOKEN: opcional(credencial()),
     /**
      * Chave HMAC da pseudonimização (mesma do `importar:prime`, ≥ 32 caracteres). Vazia = a
      * importação da base de pessoas responde 503. Nunca vai para log, resposta ou audit_log.
      */
-    PRIME_ANONIMIZACAO_CHAVE: opcional(z.string()),
+    PRIME_ANONIMIZACAO_CHAVE: opcional(credencial()),
     /** Agente de WhatsApp (apps/agent): recebe os avisos do checklist semanal (C1). */
     AGENTE_URL: z
       .url()
@@ -79,7 +91,7 @@ export const configSchema = z
      * Token do C1 (POST {AGENTE_URL}/notificacoes, header x-notificacao-token), igual ao
      * NOTIFICACAO_TOKEN do agente. Vazio = o aviso só vai para o log.
      */
-    AGENTE_NOTIFICACAO_TOKEN: opcional(z.string().min(1)),
+    AGENTE_NOTIFICACAO_TOKEN: opcional(credencial()),
     /** F03: `1` liga o worker que valida as fotos do checklist no AWS Rekognition. */
     VALIDACAO_IA_ATIVA: z
       .preprocess((v) => (v === '' ? undefined : v), z.enum(['0', '1']).default('0'))
@@ -87,7 +99,7 @@ export const configSchema = z
     /** Intervalo entre as rodadas do worker de validação, em segundos. */
     VALIDACAO_IA_INTERVALO_S: z.coerce.number().int().min(1).max(3600).default(5),
     /** Região do Rekognition (não existe em todas as regiões; o bucket pode estar em outra). */
-    REKOGNITION_REGION: z.string().min(1).default('us-east-1'),
+    REKOGNITION_REGION: credencial().default('us-east-1'),
     /**
      * Segundos entre execuções do tick do checklist semanal dentro da API. 0 = desligado (o
      * agendamento externo roda `pnpm checklists:tick`).

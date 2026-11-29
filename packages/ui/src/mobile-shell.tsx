@@ -11,7 +11,7 @@ export interface NavItem {
 
 export interface MobileShellProps {
   titulo: ReactNode;
-  /** Conteúdo à direita da barra superior (ex.: selo de simulado, sem sinal). */
+  /** Conteúdo à direita da barra superior (ex.: aviso de sem sinal). */
   extra?: ReactNode;
   nav?: NavItem[];
   ativo?: string;

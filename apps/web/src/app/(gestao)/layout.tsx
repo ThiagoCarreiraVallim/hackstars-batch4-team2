@@ -6,6 +6,7 @@ import { AppSidebar } from '@/components/shell/app-sidebar';
 import { SiteHeader } from '@/components/shell/site-header';
 import { TopoGestao } from '@/components/topo-gestao';
 import { listarFiliais } from '@/lib/dados';
+import { mostrarTrocaTeste } from '@/lib/demo';
 import { menuGestao } from '@/lib/navegacao';
 import { obterSessao } from '@/lib/sessao';
 
@@ -35,7 +36,16 @@ export default async function GestaoLayout({ children }: { children: ReactNode }
       </a>
       <AppSidebar itens={itens} usuario={{ nome: sessao.nome, papel: sessao.papelRotulo }} />
       <SidebarInset className="min-w-0">
-        <SiteHeader itens={itens} acoes={<TopoGestao sessao={sessao} filiais={filiais.length} />} />
+        <SiteHeader
+          itens={itens}
+          acoes={
+            <TopoGestao
+              sessao={sessao}
+              filiais={filiais.length}
+              trocaTeste={mostrarTrocaTeste(sessao)}
+            />
+          }
+        />
         <main
           id="conteudo"
           className="@container/main flex flex-1 flex-col px-4 py-5 lg:px-8 lg:py-8"

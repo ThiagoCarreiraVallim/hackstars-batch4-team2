@@ -25,7 +25,7 @@ describe('AppSidebar', () => {
     const html = render('gestao_frota');
     expect(html).toContain('alt="FrotAI"');
     expect(html).toContain('alt="Amazônia Máquinas"');
-    expect(html).toContain('protótipo · dados simulados');
+    expect(html).not.toContain('dados simulados');
     expect(html).toContain('aria-label="Menu principal"');
     expect(html).toContain('Visão geral');
     expect(html).toContain('Operação');
