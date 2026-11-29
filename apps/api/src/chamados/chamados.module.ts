@@ -21,5 +21,6 @@ export const criarAgenteChamados = (c: Config) =>
     { provide: AGENTE_CHAMADOS, useFactory: criarAgenteChamados, inject: [CONFIG] },
     ChamadosService,
   ],
+  exports: [ChamadosService],
 })
 export class ChamadosModule {}

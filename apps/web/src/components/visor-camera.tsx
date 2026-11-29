@@ -2,14 +2,20 @@
 // posição da semana anterior ao fundo, para o condutor repetir o enquadramento. Na demo a
 // "foto" é o contorno do veículo (o mock não tem imagem).
 import { cx } from '@frota/ui';
+import type { ReactNode } from 'react';
 import type { FotoAnterior } from '@/lib/dados';
 
 export interface VisorCameraProps {
-  estado: 'captura' | 'tremida' | 'boa';
+  /** ao_vivo: `video` (getUserMedia) dentro da moldura, com o contorno ao fundo. */
+  estado: 'captura' | 'tremida' | 'boa' | 'ao_vivo';
   titulo: string;
   painel: boolean;
   anterior: FotoAnterior | null;
   gps: string;
+  /** `<video>` da câmera no modo ao_vivo. */
+  video?: ReactNode;
+  /** URL da foto tirada (miniatura) nos estados boa/tremida. */
+  foto?: string;
 }
 
 function Contorno({ painel, className }: { painel: boolean; className?: string }) {
@@ -50,8 +56,17 @@ function Contorno({ painel, className }: { painel: boolean; className?: string }
   );
 }
 
-export function VisorCamera({ estado, titulo, painel, anterior, gps }: VisorCameraProps) {
-  const captura = estado === 'captura';
+export function VisorCamera({
+  estado,
+  titulo,
+  painel,
+  anterior,
+  gps,
+  video,
+  foto,
+}: VisorCameraProps) {
+  const aoVivo = estado === 'ao_vivo';
+  const captura = estado === 'captura' || aoVivo;
   return (
     <div
       role="img"
@@ -62,7 +77,14 @@ export function VisorCamera({ estado, titulo, painel, anterior, gps }: VisorCame
       }
       className="relative flex h-58 items-center justify-center overflow-hidden rounded-2xl bg-ink text-white"
     >
-      {captura ? (
+      {aoVivo ? (
+        <div className="absolute inset-0 flex items-center justify-center">
+          {video}
+          <div className="pointer-events-none absolute flex h-39 w-68 items-center justify-center rounded-3xl border-[3px] border-dashed border-ciano-claro">
+            <Contorno painel={painel} className="opacity-35" />
+          </div>
+        </div>
+      ) : captura ? (
         <div className="relative flex h-39 w-68 items-center justify-center rounded-3xl border-[3px] border-dashed border-ciano-claro">
           {anterior && (
             <>
@@ -74,8 +96,13 @@ export function VisorCamera({ estado, titulo, painel, anterior, gps }: VisorCame
           )}
         </div>
       ) : (
-        <div className="flex h-49 w-78 items-center justify-center rounded-xl bg-primary">
-          <Contorno painel={painel} className={cx(estado === 'tremida' && 'blur-[5px]')} />
+        <div className="flex h-49 w-78 items-center justify-center overflow-hidden rounded-xl bg-primary">
+          {foto ? (
+            // eslint-disable-next-line @next/next/no-img-element -- blob: local, sem otimização
+            <img src={foto} alt="" className="size-full object-cover" />
+          ) : (
+            <Contorno painel={painel} className={cx(estado === 'tremida' && 'blur-[5px]')} />
+          )}
         </div>
       )}
       <span className="absolute top-3 left-3 rounded-md bg-ink/80 px-2 py-1 text-[11px] font-semibold">

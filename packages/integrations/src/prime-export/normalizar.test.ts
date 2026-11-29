@@ -131,7 +131,7 @@ describe('normalização do export do Prime', () => {
     expect(departamentoDaSubunidade('FIL01 - SERVICOS')).toBe('servicos');
     expect(departamentoDaSubunidade('FIL02-PECAS')).toBe('pecas');
     expect(departamentoDaSubunidade('FIL01 COMERCIAL')).toBe('comercial');
-    expect(departamentoDaSubunidade('FIL01 - DIRETORIA')).toBeNull();
+    expect(departamentoDaSubunidade('FIL01 - DIRETORIA')).toBe('administrativo');
     expect(departamentoDaSubunidade('FIL01')).toBeNull();
     expect(departamentoDaSubunidade('FIL01 - 02')).toBeNull();
     expect(departamentoDaSubunidade(null)).toBeNull();

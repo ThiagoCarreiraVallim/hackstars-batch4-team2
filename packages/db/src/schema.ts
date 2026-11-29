@@ -729,7 +729,8 @@ export const ordensServico = pgTable(
 /** "Se a resposta for X, pede Y ou libera Z" (VALIDACAO-CLIENTE §3.7). */
 export interface RegraChecklist {
   se: { item: string; resposta: string | number | boolean };
-  entao: 'pedir_foto' | 'pedir_item' | 'liberar' | 'bloquear';
+  /** `abrir_chamado`: `alvo` = categoria do chamado; `se.resposta` = 'sim' | 'nao'. */
+  entao: 'pedir_foto' | 'pedir_item' | 'liberar' | 'bloquear' | 'abrir_chamado';
   alvo?: string;
 }
 
