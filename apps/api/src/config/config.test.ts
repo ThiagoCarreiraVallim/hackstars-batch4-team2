@@ -24,6 +24,28 @@ describe('carregarConfig', () => {
     expect(lido.AGENTE_LEMBRETE_TOKEN).toBeUndefined();
   });
 
+  it('validação das fotos por IA: desligada por padrão, us-east-1 e 5 s', () => {
+    const padrao = carregarConfig(ENV_TESTE);
+    expect(padrao.VALIDACAO_IA_ATIVA).toBe(false);
+    expect(padrao.VALIDACAO_IA_INTERVALO_S).toBe(5);
+    expect(padrao.REKOGNITION_REGION).toBe('us-east-1');
+    expect(padrao.AGENTE_NOTIFICACAO_TOKEN).toBeUndefined();
+    const ligado = carregarConfig({
+      ...ENV_TESTE,
+      VALIDACAO_IA_ATIVA: '1',
+      VALIDACAO_IA_INTERVALO_S: '30',
+      REKOGNITION_REGION: 'us-west-2',
+      AGENTE_NOTIFICACAO_TOKEN: 'x'.repeat(40),
+    });
+    expect(ligado).toMatchObject({
+      VALIDACAO_IA_ATIVA: true,
+      VALIDACAO_IA_INTERVALO_S: 30,
+      REKOGNITION_REGION: 'us-west-2',
+    });
+    expect(carregarConfig({ ...ENV_TESTE, VALIDACAO_IA_ATIVA: '' }).VALIDACAO_IA_ATIVA).toBe(false);
+    expect(() => carregarConfig({ ...ENV_TESTE, VALIDACAO_IA_ATIVA: 'sim' })).toThrow();
+  });
+
   it('trata variável vazia como não informada e separa o CORS', () => {
     const config = carregarConfig({
       ...ENV_TESTE,

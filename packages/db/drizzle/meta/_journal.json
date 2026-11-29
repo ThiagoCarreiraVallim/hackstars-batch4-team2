@@ -57,6 +57,13 @@
       "when": 1795912844258,
       "tag": "0007_veiculos_chaves_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795918976973,
+      "tag": "0008_validacao_fotos_ia",
+      "breakpoints": true
     }
   ]
 }
