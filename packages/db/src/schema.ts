@@ -134,6 +134,7 @@ export const checklistItemTipo = pgEnum('checklist_item_tipo', [
 export const validacaoIaSituacao = pgEnum('validacao_ia_situacao', [
   'pendente',
   'aprovada',
+  'alerta',
   'recusada',
 ]);
 export const revisaoSituacao = pgEnum('revisao_situacao', ['pendente', 'aprovado', 'recusado']);
@@ -747,6 +748,18 @@ export interface FotoChecklist {
   longitude: number | null;
 }
 
+/** Resultado da validação por IA de uma foto (checklist_fotos.validacao_ia_detalhe). */
+export interface ValidacaoIaDetalhe {
+  motivos: { codigo: string; mensagem: string }[];
+  rotulos: { nome: string; confianca: number }[];
+  qualidade: { brilho: number; nitidez: number; contraste: number } | null;
+  placa_lida: string | null;
+  km_lido: number | null;
+  km_anterior: number | null;
+  sha256: string;
+  provedor: 'rekognition';
+}
+
 /** Checklist realizado. */
 export const checklists = pgTable(
   'checklists',
@@ -798,14 +811,28 @@ export const checklistFotos = pgTable(
     capturadaEm: timestamp({ withTimezone: true }).notNull(),
     latitude: doublePrecision(),
     longitude: doublePrecision(),
+    /** F03: a própria coluna é a fila do worker de validação (toda foto nasce `pendente`). */
     validacaoIa: validacaoIaSituacao().notNull().default('pendente'),
+    /** Resumo curto: mensagem do 1º motivo, `ok` ou o código de quem desistiu (ia_indisponivel). */
     validacaoIaMotivo: text(),
     validacaoIaEm: timestamp({ withTimezone: true }),
+    /** Resultado da IA: motivos, rótulos, qualidade, placa e km lidos (sem o texto da foto). */
+    validacaoIaDetalhe: jsonb().$type<ValidacaoIaDetalhe>(),
+    validacaoIaTentativas: integer().notNull().default(0),
+    /** Retentativa com espera crescente depois de erro do provedor. */
+    validacaoIaProximaEm: timestamp({ withTimezone: true }),
+    /** Reserva do worker (FOR UPDATE SKIP LOCKED); vencida em 5 min, outra instância pega. */
+    validacaoIaProcessandoDesde: timestamp({ withTimezone: true }),
     ...revisao(),
     simulado,
     criadoEm: timestamps.criadoEm,
   },
-  (t) => [index('checklist_fotos_checklist_idx').on(t.checklistId)],
+  (t) => [
+    index('checklist_fotos_checklist_idx').on(t.checklistId),
+    index('checklist_fotos_validacao_fila_idx')
+      .on(t.validacaoIaProximaEm)
+      .where(sql`${t.validacaoIa} = 'pendente'`),
+  ],
 );
 
 /** Dano visto no checklist ou na passagem (F07). IA sugere, pessoa confirma. */
