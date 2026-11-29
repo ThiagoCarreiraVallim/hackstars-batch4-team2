@@ -7,6 +7,13 @@ import { classificarBloqueioPrime, completarCnpj, type DepartamentoCodigo } from
 import type { DadosSeed } from './seed';
 import type { postos, precosPostos } from './schema';
 
+/**
+ * Faixa de codigo_prime reservada ao seed simulado (o Prime real usa códigos pequenos). O
+ * importar:prime só casa por código registros com origem_dado = 'prime_anonimizado', e o seed
+ * fica longe dos códigos reais: rodar seed, carga e seed de novo não mistura nem falha.
+ */
+export const CODIGO_PRIME_SEED = { veiculos: 9_000_000, condutores: 9_500_000 } as const;
+
 const id = (prefixo: string, n: number) =>
   `${prefixo.padEnd(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -93,7 +100,7 @@ export function aplicarFormatoPrime(dados: DadosSeed, referencia: Date): void {
 
   dados.veiculos.forEach((v, i) => {
     const contrato = dados.contratos.find((c) => c.veiculoId === v.id)?.tipo;
-    v.codigoPrime = i + 1;
+    v.codigoPrime = CODIGO_PRIME_SEED.veiculos + i + 1;
     v.centroCustoId = subunidade(v.filialId, deptoPorId.get(v.departamentoId ?? ''));
     v.vinculoPrime = !contrato ? null : contrato === 'proprio' ? 'proprio' : 'locado';
     v.tipoPrime = v.tipo ? TIPO_PRIME[v.tipo] : null;
@@ -104,7 +111,7 @@ export function aplicarFormatoPrime(dados: DadosSeed, referencia: Date): void {
     v.origemDado = 'simulado';
   });
   dados.condutores.forEach((c, i) => {
-    c.codigoPrime = 100 + i;
+    c.codigoPrime = CODIGO_PRIME_SEED.condutores + i;
     c.empresaId = amazonia;
     c.cargo = CARGOS[i % CARGOS.length]!;
     c.cnhCategoria = i % 5 === 0 ? 'AB' : 'B';

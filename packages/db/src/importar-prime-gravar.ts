@@ -1,19 +1,22 @@
-// Grava a carga do Prime (já anonimizada por prepararCargaPrime) num banco migrado, numa
+// Grava a carga do Prime (já pseudonimizada por prepararCargaPrime) num banco migrado, numa
 // transação só. Upsert idempotente pela chave do Prime: rodar de novo com os mesmos arquivos
 // atualiza em vez de duplicar. Registra a execução em `importacoes` e no `audit_log`.
 //   empresa  ← empresas.codigo_prime
 //   unidade  → filiais (empresa_id, unidade_prime)       subunidade → subunidades (prime:<emp>:<nome>)
-//   veículo  → veiculos.chave_anonima, depois (empresa_id, codigo_prime)
-//   condutor → condutores.chave_anonima, depois (empresa_id, codigo_prime)
+//   veículo  → veiculos_chaves (placa nos 2 formatos), depois (empresa_id, codigo_prime) só entre
+//              os já importados do Prime, depois chassi/RENAVAM
+//   condutor → condutores.chave_anonima, depois (empresa_id, codigo_prime) só entre os do Prime
 //   posto    → postos.cnpj     preço → precos_postos (posto, produto, atualizado_em)
 //   abastecimento → abastecimentos.transacao_prime_id = prime:<emp>:<codAbastecimento>
+// Registro que não veio do Prime (cadastro na tela, seed) nunca é sobrescrito. km só sobe.
 import { chaveTexto, departamentoDaSubunidade } from '@frota/integrations';
 import type { DepartamentoCodigo, EmpresaCodigo } from '@frota/domain';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Db } from './client';
 import type {
   AbastecimentoCarga,
   CargaPrime,
+  ChaveVeiculo,
   CondutorCarga,
   VeiculoCarga,
 } from './importar-prime-carga';
@@ -31,21 +34,28 @@ import {
   subunidades,
   telefonesPessoa,
   veiculos,
+  veiculosChaves,
   type ErroImportacao,
 } from './schema';
 
+/** Valor do enum origem_dado (o nome ficou da 1ª versão: o dado é pseudonimizado). */
 export const ORIGEM_PRIME = 'prime_anonimizado' as const;
 export const CIDADE_NAO_INFORMADA = 'Não informada';
 export const SEM_UNIDADE = 'SEM UNIDADE (Prime)';
 const LOTE = 500;
-/** Erros guardados em importacoes.erros (o total vai em linhas_erro). */
-const MAX_ERROS_GRAVADOS = 500;
+/** Erros e avisos guardados em importacoes (o total vai nas contagens). */
+const MAX_GRAVADOS = 500;
 
 const NOMES_EMPRESA: Record<EmpresaCodigo, string> = {
   amazonia: 'Amazônia Máquinas',
   araguaia: 'Araguaia',
   tratormaq: 'Tratormáq',
 };
+
+/** Erro de uso da carga, com mensagem nossa (sem valor do arquivo): o CLI pode imprimir. */
+export class ErroCargaPrime extends Error {
+  override readonly name = 'ErroCargaPrime';
+}
 
 export interface OpcoesGravacao {
   /** Código do cliente no Prime (o --empresa do CLI). */
@@ -63,18 +73,31 @@ export interface Contagem {
   atualizados: number;
 }
 
+type ContagemCadastro = Contagem & {
+  soNoHistorico: number;
+  deOutraEmpresa: number;
+  /** Achados, mas cadastrados fora do Prime (tela, seed): não foram alterados. */
+  preservados: number;
+};
+
 export interface ResumoCargaPrime {
   empresa: EmpresaCodigo;
   importacaoId: string;
   filiais: number;
   subunidades: number;
-  veiculos: Contagem & { soNoHistorico: number; deOutraEmpresa: number };
-  condutores: Contagem & { soNoHistorico: number; deOutraEmpresa: number };
+  veiculos: ContagemCadastro;
+  condutores: ContagemCadastro;
   postos: number;
   precos: { novos: number; jaGravados: number };
   abastecimentos: Contagem & { semCondutor: number };
   linhasTotal: number;
   linhasErro: number;
+  /** Linhas válidas que não foram gravadas (sem fictício livre, placa repetida). */
+  linhasPuladas: number;
+  /** Transações repetidas entre arquivos (fica a do mais novo). */
+  duplicadas: number;
+  /** Campos de texto descartados pela varredura de dado pessoal, por coluna. */
+  limpos: Record<string, number>;
   avisos: number;
 }
 
@@ -106,26 +129,31 @@ export async function gravarCargaPrime(
       })
       .returning({ id: importacoes.id });
     const importacaoId = imp!.id;
-    const g = new Gravador(tx, carga, o, empresa.id, importacaoId);
+    const g = new Gravador(tx, carga, o, empresa.id, importacaoId, ator);
 
     await g.estrutura();
     await g.gravarVeiculos();
     await g.gravarCondutores();
     await g.gravarPostosEPrecos();
     await g.gravarAbastecimentos();
+    await g.gravarAuditorias();
 
     const r = g.resumo;
     const linhasErro = carga.erros.length;
-    const erros: ErroImportacao[] = carga.erros.slice(0, MAX_ERROS_GRAVADOS);
+    const avisos: ErroImportacao[] = [...carga.avisos, ...g.avisos];
     await tx
       .update(importacoes)
       .set({
         situacao: 'importada',
         linhasTotal: carga.linhasTotal,
-        linhasValidas: carga.linhasTotal - linhasErro,
+        linhasValidas: Math.max(
+          0,
+          carga.linhasTotal - linhasErro - carga.duplicadas - g.linhasPuladas,
+        ),
         linhasErro,
-        linhasDuplicadas: r.abastecimentos.atualizados,
-        erros,
+        linhasDuplicadas: carga.duplicadas + r.abastecimentos.atualizados,
+        erros: carga.erros.slice(0, MAX_GRAVADOS),
+        avisos: avisos.slice(0, MAX_GRAVADOS),
         atualizadoEm: o.agora,
       })
       .where(eq(importacoes.id, importacaoId));
@@ -136,7 +164,10 @@ export async function gravarCargaPrime(
       importacaoId,
       linhasTotal: carga.linhasTotal,
       linhasErro,
-      avisos: carga.avisos.length + g.avisos.length,
+      linhasPuladas: g.linhasPuladas,
+      duplicadas: carga.duplicadas,
+      limpos: carga.limpos,
+      avisos: avisos.length,
     };
     await tx.insert(auditLog).values({
       atorId: ator,
@@ -146,7 +177,7 @@ export async function gravarCargaPrime(
       origem: 'importacao',
       // só contagens: nenhum dado pessoal (nem fictício) vai para a trilha
       dados: {
-        anonimizado: true,
+        pseudonimizado: true,
         codigoPrime: o.codigoEmpresa,
         arquivos: carga.arquivos,
         ...resumo,
@@ -163,14 +194,14 @@ async function resolverEmpresa(tx: Tx, o: OpcoesGravacao) {
     .where(eq(empresas.codigoPrime, o.codigoEmpresa));
   if (porCodigo) {
     if (o.grupo && o.grupo !== porCodigo.codigo) {
-      throw new Error(
+      throw new ErroCargaPrime(
         `O código Prime ${o.codigoEmpresa} já é da empresa "${porCodigo.codigo}", não de "${o.grupo}".`,
       );
     }
     return porCodigo;
   }
   if (!o.grupo) {
-    throw new Error(
+    throw new ErroCargaPrime(
       `Código Prime ${o.codigoEmpresa} ainda sem empresa: rode com --grupo amazonia|araguaia|tratormaq.`,
     );
   }
@@ -183,7 +214,7 @@ async function resolverEmpresa(tx: Tx, o: OpcoesGravacao) {
     .from(empresas)
     .where(eq(empresas.codigo, o.grupo));
   if (e!.codigoPrime !== null && e!.codigoPrime !== o.codigoEmpresa) {
-    throw new Error(`A empresa "${o.grupo}" já está ligada a outro código Prime.`);
+    throw new ErroCargaPrime(`A empresa "${o.grupo}" já está ligada a outro código Prime.`);
   }
   await tx
     .update(empresas)
@@ -192,13 +223,95 @@ async function resolverEmpresa(tx: Tx, o: OpcoesGravacao) {
   return { id: e!.id, codigo: e!.codigo };
 }
 
+/** Colunas lidas para decidir e auditar a atualização do veículo. */
+const colunasVeiculo = {
+  id: veiculos.id,
+  empresaId: veiculos.empresaId,
+  origemDado: veiculos.origemDado,
+  situacao: veiculos.situacao,
+  filialId: veiculos.filialId,
+  centroCustoId: veiculos.centroCustoId,
+  departamentoId: veiculos.departamentoId,
+  codigoPrime: veiculos.codigoPrime,
+  chaveAnonima: veiculos.chaveAnonima,
+  vinculoPrime: veiculos.vinculoPrime,
+  tipo: veiculos.tipo,
+  combustivel: veiculos.combustivel,
+  marca: veiculos.marca,
+  modelo: veiculos.modelo,
+  ano: veiculos.ano,
+  chassi: veiculos.chassi,
+  renavam: veiculos.renavam,
+};
+type VeiculoAtual = Pick<typeof veiculos.$inferSelect, keyof typeof colunasVeiculo>;
+
+const colunasCondutor = {
+  id: condutores.id,
+  empresaId: condutores.empresaId,
+  origemDado: condutores.origemDado,
+  ativo: condutores.ativo,
+  filialId: condutores.filialId,
+  subunidadeId: condutores.subunidadeId,
+  codigoPrime: condutores.codigoPrime,
+  nome: condutores.nome,
+  cnh: condutores.cnh,
+  cnhValidade: condutores.cnhValidade,
+  cnhCategoria: condutores.cnhCategoria,
+  cargo: condutores.cargo,
+  email: condutores.email,
+};
+type CondutorAtual = Pick<typeof condutores.$inferSelect, keyof typeof colunasCondutor>;
+
+/**
+ * Campos que mudaram, para o audit_log (só os que existem em `antes`). `comValor` = ids,
+ * enums e booleanos (sem dado pessoal, nem fictício): saem com antes/depois; o resto sai só
+ * com o nome do campo.
+ */
+export function mudancas(
+  antes: Record<string, unknown>,
+  depois: Record<string, unknown>,
+  comValor: readonly string[],
+) {
+  const campos: string[] = [];
+  const valores: Record<string, { antes: unknown; depois: unknown }> = {};
+  for (const k of Object.keys(depois)) {
+    if (!(k in antes)) continue;
+    const a = antes[k] instanceof Date ? (antes[k] as Date).getTime() : antes[k];
+    const d = depois[k] instanceof Date ? (depois[k] as Date).getTime() : depois[k];
+    if (d === undefined || (a ?? null) === (d ?? null)) continue;
+    campos.push(k);
+    if (comValor.includes(k)) valores[k] = { antes: antes[k] ?? null, depois: depois[k] ?? null };
+  }
+  return { campos, valores };
+}
+
+const VEICULO_COM_VALOR = [
+  'situacao',
+  'filialId',
+  'centroCustoId',
+  'departamentoId',
+  'empresaId',
+  'vinculoPrime',
+  'tipo',
+  'combustivel',
+  'ano',
+] as const;
+const CONDUTOR_COM_VALOR = ['ativo', 'filialId', 'subunidadeId', 'empresaId'] as const;
+
 class Gravador {
-  readonly avisos: string[] = [];
+  readonly avisos: ErroImportacao[] = [];
+  linhasPuladas = 0;
   readonly resumo = {
     filiais: 0,
     subunidades: 0,
-    veiculos: { criados: 0, atualizados: 0, soNoHistorico: 0, deOutraEmpresa: 0 },
-    condutores: { criados: 0, atualizados: 0, soNoHistorico: 0, deOutraEmpresa: 0 },
+    veiculos: { criados: 0, atualizados: 0, soNoHistorico: 0, deOutraEmpresa: 0, preservados: 0 },
+    condutores: {
+      criados: 0,
+      atualizados: 0,
+      soNoHistorico: 0,
+      deOutraEmpresa: 0,
+      preservados: 0,
+    },
     postos: 0,
     precos: { novos: 0, jaGravados: 0 },
     abastecimentos: { criados: 0, atualizados: 0, semCondutor: 0 },
@@ -206,10 +319,14 @@ class Gravador {
   private readonly filialPorUnidade = new Map<string, string>();
   private readonly subPorNome = new Map<string, { id: string; filialId: string }>();
   private readonly deptoPorCodigo = new Map<DepartamentoCodigo, string>();
+  /** Qualquer chave do veículo (placa, chassi, RENAVAM) → veículo já resolvido nesta carga. */
   private readonly veiculoPorChave = new Map<string, { id: string; filialId: string }>();
+  /** Veículos do cadastro já gravados nesta carga (dois cadastros não viram um só). */
+  private readonly veiculosDaCarga = new Set<string>();
   private readonly condutorPorRegistro = new Map<number, string>();
   private readonly condutorPorChave = new Map<string, string | null>();
   private readonly postoPorCnpj = new Map<string, string>();
+  private readonly auditorias: (typeof auditLog.$inferInsert)[] = [];
   private readonly prime = { origemDado: ORIGEM_PRIME, simulado: false } as const;
 
   constructor(
@@ -218,7 +335,29 @@ class Gravador {
     private readonly o: OpcoesGravacao,
     private readonly empresaId: string,
     private readonly importacaoId: string,
+    private readonly ator: string,
   ) {}
+
+  private avisar(arquivo: string, linha: number, mensagem: string) {
+    this.avisos.push({ linha, mensagem: `${arquivo}: ${mensagem}` });
+  }
+
+  private auditar(entidade: 'veiculo' | 'condutor', id: string, m: ReturnType<typeof mudancas>) {
+    if (m.campos.length === 0) return;
+    this.auditorias.push({
+      atorId: this.ator,
+      acao: `${entidade}.atualizado`,
+      entidade,
+      entidadeId: id,
+      origem: 'importacao',
+      dados: { importacaoId: this.importacaoId, campos: m.campos, mudancas: m.valores },
+      ocorridoEm: this.o.agora,
+    });
+  }
+
+  async gravarAuditorias() {
+    for (const lote of lotes(this.auditorias)) await this.tx.insert(auditLog).values(lote);
+  }
 
   // --- unidades e subunidades --------------------------------------------------------
 
@@ -257,7 +396,14 @@ class Gravador {
         target: [filiais.empresaId, filiais.unidadePrime],
         set: { atualizadoEm: this.o.agora },
       })
-      .returning({ id: filiais.id, novo: sql<boolean>`(xmax = 0)` });
+      .returning({ id: filiais.id, novo: sql<boolean>`(xmax = 0)`, simulado: filiais.simulado });
+    if (f!.simulado) {
+      // o seed simulado roda no mesmo banco: dado real nunca entra numa filial simulada
+      throw new ErroCargaPrime(
+        'Uma unidade do Prime tem o mesmo nome de uma filial simulada do seed nesta empresa; ' +
+          'nada foi gravado. Renomeie a unidade_prime da filial simulada e rode de novo.',
+      );
+    }
     if (f!.novo) this.resumo.filiais++;
     this.filialPorUnidade.set(nome, f!.id);
     return f!.id;
@@ -322,17 +468,86 @@ class Gravador {
     return placas.find((p) => !set.has(p)) ?? null;
   }
 
-  private async acharVeiculo(chave: string, codigoPrime: number | null) {
-    const [porChave] = await this.tx
-      .select({ id: veiculos.id, empresaId: veiculos.empresaId, situacao: veiculos.situacao })
+  /** Veículos donos das chaves, na ordem das chaves. */
+  private async porChaves(chaves: ChaveVeiculo[]): Promise<VeiculoAtual[]> {
+    if (chaves.length === 0) return [];
+    const linhas = await this.tx
+      .select({ ...colunasVeiculo, chave: veiculosChaves.chave })
+      .from(veiculosChaves)
+      .innerJoin(veiculos, eq(veiculos.id, veiculosChaves.veiculoId))
+      .where(
+        inArray(
+          veiculosChaves.chave,
+          chaves.map((c) => c.chave),
+        ),
+      );
+    const porChave = new Map(linhas.map((l) => [l.chave, l]));
+    return chaves.flatMap((c) => {
+      const l = porChave.get(c.chave);
+      return l ? [l] : [];
+    });
+  }
+
+  /**
+   * Acha o veículo: 1) por uma chave de placa (inclui a forma antiga/Mercosul); 2) pelo
+   * codigo_prime, só entre os importados do Prime desta empresa (o seed e o cadastro na tela
+   * nunca casam por código); 3) por chassi ou RENAVAM. `ignorar` = já usados nesta carga.
+   */
+  private async acharVeiculo(
+    chaves: ChaveVeiculo[],
+    codigoPrime: number | null,
+    ignorar?: Set<string>,
+  ): Promise<{ veiculo: VeiculoAtual | null; placaDeOutro: boolean }> {
+    const livre = (v: VeiculoAtual) => !ignorar?.has(v.id);
+    const porPlaca = await this.porChaves(chaves.filter((c) => c.tipo === 'placa'));
+    const placa = porPlaca.find(livre);
+    if (placa) return { veiculo: placa, placaDeOutro: false };
+    if (porPlaca.length > 0) return { veiculo: null, placaDeOutro: true };
+    if (codigoPrime !== null) {
+      const [porCodigo] = await this.tx
+        .select(colunasVeiculo)
+        .from(veiculos)
+        .where(
+          and(
+            eq(veiculos.empresaId, this.empresaId),
+            eq(veiculos.codigoPrime, codigoPrime),
+            eq(veiculos.origemDado, ORIGEM_PRIME),
+          ),
+        );
+      if (porCodigo && livre(porCodigo)) return { veiculo: porCodigo, placaDeOutro: false };
+    }
+    const outro = (await this.porChaves(chaves.filter((c) => c.tipo !== 'placa'))).find(livre);
+    return { veiculo: outro ?? null, placaDeOutro: false };
+  }
+
+  /** Guarda as chaves (a 1ª dona fica com a chave; nunca se perde uma chave antiga). */
+  private async registrarChaves(veiculoId: string, chaves: ChaveVeiculo[]) {
+    if (chaves.length > 0) {
+      await this.tx
+        .insert(veiculosChaves)
+        .values(chaves.map((c) => ({ ...c, veiculoId, criadoEm: this.o.agora })))
+        .onConflictDoNothing();
+    }
+  }
+
+  private lembrar(chaves: ChaveVeiculo[], saida: { id: string; filialId: string }) {
+    for (const c of chaves)
+      if (!this.veiculoPorChave.has(c.chave)) this.veiculoPorChave.set(c.chave, saida);
+  }
+
+  /** codigo_prime só muda se nenhum outro veículo da empresa já usa (índice único). */
+  private async codigoLivre(codigo: number, id: string) {
+    const [outro] = await this.tx
+      .select({ id: veiculos.id })
       .from(veiculos)
-      .where(eq(veiculos.chaveAnonima, chave));
-    if (porChave || codigoPrime === null) return porChave ?? null;
-    const [porCodigo] = await this.tx
-      .select({ id: veiculos.id, empresaId: veiculos.empresaId, situacao: veiculos.situacao })
-      .from(veiculos)
-      .where(and(eq(veiculos.empresaId, this.empresaId), eq(veiculos.codigoPrime, codigoPrime)));
-    return porCodigo ?? null;
+      .where(
+        and(
+          eq(veiculos.empresaId, this.empresaId),
+          eq(veiculos.codigoPrime, codigo),
+          ne(veiculos.id, id),
+        ),
+      );
+    return !outro;
   }
 
   async gravarVeiculos() {
@@ -340,6 +555,7 @@ class Gravador {
   }
 
   private async gravarVeiculo(v: VeiculoCarga) {
+    const arquivo = 'cadastro de veículos';
     const sub = v.subunidade ? await this.subunidade(v.subunidade, v.unidade) : null;
     const filialId = v.unidade
       ? await this.filial(v.unidade)
@@ -355,7 +571,6 @@ class Gravador {
       tipoPrime: v.tipoPrime,
       combustivel: v.combustivel,
       capacidadeTanqueL: v.capacidadeTanqueL,
-      ...(v.kmAtual !== null && { kmAtual: v.kmAtual }),
       chassi: v.chassi,
       renavam: v.renavam,
       cartaoFinal: v.cartaoFinal,
@@ -368,11 +583,31 @@ class Gravador {
       atualizadoEm: this.o.agora,
       ...this.prime,
     };
-    const existente = await this.acharVeiculo(v.chave, v.codigoPrime);
+    const { veiculo: existente, placaDeOutro } = await this.acharVeiculo(
+      v.chaves,
+      v.codigoPrime,
+      this.veiculosDaCarga,
+    );
+    if (placaDeOutro) {
+      this.avisar(
+        arquivo,
+        v.linha,
+        'placa equivalente à de outro veículo desta carga; não gravado',
+      );
+      this.linhasPuladas++;
+      return;
+    }
     if (existente && existente.empresaId && existente.empresaId !== this.empresaId) {
       // mesmo veículo no Prime de outra empresa do grupo (ex.: EMPRESTADO): fica na original
       this.resumo.veiculos.deOutraEmpresa++;
-      this.veiculoPorChave.set(v.chave, { id: existente.id, filialId });
+      this.lembrar(v.chaves, { id: existente.id, filialId });
+      await this.registrarChaves(existente.id, v.chaves);
+      return;
+    }
+    if (existente && existente.origemDado !== ORIGEM_PRIME) {
+      // cadastro feito fora do Prime (tela, seed): as transações se ligam, nada é alterado
+      this.resumo.veiculos.preservados++;
+      this.lembrar(v.chaves, { id: existente.id, filialId: existente.filialId });
       return;
     }
     if (existente) {
@@ -381,30 +616,50 @@ class Gravador {
         : existente.situacao === 'inativo'
           ? ('ativo' as const)
           : existente.situacao;
+      const codigoPrime =
+        existente.codigoPrime === v.codigoPrime ||
+        (await this.codigoLivre(v.codigoPrime, existente.id))
+          ? v.codigoPrime
+          : existente.codigoPrime;
+      const novos = {
+        ...campos,
+        situacao,
+        empresaId: this.empresaId,
+        codigoPrime,
+        chaveAnonima: v.chave,
+      };
       await this.tx
         .update(veiculos)
         .set({
-          ...campos,
-          situacao,
-          empresaId: this.empresaId,
-          codigoPrime: v.codigoPrime,
-          chaveAnonima: v.chave,
+          ...novos,
+          // km só sobe: um km lançado depois no app não volta para o do Prime
+          ...(v.kmAtual !== null && {
+            kmAtual: sql`greatest(${veiculos.kmAtual}, ${v.kmAtual})`,
+          }),
         })
         .where(eq(veiculos.id, existente.id));
+      const m = mudancas(existente, novos, VEICULO_COM_VALOR);
+      // placa trocada no Prime: registra o fato, sem chave nem placa
+      m.campos = m.campos.map((c) => (c === 'chaveAnonima' ? 'placaNoPrime' : c));
+      this.auditar('veiculo', existente.id, m);
       this.resumo.veiculos.atualizados++;
-      this.veiculoPorChave.set(v.chave, { id: existente.id, filialId });
+      this.veiculosDaCarga.add(existente.id);
+      await this.registrarChaves(existente.id, v.chaves);
+      this.lembrar(v.chaves, { id: existente.id, filialId });
       await this.contratoProprio(existente.id, v);
       return;
     }
     const placa = await this.placaLivre(v.placas);
     if (!placa) {
-      this.avisos.push(`linha ${v.linha}: sem placa fictícia livre; veículo não gravado`);
+      this.avisar(arquivo, v.linha, 'sem placa fictícia livre; veículo não gravado');
+      this.linhasPuladas++;
       return;
     }
     const [novo] = await this.tx
       .insert(veiculos)
       .values({
         ...campos,
+        ...(v.kmAtual !== null && { kmAtual: v.kmAtual }),
         placa,
         empresaId: this.empresaId,
         codigoPrime: v.codigoPrime,
@@ -415,7 +670,9 @@ class Gravador {
       })
       .returning({ id: veiculos.id });
     this.resumo.veiculos.criados++;
-    this.veiculoPorChave.set(v.chave, { id: novo!.id, filialId });
+    this.veiculosDaCarga.add(novo!.id);
+    await this.registrarChaves(novo!.id, v.chaves);
+    this.lembrar(v.chaves, { id: novo!.id, filialId });
     await this.contratoProprio(novo!.id, v);
   }
 
@@ -433,14 +690,20 @@ class Gravador {
       .values({ veiculoId, tipo: 'proprio', inicio: v.cadastradoEm ?? this.o.agora });
   }
 
-  /** Veículo que só aparece no histórico de abastecimentos (saiu do cadastro do Prime). */
+  /** Veículo do abastecimento; se só aparece no histórico (saiu do cadastro), cria inativo. */
   private async veiculoDoHistorico(x: AbastecimentoCarga) {
-    const cache = this.veiculoPorChave.get(x.chaveVeiculo);
-    if (cache) return cache;
-    const existente = await this.acharVeiculo(x.chaveVeiculo, null);
+    for (const c of x.chavesVeiculo) {
+      const cache = this.veiculoPorChave.get(c.chave);
+      if (cache) return cache;
+    }
+    const { veiculo: existente } = await this.acharVeiculo(x.chavesVeiculo, null);
     if (existente) {
-      const saida = { id: existente.id, filialId: '' };
-      this.veiculoPorChave.set(x.chaveVeiculo, saida);
+      const saida = { id: existente.id, filialId: existente.filialId };
+      // a placa antiga (ou nova) passa a apontar para o veículo achado pelo chassi/RENAVAM
+      if (existente.origemDado === ORIGEM_PRIME) {
+        await this.registrarChaves(existente.id, x.chavesVeiculo);
+      }
+      this.lembrar(x.chavesVeiculo, saida);
       return saida;
     }
     const sub = x.veiculo.centroCusto ? this.subPorNome.get(x.veiculo.centroCusto) : undefined;
@@ -472,8 +735,9 @@ class Gravador {
       })
       .returning({ id: veiculos.id });
     this.resumo.veiculos.soNoHistorico++;
+    await this.registrarChaves(novo!.id, x.chavesVeiculo);
     const saida = { id: novo!.id, filialId };
-    this.veiculoPorChave.set(x.chaveVeiculo, saida);
+    this.lembrar(x.chavesVeiculo, saida);
     return saida;
   }
 
@@ -504,16 +768,23 @@ class Gravador {
     return livre ? telefone : null;
   }
 
+  /** Pela chave (HMAC); senão pelo registro, só entre os importados do Prime desta empresa. */
   private async acharCondutor(chave: string, registro: number | null) {
     const [porChave] = await this.tx
-      .select({ id: condutores.id, empresaId: condutores.empresaId })
+      .select(colunasCondutor)
       .from(condutores)
       .where(eq(condutores.chaveAnonima, chave));
     if (porChave || registro === null) return porChave ?? null;
     const [porCodigo] = await this.tx
-      .select({ id: condutores.id, empresaId: condutores.empresaId })
+      .select(colunasCondutor)
       .from(condutores)
-      .where(and(eq(condutores.empresaId, this.empresaId), eq(condutores.codigoPrime, registro)));
+      .where(
+        and(
+          eq(condutores.empresaId, this.empresaId),
+          eq(condutores.codigoPrime, registro),
+          eq(condutores.origemDado, ORIGEM_PRIME),
+        ),
+      );
     return porCodigo ?? null;
   }
 
@@ -526,9 +797,15 @@ class Gravador {
     const filialId = c.unidade
       ? await this.filial(c.unidade)
       : (sub?.filialId ?? (await this.filial(null)));
-    const existente = await this.acharCondutor(c.chave, c.codigoPrime);
+    const existente: CondutorAtual | null = await this.acharCondutor(c.chave, c.codigoPrime);
     if (existente && existente.empresaId && existente.empresaId !== this.empresaId) {
       this.resumo.condutores.deOutraEmpresa++;
+      this.condutorPorRegistro.set(c.codigoPrime, existente.id);
+      this.condutorPorChave.set(c.chave, existente.id);
+      return;
+    }
+    if (existente && existente.origemDado !== ORIGEM_PRIME) {
+      this.resumo.condutores.preservados++;
       this.condutorPorRegistro.set(c.codigoPrime, existente.id);
       this.condutorPorChave.set(c.chave, existente.id);
       return;
@@ -557,11 +834,17 @@ class Gravador {
         .set({ ...campos, ...(telefone && { telefone }) })
         .where(eq(condutores.id, existente.id));
       id = existente.id;
+      this.auditar('condutor', id, mudancas(existente, campos, CONDUTOR_COM_VALOR));
       this.resumo.condutores.atualizados++;
     } else {
       const cpf = await this.cpfLivre(c.cpfs);
       if (cpf === undefined) {
-        this.avisos.push(`linha ${c.linha}: sem CPF fictício livre; condutor não gravado`);
+        this.avisar(
+          'cadastro de condutores',
+          c.linha,
+          'sem CPF fictício livre; condutor não gravado',
+        );
+        this.linhasPuladas++;
         return;
       }
       const [novo] = await this.tx
@@ -711,16 +994,20 @@ class Gravador {
 
   async gravarAbastecimentos() {
     type Novo = typeof abastecimentos.$inferInsert;
-    const linhas: Novo[] = [];
+    // uma linha por transação: o upsert em lote não aceita a mesma chave duas vezes
+    const porTransacao = new Map<string, Novo>();
     for (const x of this.carga.abastecimentos) {
       const veiculo = await this.veiculoDoHistorico(x);
       if (!veiculo) {
-        this.avisos.push(`${x.arquivo}: linha ${x.linha}: sem placa fictícia livre; não gravado`);
+        this.avisar(x.arquivo, x.linha, 'sem placa fictícia livre; não gravado');
+        this.linhasPuladas++;
         continue;
       }
       const condutorId = await this.condutorDoAbastecimento(x, veiculo.filialId);
       if (!condutorId) this.resumo.abastecimentos.semCondutor++;
-      linhas.push({
+      const transacaoPrimeId = `prime:${this.o.codigoEmpresa}:${x.codigoPrime}`;
+      porTransacao.delete(transacaoPrimeId);
+      porTransacao.set(transacaoPrimeId, {
         veiculoId: veiculo.id,
         condutorId,
         ocorridoEm: x.ocorridoEm,
@@ -742,7 +1029,7 @@ class Gravador {
         kmPorLitroPrime: x.kmPorLitro,
         emissaoCo2Kg: x.emissaoCo2Kg,
         cartaoFinal: x.cartaoFinal,
-        transacaoPrimeId: `prime:${this.o.codigoEmpresa}:${x.codigoPrime}`,
+        transacaoPrimeId,
         origem: 'prime',
         importacaoId: this.importacaoId,
         ...this.prime,
@@ -750,6 +1037,7 @@ class Gravador {
         atualizadoEm: this.o.agora,
       });
     }
+    const linhas = [...porTransacao.values()];
     const excluido = (c: string) => sql.raw(`excluded."${c}"`);
     const colunas = [
       'veiculo_id',
@@ -784,6 +1072,8 @@ class Gravador {
         .onConflictDoUpdate({
           target: abastecimentos.transacaoPrimeId,
           set: { ...set, atualizadoEm: this.o.agora },
+          // transação lançada fora do Prime com o mesmo id nunca é sobrescrita
+          setWhere: sql`${abastecimentos.origemDado} = ${ORIGEM_PRIME}`,
         })
         .returning({ novo: sql<boolean>`(xmax = 0)` });
       for (const x of r) {

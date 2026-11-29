@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -38,6 +38,32 @@ describe('lerPastaPrime', () => {
     expect(Array.isArray(a.veiculos?.json)).toBe(true);
   });
 
+  it('não entra em subpastas de json/ e, com dois cadastros, usa o mais recente', async () => {
+    const d = await mkdtemp(path.join(tmpdir(), 'prime-dup-'));
+    try {
+      await escreverExportSintetico(d, { meses: 1 });
+      const copia = path.join(d, 'json', 'copia-antiga');
+      await mkdir(copia);
+      await writeFile(path.join(copia, 'abastecimentos_2025-01-01_2025-01-31.json'), '[]');
+      // veiculos.json (mais novo) vence veiculo.json, mesmo vindo depois na ordem alfabética
+      await writeFile(path.join(d, 'json', 'veiculos.json'), '[{"cod_veiculo":1}]');
+      const antigo = new Date('2020-01-01T00:00:00Z');
+      await utimes(path.join(d, 'json', 'veiculo.json'), antigo, antigo);
+      const a = await lerPastaPrime(d);
+      expect(a.abastecimentos.map((x) => x.nome)).toEqual([
+        'json/abastecimentos_2025-01-01_2025-01-31.json',
+      ]);
+      expect(a.veiculos?.nome).toBe('json/veiculos.json');
+      expect(a.veiculos?.modificadoEm).toBeInstanceOf(Date);
+      expect(a.ignorados).toEqual([
+        { nome: 'json/copia-antiga', motivo: 'subpasta de json/ não é lida' },
+        { nome: 'json/veiculo.json', motivo: 'cadastro mais antigo que json/veiculos.json' },
+      ]);
+    } finally {
+      await rm(d, { recursive: true, force: true });
+    }
+  });
+
   it('hash do conjunto é estável e muda com o conteúdo', async () => {
     const a = await lerPastaPrime(dir);
     const b = await lerPastaPrime(dir);
@@ -55,6 +81,7 @@ describe('lerPastaPrime', () => {
         abastecimentos: [],
         precosRede: [],
         ilegiveis: [],
+        ignorados: [],
       });
     } finally {
       await rm(vazia, { recursive: true, force: true });

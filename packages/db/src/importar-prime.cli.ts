@@ -1,13 +1,18 @@
 // pnpm --filter @frota/db importar:prime -- --dir <pasta> --empresa <código Prime> [--grupo amazonia]
-// Carrega o export do Prime de uma empresa, SEMPRE anonimizado (sem PRIME_ANONIMIZACAO_CHAVE
-// no ambiente, aborta: não existe modo sem anonimizar). Imprime só contagens.
+// Carrega o export do Prime de uma empresa, SEMPRE pseudonimizado (sem PRIME_ANONIMIZACAO_CHAVE
+// no ambiente, aborta: não existe modo sem pseudonimizar). Imprime só contagens.
 import { EMPRESAS, type EmpresaCodigo } from '@frota/domain';
 import { TAMANHO_MINIMO_CHAVE } from '@frota/integrations';
 import { createDb } from './client';
 import { prepararCargaPrime } from './importar-prime-carga';
 import { gravarCargaPrime } from './importar-prime-gravar';
 import { hashDoConjunto, lerPastaPrime } from './importar-prime-pasta';
-import { lerArgumentosImportarPrime, resumoEmTexto } from './importar-prime-args';
+import {
+  lerArgumentosImportarPrime,
+  limposEmTexto,
+  mensagemDeFalha,
+  resumoEmTexto,
+} from './importar-prime-args';
 
 function sair(mensagem: string): never {
   console.error(mensagem);
@@ -21,7 +26,7 @@ const chave = process.env.PRIME_ANONIMIZACAO_CHAVE ?? '';
 if (chave.length < TAMANHO_MINIMO_CHAVE) {
   sair(
     `PRIME_ANONIMIZACAO_CHAVE ausente ou com menos de ${TAMANHO_MINIMO_CHAVE} caracteres. ` +
-      'A carga do Prime só roda anonimizada; peça a chave a quem cuida da carga.',
+      'A carga do Prime só roda pseudonimizada; peça a chave a quem cuida da carga.',
   );
 }
 
@@ -35,8 +40,10 @@ const carga = prepararCargaPrime(arquivos, {
 });
 console.info(
   `Lidos ${carga.arquivos} arquivos e ${carga.linhasTotal} linhas ` +
-    `(${carga.erros.length} com erro, ${carga.avisos.length} avisos).`,
+    `(${carga.erros.length} com erro, ${carga.duplicadas} repetidas entre arquivos, ` +
+    `${carga.avisos.length} avisos).`,
 );
+console.info(limposEmTexto(carga.limpos));
 if (args.validar) {
   console.info('--validar: nada foi gravado.');
   process.exit(0);
@@ -54,13 +61,9 @@ try {
   });
   console.info(resumoEmTexto(resumo));
 } catch (e) {
-  // a mensagem do Postgres pode citar valores da linha: só o código e a constraint saem
-  const erro = e as { code?: string; constraint_name?: string; message?: string };
-  sair(
-    erro.code
-      ? `Falhou no banco (${erro.code}${erro.constraint_name ? `, ${erro.constraint_name}` : ''}); nada foi gravado.`
-      : `Falhou: ${erro.message ?? 'erro desconhecido'}; nada foi gravado.`,
-  );
+  // nunca e.message: no erro do banco ela traz o SQL e os parâmetros (valores da linha)
+  process.exitCode = 1;
+  console.error(mensagemDeFalha(e));
 } finally {
   await sql.end();
 }

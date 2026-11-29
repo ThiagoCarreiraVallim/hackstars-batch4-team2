@@ -213,7 +213,9 @@ const timestamps = {
 const simulado = boolean().notNull().default(false);
 /**
  * De onde veio a linha (detalha o `simulado`): 'sistema' (cadastro na tela/API/agente),
- * 'simulado' (seed) ou 'prime_anonimizado' (importar:prime, sempre anonimizado).
+ * 'simulado' (seed) ou 'prime_anonimizado' (importar:prime). O nome do valor ficou da 1ª versão:
+ * o dado é PSEUDONIMIZADO (HMAC com chave), não anonimizado, e continua sendo dado pessoal
+ * para a LGPD (docs/DADOS-REAIS.md §4).
  */
 const origemDoDado = () => origemDado().notNull().default('sistema');
 /** Litros, km/l e valores: numeric no banco, number no TypeScript. */
@@ -331,7 +333,8 @@ export const condutores = pgTable(
     codigoPrime: integer(),
     /**
      * Importação do Prime: HMAC do CPF (ou empresa + registro) original. Identifica a pessoa
-     * entre empresas e execuções sem guardar o dado real; não dá para voltar ao original.
+     * entre empresas e execuções sem guardar o dado real. Pseudônimo: sem a chave não se volta
+     * ao original; com a chave, um CPF dá para achar por força bruta.
      */
     chaveAnonima: text().unique(),
     cargo: text(),
@@ -458,7 +461,10 @@ export const veiculos = pgTable(
     // --- Prime (export de veículos) ---
     /** `cod_veiculo` do Prime; único por empresa. */
     codigoPrime: integer(),
-    /** Importação do Prime: HMAC da placa original (a placa gravada é fictícia). */
+    /**
+     * Importação do Prime: HMAC da placa original no formato Mercosul (a placa gravada é
+     * fictícia). As outras chaves do mesmo veículo ficam em `veiculos_chaves`.
+     */
     chaveAnonima: text().unique(),
     /** Prefixo/apelido da frota no Prime (`prefixo_veiculo`). */
     prefixo: text(),
@@ -482,6 +488,26 @@ export const veiculos = pgTable(
     index('veiculos_condutor_idx').on(t.condutorId),
     uniqueIndex('veiculos_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
   ],
+);
+
+/**
+ * Importação do Prime: todas as chaves HMAC que já identificaram o veículo (placa no formato
+ * Mercosul, placa como veio, chassi, RENAVAM). Troca de placa (AAA9999 → AAA9A99 ou placa
+ * nova) não perde o histórico: as transações antigas acham o veículo pela chave antiga. A
+ * chave principal continua em `veiculos.chave_anonima`. Sem dado real: só HMAC.
+ */
+export const veiculosChaves = pgTable(
+  'veiculos_chaves',
+  {
+    chave: text().primaryKey(),
+    veiculoId: uuid()
+      .notNull()
+      .references(() => veiculos.id, { onDelete: 'cascade' }),
+    /** placa, chassi ou renavam. */
+    tipo: text().notNull(),
+    criadoEm: timestamps.criadoEm,
+  },
+  (t) => [index('veiculos_chaves_veiculo_idx').on(t.veiculoId)],
 );
 
 export const contratos = pgTable(
@@ -1171,6 +1197,8 @@ export const importacoes = pgTable(
     linhasErro: integer().notNull().default(0),
     linhasDuplicadas: integer().notNull().default(0),
     erros: jsonb().$type<ErroImportacao[]>().notNull().default([]),
+    /** Linhas gravadas com ressalva (campo descartado, valor fora do limite); sem valor pessoal. */
+    avisos: jsonb().$type<ErroImportacao[]>().notNull().default([]),
     mapeamento: jsonb().$type<Record<string, string>>(),
     enviadoPor: text().notNull(),
     simulado,
