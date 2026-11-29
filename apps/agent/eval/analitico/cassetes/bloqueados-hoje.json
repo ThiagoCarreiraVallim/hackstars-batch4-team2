@@ -1,0 +1,21 @@
+{
+  "caso": "bloqueados-hoje",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "buscar_veiculo",
+          "args": {
+            "cartao": "bloqueado"
+          },
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "Hoje, na filial Sinop, 2 veículos estão com o cartão bloqueado por checklist semanal vencido: a Chevrolet Montana CKS0C03 e a Fiat Fiorino CKS0D04."
+    }
+  ]
+}
