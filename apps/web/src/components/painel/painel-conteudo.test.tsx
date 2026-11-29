@@ -22,6 +22,7 @@ describe('PainelConteudo', () => {
     expect(html).toContain('href="/painel?aba=gasto#combustivel"');
     expect(html).toContain('href="/painel?aba=bloqueios#bloqueios"');
     expect(html).toContain('Economia de preço');
+    expect(html).toContain('href="/painel/economia"');
     expect(html).toContain('id="empresas"');
     expect(html).toContain('Gasto por unidade');
   });

@@ -42,7 +42,8 @@ export function PainelConteudo({
         itens={ABAS_PAINEL.map((a) => ({
           id: a.id,
           rotulo: a.rotulo,
-          href: hrefCom('/painel', ctx.busca, { aba: a.id === 'resumo' ? undefined : a.id }),
+          href:
+            a.href ?? hrefCom('/painel', ctx.busca, { aba: a.id === 'resumo' ? undefined : a.id }),
         }))}
       />
       {vazio && aba !== 'economia' ? (

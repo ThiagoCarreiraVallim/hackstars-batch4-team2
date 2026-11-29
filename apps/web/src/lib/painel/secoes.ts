@@ -12,14 +12,14 @@ import {
   type PropsSecao,
 } from '@/components/painel/secoes';
 
-export const ABAS_PAINEL = [
+export const ABAS_PAINEL: readonly { id: string; rotulo: string; href?: string }[] = [
   { id: 'resumo', rotulo: 'Resumo' },
   { id: 'gasto', rotulo: 'Gasto' },
   { id: 'bloqueios', rotulo: 'Bloqueios' },
-  // #69 registra a seção dela com aba: 'economia'
-  { id: 'economia', rotulo: 'Economia de preço' },
-] as const;
-export type AbaPainel = (typeof ABAS_PAINEL)[number]['id'];
+  // Economia de preço (#69) tem página própria
+  { id: 'economia', rotulo: 'Economia de preço', href: '/painel/economia' },
+];
+export type AbaPainel = 'resumo' | 'gasto' | 'bloqueios' | 'economia';
 
 export interface SecaoPainel {
   id: string;
