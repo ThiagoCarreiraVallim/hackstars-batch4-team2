@@ -1,25 +1,10 @@
-// Cliente da API de configurações (F14): regras de abastecimento, capacidade do tanque por
-// veículo e modelo de checklist versionado. Só no servidor: o token do Logto não vai ao
-// navegador. Respostas validadas com zod (R7); a API fala snake_case e aqui vira camelCase.
-import { TIPOS_PERGUNTA_CHECKLIST } from '@frota/domain';
+// Contratos da API usados em /configuracoes (#91, #47): regras de abastecimento (F14), tanque
+// por modelo e por veículo, modelo de checklist versionado e subunidades. A API fala
+// snake_case; a resposta passa pelo zod (R7) e vira camelCase aqui.
+import { SUBUNIDADE_TIPOS, TIPOS_PERGUNTA_CHECKLIST } from '@frota/domain';
 import { z } from 'zod';
-import { ApiError } from '../usuarios/api';
 
-export { ApiError };
-
-/** Erro da API com as mensagens de validação (400 `mensagens`) quando houver. */
-export class ConfiguracoesApiError extends ApiError {
-  constructor(
-    status: number,
-    message: string,
-    readonly mensagens: string[] = [],
-  ) {
-    super(status, message);
-    this.name = 'ConfiguracoesApiError';
-  }
-}
-
-const data = z.string().transform((v) => new Date(v));
+const dataHora = z.coerce.date();
 const faixa = z.object({ min: z.number(), max: z.number() });
 
 export const regraSchema = z
@@ -31,37 +16,51 @@ export const regraSchema = z
     hora_inicio: z.string(),
     hora_fim: z.string(),
     fuso_horario: z.string(),
-    intervalo_minimo_min: z.number().int(),
-    max_por_dia: z.number().int(),
+    intervalo_minimo_min: z.number(),
+    max_por_dia: z.number(),
     faixas_km_l: z.object({
       gasolina: faixa.optional(),
       etanol: faixa.optional(),
       diesel: faixa.optional(),
     }),
     ativo: z.boolean(),
-    versao: z.number().int(),
-    atualizado_por: z.string().nullable(),
+    versao: z.number(),
+    atualizado_em: dataHora,
+    atualizado_por: z.string().nullable().optional(),
+    /** Nome de quem alterou (usuarios.nome); null = seed, agente ou sem cadastro. */
     atualizado_por_nome: z.string().nullable().optional(),
-    atualizado_em: data,
   })
   .transform((r) => ({
     id: r.id,
     escopo: r.escopo,
     filialId: r.filial_id,
     veiculoId: r.veiculo_id,
-    horaInicio: r.hora_inicio,
-    horaFim: r.hora_fim,
+    horaInicio: r.hora_inicio.slice(0, 5),
+    horaFim: r.hora_fim.slice(0, 5),
     fusoHorario: r.fuso_horario,
     intervaloMinimoMin: r.intervalo_minimo_min,
     maxPorDia: r.max_por_dia,
     faixasKmL: r.faixas_km_l,
     ativo: r.ativo,
     versao: r.versao,
-    atualizadoPor: r.atualizado_por,
-    atualizadoPorNome: r.atualizado_por_nome ?? null,
     atualizadoEm: r.atualizado_em,
+    atualizadoPor: r.atualizado_por ?? null,
+    atualizadoPorNome: r.atualizado_por_nome ?? null,
   }));
 export type Regra = z.output<typeof regraSchema>;
+
+export const tanqueSchema = z
+  .object({
+    id: z.string(),
+    marca: z.string(),
+    modelo: z.string(),
+    capacidade_l: z.number(),
+    veiculos: z.number(),
+  })
+  .transform(({ capacidade_l, ...t }) => ({ ...t, capacidadeL: capacidade_l }));
+export type Tanque = z.output<typeof tanqueSchema>;
+
+// --- tanque por veículo (GET|PUT /regras-abastecimento/tanques-veiculos) -----------------
 
 export const tanqueVeiculoSchema = z
   .object({
@@ -84,8 +83,13 @@ export const tanqueVeiculoSchema = z
   }));
 export type TanqueVeiculo = z.output<typeof tanqueVeiculoSchema>;
 
-const listaTanquesSchema = z.object({ itens: z.array(tanqueVeiculoSchema), total: z.number() });
-export type ListaTanques = z.output<typeof listaTanquesSchema>;
+export const listaTanquesVeiculosSchema = z.object({
+  itens: z.array(tanqueVeiculoSchema),
+  total: z.number(),
+});
+export type ListaTanques = z.output<typeof listaTanquesVeiculosSchema>;
+
+// --- modelo de checklist para editar (GET /checklist-modelos/configuracao) -------------------
 
 export const fotoModeloSchema = z.object({
   id: z.string(),
@@ -95,6 +99,7 @@ export const fotoModeloSchema = z.object({
   obrigatoria: z.boolean(),
   ativo: z.boolean(),
   ordem: z.number(),
+  /** A do painel não desliga: a IA lê o hodômetro dela. */
   travada: z.boolean(),
 });
 export type FotoModelo = z.output<typeof fotoModeloSchema>;
@@ -132,7 +137,7 @@ export const modeloChecklistSchema = z
     codigo: z.string(),
     nome: z.string(),
     versao: z.number().int(),
-    atualizado_em: data,
+    atualizado_em: dataHora,
     atualizado_por: z.string().nullable(),
     atualizado_por_nome: z.string().nullable(),
     fotos: z.array(fotoModeloSchema),
@@ -156,7 +161,7 @@ export const versaoChecklistSchema = z
     id: z.string(),
     versao: z.number().int(),
     ativo: z.boolean(),
-    atualizado_em: data,
+    atualizado_em: dataHora,
     atualizado_por: z.string().nullable(),
     atualizado_por_nome: z.string().nullable(),
     resumo: z.array(z.string()),
@@ -172,15 +177,6 @@ export const versaoChecklistSchema = z
   }));
 export type VersaoChecklist = z.output<typeof versaoChecklistSchema>;
 
-/** Corpo do PATCH /regras-abastecimento/:id (snake_case). */
-export interface CorpoRegra {
-  hora_inicio: string;
-  hora_fim: string;
-  intervalo_minimo_min: number;
-  max_por_dia: number;
-  faixas_km_l: Partial<Record<'gasolina' | 'etanol' | 'diesel', { min: number; max: number }>>;
-}
-
 /** Corpo do POST /checklist-modelos/:id/versoes (só o que mudou). */
 export interface CorpoNovaVersao {
   versao_base: number;
@@ -195,103 +191,28 @@ export interface CorpoNovaVersao {
   }[];
 }
 
-function erroDaApi(corpo: unknown, status: number): ConfiguracoesApiError {
-  const { message, mensagens, erros } = (corpo ?? {}) as {
-    message?: string | string[];
-    mensagens?: unknown;
-    erros?: { campo: string; mensagem: string }[];
-  };
-  const lista = Array.isArray(mensagens)
-    ? mensagens.filter((m): m is string => typeof m === 'string')
-    : Array.isArray(erros)
-      ? erros.map((e) => `${e.campo}: ${e.mensagem}`)
-      : [];
-  const texto = Array.isArray(message) ? message.join('; ') : message;
-  return new ConfiguracoesApiError(
-    status,
-    (lista.length ? lista.join(' ') : texto) || `Falha na API (${status})`,
-    lista,
-  );
-}
+export const subunidadeSchema = z.object({
+  id: z.string(),
+  tipo: z.enum(SUBUNIDADE_TIPOS),
+  codigo: z.string(),
+  nome: z.string(),
+  ativo: z.boolean(),
+  veiculos: z.number(),
+});
+export type Subunidade = z.output<typeof subunidadeSchema>;
 
-export class ConfiguracoesApi {
-  constructor(
-    private readonly baseUrl: string,
-    private readonly obterToken: () => Promise<string | undefined>,
-    private readonly http: typeof fetch = fetch,
-  ) {}
+/**
+ * Tipos de subunidade cadastrados nesta tela. Filial e departamento têm tela própria
+ * (Cadastro › Filiais e /departamentos), com as tabelas que o resto do sistema usa.
+ */
+export const TIPOS_SUBUNIDADE_TELA = ['centro_custo', 'regional', 'outro'] as const;
+export type TipoSubunidadeTela = (typeof TIPOS_SUBUNIDADE_TELA)[number];
 
-  /** Regras ativas (geral, por filial e por veículo). */
-  async regras(): Promise<Regra[]> {
-    return z.array(regraSchema).parse(await this.chamar('GET', '/regras-abastecimento?ativo=true'));
-  }
-
-  async atualizarRegra(id: string, corpo: CorpoRegra): Promise<Regra> {
-    return regraSchema.parse(
-      await this.chamar('PATCH', `/regras-abastecimento/${encodeURIComponent(id)}`, corpo),
-    );
-  }
-
-  async tanquesVeiculos(f: { busca?: string; pagina: number; porPagina: number }) {
-    const q = new URLSearchParams({ pagina: String(f.pagina), por_pagina: String(f.porPagina) });
-    if (f.busca) q.set('busca', f.busca);
-    return listaTanquesSchema.parse(
-      await this.chamar('GET', `/regras-abastecimento/tanques-veiculos?${q}`),
-    );
-  }
-
-  async definirTanqueVeiculo(veiculoId: string, capacidadeL: number | null) {
-    return tanqueVeiculoSchema.parse(
-      await this.chamar(
-        'PUT',
-        `/regras-abastecimento/tanques-veiculos/${encodeURIComponent(veiculoId)}`,
-        { capacidade_tanque_l: capacidadeL },
-      ),
-    );
-  }
-
-  /** null = ainda não há modelo de checklist ativo (404). */
-  async modeloChecklist(): Promise<ModeloChecklist | null> {
-    try {
-      return modeloChecklistSchema.parse(
-        await this.chamar('GET', '/checklist-modelos/configuracao'),
-      );
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) return null;
-      throw error;
-    }
-  }
-
-  async versoesChecklist(codigo: string): Promise<VersaoChecklist[]> {
-    return z
-      .array(versaoChecklistSchema)
-      .parse(await this.chamar('GET', `/checklist-modelos/${encodeURIComponent(codigo)}/versoes`));
-  }
-
-  async novaVersaoChecklist(id: string, corpo: CorpoNovaVersao): Promise<ModeloChecklist> {
-    return modeloChecklistSchema.parse(
-      await this.chamar('POST', `/checklist-modelos/${encodeURIComponent(id)}/versoes`, corpo),
-    );
-  }
-
-  private async chamar(metodo: string, caminho: string, corpo?: unknown): Promise<unknown> {
-    const token = await this.obterToken();
-    let res: Response;
-    try {
-      res = await this.http(`${this.baseUrl}${caminho}`, {
-        method: metodo,
-        cache: 'no-store',
-        headers: {
-          ...(token ? { authorization: `Bearer ${token}` } : {}),
-          ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        body: corpo === undefined ? undefined : JSON.stringify(corpo),
-      });
-    } catch {
-      throw new ConfiguracoesApiError(502, 'Não foi possível falar com a API. Ela está no ar?');
-    }
-    const json: unknown = await res.json().catch(() => ({}));
-    if (!res.ok) throw erroDaApi(json, res.status);
-    return json;
-  }
-}
+export const TIPO_SUBUNIDADE_ROTULOS: Record<
+  TipoSubunidadeTela,
+  { rotulo: string; plural: string }
+> = {
+  centro_custo: { rotulo: 'Centro de custo', plural: 'Centros de custo' },
+  regional: { rotulo: 'Regional', plural: 'Regionais' },
+  outro: { rotulo: 'Outro', plural: 'Outros' },
+};

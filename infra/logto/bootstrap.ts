@@ -5,7 +5,15 @@
 // Papéis e escopos vêm de @frota/auth (fonte única).
 import { randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
-import { ROLES, ROLE_LABELS, ROLE_SCOPES, SCOPES, SCOPE_NAMES } from '@frota/auth';
+import {
+  ROLES,
+  ROLE_LABELS,
+  ROLE_SCOPES,
+  SCOPES,
+  SCOPE_NAMES,
+  usuarioDemo,
+  type UsuarioDemo,
+} from '@frota/auth';
 
 function env(name: string, fallback?: string): string {
   const value = process.env[name] || fallback;
@@ -219,18 +227,52 @@ if (apiPublicUrl) {
   console.info('· webhook do Logto pulado: defina API_PUBLIC_URL em infra/.env');
 }
 
-// 4. Usuários de demonstração (opcional)
+// 4. Usuários de demonstração (opcional). O demo_condutor tem o celular do condutor da demo no
+// seed (TELEFONE_DEMO_CONDUTOR): a API liga o usuário ao cadastro da pessoa pelo telefone.
 if (demoPassword) {
-  for (const role of ROLES) {
-    const username = `demo_${role}`;
-    const response = await fetch(`${endpoint}/api/users`, {
+  type UsuarioLogto = { id: string; username: string | null; primaryPhone: string | null };
+  const criarUsuario = (corpo: UsuarioDemo) =>
+    fetch(`${endpoint}/api/users`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ username, password: demoPassword, name: `Demo ${ROLE_LABELS[role]}` }),
+      body: JSON.stringify(corpo),
     });
-    if (response.status === 422) continue; // já existe
+  for (const role of ROLES) {
+    let corpo = usuarioDemo(role, demoPassword);
+    let response = await criarUsuario(corpo);
+    if (response.status === 422) {
+      const { code } = (await response.json().catch(() => ({}))) as { code?: string };
+      if (code === 'user.phone_already_in_use' && corpo.primaryPhone) {
+        console.warn(`! ${corpo.username}: o celular ${corpo.primaryPhone} já é de outro usuário`);
+        const { primaryPhone: _, ...semTelefone } = corpo;
+        corpo = semTelefone;
+        response = await criarUsuario(corpo);
+      }
+    }
+    if (response.status === 422) {
+      // já existe: completa o celular do demo_condutor criado antes desta versão
+      if (!corpo.primaryPhone) continue;
+      const busca = new URLSearchParams({
+        'search.username': corpo.username,
+        'mode.username': 'exact',
+      });
+      const existente = (await api<UsuarioLogto[]>('GET', `/users?${busca}`)).find(
+        (u) => u.username === corpo.username,
+      );
+      if (existente && !existente.primaryPhone) {
+        try {
+          await api('PATCH', `/users/${existente.id}`, { primaryPhone: corpo.primaryPhone });
+          console.info(`✓ ${corpo.username}: celular ${corpo.primaryPhone} gravado`);
+        } catch (erro) {
+          console.warn(`! ${corpo.username}: não gravou o celular (${(erro as Error).message})`);
+        }
+      }
+      continue;
+    }
     if (!response.ok)
-      throw new Error(`POST /users ${username} → ${response.status}: ${await response.text()}`);
+      throw new Error(
+        `POST /users ${corpo.username} → ${response.status}: ${await response.text()}`,
+      );
     const user = (await response.json()) as { id: string };
     await api('POST', `/users/${user.id}/roles`, { roleIds: [roleIds.get(role)] });
   }

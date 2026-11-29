@@ -1,71 +1,126 @@
-import { describe, expect, it, vi } from 'vitest';
-import { modelo, regra, regraFilial, tanque } from './__fixtures__/respostas';
-import { ApiError } from './api';
+import { describe, expect, it } from 'vitest';
+import { apiFalsa, falha } from '../__fixtures__/api-falsa';
+import {
+  MODELO,
+  REGRA_FILIAL,
+  REGRA_GERAL,
+  SUBUNIDADES,
+  TANQUES,
+  TANQUE_VEICULO,
+  VERSOES,
+} from './__fixtures__/respostas';
+import { regraSchema } from './api';
 import {
   POR_PAGINA_TANQUES,
-  carregarTelaConfiguracoes,
+  carregarChecklist,
+  carregarRegras,
+  carregarSubunidades,
   hrefTanques,
   lerAba,
   lerBuscaTanques,
+  lerTipo,
   separarRegras,
 } from './tela';
 
-const apiFalsa = () => ({
-  regras: vi.fn().mockResolvedValue([regraFilial(), { ...regra(), versao: 2 }, regra()]),
-  tanquesVeiculos: vi.fn().mockResolvedValue({ itens: [tanque()], total: 81 }),
-  modeloChecklist: vi.fn().mockResolvedValue(modelo()),
-  versoesChecklist: vi.fn().mockResolvedValue([]),
-});
+const TANQUES_VEICULOS = { itens: [TANQUE_VEICULO], total: 81 };
 
-describe('tela de /configuracoes', () => {
-  it('aba e busca da URL', () => {
+describe('abas de /configuracoes', () => {
+  it('lê aba e tipo da URL com padrão', () => {
     expect(lerAba('checklist')).toBe('checklist');
     expect(lerAba('xpto')).toBe('regras');
-    expect(lerBuscaTanques({ busca: ' abc ', pagina: '3' })).toEqual({ busca: 'abc', pagina: 3 });
-    expect(lerBuscaTanques({ busca: '  ', pagina: '-1' })).toEqual({ busca: undefined, pagina: 1 });
-    expect(hrefTanques('abc', 2)).toBe('/configuracoes?aba=regras&busca=abc&pagina=2');
-    expect(hrefTanques(undefined, 1)).toBe('/configuracoes?aba=regras');
+    expect(lerTipo('regional')).toBe('regional');
+    expect(lerTipo('filial')).toBe('centro_custo');
   });
 
-  it('separa a geral (versão maior) das específicas', () => {
-    const { geral, especificas } = separarRegras([
-      regraFilial(),
-      { ...regra(), versao: 9 },
-      regra(),
+  it('regras: a geral de maior versão e as específicas', () => {
+    const antiga = regraSchema.parse({ ...REGRA_GERAL, id: 'velha', versao: 1 });
+    const r = separarRegras([
+      antiga,
+      regraSchema.parse(REGRA_GERAL),
+      regraSchema.parse(REGRA_FILIAL),
     ]);
-    expect(geral?.versao).toBe(9);
-    expect(especificas.map((r) => r.escopo)).toEqual(['filial']);
+    expect(r.geral?.versao).toBe(4);
+    expect(r.especificas.map((x) => x.escopo)).toEqual(['filial']);
     expect(separarRegras([]).geral).toBeNull();
   });
 
-  it('carrega as três seções pela API', async () => {
-    const api = apiFalsa();
-    const t = await carregarTelaConfiguracoes(api, { busca: 'tst', pagina: '2' });
-    expect(api.tanquesVeiculos).toHaveBeenCalledWith({
-      busca: 'tst',
-      pagina: 2,
-      porPagina: POR_PAGINA_TANQUES,
+  it('carrega regras ativas, tanques por modelo e por veículo (paginado)', async () => {
+    const { api, chamadas } = apiFalsa({
+      'GET /regras-abastecimento': [REGRA_GERAL, REGRA_FILIAL],
+      'GET /tanques-modelo': TANQUES,
+      'GET /regras-abastecimento/tanques-veiculos': TANQUES_VEICULOS,
     });
-    expect(t.regras.ok && t.regras.dados.geral?.versao).toBe(4);
-    expect(t.tanques.ok && t.tanques.dados).toMatchObject({ pagina: 2, paginas: 3, busca: 'tst' });
-    expect(t.checklist.ok && t.checklist.dados.modelo?.versao).toBe(3);
-    expect(api.versoesChecklist).toHaveBeenCalledWith('c1-semanal');
+    const r = await carregarRegras(api, { busca: ' tst ', pagina: '2' });
+    expect(chamadas.map((c) => c.caminho)).toContain('/regras-abastecimento?ativo=true');
+    expect(chamadas.map((c) => c.caminho)).toContain(
+      `/regras-abastecimento/tanques-veiculos?busca=tst&pagina=2&por_pagina=${POR_PAGINA_TANQUES}`,
+    );
+    expect(r.ok && r.tanques.map((t) => t.modelo)).toEqual(['Strada', 'Hilux']);
+    expect(r.ok && r.geral?.id).toBe(REGRA_GERAL.id);
+    expect(r.ok && r.geral?.atualizadoPorNome).toBe('Gestora Teste');
+    expect(r.ok && r.tanquesVeiculos).toMatchObject({
+      pagina: 2,
+      paginas: 3,
+      busca: 'tst',
+      total: 81,
+    });
+    expect(r.ok && r.tanquesVeiculos.itens[0]).toMatchObject({
+      placa: 'TST1A23',
+      capacidadeModeloL: 58,
+    });
   });
 
-  it('uma seção que falha não derruba as outras; sem modelo não busca versões', async () => {
-    const api = apiFalsa();
-    api.regras.mockRejectedValue(new ApiError(502, 'Não foi possível falar com a API.'));
-    api.tanquesVeiculos.mockRejectedValue('?');
-    api.modeloChecklist.mockResolvedValue(null);
-    const t = await carregarTelaConfiguracoes(api, {});
-    expect(t.regras).toEqual({ ok: false, erro: 'Não foi possível falar com a API.' });
-    expect(t.tanques).toEqual({ ok: false, erro: 'Não foi possível carregar.' });
-    expect(t.checklist).toEqual({ ok: true, dados: { modelo: null, versoes: [] } });
-    expect(api.versoesChecklist).not.toHaveBeenCalled();
-    // histórico com erro não impede editar
-    const outra = apiFalsa();
-    outra.versoesChecklist.mockRejectedValue(new Error('x'));
-    const t2 = await carregarTelaConfiguracoes(outra, {});
-    expect(t2.checklist.ok && t2.checklist.dados.versoes).toEqual([]);
+  it('busca e páginas dos tanques por veículo', () => {
+    expect(lerBuscaTanques({ busca: '  ', pagina: '-1' })).toEqual({ busca: undefined, pagina: 1 });
+    expect(lerBuscaTanques({ pagina: 'x' }).pagina).toBe(1);
+    expect(hrefTanques('abc', 2)).toBe('/configuracoes?busca=abc&pagina=2');
+    expect(hrefTanques(undefined, 1)).toBe('/configuracoes');
+  });
+
+  it('erro da API vira mensagem', async () => {
+    const { api } = apiFalsa({
+      'GET /regras-abastecimento': falha(403, 'Sem permissão.'),
+      'GET /tanques-modelo': [],
+      'GET /regras-abastecimento/tanques-veiculos': TANQUES_VEICULOS,
+    });
+    expect(await carregarRegras(api)).toEqual({ ok: false, erro: 'Sem permissão.' });
+    const { api: quebrada } = apiFalsa({ 'GET /subunidades': [{ id: 1 }] });
+    expect(await carregarSubunidades(quebrada, 'regional')).toEqual({
+      ok: false,
+      erro: 'Não foi possível carregar os dados.',
+    });
+  });
+
+  it('modelo de checklist para editar e versões: 404 = nenhum modelo; outro erro = falha', async () => {
+    expect(await carregarChecklist(apiFalsa({}).api)).toEqual({
+      ok: true,
+      modelo: null,
+      versoes: [],
+    });
+    const { api, chamadas } = apiFalsa({
+      'GET /checklist-modelos/configuracao': MODELO,
+      'GET /checklist-modelos/c1-semanal/versoes': VERSOES,
+    });
+    const ok = await carregarChecklist(api);
+    expect(ok.ok && ok.modelo?.nome).toBe('Checklist semanal (C1)');
+    expect(ok.ok && ok.versoes.map((v) => v.versao)).toEqual([3]);
+    expect(chamadas.map((c) => c.caminho)).toEqual([
+      '/checklist-modelos/configuracao',
+      '/checklist-modelos/c1-semanal/versoes',
+    ]);
+    // sem histórico, a edição continua
+    const semHistorico = await carregarChecklist(
+      apiFalsa({ 'GET /checklist-modelos/configuracao': MODELO }).api,
+    );
+    expect(semHistorico.ok && semHistorico.versoes).toEqual([]);
+    const fora = apiFalsa({ 'GET /checklist-modelos/configuracao': falha(500, 'Caiu.') }).api;
+    expect(await carregarChecklist(fora)).toEqual({ ok: false, erro: 'Caiu.' });
+  });
+
+  it('subunidades do tipo, por código', async () => {
+    const { api, chamadas } = apiFalsa({ 'GET /subunidades': SUBUNIDADES });
+    const r = await carregarSubunidades(api, 'centro_custo');
+    expect(chamadas[0]!.caminho).toBe('/subunidades?tipo=centro_custo');
+    expect(r.ok && r.subunidades.map((s) => s.codigo)).toEqual(['cc_adm', 'cc_srv']);
   });
 });

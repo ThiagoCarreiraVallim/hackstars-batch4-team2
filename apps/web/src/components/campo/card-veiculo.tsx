@@ -1,14 +1,5 @@
 // "Seu veículo" no Início: situação do checklist, placa, modelo, vínculo no Prime e km.
-import {
-  AvisoSimulado,
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  buttonVariants,
-  cn,
-} from '@frota/ui';
+import { Badge, Card, CardContent, CardHeader, CardTitle, buttonVariants, cn } from '@frota/ui';
 import Link from 'next/link';
 import type { VeiculoDoContexto } from '@/lib/campo/contexto';
 import { BADGE_SITUACAO } from '@/lib/campo/situacao';
@@ -41,7 +32,6 @@ export function CardVeiculo({ veiculo }: { veiculo: VeiculoDoContexto }) {
         <span className="text-sm text-muted-foreground">
           {veiculo.modelo} · {textoVinculo(veiculo)} · {formatarKm(veiculo.kmAtual)}
         </span>
-        {veiculo.simulado && <AvisoSimulado texto="veículo simulado" />}
         <Link
           href={`/campo/checklist?veiculo_id=${encodeURIComponent(veiculo.id)}`}
           className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}

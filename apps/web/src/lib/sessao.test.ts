@@ -56,6 +56,12 @@ describe('sessaoDeClaims', () => {
     expect(s.nome).toBe('Ana');
     expect(s.papeis).toEqual(['gestao_frota']);
     expect(s.simulada).toBe(false);
+    expect(s.usuario).toBeUndefined();
+  });
+  it('guarda o username do Logto (ex.: conta de teste)', () => {
+    const s = sessaoDeClaims({ name: 'Demo Diretoria', username: 'demo_diretoria' });
+    expect(s.usuario).toBe('demo_diretoria');
+    expect(s.nome).toBe('Demo Diretoria');
   });
   it('sem nome nem papel', () => {
     const s = sessaoDeClaims(null);

@@ -9,7 +9,7 @@ describe('ComparativoProcessos', () => {
       <ComparativoProcessos processo={processoPorId('checklist')} />,
     );
     expect(html).toContain('Como cada processo muda');
-    expect(html).toContain('estimativa · simulado');
+    expect(html.toLowerCase()).not.toContain('simulad');
     expect(html).toContain('Imprimir a folha A4 do checklist');
     expect(html).toContain('Com a FrotAI');
     expect(html).toContain('cobertura acima de 90%');

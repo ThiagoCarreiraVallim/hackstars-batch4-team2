@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { MODELO_API, VERSOES_API, modelo } from '@/lib/configuracoes/__fixtures__/respostas';
-import { versaoChecklistSchema } from '@/lib/configuracoes/api';
+import { MODELO, modelo, versoes } from '@/lib/configuracoes/__fixtures__/respostas';
 import { ChecklistEditor } from './checklist-editor';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -9,15 +8,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 describe('ChecklistEditor', () => {
   it('versão, fotos (painel travado), perguntas por bloco e "Nova pergunta"', () => {
     const html = renderToStaticMarkup(
-      <ChecklistEditor
-        modelo={modelo()}
-        versoes={VERSOES_API.map((v) => versaoChecklistSchema.parse(v))}
-        acao={vi.fn()}
-      />,
+      <ChecklistEditor modelo={modelo()} versoes={versoes()} acao={vi.fn()} />,
     );
     expect(html).toContain('Versão 3 · alterada por carga inicial em 20/11/2026 11:30');
     expect(html).toContain('Ver versões anteriores');
-    for (const f of MODELO_API.fotos) expect(html).toContain(f.rotulo);
+    for (const f of MODELO.fotos) expect(html).toContain(f.rotulo);
     expect(html).toContain('sempre ligada: a IA lê o hodômetro desta foto');
     expect(html).toContain('Perguntas da semana');
     expect(html).toContain('Algum barulho ou defeito?');

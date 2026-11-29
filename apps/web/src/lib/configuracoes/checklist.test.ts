@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODELO_API, modelo } from './__fixtures__/respostas';
+import { MODELO, modelo } from './__fixtures__/respostas';
 import { modeloChecklistSchema } from './api';
 import {
   BLOCO_NOVAS,
@@ -93,8 +93,8 @@ describe('rascunho do checklist', () => {
 
   it('sem bloco Sim/Não a pergunta nova vai para "Perguntas"; tudo desligado é inválido', () => {
     const m = modeloChecklistSchema.parse({
-      ...MODELO_API,
-      perguntas: MODELO_API.perguntas.filter((p) => p.tipo === 'ok_nok'),
+      ...MODELO,
+      perguntas: MODELO.perguntas.filter((p) => p.tipo === 'ok_nok'),
     });
     let r = adicionarPergunta(rascunhoInicial(m), 'Algo novo?');
     expect(r.perguntas.at(-1)!.bloco).toBe(BLOCO_NOVAS);

@@ -5,8 +5,8 @@ const obterSessao = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('./sessao', () => ({ obterSessao }));
 
-const { acaoCadastrarOs, acaoCadastrarSubunidade } = await import('./acoes-gestao');
-const { reiniciarConfiguracoes, reiniciarOrdensServico } = await import('./dados');
+const { acaoCadastrarOs } = await import('./acoes-gestao');
+const { reiniciarOrdensServico } = await import('./dados');
 
 const form = (dados: Record<string, string>) => {
   const f = new FormData();
@@ -19,7 +19,6 @@ const inicial = { ok: null };
 describe('ações da gestão', () => {
   beforeEach(() => {
     reiniciarOrdensServico();
-    reiniciarConfiguracoes();
     obterSessao.mockResolvedValue(gestora);
   });
   afterEach(() => vi.clearAllMocks());
@@ -52,17 +51,7 @@ describe('ações da gestão', () => {
   it('nega sem o escopo, no servidor', async () => {
     obterSessao.mockResolvedValue({ id: 'u2', nome: 'João', roles: ['condutor'] });
     expect((await acaoCadastrarOs(inicial, form({}))).ok).toBe(false);
-    expect((await acaoCadastrarSubunidade(inicial, form({}))).mensagem).toContain('não pode');
     obterSessao.mockResolvedValue(null);
-    expect((await acaoCadastrarSubunidade(inicial, form({}))).ok).toBe(false);
-  });
-
-  it('cadastra subunidade', async () => {
-    const s = await acaoCadastrarSubunidade(
-      inicial,
-      form({ tipo: 'centro_custo', codigo: 'CC-9000', nome: 'Projetos' }),
-    );
-    expect(s).toEqual({ ok: true, mensagem: 'Centro de custo CC-9000 · Projetos cadastrada.' });
-    expect(revalidatePath).toHaveBeenCalledWith('/configuracoes');
+    expect((await acaoCadastrarOs(inicial, form({}))).mensagem).toContain('não pode');
   });
 });

@@ -1,6 +1,7 @@
 // Regras de tela do login por celular (#56): máscara do celular, mensagens da API em pt-BR,
 // opções do signIn do Logto e o desvio para a troca de senha. Sem I/O.
 import { ehUsernameDePessoa } from '@frota/auth';
+import { ehUsuarioTeste } from '../demo';
 import type { RespostaIdentificar } from './api';
 
 export const TROCAR_SENHA_PATH = '/trocar-senha';
@@ -54,10 +55,15 @@ export function destinoComHint(hint: string): string {
 
 /**
  * Opções do `signIn` do Logto: com um código de acesso válido (`p_<id>`), abre direto a tela
- * de senha com o identificador preenchido. Qualquer outro valor é ignorado.
+ * de senha com o identificador preenchido. Com `aceitarTeste` (modo demonstração, #71), vale
+ * também a conta de teste `demo_<papel>`. Qualquer outro valor é ignorado.
  */
-export function opcoesSignIn(hint: string | null | undefined, baseUrl: string) {
-  if (!ehUsernameDePessoa(hint)) return undefined;
+export function opcoesSignIn(
+  hint: string | null | undefined,
+  baseUrl: string,
+  aceitarTeste = false,
+) {
+  if (!ehUsernameDePessoa(hint) && !(aceitarTeste && ehUsuarioTeste(hint))) return undefined;
   return {
     redirectUri: `${baseUrl}/callback`,
     loginHint: hint!,

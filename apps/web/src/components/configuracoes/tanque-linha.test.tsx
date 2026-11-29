@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { tanque } from '@/lib/configuracoes/__fixtures__/respostas';
+import { tanqueVeiculo as tanque } from '@/lib/configuracoes/__fixtures__/respostas';
 import { TanqueLinha } from './tanque-linha';
 
 describe('TanqueLinha', () => {

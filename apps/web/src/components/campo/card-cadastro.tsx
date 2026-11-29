@@ -1,13 +1,5 @@
 // "Cadastro único" (opCad): tudo mascarado, sempre (LGPD). Para corrigir, fala com a gestão.
-import {
-  AvisoSimulado,
-  Badge,
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@frota/ui';
+import { Badge, Card, CardContent, CardFooter, CardHeader, CardTitle } from '@frota/ui';
 import type { ReactNode } from 'react';
 import type { Cadastro } from '@/lib/campo/cadastro';
 import { DialogCrlv } from './dialog-crlv';
@@ -32,7 +24,6 @@ export function CardCadastro({ cadastro: c }: { cadastro: Cadastro }) {
       <CardHeader className="px-4">
         <CardTitle className="text-sm text-muted-foreground">Cadastro único</CardTitle>
         <p className="text-xl font-bold text-ink">{c.nome}</p>
-        {c.simulado && <AvisoSimulado texto="cadastro simulado" />}
       </CardHeader>
       <CardContent className="px-4">
         <dl className="flex flex-col divide-y divide-border">

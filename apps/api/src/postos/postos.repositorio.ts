@@ -5,10 +5,12 @@ import { DB } from '../core/tokens';
 import type {
   CorrigirPosto,
   FiltrosPostos,
+  FiltrosPrecosRede,
   PostoResposta,
   PrecoAtual,
   PrecoManual,
 } from './postos.schema';
+import type { PrecoVigenteRede } from './precos-rede';
 
 /** Campos do cadastro do posto corrigíveis no Cadastro (os preços vão à parte). */
 export type CamposPosto = Omit<CorrigirPosto, 'precos'>;
@@ -16,6 +18,8 @@ export type CamposPosto = Omit<CorrigirPosto, 'precos'>;
 export abstract class PostosRepositorio {
   abstract listar(filtros: FiltrosPostos): Promise<PostoResposta[]>;
   abstract porId(id: string): Promise<PostoResposta | null>;
+  /** Preço vigente de cada (posto, produto) da rede, com nome e cidade do posto. */
+  abstract precosVigentes(filtros: FiltrosPrecosRede): Promise<PrecoVigenteRede[]>;
   /** Atualiza o cadastro e grava cada preço como linha manual (agora). null = não existe. */
   abstract corrigir(
     id: string,
@@ -141,6 +145,31 @@ export class PostosRepositorioDrizzle extends PostosRepositorio {
   async porId(id: string) {
     const [p] = await this.montar(eq(postos.id, id), { limite: 1, offset: 0 });
     return p ?? null;
+  }
+
+  async precosVigentes(f: FiltrosPrecosRede): Promise<PrecoVigenteRede[]> {
+    // DISTINCT ON fica com a 1ª linha de cada (posto, produto): a mais recente (manual ou RPA).
+    return this.db
+      .selectDistinctOn([precosPostos.postoId, precosPostos.produto], {
+        postoId: precosPostos.postoId,
+        posto: postos.nome,
+        cidade: postos.cidade,
+        uf: postos.uf,
+        produto: precosPostos.produto,
+        preco: precosPostos.preco,
+        atualizadoEm: precosPostos.atualizadoEm,
+        coletadoEm: precosPostos.coletadoEm,
+        origem: precosPostos.origem,
+      })
+      .from(precosPostos)
+      .innerJoin(postos, eq(postos.id, precosPostos.postoId))
+      .where(
+        and(
+          f.cidade ? ilike(postos.cidade, `%${f.cidade}%`) : undefined,
+          f.produto ? eq(precosPostos.produto, f.produto) : undefined,
+        ),
+      )
+      .orderBy(precosPostos.postoId, precosPostos.produto, desc(precosPostos.atualizadoEm));
   }
 
   async corrigir(id: string, campos: CamposPosto, precos: PrecoManual[], agora: Date) {

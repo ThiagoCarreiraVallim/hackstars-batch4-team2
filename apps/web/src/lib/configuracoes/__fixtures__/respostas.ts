@@ -1,55 +1,59 @@
-// Respostas SINTÉTICAS da API (snake_case) para os testes de /configuracoes. Sem dado real.
-import { modeloChecklistSchema, regraSchema, tanqueVeiculoSchema } from '../api';
+// Respostas SINTÉTICAS da API (snake_case) usadas nos testes de /configuracoes. Sem dado real.
+import { modeloChecklistSchema, tanqueVeiculoSchema, versaoChecklistSchema } from '../api';
 
-export const REGRA_ID = '7b000000-0000-4000-8000-000000000001';
-export const MODELO_ID = '7c000000-0000-4000-8000-000000000001';
-export const VEICULO_ID = 'c1000000-0000-4000-8000-000000000005';
-
-export const REGRA_API = {
-  id: REGRA_ID,
+export const REGRA_GERAL = {
+  id: 'r0000000-0000-4000-8000-000000000001',
   escopo: 'geral',
   filial_id: null,
   veiculo_id: null,
-  hora_inicio: '05:00',
-  hora_fim: '21:00',
+  hora_inicio: '05:00:00',
+  hora_fim: '21:00:00',
   fuso_horario: 'America/Cuiaba',
   intervalo_minimo_min: 120,
   max_por_dia: 3,
-  faixas_km_l: {
-    gasolina: { min: 9, max: 13 },
-    etanol: { min: 6, max: 12 },
-    diesel: { min: 5, max: 13 },
-  },
+  faixas_km_l: { gasolina: { min: 9, max: 13 }, diesel: { min: 5, max: 13 } },
   ativo: true,
   versao: 4,
-  atualizado_por: 'sub-g',
+  atualizado_por: 'sub-ana',
   atualizado_por_nome: 'Gestora Teste',
-  simulado: true,
-  criado_em: '2026-11-01T12:00:00.000Z',
+  simulado: false,
+  criado_em: '2026-11-01T10:00:00.000Z',
   atualizado_em: '2026-11-28T14:01:00.000Z',
 };
 
-export const REGRA_FILIAL_API = {
-  ...REGRA_API,
-  id: '7b000000-0000-4000-8000-000000000002',
+export const REGRA_FILIAL = {
+  ...REGRA_GERAL,
+  id: 'r0000000-0000-4000-8000-000000000002',
   escopo: 'filial',
-  filial_id: 'f1000000-0000-4000-8000-000000000001',
-  max_por_dia: 2,
-  faixas_km_l: { diesel: { min: 4, max: 10 } },
+  filial_id: 'f0000000-0000-4000-8000-000000000001',
+  hora_inicio: '06:00:00',
   versao: 1,
 };
 
-export const TANQUE_API = {
-  veiculo_id: VEICULO_ID,
-  placa: 'TST1A23',
-  marca: 'Fiat',
-  modelo: 'Strada',
-  capacidade_veiculo_l: null,
-  capacidade_modelo_l: 58,
-  capacidade_efetiva_l: 58,
-};
+export const TANQUES = [
+  {
+    id: 't0000000-0000-4000-8000-000000000002',
+    marca: 'Toyota',
+    modelo: 'Hilux',
+    capacidade_l: 80,
+    veiculos: 12,
+    simulado: false,
+  },
+  {
+    id: 't0000000-0000-4000-8000-000000000001',
+    marca: 'Fiat',
+    modelo: 'Strada',
+    capacidade_l: 55,
+    veiculos: 1,
+    simulado: false,
+  },
+];
 
-export const MODELO_API = {
+export const MODELO_ID = '7c000000-0000-4000-8000-000000000001';
+export const VEICULO_ID = 'c1000000-0000-4000-8000-000000000005';
+
+/** GET /checklist-modelos/configuracao (F14). */
+export const MODELO = {
   id: MODELO_ID,
   codigo: 'c1-semanal',
   nome: 'Checklist semanal (C1)',
@@ -141,39 +145,55 @@ export const MODELO_API = {
   ],
 };
 
-export const VERSOES_API = [
+/** GET /checklist-modelos/:codigo/versoes. */
+export const VERSOES = [
   {
     id: MODELO_ID,
     versao: 3,
     ativo: true,
     atualizado_em: '2026-11-20T15:30:00.000Z',
-    atualizado_por: 'sub-g',
+    atualizado_por: 'sub-ana',
     atualizado_por_nome: 'Gestora Teste',
     resumo: ['Foto desligada: Traseira'],
   },
 ];
 
-export const regra = () => regraSchema.parse(REGRA_API);
-export const regraFilial = () => regraSchema.parse(REGRA_FILIAL_API);
-export const tanque = () => tanqueVeiculoSchema.parse(TANQUE_API);
-export const modelo = () => modeloChecklistSchema.parse(MODELO_API);
+/** Item de GET /regras-abastecimento/tanques-veiculos. */
+export const TANQUE_VEICULO = {
+  veiculo_id: VEICULO_ID,
+  placa: 'TST1A23',
+  marca: 'Fiat',
+  modelo: 'Strada',
+  capacidade_veiculo_l: null,
+  capacidade_modelo_l: 58,
+  capacidade_efetiva_l: 58,
+};
 
-/** fetch falso: responde por "MÉTODO /caminho" (sem a query) e guarda as chamadas. */
-export function fetchFalso(respostas: Record<string, { status?: number; corpo: unknown }>) {
-  const chamadas: { metodo: string; url: string; corpo?: unknown; auth?: string }[] = [];
-  const http = (async (url: string, init?: RequestInit) => {
-    const u = new URL(url);
-    const metodo = init?.method ?? 'GET';
-    const headers = (init?.headers ?? {}) as Record<string, string>;
-    chamadas.push({
-      metodo,
-      url: `${u.pathname}${u.search}`,
-      corpo: init?.body ? JSON.parse(String(init.body)) : undefined,
-      auth: headers.authorization,
-    });
-    const r = respostas[`${metodo} ${u.pathname}`];
-    if (!r) return new Response('{}', { status: 404 });
-    return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 });
-  }) as typeof fetch;
-  return { http, chamadas };
-}
+export const modelo = () => modeloChecklistSchema.parse(MODELO);
+export const versoes = () => VERSOES.map((v) => versaoChecklistSchema.parse(v));
+export const tanqueVeiculo = () => tanqueVeiculoSchema.parse(TANQUE_VEICULO);
+
+export const SUBUNIDADES = [
+  {
+    id: 's0000000-0000-4000-8000-000000000002',
+    tipo: 'centro_custo',
+    codigo: 'cc_srv',
+    nome: 'Serviços',
+    pai_id: null,
+    filial_id: null,
+    ativo: true,
+    veiculos: 30,
+    simulado: false,
+  },
+  {
+    id: 's0000000-0000-4000-8000-000000000001',
+    tipo: 'centro_custo',
+    codigo: 'cc_adm',
+    nome: 'ADM',
+    pai_id: null,
+    filial_id: null,
+    ativo: false,
+    veiculos: 0,
+    simulado: false,
+  },
+];

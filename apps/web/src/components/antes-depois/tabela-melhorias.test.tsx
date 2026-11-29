@@ -4,24 +4,20 @@ import { indicadores } from '@/lib/antes-depois/__fixtures__/indicadores';
 import { TabelaMelhorias } from './tabela-melhorias';
 
 describe('TabelaMelhorias', () => {
-  it('medidos (simulado) e metas, com aviso e rodapé', () => {
+  it('medidos ao vivo e metas fixas, com período e rodapé', () => {
     const html = renderToStaticMarkup(<TabelaMelhorias indicadores={indicadores()} />);
     expect(html).toContain('O que melhorou desde que a FrotAI entrou');
     expect(html).toContain('Antes (papel e planilha)');
+    expect(html).toContain('Depois (FrotAI)');
     expect(html).toContain('<strong>112 de 137 hoje</strong>');
-    expect(html).toContain('Medido, simulado');
-    expect(html).toContain('Meta');
-    expect(html).toContain('dados simulados');
+    expect(html).toContain('>Medido<');
+    expect(html).toContain('>Meta<');
     expect(html).toContain('piloto de 30 dias');
     expect(html).toContain('Chamados de 29/10/2026 a 28/11/2026');
   });
 
-  it('dado real: selo "Medido" e sem aviso de simulado', () => {
-    const html = renderToStaticMarkup(
-      <TabelaMelhorias indicadores={indicadores({ simulado: false })} />,
-    );
-    expect(html).toContain('>Medido<');
-    expect(html).not.toContain('Medido, simulado');
-    expect(html).not.toContain('dados simulados');
+  it('sem etiqueta de dado simulado (#88), mesmo com simulado = true', () => {
+    const html = renderToStaticMarkup(<TabelaMelhorias indicadores={indicadores()} />);
+    expect(html.toLowerCase()).not.toContain('simulad');
   });
 });

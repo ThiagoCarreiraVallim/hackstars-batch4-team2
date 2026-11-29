@@ -166,6 +166,7 @@ export class EstruturaController {
   }
 
   @Post('subunidades')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Cadastra subunidade' })
   @ApiCorpoZod(criarSubunidadeSchema)
   @ApiOkResponse(um(subunidadeRespostaSchema))
@@ -177,6 +178,7 @@ export class EstruturaController {
   }
 
   @Patch('subunidades/:id')
+  @ExigeEscopo('veiculos:editar')
   @ApiOperation({ summary: 'Atualiza subunidade (ativo = false desativa)' })
   @ApiCorpoZod(atualizarSubunidadeSchema)
   @ApiOkResponse(um(subunidadeRespostaSchema))

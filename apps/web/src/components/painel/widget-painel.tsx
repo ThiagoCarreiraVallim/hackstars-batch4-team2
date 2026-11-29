@@ -1,4 +1,4 @@
-import { AvisoSimulado, ChartCard, type LinkComponent } from '@frota/ui';
+import { ChartCard, type LinkComponent } from '@frota/ui';
 import { hrefCom } from '@/lib/painel/filtros';
 import {
   ROTULO_INDICADOR,
@@ -10,18 +10,6 @@ import {
   type WidgetId,
 } from '@/lib/painel/visoes';
 import { GraficoVisao } from './grafico-visao';
-
-export const AVISO_CUSTOS_SIMULADOS =
-  'Manutenção e locação simuladas até a planilha de custo operacional ser importada';
-
-/** Manutenção ou locação ainda com o realizado simulado do seed? */
-export function custosSimulados(ctx: ContextoPainel, widget: WidgetId): boolean {
-  const o = ctx.dados.gastos.origem;
-  if (widget === 'manutencao') return o.manutencao === 'simulado';
-  if (widget === 'locacao') return o.locacao === 'simulado';
-  if (widget === 'total') return o.manutencao === 'simulado' || o.locacao === 'simulado';
-  return false;
-}
 
 const VAZIO: Record<WidgetId, string> = {
   total: 'Sem gastos no período escolhido.',
@@ -61,11 +49,6 @@ export function WidgetPainel({
         href: `${hrefCom(caminho, ctx.busca, { [`v_${widget}`]: v.valor })}#${ancora}`,
       }))}
       detalhar={{ href: hrefDetalhe(widget, ctx.busca) }}
-      rodape={
-        custosSimulados(ctx, widget) ? (
-          <AvisoSimulado variante="faixa" texto={AVISO_CUSTOS_SIMULADOS} className="w-full" />
-        ) : undefined
-      }
       Link={Link}
     >
       <GraficoVisao
@@ -93,16 +76,7 @@ export function CardVisao({
   Link: LinkComponent;
 }) {
   return (
-    <ChartCard
-      titulo={titulo}
-      descricao={ctx.dados.periodo.rotulo}
-      rodape={
-        custosSimulados(ctx, widget) ? (
-          <AvisoSimulado variante="faixa" texto={AVISO_CUSTOS_SIMULADOS} className="w-full" />
-        ) : undefined
-      }
-      Link={Link}
-    >
+    <ChartCard titulo={titulo} descricao={ctx.dados.periodo.rotulo} Link={Link}>
       <GraficoVisao visao={visao} rotulo={titulo} Link={Link} vazio={VAZIO[widget]} />
     </ChartCard>
   );

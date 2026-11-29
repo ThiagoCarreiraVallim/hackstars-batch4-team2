@@ -120,6 +120,19 @@ describe('EstruturaController (HTTP)', () => {
     await t.http().get('/subunidades?tipo=planeta').set('Authorization', TOKEN_SERVICO).expect(400);
   });
 
+  it('POST/PATCH /subunidades: só com veiculos:editar', async () => {
+    const corpo = { tipo: 'centro_custo', codigo: 'cc_ti', nome: 'TI' };
+    await t.http().post('/subunidades').set('Authorization', TOKEN_SERVICO).send(corpo).expect(403);
+    await t
+      .http()
+      .patch('/subunidades/e1000000-0000-4000-8000-000000000009')
+      .set('Authorization', tokenPessoa('sub-c', 'gestor_filial'))
+      .send({ nome: 'TI' })
+      .expect(403);
+    expect(repo.criarSubunidade).not.toHaveBeenCalled();
+    expect(repo.atualizarSubunidade).not.toHaveBeenCalled();
+  });
+
   it('PATCH /filiais/:id: só gestão de frota, valida e audita como filial.corrigida', async () => {
     const url = `/filiais/${FILIAL_SINOP}`;
     const corpo = { cidade: 'Sinop', nome: 'Sinop Centro' };

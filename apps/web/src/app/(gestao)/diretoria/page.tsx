@@ -1,5 +1,4 @@
 import {
-  AvisoSimulado,
   Card,
   CardContent,
   CardDescription,
@@ -78,7 +77,6 @@ export default async function DiretoriaPage({ searchParams }: { searchParams: Pr
     mes: rotuloMes(g.mes),
     total: Math.round((g.combustivel + g.manutencao + g.locacao) * 100) / 100,
   }));
-  const simulado = r.simulado || r.origem.manutencao === 'simulado';
   const vazio = r.filiais === 0 && r.gastoTotal === 0;
 
   return (
@@ -86,7 +84,6 @@ export default async function DiretoriaPage({ searchParams }: { searchParams: Pr
       <PaginaCabecalho
         titulo="Resumo da diretoria"
         subtitulo={`${tela.rotuloPeriodo} · todas as empresas do grupo no seu escopo`}
-        acoes={simulado ? <AvisoSimulado /> : undefined}
       />
       <FiltroBarUrl
         periodo={filtros.periodo}

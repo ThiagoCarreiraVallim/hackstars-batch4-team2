@@ -1,6 +1,6 @@
 // Comparativo de processos do "Antes x depois": passos de "hoje" (papel, planilha e WhatsApp)
 // e com a FrotAI, com tempos ESTIMADOS a partir do desafio (2-3 h no fechamento). É texto fixo
-// de apresentação, não medição: a tela marca como simulado até o piloto validar com o cliente.
+// de apresentação, não medição, até o piloto validar com o cliente.
 
 export type IdProcesso = 'fechamento' | 'checklist' | 'atendimento';
 

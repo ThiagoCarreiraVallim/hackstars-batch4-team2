@@ -18,6 +18,7 @@ describe('PostosService', () => {
   const repo = {
     listar: vi.fn().mockResolvedValue([]),
     porId: vi.fn().mockResolvedValue(null),
+    precosVigentes: vi.fn().mockResolvedValue([]),
     corrigir: vi.fn(),
   };
   const registrar = vi.fn().mockResolvedValue(undefined);
@@ -30,6 +31,35 @@ describe('PostosService', () => {
   it('lista repassa os filtros', async () => {
     await servico.listar({ limite: 10, offset: 0, produto: 'gasolina' });
     expect(repo.listar).toHaveBeenCalledWith({ limite: 10, offset: 0, produto: 'gasolina' });
+  });
+
+  it('preços da rede: resume por cidade e produto e a coleta sai como AAAA-MM-DD', async () => {
+    const atualizadoEm = new Date('2026-11-28T13:00:00Z');
+    repo.precosVigentes.mockResolvedValueOnce([
+      {
+        postoId: 'p1',
+        posto: 'Posto Trevo',
+        cidade: 'Sinop',
+        uf: 'MT',
+        produto: 'etanol',
+        preco: 4.39,
+        atualizadoEm,
+        coletadoEm: new Date('2026-11-28T00:00:00Z'),
+        origem: 'rpa',
+      },
+    ]);
+    const r = await servico.precosRede({ cidade: 'sinop' });
+    expect(repo.precosVigentes).toHaveBeenCalledWith({ cidade: 'sinop' });
+    expect(r).toEqual([
+      expect.objectContaining({
+        cidade: 'Sinop',
+        produto: 'etanol',
+        menorPreco: 4.39,
+        mediaPreco: 4.39,
+        coletadoEm: '2026-11-28',
+        atualizadoEm,
+      }),
+    ]);
   });
 
   it('detalhe inexistente = 404', async () => {

@@ -1,6 +1,6 @@
 // "Meus chamados" da aba Chamados do /campo: chamados abertos pelo condutor da sessão, do mais
 // novo para o mais antigo, com status (C5 e atuais), prazo, atraso, evidências e histórico.
-import { AvisoSimulado, Badge, Card, CardContent, CardHeader, CardTitle } from '@frota/ui';
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '@frota/ui';
 import type { CampoApi, ChamadoCampo } from '@/lib/campo/api';
 import { carregar } from '@/lib/campo/carga';
 import {
@@ -19,7 +19,6 @@ function ItemChamado({ c, agora }: { c: ChamadoCampo; agora: Date }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant={status.tom}>{status.rotulo}</Badge>
         {estaAtrasado(c, agora) && <Badge variant="critico">Atrasado</Badge>}
-        {c.simulado && <AvisoSimulado />}
       </div>
       <p className="line-clamp-3 text-sm font-semibold break-words text-ink">
         {c.categoria} · {c.descricao}

@@ -57,12 +57,11 @@ export function linhasAntesDepois(i: IndicadoresAntesDepois): LinhaAntesDepois[]
   ];
 }
 
-export function seloSituacao(
-  situacao: Situacao,
-  simulado: boolean,
-): { texto: string; variante: 'ok' | 'atencao' } {
-  if (situacao === 'meta') return { texto: 'Meta', variante: 'atencao' };
-  return { texto: simulado ? 'Medido, simulado' : 'Medido', variante: 'ok' };
+/** A tela não marca dado simulado (#88): o campo `simulado` da API fica só no backend. */
+export function seloSituacao(situacao: Situacao): { texto: string; variante: 'ok' | 'atencao' } {
+  return situacao === 'meta'
+    ? { texto: 'Meta', variante: 'atencao' }
+    : { texto: 'Medido', variante: 'ok' };
 }
 
 /** Sem veículo no escopo não há o que medir: a tela mostra o estado vazio. */

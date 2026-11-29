@@ -11,7 +11,7 @@ describe('LoginDividido', () => {
     );
     expect(html).toContain('/marca/frotai-logo.png');
     expect(html).toContain('Gestão de frota com inteligência artificial.');
-    expect(html).toContain('operação, gestor de filial, gestor de frota e');
+    expect(html).toContain('Inteligência que move negócios, reduz custos e acelera resultados.');
     expect(html).toContain('lg:grid-cols-2');
     expect(html).toContain('<p>formulário</p>');
   });

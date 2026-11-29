@@ -27,9 +27,8 @@ describe('linhas do antes × depois', () => {
     expect(semVeiculos(indicadores())).toBe(false);
   });
 
-  it('selo: Meta, Medido e Medido, simulado', () => {
-    expect(seloSituacao('meta', true)).toEqual({ texto: 'Meta', variante: 'atencao' });
-    expect(seloSituacao('medido', false)).toEqual({ texto: 'Medido', variante: 'ok' });
-    expect(seloSituacao('medido', true)).toEqual({ texto: 'Medido, simulado', variante: 'ok' });
+  it('selo: Meta ou Medido', () => {
+    expect(seloSituacao('meta')).toEqual({ texto: 'Meta', variante: 'atencao' });
+    expect(seloSituacao('medido')).toEqual({ texto: 'Medido', variante: 'ok' });
   });
 });

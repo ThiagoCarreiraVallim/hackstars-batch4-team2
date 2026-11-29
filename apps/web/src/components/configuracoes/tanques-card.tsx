@@ -18,12 +18,11 @@ import {
 } from '@frota/ui';
 import Link from 'next/link';
 import type { ResultadoTanque } from '@/lib/configuracoes/acoes';
-import type { ListaTanques } from '@/lib/configuracoes/api';
-import { hrefTanques } from '@/lib/configuracoes/tela';
+import { hrefTanques, type TanquesVeiculos } from '@/lib/configuracoes/tela';
 import { TanqueLinha } from './tanque-linha';
 
 export interface TanquesCardProps {
-  lista: ListaTanques & { pagina: number; paginas: number; busca?: string };
+  lista: TanquesVeiculos;
   acao: (veiculoId: string, valor: string) => Promise<ResultadoTanque>;
 }
 
@@ -32,9 +31,9 @@ export function TanquesCard({ lista, acao }: TanquesCardProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Capacidade do tanque</CardTitle>
+        <CardTitle>Capacidade do tanque por veículo</CardTitle>
         <CardDescription>
-          Litros acima da capacidade viram alerta. Deixe vazio para usar a capacidade do modelo.
+          A do veículo vale no lugar da do modelo. Deixe vazio para usar a capacidade do modelo.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

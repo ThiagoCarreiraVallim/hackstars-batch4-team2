@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  compararOrcado,
-  filtrosAlerta,
-  obterOrcadoRealizado,
-  obterPainel,
-  obterTelao,
-} from './painel';
+import { compararOrcado, filtrosAlerta, obterOrcadoRealizado, obterPainel } from './painel';
 
 describe('painel (mock)', () => {
   it('soma do dinheiro na mesa bate com os itens (R$ 17.110,40)', async () => {
@@ -31,13 +25,6 @@ describe('painel (mock)', () => {
       'Km · 2',
       'Arquivo · 1',
     ]);
-  });
-
-  it('telão', async () => {
-    const t = await obterTelao();
-    expect(t.antes.bloqueados - t.depois.bloqueados).toBe(1);
-    expect(t.etapas).toHaveLength(4);
-    expect(t.log).toHaveLength(t.etapas.length + 1);
   });
 });
 

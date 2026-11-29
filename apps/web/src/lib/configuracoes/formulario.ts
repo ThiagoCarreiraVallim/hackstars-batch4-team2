@@ -1,107 +1,144 @@
-// Leitura dos formulários de /configuracoes (regras de abastecimento e tanque por veículo),
-// com as mesmas mensagens da tela antiga. Aceita vírgula como separador decimal.
+// Leitura dos formulários de /configuracoes com zod, nas mesmas regras da API (a API valida
+// de novo). Erros voltam por campo; o corpo sai em snake_case, pronto para a API.
 import { z } from 'zod';
-import type { CorpoRegra } from './api';
+import type { Tanque } from './api';
+import { TIPOS_SUBUNIDADE_TELA } from './api';
 
-export const COMBUSTIVEIS_FAIXA = ['gasolina', 'etanol', 'diesel'] as const;
-export type CombustivelFaixa = (typeof COMBUSTIVEIS_FAIXA)[number];
-export const ROTULO_COMBUSTIVEL: Record<CombustivelFaixa, string> = {
-  gasolina: 'Gasolina',
-  etanol: 'Etanol',
-  diesel: 'Diesel',
-};
+export type Campos = Record<string, string | undefined>;
+export type Erros = Record<string, string>;
+export type Lido<T> = { ok: true; valor: T } | { ok: false; erros: Erros };
 
-export const MSG_HORA = 'Use HH:MM.';
-export const MSG_FAIXA = 'O mínimo precisa ser menor que o máximo.';
+export const COMBUSTIVEIS_REGRA = ['gasolina', 'etanol', 'diesel'] as const;
+export type CombustivelRegra = (typeof COMBUSTIVEIS_REGRA)[number];
 
-const numero = (texto: unknown) =>
-  typeof texto === 'string' && texto.trim() !== '' ? Number(texto.replace(',', '.')) : NaN;
+const vazio = (v: unknown) => v === undefined || v === null || String(v).trim() === '';
+const numero = (v: unknown) => (vazio(v) ? undefined : Number(String(v).replace(',', '.')));
 
 const hora = z
-  .string()
-  .trim()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, MSG_HORA);
-const inteiro = (min: number, max: number, msgMin: string, msgMax: string) =>
+  .string({ error: 'Informe o horário.' })
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (00:00 a 23:59).');
+const inteiro = (min: number, max: number, msg: string) =>
   z.preprocess(
     numero,
     z
-      .number({ error: 'Número inválido.' })
+      .number({ error: 'Informe um número.' })
       .int('Use um número inteiro.')
-      .min(min, msgMin)
-      .max(max, msgMax),
+      .min(min, msg)
+      .max(max, msg),
   );
 const kmL = z.preprocess(
   numero,
-  z
-    .number({ error: 'Número inválido.' })
-    .positive('Precisa ser maior que 0.')
-    .max(50, 'No máximo 50 km/l.'),
+  z.number({ error: 'Informe um número.' }).positive('Maior que 0.').max(50, 'No máximo 50 km/l.'),
 );
 
 const regrasSchema = z
   .object({
-    hora_inicio: hora,
-    hora_fim: hora,
-    intervalo_minimo_min: inteiro(0, 1440, 'Não pode ser negativo.', 'No máximo 1440 min (24 h).'),
-    max_por_dia: inteiro(1, 20, 'Pelo menos 1 por dia.', 'No máximo 20 por dia.'),
-    gasolina_min: kmL,
-    gasolina_max: kmL,
-    etanol_min: kmL,
-    etanol_max: kmL,
-    diesel_min: kmL,
-    diesel_max: kmL,
+    horaInicio: hora,
+    horaFim: hora,
+    intervalo: inteiro(0, 1440, 'Entre 0 e 1440 minutos.'),
+    maximoDia: inteiro(1, 20, 'Entre 1 e 20 por dia.'),
   })
-  .superRefine((v, ctx) => {
-    if (v.hora_inicio >= v.hora_fim) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['hora_fim'],
-        message: 'O início precisa ser antes do fim.',
-      });
-    }
-    for (const c of COMBUSTIVEIS_FAIXA) {
-      if (v[`${c}_min`] >= v[`${c}_max`]) {
-        ctx.addIssue({ code: 'custom', path: [`${c}_max`], message: MSG_FAIXA });
-      }
-    }
+  .refine((r) => r.horaInicio < r.horaFim, {
+    message: 'O início precisa ser antes do fim.',
+    path: ['janela'],
   });
 
-export type Leitura<T> = { ok: true; valor: T } | { ok: false; erros: Record<string, string> };
+/** Corpo do POST/PATCH /regras-abastecimento. */
+export interface CorpoRegras {
+  hora_inicio: string;
+  hora_fim: string;
+  intervalo_minimo_min: number;
+  max_por_dia: number;
+  faixas_km_l: Partial<Record<CombustivelRegra, { min: number; max: number }>>;
+}
 
-/** Campos: hora_inicio, hora_fim, intervalo_minimo_min, max_por_dia, <combustível>_min/_max. */
-export function lerFormularioRegras(form: FormData): Leitura<CorpoRegra> {
-  const entrada = Object.fromEntries(
-    [...form.entries()].filter((e): e is [string, string] => typeof e[1] === 'string'),
-  );
-  const r = regrasSchema.safeParse(entrada);
-  if (!r.success) {
-    const erros: Record<string, string> = {};
-    for (const i of r.error.issues) erros[String(i.path[0] ?? 'form')] ??= i.message;
-    return { ok: false, erros };
+const errosDe = (e: z.ZodError, prefixo = ''): Erros => {
+  const erros: Erros = {};
+  for (const i of e.issues) erros[`${prefixo}${String(i.path[0] ?? 'form')}`] ??= i.message;
+  return erros;
+};
+
+/** Campos: horaInicio, horaFim, intervalo, maximoDia, <combustível>Min/Max (vazio = sem faixa). */
+export function lerRegras(c: Campos): Lido<CorpoRegras> {
+  const erros: Erros = {};
+  const base = regrasSchema.safeParse(c);
+  if (!base.success) Object.assign(erros, errosDe(base.error));
+  const faixas: CorpoRegras['faixas_km_l'] = {};
+  for (const comb of COMBUSTIVEIS_REGRA) {
+    const [min, max] = [c[`${comb}Min`], c[`${comb}Max`]];
+    if (vazio(min) && vazio(max)) continue;
+    const r = z.object({ min: kmL, max: kmL }).safeParse({ min, max });
+    if (!r.success) erros[comb] = r.error.issues[0]!.message;
+    else if (r.data.min >= r.data.max) erros[comb] = 'O mínimo precisa ser menor que o máximo.';
+    else faixas[comb] = r.data;
   }
-  const v = r.data;
+  if (!base.success || Object.keys(erros).length > 0) return { ok: false, erros };
   return {
     ok: true,
     valor: {
-      hora_inicio: v.hora_inicio,
-      hora_fim: v.hora_fim,
-      intervalo_minimo_min: v.intervalo_minimo_min,
-      max_por_dia: v.max_por_dia,
-      faixas_km_l: Object.fromEntries(
-        COMBUSTIVEIS_FAIXA.map((c) => [c, { min: v[`${c}_min`], max: v[`${c}_max`] }]),
-      ),
+      hora_inicio: base.data.horaInicio,
+      hora_fim: base.data.horaFim,
+      intervalo_minimo_min: base.data.intervalo,
+      max_por_dia: base.data.maximoDia,
+      faixas_km_l: faixas,
     },
   };
 }
 
+const capacidade = z.preprocess(
+  numero,
+  z
+    .number({ error: 'Informe os litros.' })
+    .positive('Maior que 0.')
+    .max(500, 'No máximo 500 litros.'),
+);
+
+/** Campos `tanque:<id>`; devolve só os tanques cuja capacidade mudou. */
+export function lerTanques(
+  c: Campos,
+  atuais: Pick<Tanque, 'id' | 'capacidadeL'>[],
+): Lido<{ id: string; capacidade_l: number }[]> {
+  const erros: Erros = {};
+  const mudancas: { id: string; capacidade_l: number }[] = [];
+  for (const t of atuais) {
+    const r = capacidade.safeParse(c[`tanque:${t.id}`]);
+    if (!r.success) erros[`tanque:${t.id}`] = r.error.issues[0]!.message;
+    else if (r.data !== t.capacidadeL) mudancas.push({ id: t.id, capacidade_l: r.data });
+  }
+  return Object.keys(erros).length > 0 ? { ok: false, erros } : { ok: true, valor: mudancas };
+}
+
+const subunidadeSchema = z.object({
+  tipo: z.enum(TIPOS_SUBUNIDADE_TELA, { error: 'Escolha o tipo.' }),
+  /** A API guarda o código em minúsculas com _ (ex.: "CC-5010" vira "cc_5010"). */
+  codigo: z
+    .string({ error: 'Informe o código.' })
+    .trim()
+    .toLowerCase()
+    .transform((v) => v.replace(/[\s-]+/g, '_'))
+    .pipe(z.string().regex(/^[a-z0-9_]{1,50}$/, 'Use letras, números, - ou _ (até 50).')),
+  nome: z
+    .string({ error: 'Informe o nome.' })
+    .trim()
+    .min(2, 'Nome com pelo menos 2 letras.')
+    .max(100, 'No máximo 100 letras.'),
+});
+export type CorpoSubunidade = z.output<typeof subunidadeSchema>;
+
+export function lerSubunidade(c: Campos): Lido<CorpoSubunidade> {
+  const r = subunidadeSchema.safeParse(c);
+  return r.success ? { ok: true, valor: r.data } : { ok: false, erros: errosDe(r.error) };
+}
+
 export const MSG_TANQUE = 'Use de 20 a 500 litros, ou deixe vazio para usar a do modelo.';
 
-/** Vazio = usa a capacidade do modelo (null). */
+/** Tanque deste veículo (F14): vazio = usa a capacidade do modelo (null). */
 export function lerCapacidade(
   texto: string,
 ): { ok: true; valor: number | null } | { ok: false; erro: string } {
   if (texto.trim() === '') return { ok: true, valor: null };
   const n = numero(texto);
-  if (!Number.isFinite(n) || n < 20 || n > 500) return { ok: false, erro: MSG_TANQUE };
+  if (n === undefined || !Number.isFinite(n) || n < 20 || n > 500)
+    return { ok: false, erro: MSG_TANQUE };
   return { ok: true, valor: Math.round(n * 100) / 100 };
 }

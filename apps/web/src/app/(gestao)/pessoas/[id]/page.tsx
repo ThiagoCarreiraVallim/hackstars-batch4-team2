@@ -1,13 +1,5 @@
 import { can } from '@frota/auth';
-import {
-  AvisoSimulado,
-  Secao,
-  EstadoVazio,
-  PaginaCabecalho,
-  StatusBadge,
-  buttonVariants,
-  cn,
-} from '@frota/ui';
+import { Secao, EstadoVazio, PaginaCabecalho, StatusBadge, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { obterPessoa } from '@/lib/dados';
@@ -29,7 +21,6 @@ export default async function PessoaPage({ params }: { params: Promise<{ id: str
       <PaginaCabecalho
         titulo={p.nome}
         subtitulo={`${p.papel}${p.filial ? ` · ${p.filial}` : ''} · cadastro único (telefone é a chave de entrada no WhatsApp e no ERP)`}
-        acoes={<AvisoSimulado />}
       />
       <div className="grid gap-6 lg:grid-cols-2">
         <Secao aria-labelledby="telefones-titulo" className="flex flex-col gap-3">

@@ -49,7 +49,13 @@ Cria (ou completa, se já existir):
 - recurso de API `https://api.frota.local` com os escopos de `packages/auth/src/rbac.ts`;
 - os 7 papéis do PLANNING.md §5 com seus escopos;
 - o app **Frota Web** (Traditional), redirect `http://localhost:3000/callback`;
-- com `LOGTO_DEMO_PASSWORD` definido, um usuário `demo_<papel>` por papel.
+- com `LOGTO_DEMO_PASSWORD` definido, um usuário `demo_<papel>` por papel. O `demo_condutor`
+  tem o celular do condutor da demo no seed (João Pereira da Silva, `5566999990001`,
+  `TELEFONE_DEMO_CONDUTOR` em `packages/auth/src/demo.ts`): no primeiro acesso a API liga o
+  usuário ao cadastro da pessoa pelo telefone, e o `/campo` abre direto. Se o `demo_condutor`
+  já existia sem celular, o bootstrap grava o número; uma linha antiga em `usuarios` sem vínculo
+  só se liga depois de `POST /auth/sincronizar`. A API precisa do M2M
+  (`LOGTO_M2M_APP_ID`/`SECRET`) para ler o celular no Logto.
 
 - tela de login FrotAI (#56): só usuário + senha, sem cadastro, logo e cores da marca
   (`customCss`), bloqueio após **5** senhas erradas por **60 min** (`sentinelPolicy`) e
@@ -81,6 +87,12 @@ A pessoa do cadastro (`condutores`) entra com **qualquer celular** de `telefones
 A conta no Logto é criada pelo **gestor** em **Pessoas e senhas** ("Gerar acesso"), que mostra
 uma senha temporária de 6 dígitos uma vez. Usuários `demo_*` e de TI continuam entrando por
 usuário e senha direto no Logto (`/login`).
+
+Com `DEMO_ACESSO_RAPIDO=1` no web (#71), o `/entrar` mostra a caixa "Contas de teste" com um
+botão por perfil (`/login?hint=demo_<papel>`, que abre o Logto com o usuário preenchido) e o
+topo da gestão mostra "Trocar usuário (teste)" para `demo_*`. A troca grava a conta escolhida
+num cookie de 5 min, faz logout (volta à raiz, o único `postLogoutRedirectUri` registrado) e a
+raiz segue para o `/login` com essa conta. A senha de demonstração nunca chega ao web.
 
 ### Demo local
 

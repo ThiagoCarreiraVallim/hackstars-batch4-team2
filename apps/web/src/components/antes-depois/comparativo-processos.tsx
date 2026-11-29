@@ -1,6 +1,6 @@
-// Comparativo de processos (hoje × com a FrotAI), com tempos estimados: texto fixo, marcado
-// como simulado até o piloto medir com o cliente.
-import { AvisoSimulado, Secao, cx } from '@frota/ui';
+// Comparativo de processos (hoje × com a FrotAI), com tempos estimados: texto fixo de
+// apresentação, até o piloto medir com o cliente.
+import { Secao, cx } from '@frota/ui';
 import Link from 'next/link';
 import {
   PROCESSOS,
@@ -48,7 +48,6 @@ export function ComparativoProcessos({ processo: p }: { processo: ProcessoAntesD
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AvisoSimulado texto="estimativa · simulado" />
           <nav
             aria-label="Processo"
             className="flex gap-1 rounded-xl border border-border bg-white p-1"

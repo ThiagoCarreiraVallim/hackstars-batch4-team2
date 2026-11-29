@@ -7,7 +7,7 @@ describe('MobileShell', () => {
     const html = renderToStaticMarkup(
       <MobileShell
         titulo="Frota 360"
-        extra={<span>simulado</span>}
+        extra={<span>sem sinal</span>}
         ativo="/campo"
         nav={[
           { href: '/campo', rotulo: 'Início', icone: '⌂' },

@@ -1,6 +1,5 @@
 // "O que melhorou desde que a FrotAI entrou": medidos ao vivo (API) e metas fixas.
 import {
-  AvisoSimulado,
   Badge,
   Card,
   CardContent,
@@ -28,7 +27,6 @@ export function TabelaMelhorias({ indicadores }: { indicadores: IndicadoresAntes
           Chamados de {formatarData(periodo.de)} a {formatarData(periodo.ate)} · atualizado{' '}
           {formatarDataHora(indicadores.atualizadoEm)}
         </CardDescription>
-        {indicadores.simulado && <AvisoSimulado variante="faixa" className="mt-2" />}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <Table>
@@ -42,7 +40,7 @@ export function TabelaMelhorias({ indicadores }: { indicadores: IndicadoresAntes
           </TableHeader>
           <TableBody>
             {linhasAntesDepois(indicadores).map((l) => {
-              const selo = seloSituacao(l.situacao, indicadores.simulado);
+              const selo = seloSituacao(l.situacao);
               return (
                 <TableRow key={l.indicador}>
                   <TableCell className="whitespace-normal">{l.indicador}</TableCell>
