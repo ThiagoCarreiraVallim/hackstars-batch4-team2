@@ -40,6 +40,12 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
 - **Logto (Management API):** um cliente só, `src/auth/logto-management.ts` (token M2M em
   cache, erros do Logto viram 404/409/422/502/503). Serve ao JIT, ao `POST /auth/sincronizar`
   e à gestão de usuários.
+- **Papéis (#126):** o access token não traz `roles`. O JIT lê os papéis pelo M2M no primeiro
+  acesso e relê quando vencem (vazio: 5 min; com papel: 1 h; prazo de 3 s), e o webhook
+  `PostSignIn` relê a cada login. Logto fora não apaga papel; mudança audita
+  `usuario.papeis_alterados`. Correção dos vazios: `pnpm --filter @frota/api
+usuarios:sincronizar-papeis` (dry-run; `--aplicar` grava), na imagem
+  `node dist/usuarios-sincronizar-papeis.cli.js`.
 - **Gestão de usuários** (`src/gestao-usuarios/`, rotas `/usuarios`, escopo `usuarios:gerir`):
   os usuários vivem no Logto; o repositório abstrato tem implementação sobre o
   `LogtoManagement` e um falso em `src/__fixtures__/gestao-usuarios.ts`. Auditoria

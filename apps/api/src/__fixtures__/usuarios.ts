@@ -1,5 +1,5 @@
 import { condutorIdDoUsername } from '@frota/auth';
-import type { DadosUsuario, Usuario } from '../auth/usuarios.repositorio';
+import type { DadosUsuario, PapeisUsuario, Usuario } from '../auth/usuarios.repositorio';
 import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
 
 /** Repositório em memória para testes de service e de e2e sem banco. */
@@ -53,6 +53,15 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
     this.acessos++;
     const u = this.linhas.find((x) => x.id === id);
     if (u) u.ultimoAcessoEm = quando;
+  }
+
+  async atualizarPapeis(id: string, dados: PapeisUsuario) {
+    const u = this.linhas.find((x) => x.id === id);
+    if (u) Object.assign(u, dados);
+  }
+
+  async semPapeis() {
+    return this.linhas.filter((u) => u.ativo && u.papeisLogto.length === 0);
   }
 
   async condutorPorContato({
