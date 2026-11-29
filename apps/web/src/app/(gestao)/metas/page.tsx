@@ -1,5 +1,4 @@
 import {
-  AvisoSimulado,
   Badge,
   Card,
   CardContent,
@@ -64,7 +63,6 @@ export default async function MetasPage({ searchParams }: { searchParams: Promis
   const visao = lerVisaoMetas(busca.visao);
   const grafico = seriesDaVisao(visao, resultado.linhas);
   const vazio = resultado.linhas.length === 0;
-  const simulado = resultado.simulado || resultado.origem.manutencao === 'simulado';
   const usuario = sessao?.nome ?? 'anonimo';
 
   return (
@@ -73,18 +71,15 @@ export default async function MetasPage({ searchParams }: { searchParams: Promis
         titulo="Metas e resultado"
         subtitulo={`${tela.rotuloPeriodo} · combustível do Prime, manutenção da planilha do cliente`}
         acoes={
-          <>
-            {simulado && <AvisoSimulado />}
-            {can(sessao, 'veiculos:editar') && (
-              <EditarMetas
-                filiais={tela.opcoes.filiais}
-                departamentos={tela.opcoes.departamentos}
-                metas={tela.metas}
-                mes={mesAtualMt(agora)}
-                acao={salvarMetasAcao}
-              />
-            )}
-          </>
+          can(sessao, 'veiculos:editar') && (
+            <EditarMetas
+              filiais={tela.opcoes.filiais}
+              departamentos={tela.opcoes.departamentos}
+              metas={tela.metas}
+              mes={mesAtualMt(agora)}
+              acao={salvarMetasAcao}
+            />
+          )
         }
       />
       <FiltroBarUrl periodo={filtros.periodo} filtros={selectsDoFiltro(tela.opcoes, filtros)} />

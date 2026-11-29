@@ -46,11 +46,11 @@ describe('CardPostos', () => {
     expect(h).toContain('Gasolina compensa: o etanol está a 80 % do preço da gasolina.');
   });
 
-  it('marca posto simulado', () => {
+  it('posto simulado não ganha etiqueta', () => {
     const r = recomendacao();
     const primeiro = r.postos[0]!;
     r.postos[0] = { ...primeiro, posto: { ...primeiro.posto, simulado: true } };
-    expect(html(r)).toContain('simulado');
+    expect(html(r)).not.toContain('simulad');
   });
 
   it('vazio: avisa e oferece a busca no mapa', () => {

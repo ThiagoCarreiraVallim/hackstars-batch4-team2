@@ -1,4 +1,4 @@
-import { AvisoSimulado, Secao, EstadoVazio, PaginaCabecalho, cx } from '@frota/ui';
+import { Secao, EstadoVazio, PaginaCabecalho, cx } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { obterAntesDepois, type PassoProcesso } from '@/lib/dados';
@@ -51,7 +51,6 @@ export default async function AntesDepoisPage({
         subtitulo='Tempos de "hoje" são estimativas a partir do desafio (2-3 h no fechamento) e devem ser validados com a gestão de frota.'
         acoes={
           <>
-            <AvisoSimulado />
             <nav
               aria-label="Processo"
               className="flex gap-1 rounded-xl border border-border bg-white p-1"

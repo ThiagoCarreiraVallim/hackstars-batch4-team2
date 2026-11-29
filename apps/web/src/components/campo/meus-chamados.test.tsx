@@ -58,12 +58,12 @@ describe('ListaMeusChamados', () => {
     expect(render([chamado(1, { sla_horas: 240 })])).not.toContain('Atrasado');
   });
 
-  it('histórico da API ou abertura + status, e aviso de simulado', () => {
+  it('histórico da API ou abertura + status, sem aviso de simulado', () => {
     const sem = render([chamado(1)]);
     expect(sem).toContain('<summary');
     expect(sem).toContain('Histórico');
     expect(sem).toContain('Aberto em 21/11 08:00');
-    expect(sem).toContain('protótipo · dados simulados');
+    expect(sem).not.toContain('simulad');
     const com = render([
       chamado(1, {
         historico: [{ em: '2025-11-22T15:00:00Z', texto: 'Encaminhado à borracharia' }],

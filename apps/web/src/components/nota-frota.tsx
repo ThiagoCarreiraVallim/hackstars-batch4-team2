@@ -62,7 +62,6 @@ export function NotaFrotaCard({ nota, filial }: { nota: NotaFrota; filial: NotaF
       <p className="text-xs text-muted-foreground">
         Calculada com dados que o sistema já coleta: checklists semanais, prazo e responsável dos
         chamados e cadastro das pessoas da própria filial.
-        {nota.simulado ? ' Valores simulados.' : ''}
       </p>
     </Secao>
   );
