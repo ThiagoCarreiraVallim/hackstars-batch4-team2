@@ -11,6 +11,7 @@ const LINHA = {
   cnhValidade: new Date('2020-01-01T00:00:00Z'),
   filialId: '7a000000-0000-4000-8000-000000000001',
   filial: 'Sinop',
+  departamentoId: null,
   telefone: null,
   email: null,
   papel: 'condutor',
@@ -31,6 +32,13 @@ describe('CondutoresController (HTTP)', () => {
 
   beforeAll(async () => {
     t = await criarAppModulo(CondutoresModule, [[CondutoresRepositorio, repo]]);
+    // gestor de filial de Sinop (C4: sem filial ele não vê ninguém)
+    await t.usuarios.salvarDoLogto({
+      logtoId: 'sub-a',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: LINHA.filialId,
+    });
   });
   afterAll(() => t.fechar());
 
@@ -50,6 +58,7 @@ describe('CondutoresController (HTTP)', () => {
     expect(repo.listar).toHaveBeenCalledWith(
       expect.objectContaining({ cnh: 'alerta', ativo: true, diasAlerta: 30 }),
       expect.any(Date),
+      expect.objectContaining({ vazio: false }),
     );
     await t.http().get('/condutores?cnh=talvez').set('Authorization', TOKEN_SERVICO).expect(400);
   });
@@ -72,5 +81,23 @@ describe('CondutoresController (HTTP)', () => {
       .get('/condutores/c0000000-0000-4000-8000-000000000999')
       .set('Authorization', TOKEN_SERVICO)
       .expect(404);
+  });
+
+  it('escopo C4: gestor de outra filial não vê a pessoa (404) e a lista vem vazia', async () => {
+    await t.usuarios.salvarDoLogto({
+      logtoId: 'sub-sorriso',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: '7a000000-0000-4000-8000-000000000002',
+    });
+    const token = tokenPessoa('sub-sorriso', 'gestor_filial');
+    await t.http().get(`/condutores/${LINHA.id}`).set('Authorization', token).expect(404);
+    repo.listar.mockClear();
+    await t
+      .http()
+      .get('/condutores?filial_id=7a000000-0000-4000-8000-000000000001')
+      .set('Authorization', token)
+      .expect(200, []);
+    expect(repo.listar).not.toHaveBeenCalled();
   });
 });

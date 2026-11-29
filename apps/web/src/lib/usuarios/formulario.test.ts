@@ -20,7 +20,25 @@ describe('lerNovoUsuario', () => {
         senha: 'senha-forte-1',
         papeis: ['diretoria', 'financeiro'],
       },
+      setores: null,
     });
+  });
+  it('gestor de filial exige setor (C4) e devolve os setores marcados', () => {
+    const semSetor = lerNovoUsuario(form({ ...base, papeis: ['gestor_filial'] }));
+    expect(semSetor).toEqual({
+      ok: false,
+      erros: { departamentos: 'Escolha pelo menos um setor.' },
+    });
+    const comSetor = lerNovoUsuario(
+      form({ ...base, papeis: ['gestor_filial'], departamentos: ['d1', 'd2'] }),
+    );
+    expect(comSetor).toMatchObject({ ok: true, setores: ['d1', 'd2'] });
+    const edicao = lerAlteracaoUsuario(
+      form({ nome: 'Ana', email: '', senha: '', papeis: 'gestor_filial' }),
+    );
+    expect(edicao).toMatchObject({ ok: false, erros: { departamentos: expect.any(String) } });
+    const curta = lerNovoUsuario(form({ ...base, senha: 'x', papeis: ['gestor_filial'] }));
+    expect(curta.ok || Object.keys(curta.erros).sort()).toEqual(['departamentos', 'senha']);
   });
   it('inclui o e-mail quando informado', () => {
     const r = lerNovoUsuario(form({ ...base, email: 'a@x.com' }));
@@ -46,6 +64,7 @@ describe('lerAlteracaoUsuario', () => {
     ).toEqual({
       ok: true,
       dados: { nome: 'Ana', email: null, suspenso: false, papeis: ['admin_ti'] },
+      setores: null,
     });
     expect(lerAlteracaoUsuario(form({ nome: 'Ana', suspenso: 'on' }))).toMatchObject({
       ok: true,

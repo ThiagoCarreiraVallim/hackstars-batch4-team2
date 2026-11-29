@@ -17,6 +17,8 @@ export interface FormPessoaProps {
   acao: (anterior: EstadoCadastro, form: FormData) => Promise<EstadoCadastro>;
   filiais: Opcao[];
   setores: OpcaoSetor[];
+  /** C4: departamentos ativos que o gestor de filial pode acompanhar. */
+  setoresGestor?: Opcao[];
   veiculos?: OpcaoVeiculo[];
   inicial?: PessoaCadastro;
   /** Só o gestor de filial cadastra: nível fixo em Operação. */
@@ -29,6 +31,7 @@ export function FormPessoa({
   acao,
   filiais,
   setores,
+  setoresGestor = [],
   veiculos = [],
   inicial,
   soOperacao = false,
@@ -149,9 +152,10 @@ export function FormPessoa({
             </legend>
             <p className="text-sm text-muted-foreground">
               O gestor só vê veículos, pessoas, gastos e metas dos setores marcados.
+              {!criando && ' Sem marcar nenhum, os setores atuais ficam.'}
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
-              {daFilial.map((s) => (
+              {setoresGestor.map((s) => (
                 <label
                   key={s.id}
                   className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3"
@@ -160,14 +164,13 @@ export function FormPessoa({
                     type="checkbox"
                     name="setor_ids"
                     value={s.id}
-                    defaultChecked={inicial?.setorId === s.id}
                     className="size-5 accent-primary"
                   />
                   <span className="text-sm">{s.nome}</span>
                 </label>
               ))}
-              {!daFilial.length && (
-                <p className="text-sm text-muted-foreground">Nenhum setor nesta filial.</p>
+              {!setoresGestor.length && (
+                <p className="text-sm text-muted-foreground">Nenhum setor ativo.</p>
               )}
             </div>
           </fieldset>

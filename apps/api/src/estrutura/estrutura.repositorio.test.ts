@@ -25,10 +25,32 @@ describeComBanco('EstruturaRepositorioDrizzle (Postgres real)', () => {
   });
 
   it('departamentos e subunidades (áreas do orçamento)', async () => {
-    const deps = await repo.departamentos();
-    expect(deps.find((d) => d.codigo === 'servicos')!.veiculos).toBeGreaterThan(0);
+    const deps = await repo.departamentos({ incluirInativos: false });
+    const servicos = deps.find((d) => d.codigo === 'servicos')!;
+    expect(servicos.veiculos).toBeGreaterThan(0);
+    expect(servicos.ativo).toBe(true);
+    expect(await repo.departamentos({ incluirInativos: true, ids: [servicos.id] })).toHaveLength(1);
+    expect(await repo.departamentoPorNome('SERVIÇOS')).toEqual({ id: servicos.id });
+    expect(await repo.codigosDepartamento()).toContain('servicos');
     const areas = await repo.subunidades({ tipo: 'centro_custo', ativo: true });
     expect(areas.map((a) => a.codigo)).toEqual(expect.arrayContaining(['servicos', 'pecas']));
+  });
+
+  it('cria, renomeia e descontinua departamento (C4)', async () => {
+    const agora = new Date();
+    const s = sufixo();
+    const depto = await repo.criarDepartamento({ codigo: `teste_${s}`, nome: `Teste ${s}` }, agora);
+    expect(depto).toMatchObject({ ativo: true, pessoas: 0, veiculos: 0 });
+    const renomeado = await repo.atualizarDepartamento(
+      depto.id,
+      { nome: `Teste ${s} B`, ativo: false },
+      agora,
+    );
+    expect(renomeado).toMatchObject({ codigo: `teste_${s}`, nome: `Teste ${s} B`, ativo: false });
+    const ativos = await repo.departamentos({ incluirInativos: false });
+    expect(ativos.some((d) => d.id === depto.id)).toBe(false);
+    const todos = await repo.departamentos({ incluirInativos: true });
+    expect(todos.at(-1)!.ativo).toBe(false);
   });
 
   it('cria e atualiza filial e subunidade', async () => {

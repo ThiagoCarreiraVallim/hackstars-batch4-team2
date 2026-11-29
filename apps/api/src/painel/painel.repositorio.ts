@@ -13,6 +13,7 @@ import {
 } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gt, gte, inArray, isNull, lt, max, ne, or } from 'drizzle-orm';
+import { condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   ChamadoPainel,
@@ -43,9 +44,11 @@ export abstract class PainelRepositorio {
 
 const doVeiculo = (e: Escopo) =>
   and(
-    e.empresaId ? eq(veiculos.empresaId, e.empresaId) : undefined,
-    e.filialId ? eq(veiculos.filialId, e.filialId) : undefined,
-    e.departamentoId ? eq(veiculos.departamentoId, e.departamentoId) : undefined,
+    condicaoDeArea(e, {
+      empresaId: veiculos.empresaId,
+      filialId: veiculos.filialId,
+      departamentoId: veiculos.departamentoId,
+    }),
     e.veiculoId ? eq(veiculos.id, e.veiculoId) : undefined,
   );
 
@@ -68,12 +71,7 @@ export class PainelRepositorioDrizzle extends PainelRepositorio {
         empresaId: filiais.empresaId,
       })
       .from(filiais)
-      .where(
-        and(
-          e.empresaId ? eq(filiais.empresaId, e.empresaId) : undefined,
-          e.filialId ? eq(filiais.id, e.filialId) : undefined,
-        ),
-      );
+      .where(condicaoDeArea(e, { empresaId: filiais.empresaId, filialId: filiais.id }));
   }
 
   async veiculos(e: Escopo) {
@@ -151,7 +149,10 @@ export class PainelRepositorioDrizzle extends PainelRepositorio {
       .where(
         and(
           eq(condutores.ativo, true),
-          e.filialId ? eq(condutores.filialId, e.filialId) : undefined,
+          condicaoDeArea(e, {
+            filialId: condutores.filialId,
+            departamentoId: condutores.departamentoId,
+          }),
           e.veiculoId
             ? inArray(
                 condutores.id,
@@ -219,8 +220,7 @@ export class PainelRepositorioDrizzle extends PainelRepositorio {
       .innerJoin(filiais, eq(filiais.id, orcamentos.filialId))
       .where(
         and(
-          e.empresaId ? eq(filiais.empresaId, e.empresaId) : undefined,
-          e.filialId ? eq(orcamentos.filialId, e.filialId) : undefined,
+          condicaoDeArea(e, { empresaId: filiais.empresaId, filialId: orcamentos.filialId }),
           gte(orcamentos.competencia, inicioAno),
           lt(orcamentos.competencia, e.fim),
         ),

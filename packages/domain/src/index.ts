@@ -16,6 +16,7 @@ export * from './regras/regra-abastecimento';
 export * from './regras/vencimentos';
 export * from './regras/cota-combustivel';
 export * from './regras/cadastro';
+export * from './regras/departamento';
 export * from './regras/preco-posto';
 export * from './regras/economia-combustivel';
 export * from './regras/unidades';

@@ -30,6 +30,12 @@ describe('menuGestao', () => {
     expect(hrefs('diretoria')).not.toContain('/usuarios');
   });
 
+  it('Departamentos só para quem edita cadastros (veiculos:editar)', () => {
+    expect(hrefs('gestao_frota')).toContain('/departamentos');
+    expect(hrefs('gestor_filial')).not.toContain('/departamentos');
+    expect(hrefs('diretoria')).not.toContain('/departamentos');
+  });
+
   it('Pessoas e senhas só para quem reseta senha (gestor de filial e gestão de frota)', () => {
     expect(hrefs('gestor_filial')).toContain('/pessoas-senhas');
     expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');

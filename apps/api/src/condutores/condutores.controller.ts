@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { escopoDaSessao } from '../auth/escopo';
 import { UsuarioAtual, type Autenticado } from '../auth/usuario-atual';
 import { idPipe, respostaLista, respostaUm } from '../comum/respostas';
 import { ApiConsultaZod, ZodPipe } from '../comum/zod';
@@ -28,7 +29,7 @@ export class CondutoresController {
     @Query(new ZodPipe(filtrosCondutoresSchema)) filtros: FiltrosCondutores,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.condutores.listar(filtros, usuario);
+    return this.condutores.listar(filtros, usuario, escopoDaSessao(usuario));
   }
 
   @Get(':id')
@@ -40,6 +41,6 @@ export class CondutoresController {
     @Query(new ZodPipe(detalheCondutorSchema)) consulta: ConsultaDetalheCondutor,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.condutores.detalhe(id, consulta, usuario);
+    return this.condutores.detalhe(id, consulta, usuario, escopoDaSessao(usuario));
   }
 }

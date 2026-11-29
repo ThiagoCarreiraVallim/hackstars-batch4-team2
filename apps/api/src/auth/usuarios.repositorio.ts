@@ -1,5 +1,5 @@
 import { condutorIdDoUsername } from '@frota/auth';
-import { condutores, telefonesPessoa, usuarios, type Db } from '@frota/db';
+import { condutores, telefonesPessoa, usuarioDepartamentos, usuarios, type Db } from '@frota/db';
 import { variantesTelefoneE164 } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, inArray, or, sql } from 'drizzle-orm';
@@ -27,6 +27,8 @@ export abstract class UsuariosRepositorio {
     telefone?: string | null;
     username?: string | null;
   }): Promise<{ id: string; filialId: string } | null>;
+  /** C4: ids dos setores que o usuário acompanha (`usuario_departamentos`). */
+  abstract departamentosDoUsuario(usuarioId: string): Promise<string[]>;
 }
 
 @Injectable()
@@ -107,5 +109,13 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
       .where(or(...filtros))
       .limit(1);
     return c ?? null;
+  }
+
+  async departamentosDoUsuario(usuarioId: string) {
+    const linhas = await this.db
+      .select({ id: usuarioDepartamentos.departamentoId })
+      .from(usuarioDepartamentos)
+      .where(eq(usuarioDepartamentos.usuarioId, usuarioId));
+    return linhas.map((l) => l.id);
   }
 }

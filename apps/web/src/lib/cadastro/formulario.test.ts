@@ -65,6 +65,8 @@ describe('lerPessoa', () => {
   });
 
   it('correção: celulares em branco ficam como estão; gestor leva os setores', () => {
+    const semSetores = lerPessoa(form({ ...pessoa, papel: 'gestor_filial' }), 'corrigir');
+    expect(semSetores.ok && semSetores.corpo).toMatchObject({ setor_ids: [] });
     const r = lerPessoa(
       form({ ...pessoa, celulares: '', papel: 'gestor_filial', setor_ids: ['s1', 's2'] }),
       'corrigir',
