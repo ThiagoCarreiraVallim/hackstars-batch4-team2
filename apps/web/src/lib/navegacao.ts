@@ -28,7 +28,8 @@ export interface ItemMenuGestao extends NavItem {
 }
 
 interface ItemMenu extends ItemMenuGestao {
-  escopo?: Scope;
+  /** Com lista, basta ter qualquer um dos escopos. */
+  escopo?: Scope | readonly Scope[];
   whatsapp?: boolean;
 }
 
@@ -108,7 +109,7 @@ const MENU_GESTAO: ItemMenu[] = [
     rotulo: 'Integrações',
     icone: 'integracoes',
     secao: 'Dados e sistema',
-    escopo: 'painel:ler',
+    escopo: ['veiculos:editar', 'integracoes:gerir'],
   },
   {
     href: '/usuarios',
@@ -132,9 +133,15 @@ export function hrefConfiguracoes(sessao: Sessao | null): string | null {
   return podeGerirWhatsapp(sessao) ? '/configuracoes/whatsapp' : null;
 }
 
+function temEscopo(sessao: Sessao | null, escopo: ItemMenu['escopo']): boolean {
+  if (!escopo) return true;
+  const lista: readonly Scope[] = typeof escopo === 'string' ? [escopo] : escopo;
+  return lista.some((e) => can(sessao, e));
+}
+
 export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
-  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : !i.escopo || can(sessao, i.escopo))).map(
+  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : temEscopo(sessao, i.escopo))).map(
     ({ href, rotulo, icone, secao, whatsapp }) => ({
       href: whatsapp ? config! : href,
       rotulo,

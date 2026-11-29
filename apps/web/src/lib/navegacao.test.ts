@@ -35,6 +35,13 @@ describe('menuGestao', () => {
     expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');
     expect(hrefs('admin_ti')).not.toContain('/pessoas-senhas');
   });
+  it('Integrações só para quem importa (veiculos:editar ou integracoes:gerir)', () => {
+    expect(hrefs('gestao_frota')).toContain('/importacao');
+    expect(hrefs('admin_ti')).toContain('/importacao');
+    expect(hrefs('diretoria')).not.toContain('/importacao');
+    expect(hrefs('gestor_filial')).not.toContain('/importacao');
+    expect(hrefs('financeiro')).not.toContain('/importacao');
+  });
   it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
     expect(hrefConfiguracoes(sessaoSimulada('gestao_frota', {}))).toBe('/configuracoes');
     expect(hrefConfiguracoes(sessaoSimulada('admin_ti', {}))).toBe('/configuracoes/whatsapp');
