@@ -10,7 +10,12 @@
 //   abastecimento → abastecimentos.transacao_prime_id = prime:<emp>:<codAbastecimento>
 // Registro que não veio do Prime (cadastro na tela, seed) nunca é sobrescrito. km só sobe.
 import { chaveTexto, departamentoDaSubunidade } from '@frota/integrations';
-import type { DepartamentoCodigo, EmpresaCodigo } from '@frota/domain';
+import {
+  cidadeDaUnidade,
+  unidadeInexistente,
+  type DepartamentoCodigo,
+  type EmpresaCodigo,
+} from '@frota/domain';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Db } from './client';
 import type {
@@ -42,6 +47,7 @@ import {
 export const ORIGEM_PRIME = 'prime_anonimizado' as const;
 export const CIDADE_NAO_INFORMADA = 'Não informada';
 export const SEM_UNIDADE = 'SEM UNIDADE (Prime)';
+export const AVISO_UNIDADE_INEXISTENTE = 'unidade inexistente segundo o cliente';
 const LOTE = 500;
 /** Erros e avisos guardados em importacoes (o total vai nas contagens). */
 const MAX_GRAVADOS = 500;
@@ -100,6 +106,9 @@ export interface ResumoCargaPrime {
   limpos: Record<string, number>;
   avisos: number;
 }
+
+/** Cidade da filial vazia ou "Não informada" (o padrão da carga). */
+const cidadeNaoInformada = sql`(trim(${filiais.cidade}) = '' or lower(trim(${filiais.cidade})) = lower(${CIDADE_NAO_INFORMADA}))`;
 
 const lotes = <T>(xs: T[], n = LOTE) =>
   Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, (i + 1) * n));
@@ -317,6 +326,7 @@ class Gravador {
     abastecimentos: { criados: 0, atualizados: 0, semCondutor: 0 },
   };
   private readonly filialPorUnidade = new Map<string, string>();
+  private readonly unidadesInexistentes = new Set<string>();
   private readonly subPorNome = new Map<string, { id: string; filialId: string }>();
   private readonly deptoPorCodigo = new Map<DepartamentoCodigo, string>();
   /** Qualquer chave do veículo (placa, chassi, RENAVAM) → veículo já resolvido nesta carga. */
@@ -364,8 +374,18 @@ class Gravador {
   async estrutura() {
     const unidades = new Set<string>();
     const subs = new Map<string, string | null>();
-    for (const x of [...this.carga.veiculos, ...this.carga.condutores]) {
-      if (x.unidade) unidades.add(x.unidade);
+    const cadastros = [
+      ...this.carga.veiculos.map((x) => ({ ...x, arquivo: 'cadastro de veículos' })),
+      ...this.carga.condutores.map((x) => ({ ...x, arquivo: 'cadastro de condutores' })),
+    ];
+    for (const x of cadastros) {
+      if (x.unidade && unidadeInexistente(x.unidade)) {
+        // AMAZ07–11: a filial não é criada; a linha fica na SEM UNIDADE (cidade não informada)
+        if (!this.unidadesInexistentes.has(x.unidade)) {
+          this.unidadesInexistentes.add(x.unidade);
+          this.avisar(x.arquivo, x.linha, `${AVISO_UNIDADE_INEXISTENTE} (${x.unidade})`);
+        }
+      } else if (x.unidade) unidades.add(x.unidade);
       if (x.subunidade && !subs.get(x.subunidade)) subs.set(x.subunidade, x.unidade);
     }
     for (const x of this.carga.abastecimentos) {
@@ -378,15 +398,18 @@ class Gravador {
   }
 
   private async filial(unidade: string | null): Promise<string> {
+    if (unidade && unidadeInexistente(unidade)) return this.filial(null);
     const nome = unidade ?? SEM_UNIDADE;
     const cache = this.filialPorUnidade.get(nome);
     if (cache) return cache;
+    const local = unidade ? cidadeDaUnidade(unidade) : null;
     const [f] = await this.tx
       .insert(filiais)
       .values({
         empresaId: this.empresaId,
         nome,
-        cidade: CIDADE_NAO_INFORMADA,
+        cidade: local?.cidade ?? CIDADE_NAO_INFORMADA,
+        uf: local?.uf ?? 'MT',
         unidadePrime: nome,
         ...this.prime,
         criadoEm: this.o.agora,
@@ -394,7 +417,14 @@ class Gravador {
       })
       .onConflictDoUpdate({
         target: [filiais.empresaId, filiais.unidadePrime],
-        set: { atualizadoEm: this.o.agora },
+        // a cidade só entra onde ainda não foi informada: correção feita à mão fica
+        set: local
+          ? {
+              cidade: sql`case when ${cidadeNaoInformada} then excluded.cidade else ${filiais.cidade} end`,
+              uf: sql`case when ${cidadeNaoInformada} then excluded.uf else ${filiais.uf} end`,
+              atualizadoEm: this.o.agora,
+            }
+          : { atualizadoEm: this.o.agora },
       })
       .returning({ id: filiais.id, novo: sql<boolean>`(xmax = 0)`, simulado: filiais.simulado });
     if (f!.simulado) {
