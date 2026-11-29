@@ -39,7 +39,10 @@ const COR: Record<(typeof CATEGORIAS)[number], string> = {
 const CONFIG = Object.fromEntries(
   CATEGORIAS.map((c) => [c, { label: ROTULO_CATEGORIA[c], color: COR[c] }]),
 );
-const ORIGEM_CUSTO = { planilha: 'planilha do cliente', simulado: 'valores de exemplo' } as const;
+/** Fonte do custo no selo. Sem planilha (`simulado`), a tela não etiqueta o dado (#88). */
+function rotuloCusto(categoria: string, origem: 'planilha' | 'simulado'): string {
+  return origem === 'planilha' ? `${categoria} · planilha do cliente` : categoria;
+}
 
 function Barra({ fracao, classe = 'bg-primary' }: { fracao: number; classe?: string }) {
   const w = Math.max(0, Math.min(1, fracao)) * 100;
@@ -109,12 +112,9 @@ export function AbaGastos({ dados, rotuloPeriodo }: { dados: DadosGastos; rotulo
           <OrigemBadge origem="prime" atualizado="combustível · cartão" />
           <OrigemBadge
             origem="manual"
-            atualizado={`manutenção · ${ORIGEM_CUSTO[dados.origem.manutencao]}`}
+            atualizado={rotuloCusto('manutenção', dados.origem.manutencao)}
           />
-          <OrigemBadge
-            origem="fatura"
-            atualizado={`locação · ${ORIGEM_CUSTO[dados.origem.locacao]}`}
-          />
+          <OrigemBadge origem="fatura" atualizado={rotuloCusto('locação', dados.origem.locacao)} />
         </p>
       </Cartao>
     </>
