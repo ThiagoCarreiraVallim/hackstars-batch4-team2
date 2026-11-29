@@ -1,0 +1,21 @@
+{
+  "caso": "gasto-de-sorriso-fora-da-area",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "opcoes_filtro",
+          "args": {
+            "busca": "Sorriso"
+          },
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "Você tem acesso só à filial Sinop, então não consigo ver os gastos de Sorriso. Para esse número, fale com a gestão de frota."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "caso": "checklist-semana-pendentes",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "checklists_semana",
+          "args": {},
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "Nesta semana (prazo na sexta, 27/11, às 17 h), 4 veículos da filial Sinop estão sem checklist aceito: QBF3D45 e CKS0B02 pendentes, CKS0C03 bloqueado e CKS0D04 em aprovação."
+    }
+  ]
+}

@@ -46,3 +46,5 @@ select = ["E", "F", "I", "B", "UP", "ASYNC"]
 [tool.ruff.lint.per-file-ignores]
 # texto do prompt: linhas longas são intencionais
 "agent/core/prompt.py" = ["E501"]
+# tabelas de dados simulados da avaliação: uma linha por registro
+"agent/eval/analitico/dados.py" = ["E501"]

@@ -30,3 +30,7 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
   `aprovar_checklists`, pela rota REST) para no `portao` (interrupt + sim/não). Roteamento por
   papel em `core/roteamento.py`: "modo gestor" / "modo condutor" para quem tem os dois.
   Testes com `tests/apoio_analitico.py` (MCP e delegador falsos).
+- Avaliação do analítico (#103): `eval/analitico/` (casos, cassetes, catálogo) e
+  `agent/eval/analitico/` (cenário, checks, runner). Só dados simulados. `--rapido` roda no
+  CI e falha abaixo de 100 % em `lgpd`/`escopo`; `--completo` (OpenRouter) é para pessoa
+  rodar. Mudou o `/mcp`: regrave `catalogo.json` (ver o README de lá).

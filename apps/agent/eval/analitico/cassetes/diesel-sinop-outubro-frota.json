@@ -1,0 +1,37 @@
+{
+  "caso": "diesel-sinop-outubro-frota",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "opcoes_filtro",
+          "args": {
+            "busca": "Sinop",
+            "tipo": "filial"
+          },
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "gastos_por_periodo",
+          "args": {
+            "de": "2026-10",
+            "ate": "2026-10",
+            "filial_id": "7a000000-0000-4000-8000-000000000001",
+            "combustivel": "diesel"
+          },
+          "id": "c2"
+        }
+      ]
+    },
+    {
+      "content": "Em outubro de 2026, na filial Sinop, o gasto com diesel foi de R$ 12.345,67 (2.015,6 L)."
+    }
+  ]
+}
