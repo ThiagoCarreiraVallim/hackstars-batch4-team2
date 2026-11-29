@@ -16,6 +16,7 @@ describe('menuGestao', () => {
   it('gestão de frota vê tudo, inclusive Configurações (regras e cadastros)', () => {
     expect(hrefs('gestao_frota')).toContain('/configuracoes');
     expect(hrefs('gestao_frota')).toContain('/fechamento');
+    expect(hrefs('gestao_frota')).toContain('/precos-rede');
   });
 
   it('admin de TI vê Configurações mas não Veículos', () => {
@@ -56,9 +57,12 @@ describe('agruparMenu', () => {
   });
 
   it('não mostra seção vazia', () => {
-    const grupos = agruparMenu(menuGestao(sessaoSimulada('diretoria', {})));
-    expect(grupos.map((g) => g.secao)).not.toContain('Financeiro');
-    expect(grupos.every((g) => g.itens.length > 0)).toBe(true);
+    const grupos = agruparMenu([
+      { href: '/painel', rotulo: 'Painel', icone: 'painel', secao: 'Visão geral' },
+      { href: '/usuarios', rotulo: 'Usuários', icone: 'usuarios', secao: 'Dados e sistema' },
+    ]);
+    expect(grupos.map((g) => g.secao)).toEqual(['Visão geral', 'Dados e sistema']);
+    expect(agruparMenu([])).toEqual([]);
   });
 });
 

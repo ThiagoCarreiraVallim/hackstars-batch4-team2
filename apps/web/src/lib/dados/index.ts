@@ -12,4 +12,5 @@ export * from './ordens-servico';
 export * from './painel';
 export * from './painel-visoes';
 export * from './pessoas';
+export * from './prime';
 export * from './veiculos';

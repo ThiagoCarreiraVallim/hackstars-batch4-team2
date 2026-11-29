@@ -21,6 +21,7 @@ import {
 import {
   ArrowLeftRightIcon,
   Columns2Icon,
+  FuelIcon,
   LayoutDashboardIcon,
   MessageSquareWarningIcon,
   ReceiptIcon,
@@ -43,6 +44,7 @@ export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   veiculos: TruckIcon,
   usuarios: UsersIcon,
   integracoes: ArrowLeftRightIcon,
+  'precos-rede': FuelIcon,
   fechamento: ReceiptIcon,
   conciliacao: ScaleIcon,
   chamados: MessageSquareWarningIcon,

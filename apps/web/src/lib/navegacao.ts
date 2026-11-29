@@ -10,6 +10,7 @@ export type IconeMenu =
   | 'veiculos'
   | 'usuarios'
   | 'integracoes'
+  | 'precos-rede'
   | 'fechamento'
   | 'conciliacao'
   | 'chamados'
@@ -79,6 +80,13 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'fechamento',
     secao: 'Financeiro',
     escopo: 'fechamento:gerar',
+  },
+  {
+    href: '/precos-rede',
+    rotulo: 'Preços da rede',
+    icone: 'precos-rede',
+    secao: 'Financeiro',
+    escopo: 'painel:ler',
   },
   {
     href: '/importacao',

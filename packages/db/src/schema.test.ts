@@ -23,8 +23,10 @@ import {
   ORDEM_SERVICO_SITUACOES,
   ORDEM_SERVICO_TIPOS,
   ORIGENS,
+  ORIGENS_DADO,
   PAPEIS,
   PRIORIDADES,
+  PRODUTOS_POSTO,
   REGRA_ESCOPOS,
   REVISAO_SITUACOES,
   SUBUNIDADE_TIPOS,
@@ -33,6 +35,7 @@ import {
   VEICULO_SITUACOES,
   VEICULO_TIPOS,
   VEICULO_USOS,
+  VINCULOS_PRIME,
 } from '@frota/domain';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
@@ -74,6 +77,9 @@ describe('schema do banco × domínio', () => {
     ['veiculo_tipo', schema.veiculoTipo.enumValues, VEICULO_TIPOS],
     ['orcamento_categoria', schema.orcamentoCategoria.enumValues, ORCAMENTO_CATEGORIAS],
     ['orcamento_origem', schema.orcamentoOrigem.enumValues, ORCAMENTO_ORIGENS],
+    ['origem_dado', schema.origemDado.enumValues, ORIGENS_DADO],
+    ['vinculo_prime', schema.vinculoPrime.enumValues, VINCULOS_PRIME],
+    ['produto_posto', schema.produtoPosto.enumValues, PRODUTOS_POSTO],
   ])('enum %s igual ao domínio', (_nome, banco, dominio) => {
     expect(banco).toEqual([...dominio]);
   });

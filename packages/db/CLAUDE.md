@@ -15,5 +15,16 @@
 - Tabela preenchida pelo seed tem coluna `simulado`. O seed é determinístico e idempotente
   (`src/seed.ts`, semente e data de referência fixas).
 - `DATABASE_URL` em `packages/db/.env` (modelo: `.env.example`).
+- Carga do export real do Prime: `pnpm --filter @frota/db importar:prime -- --dir <pasta>`
+  `--empresa <código>` (`src/importar-prime-*.ts`). Sempre pseudonimiza (HMAC; sem
+  `PRIME_ANONIMIZACAO_CHAVE` aborta) e varre o texto livre atrás de nome/documento/placa
+  originais. Veículo casa por `veiculos_chaves` (placa nos 2 formatos, chassi, RENAVAM),
+  condutor por `chave_anonima`; por `codigo_prime` só com `origem_dado = 'prime_anonimizado'`
+  (valor de enum da 1ª versão: o dado é pseudonimizado, não anônimo). Registro de fora do Prime
+  não é alterado; km só sobe. O seed usa `codigo_prime` >= 9.000.000. Erro do banco sai só com
+  código e constraint (`mensagemDeFalha`). Teste com banco: `DATABASE_URL_TESTE` cria um banco
+  descartável (`__fixtures__/banco-temporario.ts`). Agentes rodam só contra banco local com dado
+  sintético (`src/__fixtures__/prime-export.ts`); a carga em produção é feita por uma pessoa.
+  Mapa e lacunas: `docs/DADOS-REAIS.md`.
 
 Skill: `schema-banco`.

@@ -24,7 +24,7 @@ import {
   listarVeiculos,
   type VeiculoResumo,
 } from '@/lib/dados';
-import { formatarKm, formatarPlaca } from '@/lib/formatar';
+import { formatarAno, formatarKm, formatarPlaca } from '@/lib/formatar';
 import { exigirEscopo } from '@/lib/permissao';
 
 export const metadata: Metadata = { title: 'Veículos' };
@@ -157,7 +157,7 @@ export default async function VeiculosPage({
             {
               chave: 'modelo',
               titulo: 'Modelo',
-              render: (v) => `${v.marca} ${v.modelo} · ${v.ano}`,
+              render: (v) => `${v.marca} ${v.modelo} · ${formatarAno(v.ano)}`,
             },
             {
               chave: 'filial',
@@ -169,7 +169,16 @@ export default async function VeiculosPage({
                 </span>
               ),
             },
-            { chave: 'depto', titulo: 'Departamento', render: (v) => v.departamentoNome },
+            {
+              chave: 'depto',
+              titulo: 'Depto · subunidade Prime',
+              render: (v) => (
+                <span className="flex flex-col">
+                  <span>{v.departamentoNome}</span>
+                  <span className="text-xs text-muted-foreground">{v.prime.subunidade}</span>
+                </span>
+              ),
+            },
             { chave: 'contrato', titulo: 'Contrato', render: (v) => CONTRATO_ROTULOS[v.contrato] },
             {
               chave: 'condutor',

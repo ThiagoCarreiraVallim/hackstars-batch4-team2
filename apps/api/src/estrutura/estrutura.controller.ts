@@ -66,9 +66,12 @@ export class EstruturaController {
   @Get('filiais/:id/veiculos')
   @ApiOperation({ summary: 'Veículos da filial (contrato do agente)' })
   @ApiOkResponse(lista(veiculoRespostaSchema))
-  async veiculosDaFilial(@Param('id', idPipe) id: string) {
+  async veiculosDaFilial(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
     await this.estrutura.filial(id);
-    return this.veiculos.listar(filtrosVeiculosSchema.parse({ filialId: id, limite: 1000 }));
+    return this.veiculos.listar(
+      filtrosVeiculosSchema.parse({ filialId: id, limite: 1000 }),
+      usuario,
+    );
   }
 
   @Post('filiais')

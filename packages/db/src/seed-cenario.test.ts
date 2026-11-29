@@ -46,7 +46,7 @@ describe('cenário da demo do agente', () => {
     expect(pessoas).toHaveLength(6);
     expect(pessoas.every((p) => p.telefone?.startsWith('5566999990'))).toBe(true);
     expect(pessoas.map((p) => p.papel)).toContain('gestao_frota');
-    expect(pessoas.every((p) => validarCpf(p.cpf))).toBe(true);
+    expect(pessoas.every((p) => validarCpf(p.cpf ?? ''))).toBe(true);
   });
 
   it('os 7 veículos do cenário existem, com cartão Prime', () => {

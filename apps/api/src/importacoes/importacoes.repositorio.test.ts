@@ -70,6 +70,10 @@ describeComBanco('ImportacoesRepositorioDrizzle (Postgres real)', () => {
     const [filial] =
       await conexao.sql`select id from filiais where cidade = 'Lucas do Rio Verde' limit 1`;
     expect(await repo.filialExiste(filial!.id)).toBe(true);
+    // o banco de teste é o seed (simulado): sem frota do Prime, a planilha de frota é aceita
+    const [prime] =
+      await conexao.sql`select (exists (select 1 from veiculos where origem_dado = 'prime_anonimizado') or exists (select 1 from condutores where origem_dado = 'prime_anonimizado')) as tem`;
+    expect(await repo.temDadosPrime()).toBe(prime!.tem);
     const orc = {
       aba: 'Frota',
       linha: 5,

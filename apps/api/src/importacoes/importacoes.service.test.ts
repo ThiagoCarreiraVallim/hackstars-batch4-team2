@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditoriaService } from '../core/auditoria.service';
 import type { ImportacoesRepositorio } from './importacoes.repositorio';
 import { enviarImportacaoSchema } from './importacoes.schema';
-import { ImportacoesService } from './importacoes.service';
+import { ImportacoesService, PLANILHA_FROTA_COM_PRIME } from './importacoes.service';
 
 /** .xlsx sintético (dados inventados). */
 export async function planilha(abas: Record<string, unknown[][]>): Promise<Buffer> {
@@ -42,6 +42,7 @@ describe('ImportacoesService', () => {
       jaImportado: vi.fn().mockResolvedValue(null),
       registrar: vi.fn(async (d) => ({ ...IMP, ...d })),
       filialExiste: vi.fn(async (id: string) => id === '7a000000-0000-4000-8000-000000000001'),
+      temDadosPrime: vi.fn().mockResolvedValue(false),
       aplicarRelacaoVeiculos: vi.fn().mockResolvedValue({ criados: 1, atualizados: 1, avisos: [] }),
       aplicarOrcamento: vi.fn().mockResolvedValue({ criados: 2, atualizados: 0, avisos: [] }),
     };
@@ -145,6 +146,40 @@ describe('ImportacoesService', () => {
       expect.objectContaining({ situacao: 'falhou' }),
       expect.any(Date),
     );
+  });
+
+  it('banco com dado do Prime recusa a planilha de frota com 409 (prévia e aplicação)', async () => {
+    repo.temDadosPrime!.mockResolvedValue(true);
+    const buffer = await planilha(RELACAO);
+    for (const aplicar of [undefined, 'true']) {
+      const erro = await servico
+        .enviar(
+          arquivo(buffer),
+          enviarImportacaoSchema.parse({ fonte: 'planilha_frota', aplicar }),
+          's',
+        )
+        .catch((e: unknown) => e);
+      expect(erro).toBeInstanceOf(ConflictException);
+      expect((erro as ConflictException).message).toBe(PLANILHA_FROTA_COM_PRIME);
+    }
+    expect(PLANILHA_FROTA_COM_PRIME).toMatch(/importar:prime/);
+    expect(repo.registrar).not.toHaveBeenCalled();
+    expect(repo.aplicarRelacaoVeiculos).not.toHaveBeenCalled();
+    // o orçamento não tem placa nem pessoa: continua aceito
+    const r = await servico.enviar(
+      arquivo(
+        await planilha({
+          Frota: [['JANEIRO'], [null, 'ADM', 'Serviços'], ['CARTÃO'], ['Diesel', 100, 200]],
+        }),
+      ),
+      enviarImportacaoSchema.parse({
+        fonte: 'planilha_orcamento',
+        ano: '2026',
+        filialId: '7a000000-0000-4000-8000-000000000001',
+      }),
+      's',
+    );
+    expect(r.aplicada).toBe(false);
   });
 
   it('lista e detalhe com 404', async () => {
