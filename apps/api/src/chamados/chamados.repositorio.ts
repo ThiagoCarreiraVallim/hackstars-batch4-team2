@@ -303,14 +303,16 @@ export class ChamadosRepositorioDrizzle extends ChamadosRepositorio {
 
   async listar(f: FiltrosChamados, escopo: EscopoSessao, agora: Date) {
     const fechado = inArray(chamados.status, ['resolvido', 'cancelado']);
-    const atrasadoSql = and(not(fechado), lt(prazoSql, agora));
+    // prazoSql é expressão crua: o Date vai como texto ISO com cast explícito
+    const agoraSql = sql`${agora.toISOString()}::timestamptz`;
+    const atrasadoSql = and(not(fechado), lt(prazoSql, agoraSql));
     const condicoes: (SQL | undefined)[] = [
       f.veiculoId ? eq(chamados.veiculoId, f.veiculoId) : undefined,
       f.abertoPor ? eq(chamados.abertoPor, f.abertoPor) : undefined,
       f.status ? eq(chamados.status, f.status) : undefined,
       f.etapa ? inArray(chamados.status, STATUS_DA_ETAPA[f.etapa]) : undefined,
       f.atrasado === true ? atrasadoSql : undefined,
-      f.atrasado === false ? or(fechado, gte(prazoSql, agora)) : undefined,
+      f.atrasado === false ? or(fechado, gte(prazoSql, agoraSql)) : undefined,
       f.responsavel ? eq(chamados.responsavel, f.responsavel) : undefined,
       f.filialId ? eq(veiculos.filialId, f.filialId) : undefined,
       f.departamentoId ? eq(veiculos.departamentoId, f.departamentoId) : undefined,

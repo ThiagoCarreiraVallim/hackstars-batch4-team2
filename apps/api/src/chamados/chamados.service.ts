@@ -105,7 +105,8 @@ export class ChamadosService {
 
   async abrir(
     { foto, evidencias, ...dados }: CriarChamado,
-    usuario: Autenticado,
+    /** Quem abriu; `string` = só o `atorId` (ex.: chamado aberto pelo checklist). */
+    usuario: Autenticado | string,
     agora = new Date(),
   ): Promise<ChamadoResposta | Repetido<ChamadoResposta>> {
     const arquivos: EvidenciaChamadoEnviada[] = [
@@ -141,7 +142,7 @@ export class ChamadosService {
       gravadas.push({ ...g, tipo: a.tipo, nome: a.nome });
     }
 
-    const ator = atorId(usuario);
+    const ator = typeof usuario === 'string' ? usuario : atorId(usuario);
     const canal = ROTULO_CANAL[dados.origem] ?? dados.origem;
     const n = gravadas.length;
     for (let tentativa = 1; ; tentativa++) {
@@ -164,7 +165,7 @@ export class ChamadosService {
             enviadoPor: ator,
             abertura: {
               atorId: ator,
-              atorNome: nomeDoAtor(usuario),
+              atorNome: typeof usuario === 'string' ? null : nomeDoAtor(usuario),
               deStatus: null,
               paraStatus: 'aberto',
               responsavel: null,

@@ -172,7 +172,7 @@ export const checklistRespostaSchema = z.object({
   danos: z.array(danoRespostaSchema),
   /** Só no POST: o que aconteceu com o cartão (null = nada a fazer). */
   liberacao: liberacaoSchema.nullable().optional(),
-  /** Só no POST: chamados abertos pelas respostas Sim/Não (protocolo null até o C5). */
+  /** Só no POST: chamados abertos pelas respostas Sim/Não, com o protocolo do C5. */
   chamadosAbertos: z
     .array(z.object({ id: z.uuid(), categoria: z.string(), protocolo: z.string().nullable() }))
     .optional(),
