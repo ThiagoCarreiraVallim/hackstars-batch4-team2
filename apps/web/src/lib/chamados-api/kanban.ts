@@ -3,6 +3,8 @@
 import type { Role } from '@frota/auth';
 import { situacaoPrazo, type EtapaKanban } from '@frota/domain';
 import { ZodError } from 'zod';
+import { dentroDoFiltroGlobal, type UnidadeOpcao } from '../filtro-global/cascata';
+import { lerFiltroGlobal, paresFiltroGlobal } from '../filtro-global/estado';
 import { ApiError, type Chamado, type ChamadosApi, type FiltrosChamados } from './api';
 
 export const ROTULO_CANAL: Record<Chamado['canal'], string> = {
@@ -94,6 +96,8 @@ export type AbaChamados = 'chamados' | 'os';
 
 export interface FiltrosPagina {
   aba: AbaChamados;
+  /** Empresas, unidade e setor do filtro global do topo (lib/filtro-global). */
+  empresas: string[];
   filial?: string;
   departamento?: string;
   soAtrasados: boolean;
@@ -107,10 +111,12 @@ const primeiro = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] 
 
 export function lerFiltrosPagina(busca: Busca): FiltrosPagina {
   const mais = Number.parseInt(primeiro(busca.mais) ?? '0', 10);
+  const global = lerFiltroGlobal(busca);
   return {
     aba: primeiro(busca.aba) === 'os' ? 'os' : 'chamados',
-    filial: primeiro(busca.filial),
-    departamento: primeiro(busca.departamento),
+    empresas: global.empresas,
+    filial: global.filialId,
+    departamento: global.departamento,
     soAtrasados: primeiro(busca.atrasados) === '1',
     mais: Number.isFinite(mais) ? Math.min(Math.max(mais, 0), 20) : 0,
   };
@@ -121,8 +127,13 @@ export function hrefChamados(atual: FiltrosPagina, mudancas: Partial<FiltrosPagi
   const f = { ...atual, ...mudancas };
   const q = new URLSearchParams();
   if (f.aba === 'os') q.set('aba', 'os');
-  if (f.filial) q.set('filial', f.filial);
-  if (f.departamento) q.set('departamento', f.departamento);
+  for (const [k, v] of paresFiltroGlobal({
+    empresas: f.empresas,
+    filialId: f.filial,
+    departamento: f.departamento,
+  })) {
+    q.set(k, v);
+  }
   if (f.soAtrasados) q.set('atrasados', '1');
   if (f.mais > 0) q.set('mais', String(f.mais));
   const texto = q.toString();
@@ -164,20 +175,34 @@ export interface DadosKanban {
 
 export type ResultadoKanban = { ok: true; dados: DadosKanban } | { ok: false; erro: string };
 
-/** Busca as três colunas. Falha da API ou resposta fora do contrato vira o cartão de erro. */
+/**
+ * Busca as três colunas. Falha da API ou resposta fora do contrato vira o cartão de erro.
+ * A API não filtra por empresa: com empresa escolhida no topo (e sem unidade), os chamados ficam
+ * só os das unidades dessas empresas (`unidades` diz a empresa de cada unidade).
+ */
 export async function carregarKanban(
   api: Pick<ChamadosApi, 'listar'>,
   f: FiltrosPagina,
   agora: Date,
   podeFiltrar: boolean,
+  unidades: readonly UnidadeOpcao[] = [],
 ): Promise<ResultadoKanban> {
   const consultas = consultasKanban(f, agora, podeFiltrar);
+  const porEmpresa = podeFiltrar && f.empresas.length > 0 && !f.filial;
+  const noRecorte = (lista: Chamado[]) =>
+    porEmpresa
+      ? lista.filter((c) =>
+          dentroDoFiltroGlobal({ filialId: c.filialId }, { empresas: f.empresas }, unidades),
+        )
+      : lista;
   try {
-    const [novo, emTratamento, resolvido] = await Promise.all([
-      api.listar(consultas.novo),
-      api.listar(consultas.em_tratamento),
-      api.listar(consultas.resolvido),
-    ]);
+    const [novo, emTratamento, resolvido] = (
+      await Promise.all([
+        api.listar(consultas.novo),
+        api.listar(consultas.em_tratamento),
+        api.listar(consultas.resolvido),
+      ])
+    ).map(noRecorte) as [Chamado[], Chamado[], Chamado[]];
     const limite = limiteResolvidos(f.mais);
     return {
       ok: true,
@@ -197,21 +222,4 @@ export async function carregarKanban(
     }
     throw error;
   }
-}
-
-/** Opções do filtro de filial e departamento; se a API falhar, o filtro fica sem opções. */
-export async function carregarOpcoesFiltro(
-  api: Pick<ChamadosApi, 'filiais' | 'departamentos'>,
-): Promise<{
-  filiais: { valor: string; rotulo: string }[];
-  departamentos: { valor: string; rotulo: string }[];
-}> {
-  const [filiais, departamentos] = await Promise.all([
-    api.filiais().catch(() => []),
-    api.departamentos().catch(() => []),
-  ]);
-  return {
-    filiais: filiais.map((f) => ({ valor: f.id, rotulo: f.nome })),
-    departamentos: departamentos.map((d) => ({ valor: d.id, rotulo: d.nome })),
-  };
 }

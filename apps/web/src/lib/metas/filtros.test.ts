@@ -17,8 +17,19 @@ describe('filtros das telas de indicadores', () => {
   it('lê os searchParams e ignora valor inválido', () => {
     expect(lerFiltros({})).toEqual({ periodo: 'mes' });
     expect(
-      lerFiltros({ periodo: '6m', filial: F_ALFA, empresa: 'x', mes: '2026-13', cidade: ' Alfa ' }),
+      lerFiltros({
+        periodo: '6m',
+        filial_id: F_ALFA,
+        empresa: 'x',
+        mes: '2026-13',
+        cidade: ' Alfa ',
+      }),
     ).toEqual({ periodo: '6m', filial: F_ALFA, cidade: 'Alfa' });
+    // empresa, unidade e setor do filtro global; o antigo `filial` da tela não vale mais
+    const E2 = 'ea000000-0000-4000-8000-000000000002';
+    expect(
+      lerFiltros({ empresa: `${F_ALFA},${E2}`, filial: F_ALFA, departamento: F_ALFA }),
+    ).toEqual({ periodo: 'mes', empresa: `${F_ALFA},${E2}`, departamento: F_ALFA });
     expect(lerFiltros({ periodo: ['3m', 'ano'], mes: '2026-10' })).toMatchObject({
       periodo: '3m',
       mes: '2026-10',

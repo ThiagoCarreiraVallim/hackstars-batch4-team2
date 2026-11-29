@@ -31,8 +31,13 @@ condutores em `/campo` (mobile-first; o offline-first entra com F03, R8).
   `border-border`, `bg-sidebar`, estados `ok`/`atencao`/`critico`/`info` (`Badge variant`),
   gráficos `var(--chart-1..6)` (Combustível, Manutenção, Locação, Etanol, Gasolina, Diesel).
   Nada de hex solto; `text-muted` agora é cor de fundo (use `text-muted-foreground`).
-- Casca da gestão: `(gestao)/layout.tsx` com `AppSidebar` + `SiteHeader`
-  (`components/shell`); o menu vem de `menuGestao` (`lib/navegacao.ts`, com seção e ícone).
+- Casca da gestão: `(gestao)/layout.tsx` com `AppSidebar` (trilho de ícones das 5 áreas +
+  painel com os sub-itens) e `SiteHeader` (`components/shell`); o menu vem de `menuGestao`
+  (`lib/navegacao.ts`, `secao` = área do trilho, com ícone).
+- Empresa, unidade e setor são do filtro global do topo (`lib/filtro-global`, URL
+  `?empresa=a,b&filial_id=&departamento=` + cookie restaurado no `proxy.ts`). Tela nova lê com
+  `lerFiltroGlobal(busca)` ou `filtroGlobalDaPagina(busca)`; a `FiltroBar` da tela fica só com o
+  que é dela (período, visão, cidade).
 - Telas antigas ainda usam `Secao`/`SecaoCabecalho`, `AbasNav`, `DataTable`, `StatusBadge`;
   em tela nova prefira o shadcn direto.
 - Alvo de toque ≥ 44 px (`Button` padrão já tem `h-11`; R9), formulários curtos, textos em

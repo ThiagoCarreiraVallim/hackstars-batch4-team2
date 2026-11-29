@@ -1,5 +1,7 @@
 // Carga de dados das páginas /veiculos e /veiculos/[id] (o page.tsx fica fino). Erro da API vira
 // estado de erro com "Tentar de novo"; 404 ou fora do escopo vira notFound() na página.
+import { dentroDoFiltroGlobal } from '../filtro-global/cascata';
+import { lerFiltroGlobal } from '../filtro-global/estado';
 import {
   ApiError,
   type DadosAbas,
@@ -36,22 +38,34 @@ export type ResultadoLista =
     }
   | Falha;
 
+/**
+ * Lista da gestão no recorte do filtro global do topo: unidade vai para a API (`filial_id`);
+ * empresa e setor (`departamento`, o mesmo dos chips) filtram aqui.
+ */
 export async function carregarLista(
-  filtros: Partial<Record<'busca' | 'situacao' | 'departamento' | 'pagina', string>>,
+  filtros: Partial<Record<string, string>>,
   api: VeiculosApi = obterVeiculosApi('pagina'),
 ): Promise<ResultadoLista> {
+  const global = lerFiltroGlobal(filtros);
   try {
     const [lista, departamentos, semana] = await Promise.all([
-      api.gestao({ busca: filtros.busca, situacao: filtros.situacao || 'ativo' }),
+      api.gestao({
+        busca: filtros.busca,
+        situacao: filtros.situacao || 'ativo',
+        filialId: global.filialId,
+      }),
       api.departamentos(),
       api.semana(),
     ]);
     const porVeiculo = new Map(semana.map((s) => [s.veiculoId, s]));
-    const filtrada = filtrarDepartamento(lista, filtros.departamento);
+    const daEmpresa = lista.filter((v) =>
+      dentroDoFiltroGlobal({ empresaId: v.empresaId, filialId: v.filial.id }, global),
+    );
+    const filtrada = filtrarDepartamento(daEmpresa, global.departamento);
     return {
       ok: true,
       kpis: kpisVeiculos(filtrada, porVeiculo),
-      chips: chipsDepartamento(lista, departamentos),
+      chips: chipsDepartamento(daEmpresa, departamentos),
       pagina: paginar(filtrada, Number(filtros.pagina ?? 1)),
       semana: porVeiculo,
     };

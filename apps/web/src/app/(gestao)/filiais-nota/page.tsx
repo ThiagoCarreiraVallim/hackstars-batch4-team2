@@ -86,7 +86,7 @@ export default async function FiliaisNotaPage({ searchParams }: { searchParams: 
               <RankingNota
                 itens={ranking.itens}
                 selecionada={selecionada?.chave}
-                href={(filial) => href({ filial })}
+                href={(filial) => href({ filial_id: filial })}
               />
             </CardContent>
           </Card>

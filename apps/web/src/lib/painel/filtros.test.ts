@@ -43,10 +43,14 @@ describe('filtros do painel', () => {
       departamento: undefined,
       cidade: 'Cuiabá',
     });
-    // travado: ignora o recorte da URL; a API aplica a filial e os setores da sessão (C4)
+    // travado: ignora empresa e unidade da URL (a API aplica a filial da sessão, C4); o setor
+    // vale e a API confere se é um dos setores do gestor
     expect(
-      lerFiltros({ empresa: EMP_A, filial_id: FIL_1, departamento: FIL_1 }, { travado: true }),
-    ).toEqual({ empresa: [] });
+      lerFiltros({ empresa: EMP_A, filial_id: FIL_1, departamento: DEP_S }, { travado: true }),
+    ).toEqual({ empresa: [], departamento: DEP_S });
+    expect(lerFiltros({ empresa: EMP_A, filial_id: FIL_1 }, { travado: true })).toEqual({
+      empresa: [],
+    });
     expect(consulta({ empresa: [] }, { de: '2026-01', ate: '2026-02' })).toEqual({
       de: '2026-01',
       ate: '2026-02',
@@ -76,7 +80,8 @@ describe('filtros do painel', () => {
     expect(resumoFiltros({ empresa: [] }, p, null, { travado: true })).toMatch(/^Sua unidade/);
     const ano = periodoDe({ de: '2026-01', ate: '2026-11' }, AGORA);
     expect(resumoFiltros({ empresa: [] }, ano, opcoes, rede)).toBe('Grupo · Ano 2026');
-    expect(filtrosAtivos({ empresa: [EMP_A], departamento: DEP_S }, ano)).toBe(3);
+    expect(filtrosAtivos({ empresa: [EMP_A], departamento: DEP_S }, ano)).toBe(1);
+    expect(filtrosAtivos({ empresa: [], cidade: 'Cuiabá' }, ano)).toBe(2);
     expect(filtrosAtivos({ empresa: [] }, p)).toBe(0);
     expect(rotuloFilial({ nome: 'Filial', unidadePrime: null })).toBe('Filial');
   });

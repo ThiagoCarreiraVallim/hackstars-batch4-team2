@@ -154,7 +154,7 @@ export default async function MetasPage({ searchParams }: { searchParams: Promis
                       <TableRow key={f.filialId}>
                         <TableCell className="font-medium">
                           <Link
-                            href={href({ filial: f.filialId })}
+                            href={href({ filial_id: f.filialId })}
                             className="inline-flex min-h-11 items-center text-primary hover:underline"
                           >
                             {f.filial}

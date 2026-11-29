@@ -1,37 +1,31 @@
 import { ROLES, ROLE_LABELS } from '@frota/auth';
-import { Badge, Button } from '@frota/ui';
-import { Building2Icon } from 'lucide-react';
+import { Button } from '@frota/ui';
+import { FiltroGlobalTopo } from '@/components/shell/filtro-global';
 import { trocarPapelDemo, trocarUsuarioTeste } from '@/lib/acoes-demo';
 import { CONTAS_TESTE } from '@/lib/demo';
+import type { OpcoesFiltroGlobal } from '@/lib/filtro-global/cascata';
 import type { Sessao } from '@/lib/sessao';
 
 const CLASSE_SELECT =
   'h-11 max-w-36 rounded-lg border border-input bg-card px-2 text-sm shadow-xs md:h-9 md:max-w-none';
 
 /**
- * Ações do cabeçalho da gestão: filial; na sessão simulada, troca de papel para testes; no
+ * Ações do cabeçalho da gestão: filtro global (empresa, unidade e setor); na sessão simulada, troca de papel para testes; no
  * modo demonstração com usuário `demo_*` (`trocaTeste`, decidido no servidor), troca de
  * usuário de teste. Nome e papel de quem está logado ficam no rodapé da sidebar (NavUser).
  */
 export function TopoGestao({
   sessao,
-  filiais,
+  opcoes,
   trocaTeste = false,
 }: {
   sessao: Sessao;
-  filiais: number;
+  opcoes: OpcoesFiltroGlobal;
   trocaTeste?: boolean;
 }) {
   return (
     <>
-      <Badge
-        variant="outline"
-        className="hidden h-9 gap-1.5 rounded-lg px-3 text-sm lg:inline-flex"
-      >
-        <Building2Icon aria-hidden="true" className="size-4! text-muted-foreground" />
-        <span className="text-muted-foreground">Filial:</span>
-        <span className="font-semibold text-ink">Todas ({filiais})</span>
-      </Badge>
+      <FiltroGlobalTopo opcoes={opcoes} />
       {sessao.simulada && (
         <form action={trocarPapelDemo} className="flex items-center gap-2">
           <label htmlFor="papel-demo" className="hidden text-sm text-muted-foreground sm:inline">

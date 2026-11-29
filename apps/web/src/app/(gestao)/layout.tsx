@@ -5,25 +5,32 @@ import type { CSSProperties, ReactNode } from 'react';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { SiteHeader } from '@/components/shell/site-header';
 import { TopoGestao } from '@/components/topo-gestao';
-import { listarFiliais } from '@/lib/dados';
+import { carregarContadoresMenu } from '@/lib/contadores-menu';
 import { mostrarTrocaTeste } from '@/lib/demo';
+import { opcoesFiltroGlobal } from '@/lib/filtro-global/opcoes';
 import { menuGestao } from '@/lib/navegacao';
 import { obterSessao } from '@/lib/sessao';
 
 export const dynamic = 'force-dynamic';
 
-// Casca do dashboard-01 do shadcn: sidebar recolhível (gaveta no celular) + cabeçalho.
+// Casca da gestão: trilho de ícones + painel lateral (recolhível; gaveta no celular) e
+// cabeçalho com o filtro global de empresa, unidade e setor.
 export default async function GestaoLayout({ children }: { children: ReactNode }) {
   const sessao = await obterSessao();
   if (!sessao) redirect('/conta');
-  const [filiais, jar] = await Promise.all([listarFiliais(), cookies()]);
+  const [opcoes, contadores, jar] = await Promise.all([
+    opcoesFiltroGlobal(),
+    carregarContadoresMenu(sessao),
+    cookies(),
+  ]);
   const itens = menuGestao(sessao);
   return (
     <SidebarProvider
       defaultOpen={jar.get('sidebar_state')?.value !== 'false'}
       style={
         {
-          '--sidebar-width': 'calc(var(--spacing) * 68)',
+          '--sidebar-width': 'calc(var(--spacing) * 69)',
+          '--sidebar-width-icon': 'calc(var(--spacing) * 14)',
           '--header-height': 'calc(var(--spacing) * 16)',
         } as CSSProperties
       }
@@ -34,16 +41,16 @@ export default async function GestaoLayout({ children }: { children: ReactNode }
       >
         Pular para o conteúdo
       </a>
-      <AppSidebar itens={itens} usuario={{ nome: sessao.nome, papel: sessao.papelRotulo }} />
+      <AppSidebar
+        itens={itens}
+        usuario={{ nome: sessao.nome, papel: sessao.papelRotulo }}
+        contadores={contadores}
+      />
       <SidebarInset className="min-w-0">
         <SiteHeader
           itens={itens}
           acoes={
-            <TopoGestao
-              sessao={sessao}
-              filiais={filiais.length}
-              trocaTeste={mostrarTrocaTeste(sessao)}
-            />
+            <TopoGestao sessao={sessao} opcoes={opcoes} trocaTeste={mostrarTrocaTeste(sessao)} />
           }
         />
         <main

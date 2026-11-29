@@ -10,21 +10,23 @@ vi.mock('next/navigation', () => ({
 const { FiltroBarUrl, novaConsulta } = await import('./filtro-bar-url');
 
 describe('FiltroBarUrl', () => {
-  it('nova query: aplica, tira "todas", o mês e a filial quando a empresa muda', () => {
-    expect(novaConsulta('periodo=3m', 'filial', 'f1')).toBe('periodo=3m&filial=f1');
-    expect(novaConsulta('filial=f1', 'filial', 'todos')).toBe('');
+  it('nova query: aplica, tira "todas" e o mês ao trocar de período; não mexe no filtro global', () => {
+    expect(novaConsulta('periodo=3m', 'cidade', 'Alfa')).toBe('periodo=3m&cidade=Alfa');
+    expect(novaConsulta('cidade=Alfa', 'cidade', 'todos')).toBe('');
     expect(novaConsulta('mes=2026-10&periodo=mes', 'periodo', '6m')).toBe('periodo=6m');
-    expect(novaConsulta('filial=f1', 'empresa', 'e1')).toBe('empresa=e1');
+    expect(novaConsulta('filial_id=f1&empresa=e1', 'cidade', 'Alfa')).toBe(
+      'filial_id=f1&empresa=e1&cidade=Alfa',
+    );
   });
 
   it('renderiza a FiltroBar com os selects', () => {
     const html = renderToStaticMarkup(
       <FiltroBarUrl
         periodo="3m"
-        filtros={[{ chave: 'empresa', rotulo: 'Empresa', opcoes: [{ valor: 'e1', rotulo: 'A' }] }]}
+        filtros={[{ chave: 'cidade', rotulo: 'Cidade', opcoes: [{ valor: 'a', rotulo: 'A' }] }]}
       />,
     );
     expect(html).toContain('Período');
-    expect(html).toContain('Empresa');
+    expect(html).toContain('Cidade');
   });
 });

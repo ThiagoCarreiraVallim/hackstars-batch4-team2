@@ -17,36 +17,33 @@ const base = {
   atalhos: atalhosPeriodo(AGORA),
   meses: mesesSelecionaveis(AGORA),
   resumo: 'Empresa A · Ano 2026',
-  ativos: 2,
+  ativos: 1,
   abertoInicial: true,
 };
 
 describe('FiltroPainel', () => {
-  it('gestão de frota: chips de empresa, unidade, setor e período; dica do mês parcial', () => {
+  it('só o período da tela; empresa, unidade e setor ficam no filtro global do topo', () => {
     const html = renderToStaticMarkup(<FiltroPainel {...base} escopo={{ travado: false }} />);
     expect(html).toContain('Mostrando:');
     expect(html).toContain('Empresa A · Ano 2026');
     expect(html).toContain('mês atual parcial');
-    expect(html).toContain('Filtros (2)');
-    expect(html).toContain('aria-label="Empresa"');
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Empresa A</);
-    expect(html).toContain('for="filtro-filial_id"');
-    expect(html).toContain('for="filtro-departamento"');
+    expect(html).toContain('Filtros (1)');
     expect(html).toContain('12 meses completos');
     expect(html).toMatch(/aria-pressed="true"[^>]*>Ano 2026</);
     expect(html).toContain('for="filtro-de"');
     expect(html).toContain('for="filtro-ate"');
-  });
-
-  it('gestor de filial: unidade e setor travados em pílulas, sem selects de empresa nem unidade', () => {
-    const html = renderToStaticMarkup(
-      <FiltroPainel {...base} filtros={{ empresa: [] }} escopo={{ travado: true }} />,
-    );
-    expect(html).toContain('Você vê só a sua filial.');
-    expect(html).toContain('Unidade: a sua');
     expect(html).not.toContain('aria-label="Empresa"');
     expect(html).not.toContain('filtro-filial_id');
     expect(html).not.toContain('filtro-departamento');
+  });
+
+  it('gestor de filial: a mesma barra, sem pílulas de recorte (o cadeado fica no topo)', () => {
+    const html = renderToStaticMarkup(
+      <FiltroPainel {...base} filtros={{ empresa: [] }} escopo={{ travado: true }} />,
+    );
+    expect(html).not.toContain('Unidade: a sua');
+    expect(html).not.toContain('aria-label="Empresa"');
+    expect(html).toContain('aria-label="Período"');
   });
 
   it('recolhido por padrão', () => {

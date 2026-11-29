@@ -33,8 +33,9 @@ import {
   type Pagina,
 } from '@/lib/veiculos-api/apresentacao';
 
+/** `empresa`, `filial_id` e `departamento` vêm do filtro global do topo (os chips usam o setor). */
 export type FiltrosLista = Partial<
-  Record<'busca' | 'situacao' | 'departamento' | 'pagina', string>
+  Record<'busca' | 'situacao' | 'departamento' | 'pagina' | 'empresa' | 'filial_id', string>
 >;
 
 export function KpisVeiculos({ kpis }: { kpis: Kpis }) {
@@ -100,8 +101,11 @@ export function FiltrosVeiculos({
         })}
       </nav>
       <form method="get" action="/veiculos" className="flex flex-wrap items-end gap-2">
-        {filtros.departamento && (
-          <input type="hidden" name="departamento" value={filtros.departamento} />
+        {(['empresa', 'filial_id', 'departamento'] as const).map(
+          (chave) =>
+            filtros[chave] && (
+              <input key={chave} type="hidden" name={chave} value={filtros[chave]} />
+            ),
         )}
         <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">
           <span className="font-medium">Buscar</span>
