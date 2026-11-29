@@ -10,7 +10,9 @@
   delegado) e a data de hoje em Cuiabá.
 - planejar: só com `AGENTE_PLANEJADOR=1`; 2 a 5 passos num JSON por texto.
 - agente: o modelo com o catálogo; conta as voltas que pedem ferramenta.
-- ferramentas: leituras em paralelo pelo `/mcp`; escritas só com decisão "sim". O artefato
+- ferramentas: leituras em paralelo pelo `/mcp`; escritas só com decisão "sim"; as locais
+  (`montar_grafico`, #134) rodam no agente depois das leituras, copiando os números de um
+  cartão da conversa. O artefato
   (`structuredContent`) vai para o estado e para o `ToolMessage.artifact`; o modelo lê só o
   texto curto.
 - refletir: depois de erro corrigível, uma dica de correção (no máximo 2 por turno).
@@ -49,12 +51,18 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
-from agent.analitico import planejador
+from agent.analitico import graficos, planejador
 from agent.analitico.api import ResultadoMcp
 from agent.analitico.artefatos import normalizar, quantias_do_artefato
 from agent.analitico.escrita import ESCRITAS, NaoPreparada
 from agent.analitico.estado import ContextoAnalitico, Estado, estado_do_turno
-from agent.analitico.politica import escrita, montar_catalogo, nomes_por_tipo, titulos
+from agent.analitico.politica import (
+    LOCAIS,
+    escrita,
+    montar_catalogo,
+    nomes_por_tipo,
+    titulos,
+)
 from agent.analitico.prompt import prompt_sistema
 from agent.analitico.qualidade import (
     CORRIGIVEIS,
@@ -189,7 +197,11 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
             **estado_do_turno(),
             "perfil": ctx.perfil.model_dump(),
             "catalogo": montar_catalogo(
-                ferramentas, ctx.perfil, () if ctx.somente_leitura else ESCRITAS
+                ferramentas,
+                ctx.perfil,
+                () if ctx.somente_leitura else ESCRITAS,
+                # o gráfico do cartão (#134) só no chat web; no WhatsApp é o PNG
+                LOCAIS if ctx.origem == "web" else (),
             ),
             "hoje": ctx.hoje().isoformat(),
         }
@@ -216,6 +228,7 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
             plano=state.get("plano"),
             reflexoes=state.get("reflexoes"),
             encerrar=encerrar,
+            origem=runtime.context.origem,
         )
         historico = trim_messages(
             state.get("messages") or [],
@@ -239,9 +252,11 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
         catalogo = state.get("catalogo") or []
         leituras = nomes_por_tipo(catalogo, "leitura")
         confirmaveis = nomes_por_tipo(catalogo, "confirmavel")
+        locais = nomes_por_tipo(catalogo, "local")
         decisoes = state.get("decisoes") or {}
         prontas: list[tuple[dict[str, Any], ResultadoMcp]] = []
         leituras_feitas: list[dict[str, Any]] = []
+        locais_feitas: list[dict[str, Any]] = []
         escritas_feitas: list[dict[str, Any]] = []
         for n, c in enumerate(pendentes(state)):
             nome = c["name"]
@@ -260,6 +275,8 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
                     prontas.append((c, ResultadoMcp(texto=RECUSADA)))
             elif nome in leituras:
                 leituras_feitas.append(c)
+            elif nome in locais:
+                locais_feitas.append(c)
             else:
                 prontas.append((c, _erro(f"A consulta {nome!r} não existe para esta pessoa.")))
 
@@ -271,6 +288,17 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
 
         lidas = await asyncio.gather(*(ler(c) for c in leituras_feitas))
         prontas += list(zip(leituras_feitas, lidas, strict=True))
+        # locais (#134) depois das leituras: a fonte pode ser um cartão desta mesma volta
+        conversa = [
+            *(state.get("messages") or []),
+            *(_resposta(c, r) for c, r in prontas),
+        ]
+        for c in locais_feitas:
+            try:
+                r = graficos.executar(c["args"], conversa)
+            except Exception as exc:  # noqa: BLE001 - vira resultado com erro para o modelo
+                r = _erro(f"Não deu para montar ({type(exc).__name__}).", "INTERNAL")
+            prontas.append((c, r))
         for c in escritas_feitas:  # escrita uma por vez, depois das leituras
             e = escrita(c["name"])
             try:

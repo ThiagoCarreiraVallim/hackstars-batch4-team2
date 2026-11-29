@@ -13,7 +13,9 @@ import {
   NOME_PAINEL_PADRAO,
   TAMANHO_PADRAO_WIDGET,
   aplicarFiltrosAoWidget,
+  aplicarVisualAoArtefato,
   ferramentaViraWidget,
+  kindTemVisual,
   podeUsarDashboards,
   proximaPosicao,
   type DadosWidget,
@@ -61,6 +63,7 @@ export const MSG_LIMITE_WIDGETS = `O dashboard já tem ${MAX_WIDGETS_DASHBOARD} 
 export const MSG_NAO_VIRA_WIDGET =
   'Essa consulta não vira widget: ela gera arquivo ou só busca nomes e ids.';
 export const MSG_LIMITE_DADOS = 'Muitas atualizações seguidas. Espere um minuto.';
+export const MSG_SEM_VISUAL = 'Esse widget não é gráfico: só barras e séries têm tipo de gráfico.';
 export const msgSemConsulta = (nome: string) => `A consulta ${nome} não existe no seu perfil.`;
 
 /** Consultas em paralelo por abertura (o pool do banco é pequeno). */
@@ -207,13 +210,18 @@ export class DashboardsService {
     usuario: Autenticado,
   ): Promise<Widget> {
     const pessoa = pessoaDoDashboard(usuario);
-    await this.doDono(id, pessoa, usuario);
+    const d = await this.doDono(id, pessoa, usuario);
+    const atual = d.widgets.find((x) => x.id === widgetId);
+    if (dados.visual && atual && !kindTemVisual(atual.kind)) {
+      throw new UnprocessableEntityException(MSG_SEM_VISUAL);
+    }
     const w = await this.repo.atualizarWidget(id, widgetId, dados);
     if (!w) throw new NotFoundException(MSG_WIDGET_NAO_ACHOU);
     await this.registrar('dashboard_widget.atualizado', 'dashboard_widget', w.id, usuario, {
       dashboardId: id,
       ...(dados.titulo !== undefined ? { titulo: dados.titulo } : {}),
       ...(dados.posicao ? { posicao: dados.posicao } : {}),
+      ...(dados.visual !== undefined ? { visual: dados.visual } : {}),
     });
     return w;
   }
@@ -294,8 +302,9 @@ export class DashboardsService {
       const aceitas = f ? Object.keys(f.entrada.shape) : [];
       const args = aplicarFiltrosAoWidget(aceitas, w.argumentos, filtros);
       const r = await this.mcp.consultar(w.ferramenta, args, usuario, agora);
+      // o tipo de gráfico salvo vai no artefato (#134); o desenho é do cartão
       return r.ok
-        ? { id: w.id, ok: true, artefato: r.artefato }
+        ? { id: w.id, ok: true, artefato: aplicarVisualAoArtefato(r.artefato, w.visual) }
         : { id: w.id, ok: false, erro: { categoria: r.categoria, mensagem: r.mensagem } };
     });
     return { dashboardId: d.id, geradoEm: agora, widgets };
@@ -331,6 +340,7 @@ export class DashboardsService {
       dashboardId: d.id,
       ferramenta: widget.ferramenta,
       kind: widget.kind,
+      ...(widget.visual ? { visual: widget.visual } : {}),
     });
     return widget;
   }
@@ -369,6 +379,8 @@ export class DashboardsService {
       argumentos,
       kind,
       titulo: w.titulo ?? f.titulo,
+      // tipo de gráfico só em barras e séries (#134); nos outros formatos não muda nada
+      visual: w.visual && kindTemVisual(kind) ? w.visual : null,
       posicao: w.posicao ?? proximaPosicao(ocupadas, TAMANHO_PADRAO_WIDGET[kind]),
     };
   }

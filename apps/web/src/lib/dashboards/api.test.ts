@@ -142,6 +142,31 @@ describe('DashboardsApi', () => {
     });
   });
 
+  it('tipo de gráfico (#134): vai no corpo ao fixar e no PATCH do widget', async () => {
+    const widget = { ...DASHBOARD_API.widgets[0], kind: 'bars', visual: 'pizza' };
+    const { http, api: a } = api(
+      json({ dashboard: { id: 'd2', nome: 'Meu painel' }, widget }, 201),
+      json(widget),
+      json({ ...widget, visual: undefined }),
+    );
+    const f = await a.fixar({ ferramenta: 'gastos_por_periodo', argumentos: {}, visual: 'pizza' });
+    expect(chamada(http, 0).corpo).toEqual({
+      ferramenta: 'gastos_por_periodo',
+      argumentos: {},
+      visual: 'pizza',
+    });
+    expect(f.widget.visual).toBe('pizza');
+    expect(await a.mudarVisual('d', 'w', 'pizza')).toMatchObject({ visual: 'pizza' });
+    expect(chamada(http, 1)).toMatchObject({
+      url: 'http://api/dashboards/d/widgets/w',
+      metodo: 'PATCH',
+      corpo: { visual: 'pizza' },
+    });
+    // API antiga, sem o campo: o widget fica com o padrão
+    expect((await a.mudarVisual('d', 'w', null)).visual).toBeNull();
+    expect(chamada(http, 2).corpo).toEqual({ visual: null });
+  });
+
   it('erro da API vira ApiError com a mensagem; sem rede, 502; sem token, sem header', async () => {
     const { api: a } = api(json({ message: 'Só quem criou o dashboard pode alterá-lo.' }, 403));
     await expect(a.apagar('d')).rejects.toMatchObject({

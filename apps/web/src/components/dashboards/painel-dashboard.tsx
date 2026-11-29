@@ -203,6 +203,7 @@ export function PainelDashboard({
           permitidos={permitidos}
           nomes={nomes}
           editando={editando}
+          proprio={d.proprio}
         />
       )}
 

@@ -131,7 +131,10 @@ usuarios:sincronizar-papeis` (dry-run; `--aplicar` grava), na imagem
   minuto): roda cada widget com `McpService.consultar` e a sessão de **quem vê** (C4 e LGPD dela,
   mesmo no compartilhado), com os filtros da tela (`empresa_id`, `filial_id`, `departamento_id`,
   `de`, `ate`) só onde a ferramenta aceita. O `kind` vem do catálogo; `file` e `opcoes_filtro`
-  não viram widget (422). Auditoria `dashboard.*` e `dashboard_widget.*`. A visão personalizada
+  não viram widget (422). Auditoria `dashboard.*` e `dashboard_widget.*`. Tipo de gráfico (#134):
+  coluna `visual` (texto com CHECK, `VISUAIS_GRAFICO`) gravada só em `bars`/`series` (no fixar,
+  na criação e no `PATCH /dashboards/:id/widgets/:widgetId` com `{ visual }`, `null` = padrão;
+  em outro formato, 422) e aplicada ao artefato em `dados` (`aplicarVisualAoArtefato`). A visão personalizada
   (#46, `visoes_salvas`) é uma tabela dinâmica, não uma consulta do `/mcp`: fica separada, e o
   ponto de integração é ela fixar um widget de `gastos_por_periodo`/`bloqueios_por_periodo` com
   o `agrupar` das linhas (`POST /dashboards/fixar`).

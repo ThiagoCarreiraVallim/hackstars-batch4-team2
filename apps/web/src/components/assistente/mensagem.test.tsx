@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { METRIC, evento } from '@/lib/assistente/__fixtures__/chat';
+import { BARS, METRIC, evento } from '@/lib/assistente/__fixtures__/chat';
 import { NOMES_VAZIOS } from '@/lib/assistente/destino';
 import type { MensagemTela } from '@/lib/assistente/estado';
 import { MensagemChat, Pensando, TextoResposta } from './mensagem';
@@ -42,6 +42,31 @@ describe('MensagemChat', () => {
     expect(html).toContain('Gasto com diesel');
     // #107: o cartão com a consulta ganha o "Fixar no painel"
     expect(html).toContain('Fixar no painel');
+  });
+
+  it('gráfico com seletor de tipo; montar_grafico fixa pela consulta de origem (#134)', () => {
+    const gastos = { id: 'c1', nome: 'gastos_por_periodo', args: {} };
+    const montar = { id: 'c2', nome: 'montar_grafico', args: { fonte: 'c1', tipo: 'pizza' } };
+    const fontes = new Map([['c1', { chamada: gastos, kind: 'bars' as const }]]);
+    const html = renderToStaticMarkup(
+      <MensagemChat
+        mensagem={{
+          ...base,
+          artefatos: [evento({ ...BARS, visual: 'pizza' }, 'c2')],
+          ferramentas: [montar],
+        }}
+        permitidos={['/painel']}
+        nomes={NOMES_VAZIOS}
+        fontes={fontes}
+      />,
+    );
+    expect(html).toContain('aria-label="Tipo de gráfico"');
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Pizza"/);
+    expect(html).toContain('Fixar no painel');
+    // sem a origem na conversa, o cartão fica sem o botão
+    expect(render({ artefatos: [evento(BARS, 'c2')], ferramentas: [montar] })).not.toContain(
+      'Fixar no painel',
+    );
   });
 
   it('sem a chamada (ou em curso) não há "Fixar no painel"', () => {

@@ -204,6 +204,13 @@
       "when": 1795962057465,
       "tag": "0028_recusar_checklist",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795973788986,
+      "tag": "0029_widget_visual",
+      "breakpoints": true
     }
   ]
 }

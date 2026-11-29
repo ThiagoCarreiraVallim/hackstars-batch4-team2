@@ -3,13 +3,22 @@
 // redimensionar só no modo de edição, só para o dono). Abaixo de 768 px, e antes de medir a
 // largura (SSR), uma coluna na ordem da grade, sem arrastar.
 import 'react-grid-layout/css/styles.css';
-import { ALTURA_LINHA_DASHBOARD, COLUNAS_DASHBOARD, type DadosWidget } from '@frota/domain';
+import {
+  ALTURA_LINHA_DASHBOARD,
+  COLUNAS_DASHBOARD,
+  type DadosWidget,
+  type VisualGrafico,
+} from '@frota/domain';
 import { toast } from '@frota/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import ReactGridLayout, { useContainerWidth, type Layout } from 'react-grid-layout';
 import type { NomesRecorte } from '@/lib/assistente/destino';
-import { removerWidgetAcao, salvarPosicoesAcao } from '@/lib/dashboards/acoes';
+import {
+  mudarVisualWidgetAcao,
+  removerWidgetAcao,
+  salvarPosicoesAcao,
+} from '@/lib/dashboards/acoes';
 import type { Widget } from '@/lib/dashboards/api';
 import {
   LARGURA_MINIMA_GRADE,
@@ -29,6 +38,8 @@ export interface GradeDashboardProps {
   nomes: NomesRecorte;
   /** Modo de edição (só o dono): arrastar, redimensionar e remover. */
   editando?: boolean;
+  /** Quem vê é o dono: trocar o tipo de gráfico grava no widget (#134). */
+  proprio?: boolean;
 }
 
 export function GradeDashboard({
@@ -38,12 +49,14 @@ export function GradeDashboard({
   permitidos,
   nomes,
   editando = false,
+  proprio = false,
 }: GradeDashboardProps) {
   const router = useRouter();
   // sem medir, uma coluna: o SSR e o celular não piscam a grade de 1280 px
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
   const [widgets, setWidgets] = useState(iniciais);
   const [removendo, setRemovendo] = useState<string | null>(null);
+  const [gravandoVisual, setGravandoVisual] = useState<string | null>(null);
   const [, iniciar] = useTransition();
 
   function salvar(layout: Layout) {
@@ -74,6 +87,24 @@ export function GradeDashboard({
     });
   }
 
+  /** Tipo de gráfico novo (#134): otimista; se a API recusar, volta o salvo. */
+  function mudarVisual(w: Widget, visual: VisualGrafico) {
+    if (!proprio || visual === w.visual) return;
+    const antes = w.visual;
+    const trocar = (v: VisualGrafico | null) =>
+      setWidgets((atual) => atual.map((x) => (x.id === w.id ? { ...x, visual: v } : x)));
+    trocar(visual);
+    setGravandoVisual(w.id);
+    iniciar(async () => {
+      const r = await mudarVisualWidgetAcao({ id: dashboardId, widgetId: w.id, visual });
+      setGravandoVisual(null);
+      if (!r.ok) {
+        toast.error(r.mensagem);
+        trocar(antes);
+      }
+    });
+  }
+
   const item = (w: Widget) => (
     <WidgetDashboard
       widget={w}
@@ -83,6 +114,8 @@ export function GradeDashboard({
       editando={editando}
       removendo={removendo === w.id}
       onRemover={editando ? () => remover(w) : undefined}
+      onVisual={proprio ? (v) => mudarVisual(w, v) : undefined}
+      gravandoVisual={gravandoVisual === w.id}
     />
   );
 

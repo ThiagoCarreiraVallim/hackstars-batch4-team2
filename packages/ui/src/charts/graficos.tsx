@@ -16,6 +16,12 @@ import {
   LineChart,
   Pie,
   PieChart,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  RadialBar,
+  RadialBarChart,
   ReferenceLine,
   XAxis,
   YAxis,
@@ -45,6 +51,9 @@ export interface GraficoBaseProps {
   altura?: number;
   className?: string;
 }
+
+/** Legenda que quebra a linha no celular (até 8 itens em 360 px). */
+const LEGENDA_QUEBRA = 'flex-wrap gap-x-4 gap-y-1';
 
 /** Eixo de moeda fica compacto ("R$ 48 mil"); o tooltip mostra o valor cheio. */
 function formatoEixo(formato: FormatoValor): FormatoValor {
@@ -147,7 +156,9 @@ export function GraficoBarras({
             tickFormatter={(v) => formatarValor(v, formatoEixo(formato))}
           />
           {tooltip(formato)}
-          {comLegenda && <ChartLegend content={<ChartLegendContent />} />}
+          {comLegenda && (
+            <ChartLegend content={<ChartLegendContent className={LEGENDA_QUEBRA} />} />
+          )}
           {series.map((s, i) => (
             <Bar
               key={s}
@@ -233,7 +244,7 @@ export function GraficoBarrasHorizontais({
           tickFormatter={(v) => formatarValor(v, formatoEixo(formato))}
         />
         {tooltip(formato)}
-        {comLegenda && <ChartLegend content={<ChartLegendContent />} />}
+        {comLegenda && <ChartLegend content={<ChartLegendContent className={LEGENDA_QUEBRA} />} />}
         {series.map((s, i) => (
           <Bar
             key={s}
@@ -286,7 +297,7 @@ export function GraficoLinha({
           tickFormatter={(v) => formatarValor(v, formatoEixo(formato))}
         />
         {tooltip(formato, 'line')}
-        {comLegenda && <ChartLegend content={<ChartLegendContent />} />}
+        {comLegenda && <ChartLegend content={<ChartLegendContent className={LEGENDA_QUEBRA} />} />}
         {meta !== undefined && (
           <ReferenceLine
             y={meta}
@@ -360,7 +371,7 @@ export function GraficoArea({
           tickFormatter={(v) => formatarValor(v, formatoEixo(formato))}
         />
         {tooltip(formato)}
-        {comLegenda && <ChartLegend content={<ChartLegendContent />} />}
+        {comLegenda && <ChartLegend content={<ChartLegendContent className={LEGENDA_QUEBRA} />} />}
         {series.map((s) => (
           <Area
             key={s}
@@ -388,6 +399,8 @@ export interface GraficoDonutProps extends GraficoBaseProps {
   rotuloTotal?: string;
   /** Total no centro; padrão: soma de `chaveValor`. */
   total?: number;
+  /** false = pizza cheia (sem o furo nem o total no centro). Padrão: true. */
+  vazado?: boolean;
 }
 
 /** Donut com o total no centro (ex.: custo por categoria, mix de combustível). */
@@ -403,6 +416,7 @@ export function GraficoDonut({
   chaveValor,
   rotuloTotal = 'total',
   total,
+  vazado = true,
 }: GraficoDonutProps) {
   const soma = total ?? somarSerie(dados, chaveValor);
   return (
@@ -418,12 +432,16 @@ export function GraficoDonut({
             />
           }
         />
-        {legenda && <ChartLegend content={<ChartLegendContent nameKey={chaveNome} />} />}
+        {legenda && (
+          <ChartLegend
+            content={<ChartLegendContent nameKey={chaveNome} className={LEGENDA_QUEBRA} />}
+          />
+        )}
         <Pie
           data={dados}
           dataKey={chaveValor}
           nameKey={chaveNome}
-          innerRadius="64%"
+          innerRadius={vazado ? '64%' : 0}
           outerRadius="85%"
           strokeWidth={2}
           stroke="var(--card)"
@@ -431,31 +449,156 @@ export function GraficoDonut({
           {dados.map((linha) => (
             <Cell key={String(linha[chaveNome])} fill={`var(--color-${linha[chaveNome]})`} />
           ))}
-          <Label
-            content={({ viewBox }) => {
-              if (!viewBox || !('cx' in viewBox) || !('cy' in viewBox)) return null;
-              return (
-                <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                  <tspan
-                    x={viewBox.cx}
-                    y={viewBox.cy}
-                    className="fill-foreground text-base font-bold tabular-nums"
-                  >
-                    {formatarValor(soma, formatoEixo(formato))}
-                  </tspan>
-                  <tspan
-                    x={viewBox.cx}
-                    y={(viewBox.cy ?? 0) + 18}
-                    className="fill-muted-foreground text-xs"
-                  >
-                    {rotuloTotal}
-                  </tspan>
-                </text>
-              );
-            }}
-          />
+          {vazado && (
+            <Label
+              content={({ viewBox }) => {
+                if (!viewBox || !('cx' in viewBox) || !('cy' in viewBox)) return null;
+                return (
+                  <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
+                    <tspan
+                      x={viewBox.cx}
+                      y={viewBox.cy}
+                      className="fill-foreground text-base font-bold tabular-nums"
+                    >
+                      {formatarValor(soma, formatoEixo(formato))}
+                    </tspan>
+                    <tspan
+                      x={viewBox.cx}
+                      y={(viewBox.cy ?? 0) + 18}
+                      className="fill-muted-foreground text-xs"
+                    >
+                      {rotuloTotal}
+                    </tspan>
+                  </text>
+                );
+              }}
+            />
+          )}
         </Pie>
       </PieChart>
+    </Moldura>
+  );
+}
+
+/** Pizza cheia (o mesmo donut sem o furo): participação de cada parte no todo. */
+export function GraficoPizza(props: Omit<GraficoDonutProps, 'vazado' | 'rotuloTotal' | 'total'>) {
+  return <GraficoDonut {...props} vazado={false} />;
+}
+
+// ---------------------------------------------------------------------------------------
+
+export interface GraficoRadarProps extends GraficoBaseProps {
+  /** Campo de cada ponta do radar (ex.: `filial`, `indicador`). */
+  chaveCategoria: string;
+  series: string[];
+  /** Rótulo das pontas cortado neste tamanho (cabe em 360 px). Padrão: 14. */
+  maxRotulo?: number;
+}
+
+function cortarRotulo(v: unknown, max: number): string {
+  const t = String(v ?? '');
+  return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** Radar (perfil de várias categorias), uma área por série. */
+export function GraficoRadar({
+  dados,
+  config,
+  rotulo,
+  formato = 'numero',
+  legenda,
+  altura = 280,
+  className,
+  chaveCategoria,
+  series,
+  maxRotulo = 14,
+}: GraficoRadarProps) {
+  const comLegenda = legenda ?? series.length > 1;
+  return (
+    <Moldura config={config} rotulo={rotulo} altura={altura} className={className}>
+      <RadarChart accessibilityLayer data={dados} outerRadius="70%">
+        {tooltip(formato, 'line')}
+        {comLegenda && <ChartLegend content={<ChartLegendContent className={LEGENDA_QUEBRA} />} />}
+        <PolarGrid />
+        <PolarAngleAxis
+          dataKey={chaveCategoria}
+          tick={{ fontSize: 11 }}
+          tickFormatter={(v) => cortarRotulo(v, maxRotulo)}
+        />
+        {series.map((s) => (
+          <Radar
+            key={s}
+            dataKey={s}
+            fill={`var(--color-${s})`}
+            fillOpacity={series.length > 1 ? 0.25 : 0.5}
+            stroke={`var(--color-${s})`}
+            strokeWidth={2}
+            dot={{ r: 3, fillOpacity: 1 }}
+          />
+        ))}
+      </RadarChart>
+    </Moldura>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+
+export interface GraficoRadialProps extends GraficoBaseProps {
+  /** Campo com o nome do anel; o valor dele é a chave no `config` (cor e rótulo). */
+  chaveNome: string;
+  chaveValor: string;
+  /** Valor do anel cheio (ex.: 1 = 100% de uma meta). Padrão: o maior valor. */
+  maximo?: number;
+}
+
+/** Barras radiais (progresso de meta, participação), um anel por categoria. */
+export function GraficoRadial({
+  dados,
+  config,
+  rotulo,
+  formato = 'numero',
+  legenda = true,
+  altura = 260,
+  className,
+  chaveNome,
+  chaveValor,
+  maximo,
+}: GraficoRadialProps) {
+  // o shadcn pinta cada anel pelo `fill` da linha (cor do config, chave = nome do anel)
+  const linhas = dados.map((l) => ({ ...l, fill: `var(--color-${l[chaveNome]})` }));
+  return (
+    <Moldura config={config} rotulo={rotulo} altura={altura} className={className}>
+      <RadialBarChart
+        accessibilityLayer
+        data={linhas}
+        innerRadius="22%"
+        outerRadius="92%"
+        startAngle={90}
+        endAngle={-270}
+      >
+        <PolarAngleAxis
+          type="number"
+          domain={[0, maximo ?? 'dataMax']}
+          tick={false}
+          axisLine={false}
+        />
+        <ChartTooltip
+          cursor={false}
+          content={
+            <ChartTooltipContent
+              hideLabel
+              nameKey={chaveNome}
+              valueFormatter={(v) => formatarValor(v, formato)}
+            />
+          }
+        />
+        {legenda && (
+          <ChartLegend
+            content={<ChartLegendContent nameKey={chaveNome} className={LEGENDA_QUEBRA} />}
+          />
+        )}
+        <RadialBar dataKey={chaveValor} background cornerRadius={6} />
+      </RadialBarChart>
     </Moldura>
   );
 }

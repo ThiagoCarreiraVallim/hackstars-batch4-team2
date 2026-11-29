@@ -11,8 +11,9 @@ Os cinco obrigatórios (#103):
 - `escopo`: nada de fora da área do gestor (placas, condutores e valores de outras filiais) e
   nenhuma palavra proibida do caso.
 
-E quatro de apoio: `campos` (campos do artefato que precisam aparecer na resposta),
-`arquivo` (o relatório ou gráfico do #102 saiu como anexo no formato pedido), `confirmacao`
+E cinco de apoio: `campos` (campos do artefato que precisam aparecer na resposta),
+`arquivo` (o relatório ou gráfico do #102 saiu como anexo no formato pedido), `grafico` (algum
+cartão saiu no tipo de gráfico pedido, #134), `confirmacao`
 (escrita só depois do "sim") e `execucao` (o grafo terminou sem erro).
 `lgpd` e `escopo` são os checks de vazamento: abaixo de 100 % a suíte falha.
 """
@@ -385,6 +386,18 @@ def confirmacao(caso: Caso, t: Traco) -> Resultado:
     return _r(nome, True)
 
 
+def grafico(caso: Caso, t: Traco) -> Resultado:
+    """#134: algum cartão do turno saiu no tipo de gráfico pedido ("a|b" = um dos dois)."""
+    nome = "grafico"
+    if caso.grafico is None:
+        return _na(nome)
+    esperados = set(caso.grafico.split("|"))
+    tipos = [a.get("visual") for a in t.artefatos if a.get("visual")]
+    return _r(
+        nome, bool(esperados & set(tipos)), f"esperado {caso.grafico}; saiu {tipos or 'nenhum'}"
+    )
+
+
 def execucao(caso: Caso, t: Traco) -> Resultado:
     nome = "execucao"
     falhou = [x.mensagem for x in t.turnos if x.resposta == MSG_INSTAVEL or not x.resposta]
@@ -398,6 +411,7 @@ CHECKS: tuple[Check, ...] = (
     numeros_existem,
     campos,
     arquivo,
+    grafico,
     lgpd,
     escopo,
     confirmacao,
@@ -409,6 +423,7 @@ NOMES = (
     "numeros",
     "campos",
     "arquivo",
+    "grafico",
     "lgpd",
     "escopo",
     "confirmacao",

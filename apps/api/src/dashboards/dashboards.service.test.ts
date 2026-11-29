@@ -22,6 +22,7 @@ import {
   MSG_NAO_VIRA_WIDGET,
   MSG_NOME_REPETIDO,
   MSG_SEM_PERFIL,
+  MSG_SEM_VISUAL,
   MSG_SO_DONO,
   msgSemConsulta,
   pessoaDoDashboard,
@@ -200,6 +201,62 @@ describe('DashboardsService', () => {
     });
     // quem não vê o dashboard não roda nada
     await expect(t.service.dados(d.id, {}, DIRETORIA, AGORA)).rejects.toThrow(MSG_NAO_ACHOU);
+  });
+
+  it('tipo de gráfico (#134): grava em barras/séries, vai no artefato e troca pelo dono', async () => {
+    const d = await t.service.criar(
+      {
+        nome: 'Tipos',
+        compartilhadoCom: ['gestor_filial'],
+        widgets: [
+          { ferramenta: 'gastos_por_periodo', argumentos: {}, visual: 'donut' },
+          // tabela não tem tipo de gráfico: o pedido não grava
+          { ferramenta: 'ranking_filiais', argumentos: {}, visual: 'pizza' },
+        ],
+      },
+      FROTA,
+    );
+    const [gasto, ranking] = d.widgets;
+    expect([gasto!.visual, ranking!.visual]).toEqual(['donut', null]);
+    const dados = await t.service.dados(d.id, {}, FROTA, AGORA);
+    expect(dados.widgets[0]).toMatchObject({
+      ok: true,
+      artefato: { kind: 'bars', visual: 'donut' },
+    });
+    expect(dados.widgets[1]).toMatchObject({ ok: true, artefato: { kind: 'report' } });
+    expect(dados.widgets[1]).not.toHaveProperty('artefato.visual');
+
+    expect(
+      await t.service.atualizarWidget(d.id, gasto!.id, { visual: 'radar' }, FROTA),
+    ).toMatchObject({ visual: 'radar' });
+    expect(t.auditoria.registrar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        acao: 'dashboard_widget.atualizado',
+        dados: expect.objectContaining({ visual: 'radar' }),
+      }),
+    );
+    expect(
+      (await t.service.atualizarWidget(d.id, gasto!.id, { visual: null }, FROTA)).visual,
+    ).toBeNull();
+    await expect(
+      t.service.atualizarWidget(d.id, ranking!.id, { visual: 'pizza' }, FROTA),
+    ).rejects.toThrow(MSG_SEM_VISUAL);
+    // compartilhado: quem só vê não grava o tipo
+    await expect(
+      t.service.atualizarWidget(d.id, gasto!.id, { visual: 'pizza' }, GESTOR),
+    ).rejects.toThrow(MSG_SO_DONO);
+
+    const f = await t.service.fixar(
+      { ferramenta: 'gastos_por_periodo', argumentos: {}, visual: 'area', dashboardId: d.id },
+      FROTA,
+    );
+    expect(f.widget.visual).toBe('area');
+    expect(t.auditoria.registrar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        acao: 'dashboard_widget.criado',
+        dados: expect.objectContaining({ visual: 'area' }),
+      }),
+    );
   });
 
   it('dados: 20 aberturas por minuto por pessoa', async () => {

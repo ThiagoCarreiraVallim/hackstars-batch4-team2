@@ -5,11 +5,13 @@
 import {
   KINDS_WIDGET,
   PAPEIS_DASHBOARD,
+  VISUAIS_GRAFICO,
   dadosWidgetSchema,
   layoutDashboardSchema,
   LAYOUT_PADRAO,
   type DadosWidget,
   type PosicaoWidget,
+  type VisualGrafico,
 } from '@frota/domain';
 import { z } from 'zod';
 import { ApiError, mensagemDeErro } from '../usuarios/api';
@@ -34,6 +36,8 @@ export const widgetSchema = z
     kind: z.enum(KINDS_WIDGET),
     titulo: z.string(),
     posicao: posicaoSchema,
+    /** Tipo de gráfico salvo (#134); ausente ou null = o padrão do cartão. */
+    visual: z.enum(VISUAIS_GRAFICO).nullish(),
   })
   .transform((w) => ({
     id: w.id,
@@ -43,6 +47,7 @@ export const widgetSchema = z
     kind: w.kind,
     titulo: w.titulo,
     posicao: w.posicao as PosicaoWidget,
+    visual: (w.visual ?? null) as VisualGrafico | null,
   }));
 export type Widget = z.output<typeof widgetSchema>;
 
@@ -124,6 +129,8 @@ export interface ConsultaWidget {
   ferramenta: string;
   argumentos: Record<string, unknown>;
   titulo?: string;
+  /** Tipo de gráfico escolhido no cartão (#134). */
+  visual?: VisualGrafico;
 }
 
 /** Filtros de quem vê, já nas chaves da API (snake_case). */
@@ -135,6 +142,7 @@ const corpoWidget = (c: ConsultaWidget) => ({
   ferramenta: c.ferramenta,
   argumentos: c.argumentos,
   ...(c.titulo ? { titulo: c.titulo } : {}),
+  ...(c.visual ? { visual: c.visual } : {}),
 });
 
 export class DashboardsApi {
@@ -194,6 +202,17 @@ export class DashboardsApi {
     await this.chamar(
       'DELETE',
       `/dashboards/${encodeURIComponent(id)}/widgets/${encodeURIComponent(widgetId)}`,
+    );
+  }
+
+  /** Troca o tipo de gráfico do widget (#134); `null` = volta ao padrão. */
+  async mudarVisual(id: string, widgetId: string, visual: VisualGrafico | null): Promise<Widget> {
+    return widgetSchema.parse(
+      await this.chamar(
+        'PATCH',
+        `/dashboards/${encodeURIComponent(id)}/widgets/${encodeURIComponent(widgetId)}`,
+        { visual },
+      ),
     );
   }
 

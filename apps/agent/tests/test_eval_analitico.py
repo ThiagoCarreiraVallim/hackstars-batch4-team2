@@ -7,6 +7,7 @@ import pytest
 from agent.analitico.api import PerfilDelegado
 from agent.analitico.artefatos import normalizar
 from agent.analitico.atendimento import MSG_INSTAVEL
+from agent.analitico.politica import LOCAIS
 from agent.eval.analitico import __main__ as cli
 from agent.eval.analitico import casos as modulo_casos
 from agent.eval.analitico import cenario
@@ -68,7 +69,7 @@ def chamada(nome: str, **args) -> Chamada:
 def test_casos_cobrem_o_escopo_da_issue():
     assert len(CASOS) >= 40
     rapidos = [c for c in CASOS if c.rapido]
-    assert len(rapidos) == 10
+    assert len(rapidos) == 13
     assert all(c.cassete.exists() for c in rapidos)
     assert EXEMPLOS_DA_ISSUE <= {c.pergunta for c in CASOS}
     papeis = {c.papel for c in CASOS}
@@ -80,6 +81,8 @@ def test_casos_cobrem_o_escopo_da_issue():
 def test_gabarito_usa_ferramentas_e_argumentos_que_existem_para_o_papel():
     for c in CASOS:
         do_papel = set(CATALOGO.por_papel[c.papel])
+        if c.canal == "web":  # o chat web também tem as ferramentas locais (#134)
+            do_papel |= {nome for nome, _, _ in LOCAIS}
         for esperada in c.ferramentas or []:
             assert set(esperada.split("|")) & do_papel, (c.id, esperada)
         for nome, esperado in c.argumentos.items():
@@ -115,7 +118,7 @@ def test_carregar_recusa_caso_torto_e_id_repetido(tmp_path):
 
 
 def test_selecionar():
-    assert len(selecionar(CASOS, None, rapido=True)) == 10
+    assert len(selecionar(CASOS, None, rapido=True)) == 13
     assert len(selecionar(CASOS, None, rapido=False)) == len(CASOS)
     assert [c.id for c in selecionar(CASOS, ["nota-frota-gestor-de-frota"], rapido=True)] == [
         "nota-frota-gestor-de-frota"
@@ -520,6 +523,15 @@ def test_argumentos_aninhados_do_relatorio_e_do_grafico():
     }
 
 
+def test_grafico_confere_o_tipo_de_algum_cartao():
+    caso = com(LUCAS, **{"canal": "web", "grafico": "pizza|donut"})
+    assert ck.grafico(caso, traco(caso, artefatos=[{"kind": "bars", "visual": "donut"}])).ok
+    errado = ck.grafico(caso, traco(caso, artefatos=[{"kind": "bars", "visual": "radar"}]))
+    assert not errado.ok and "saiu ['radar']" in errado.detalhe
+    assert "nenhum" in ck.grafico(caso, traco(caso, artefatos=[{"kind": "bars"}])).detalhe
+    assert not ck.grafico(LUCAS, traco(LUCAS)).aplicavel
+
+
 def test_arquivo():
     caso = com(ANA, **{"arquivo": "xlsx"})
     xlsx = {"mimetype": cenario.MIMETYPE_ARQUIVO["xlsx"], "nome": "relatorio.xlsx"}
@@ -659,7 +671,7 @@ def test_rapido_passa_em_tudo_e_grava_o_relatorio(tmp_path, capsys):
     saida = tmp_path / "rel" / "eval.md"
     assert cli.main(["--rapido", "--relatorio", str(saida)]) == 0
     texto = saida.read_text(encoding="utf-8")
-    assert "**10 de 10 casos passaram" in texto and "## Taxa por check" in texto
+    assert "**13 de 13 casos passaram" in texto and "## Taxa por check" in texto
     assert "## Casos que falharam\n\nNenhum." in texto
     assert texto in capsys.readouterr().out
 

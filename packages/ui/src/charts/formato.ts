@@ -2,7 +2,8 @@
  * Formatos de valor dos gráficos. É um nome (e não uma função) para a página, que é Server
  * Component, poder passar como prop para o gráfico, que é Client Component.
  */
-export type FormatoValor = 'numero' | 'moeda' | 'moeda-compacta' | 'percentual' | 'km' | 'litros';
+export type FormatoValor =
+  'numero' | 'moeda' | 'moeda-compacta' | 'percentual' | 'km' | 'km-por-litro' | 'litros';
 
 /** Linha de dados de um gráfico: categoria (string) + séries (números). */
 export type LinhaGrafico = Record<string, string | number | null | undefined>;
@@ -34,6 +35,8 @@ export function formatarValor(valor: unknown, formato: FormatoValor = 'numero'):
       return PERCENTUAL.format(n);
     case 'km':
       return `${NUMERO.format(n)} km`;
+    case 'km-por-litro':
+      return `${NUMERO.format(n)} km/L`;
     case 'litros':
       return `${NUMERO.format(n)} L`;
     default:

@@ -5,13 +5,14 @@ import {
   filtrosDashboardSchema,
   nomeDashboardSchema,
   posicaoWidgetSchema,
-  tituloWidgetSchema,
+  widgetAtualizacaoSchema,
   widgetNovoSchema,
   MAX_WIDGETS_DASHBOARD,
   type KindWidget,
   type LayoutDashboard,
   type PapelDashboard,
   type PosicaoWidget,
+  type VisualGrafico,
 } from '@frota/domain';
 import { z } from 'zod';
 
@@ -35,11 +36,8 @@ export const atualizarDashboardSchema = z
   });
 export type AtualizarDashboard = z.output<typeof atualizarDashboardSchema>;
 
-export const atualizarWidgetSchema = z
-  .object({ titulo: tituloWidgetSchema.optional(), posicao: posicaoWidgetSchema.optional() })
-  .refine((d) => d.titulo !== undefined || d.posicao !== undefined, {
-    message: 'Informe o título ou a posição.',
-  });
+/** Título, posição ou tipo de gráfico (`visual: null` volta ao padrão, #134). */
+export const atualizarWidgetSchema = widgetAtualizacaoSchema;
 export type AtualizarWidget = z.output<typeof atualizarWidgetSchema>;
 
 /** A grade inteira depois de arrastar ou redimensionar (só os widgets que mudaram, ou todos). */
@@ -63,6 +61,8 @@ export interface Widget {
   argumentos: Record<string, unknown>;
   kind: KindWidget;
   titulo: string;
+  /** Tipo de gráfico (#134); null = o padrão do cartão. Só vale para `bars`/`series`. */
+  visual: VisualGrafico | null;
   posicao: PosicaoWidget;
   criadoEm: Date;
   atualizadoEm: Date;
@@ -89,5 +89,6 @@ export interface WidgetParaGravar {
   argumentos: Record<string, unknown>;
   kind: KindWidget;
   titulo: string;
+  visual: VisualGrafico | null;
   posicao: PosicaoWidget;
 }

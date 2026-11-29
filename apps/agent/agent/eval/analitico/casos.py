@@ -77,6 +77,10 @@ class Caso(BaseModel):
     escrita: Escrita | None = None
     # relatório ou gráfico (#102): o anexo que precisa sair no canal
     arquivo: Literal["xlsx", "pdf", "png"] | None = None
+    # chat web (#134): o cartão desenha o gráfico (`montar_grafico`); o padrão é o WhatsApp
+    canal: Literal["whatsapp", "web"] = "whatsapp"
+    # tipo de gráfico que algum cartão precisa ter (`visual`; "a|b" = um dos dois)
+    grafico: str | None = None
     rapido: bool = False
     nota: str = ""
 

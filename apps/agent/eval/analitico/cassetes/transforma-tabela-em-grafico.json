@@ -1,0 +1,37 @@
+{
+  "caso": "transforma-tabela-em-grafico",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "ranking_filiais",
+          "args": {},
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "Em novembro de 2026, Lucas do Rio Verde lidera a Nota da Frota com 90,5 pontos, Sinop vem em seguida com 80 e Sorriso tem 64."
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "montar_grafico",
+          "args": {
+            "fonte": "c1",
+            "tipo": "barras_horizontais",
+            "categoria": "filial",
+            "valor": "nota"
+          },
+          "id": "c2"
+        }
+      ]
+    },
+    {
+      "content": "Pronto: o ranking de novembro de 2026 em barras, com a nota de cada unidade."
+    }
+  ]
+}

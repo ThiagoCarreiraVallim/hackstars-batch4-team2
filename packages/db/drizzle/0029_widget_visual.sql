@@ -1,0 +1,2 @@
+ALTER TABLE "dashboard_widgets" ADD COLUMN "visual" text;--> statement-breakpoint
+ALTER TABLE "dashboard_widgets" ADD CONSTRAINT "dashboard_widgets_visual_ck" CHECK ("dashboard_widgets"."visual" is null or "dashboard_widgets"."visual" in ('barras', 'barras_horizontais', 'barras_empilhadas', 'linha', 'area', 'area_empilhada', 'pizza', 'donut', 'radar', 'radial'));

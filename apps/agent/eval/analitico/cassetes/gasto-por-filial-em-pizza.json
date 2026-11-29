@@ -1,0 +1,34 @@
+{
+  "caso": "gasto-por-filial-em-pizza",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "gastos_por_periodo",
+          "args": {
+            "agrupar": "filial"
+          },
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "montar_grafico",
+          "args": {
+            "fonte": "c1",
+            "tipo": "pizza"
+          },
+          "id": "c2"
+        }
+      ]
+    },
+    {
+      "content": "Em novembro de 2026, em todas as filiais, o gasto foi de R$ 62.324,60. Sinop ficou com a maior fatia (R$ 32.557,80), seguida de Lucas do Rio Verde (R$ 18.753,20) e Sorriso (R$ 11.013,60)."
+    }
+  ]
+}
