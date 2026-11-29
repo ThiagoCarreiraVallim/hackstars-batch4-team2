@@ -7,9 +7,11 @@ from agent.analitico.whatsapp import (
     VER_MAIS,
     CanalWhatsApp,
     data_br,
+    legenda_arquivo,
     numero_br,
     valor_br,
 )
+from tests.apoio_analitico import GRAFICO_PNG, RELATORIO_XLSX, EvolutionFalsa
 
 canal = CanalWhatsApp()
 
@@ -177,3 +179,46 @@ def test_pedir_confirmacao():
     assert uma == "Aprovar o checklist de RQX1A23. Confirma?\n\nResponda *sim* ou *não*."
     duas = canal.pedir_confirmacao([{"resumo": "A"}, {"titulo": "B"}])
     assert duas == "Confirma estas ações?\n• A\n• B\n\nResponda *sim* ou *não*."
+
+
+# --- arquivos (#102) -----------------------------------------------------------------------
+
+
+async def test_enviar_arquivo_documento_com_legenda():
+    evo = EvolutionFalsa()
+    c = CanalWhatsApp(enviador=evo)
+    assert await c.enviar_arquivo("5566999990001", RELATORIO_XLSX) is True
+    assert evo.midias == [
+        {
+            "numero": "5566999990001",
+            "mediatype": "document",
+            "mimetype": RELATORIO_XLSX["mimetype"],
+            "media": RELATORIO_XLSX["url"],
+            "nome": "relatorio-gastos-2026-10.xlsx",
+            "legenda": "*Relatório de gastos (XLSX)* (out/2026)\nSua área: AM Sinop",
+        }
+    ]
+
+
+async def test_enviar_arquivo_png_vai_como_imagem():
+    evo = EvolutionFalsa()
+    assert await CanalWhatsApp(enviador=evo).enviar_arquivo("5566", GRAFICO_PNG) is True
+    assert evo.midias[0]["mediatype"] == "image"
+    assert evo.midias[0]["legenda"] == "*Bloqueios de outubro*"
+
+
+async def test_enviar_arquivo_sem_enviador_sem_url_ou_com_falha_devolve_false(caplog):
+    assert await CanalWhatsApp().enviar_arquivo("5566", RELATORIO_XLSX) is False
+    evo = EvolutionFalsa()
+    sem_url = {**RELATORIO_XLSX, "url": ""}
+    assert await CanalWhatsApp(enviador=evo).enviar_arquivo("5566", sem_url) is False
+    assert evo.midias == []
+    fora = CanalWhatsApp(enviador=EvolutionFalsa(falhar=True))
+    assert await fora.enviar_arquivo("5566999990001", RELATORIO_XLSX) is False
+    # LGPD: o log não leva o número
+    assert "5566999990001" not in caplog.text
+
+
+def test_legenda_longa_cortada():
+    longa = {**GRAFICO_PNG, "title": "x" * 300}
+    assert len(legenda_arquivo(longa)) <= 200

@@ -79,3 +79,27 @@ responder: artefato fora do schema não sai (o texto segue) e o erro vai para o 
 LGPD: CPF e CNH nunca entram no artefato; telefone só como o service devolve (mascarado sem
 `dados_pessoais:ler`). `precos_rede` é a única ferramenta sem recorte por área: os preços da
 rede são os mesmos para todo mundo.
+
+## Relatórios e gráficos (#102)
+
+`ferramentas/arquivos.ts` acrescenta duas ferramentas só de leitura que devolvem um artefato
+`file` (link de 15 min, nome, tipo e tamanho):
+
+- `gerar_relatorio { tipo, formato: xlsx | pdf, filtros }`, com `tipo` em `gastos`,
+  `bloqueios`, `economia`, `checklists`, `chamados`, `veiculos` ou `abastecimentos`. Roda a
+  ferramenta de leitura do tipo (`LEITURA_DO_TIPO`) com a sessão de quem pede; `veiculos` e
+  `abastecimentos` leem o service direto para trazer a frota inteira (até 1000 linhas), com
+  a mesma permissão de `buscar_veiculo` e `abastecimentos_veiculo`. O artefato vira tabela
+  e KPIs (`arquivos/tabela.ts`): XLSX com abas "Dados" e "Resumo" (`arquivos/xlsx.ts`,
+  exceljs) ou PDF de uma página com a marca (`arquivos/pdf.ts`, pdfkit).
+- `gerar_grafico { ferramenta, argumentos, titulo? }`: roda uma consulta que devolve `bars`
+  ou `series` e desenha um PNG 1080×1080 (`arquivos/grafico.ts`: SVG montado à mão e
+  rasterizado pelo resvg, sem navegador). O modelo não passa números: eles vêm da consulta.
+
+Sem `dados_pessoais:ler`, `protegerRelatorio` mascara CPF, CNH e telefone no arquivo inteiro.
+Cada arquivo grava `relatorio.gerado` (tipo, formato, filtros, linhas, tamanho) além do
+`agente.ferramenta`. O arquivo vai para `relatorios/<usuario>/<uuid>.<ext>` pelo
+`ArquivosTemporariosService` (`src/armazenamento/`): com S3, URL pré-assinada e lifecycle de
+7 dias no bucket (`infra/terraform/modules/s3-evidencias`, regra `relatorios-temporarios`);
+sem S3, link HMAC para `GET /arquivos/temporarios` a partir de `API_PUBLIC_URL`. Fonte Inter
+em TTF de `@expo-google-fonts/inter` (`arquivos/marca.ts`).

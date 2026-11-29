@@ -19,6 +19,7 @@ from agent.analitico.assinaturas import (
 )
 from agent.analitico.atendimento import MARCA_RESUMO, PedidoResumo
 from agent.analitico.resumos import RODAPE, Intervalo, cabecalho, mensagem, pergunta
+from agent.analitico.whatsapp import CanalWhatsApp
 from agent.backend.modelos import IdentidadeAgente
 from tests.apoio_agente import chamar, modelo
 from tests.apoio_agente import mensagem as msg_whatsapp
@@ -27,6 +28,7 @@ from tests.apoio_analitico import (
     DIRETORIA,
     ApiFalsa,
     DelegadorFalso,
+    EvolutionFalsa,
     ferramenta,
     responder,
 )
@@ -312,6 +314,81 @@ async def test_resumo_sem_escritas_e_pdf_no_mensal_com_a_ferramenta():
     assert "não existe" in tool.content  # escrita fora do catálogo do resumo
     humana = next(x for x in m.recebidas[0] if isinstance(x, HumanMessage))
     assert "gerar_relatorio, formato pdf" in humana.content
+
+
+PDF_OUTUBRO = {
+    "kind": "file",
+    "title": "Relatório de gastos (PDF)",
+    "subtitle": "Toda a frota",
+    "period": {"from": "2026-10", "to": "2026-10"},
+    "url": "https://bucket.s3.test/relatorios/u-diretoria/3.pdf?X-Amz-Signature=ghi",
+    "name": "relatorio-gastos-2026-10.pdf",
+    "mimetype": "application/pdf",
+}
+
+
+def _mensal(telefone: str | None) -> PedidoResumo:
+    return PedidoResumo(
+        id_evento="resumo:mensal_diretoria:u-diretoria:2026-11-01",
+        tipo="mensal_diretoria",
+        periodo=OUTUBRO,
+        telefone=telefone,
+    )
+
+
+async def test_resumo_mensal_manda_o_pdf_como_documento_e_sem_link_no_texto():
+    def roteiro():
+        return modelo(
+            chamar("gerar_relatorio", {"tipo": "gastos", "formato": "pdf"}),
+            "Fechamento de outubro pronto, com o PDF do mês.",
+        )
+
+    def api():
+        return ApiFalsa(
+            {"gerar_relatorio": [ResultadoMcp(texto="PDF pronto.", artefato=PDF_OUTUBRO)]},
+            catalogo=[*CATALOGO, ferramenta("gerar_relatorio")],
+        )
+
+    evo = EvolutionFalsa()
+    r, _ = responder(roteiro(), api(), perfil=DIRETORIA, canal=CanalWhatsApp(enviador=evo))
+    resposta = await r.resumir("u-diretoria", _mensal("5566999990009"))
+    assert resposta is not None and resposta.ferramentas == ["gerar_relatorio"]
+    assert [(x["numero"], x["mediatype"]) for x in evo.midias] == [("5566999990009", "document")]
+    assert evo.midias[0]["media"] == PDF_OUTUBRO["url"]
+    assert "https://" not in resposta.texto and "com o PDF do mês" in resposta.texto
+
+    # Evolution fora ou pedido sem telefone: o link vai no fim do texto
+    fora = EvolutionFalsa(falhar=True)
+    r, _ = responder(roteiro(), api(), perfil=DIRETORIA, canal=CanalWhatsApp(enviador=fora))
+    resposta = await r.resumir("u-diretoria", _mensal("5566999990009"))
+    assert resposta is not None and PDF_OUTUBRO["url"] in resposta.texto
+    evo = EvolutionFalsa()
+    r, _ = responder(roteiro(), api(), perfil=DIRETORIA, canal=CanalWhatsApp(enviador=evo))
+    resposta = await r.resumir("u-diretoria", _mensal(None))
+    assert resposta is not None and PDF_OUTUBRO["url"] in resposta.texto and evo.midias == []
+
+
+async def test_resumo_vazio_nao_manda_o_pdf_sozinho():
+    class CanalVazio:
+        nome = "whatsapp"
+        limite = 1500
+
+        def renderizar_resposta(self, texto, artefatos, *, parcial=False):
+            return " "
+
+    evo = EvolutionFalsa()
+    r, _ = responder(
+        modelo(chamar("gerar_relatorio", {"tipo": "gastos", "formato": "pdf"}), "ok"),
+        ApiFalsa(
+            {"gerar_relatorio": [ResultadoMcp(texto="PDF pronto.", artefato=PDF_OUTUBRO)]},
+            catalogo=[*CATALOGO, ferramenta("gerar_relatorio")],
+        ),
+        perfil=DIRETORIA,
+        canal=CanalWhatsApp(enviador=evo),
+        canal_resumo=CanalVazio(),
+    )
+    assert await r.resumir("u-diretoria", _mensal("5566999990009")) is None
+    assert evo.midias == []
 
 
 async def test_resumo_nao_entra_na_conversa_com_confirmacao_pendente():

@@ -129,9 +129,9 @@ describe('McpService', () => {
     const { mcp } = montar(criarFerramentas({} as ServicosFerramentas));
     const nomes = (u: typeof GESTOR) => mcp.listar(u).tools.map((t) => t.name);
     expect(nomes(CONDUTOR)).toEqual([]);
-    expect(nomes(GESTOR)).toHaveLength(13);
+    expect(nomes(GESTOR)).toHaveLength(15);
     expect(nomes(GESTOR)).not.toContain('ranking_filiais');
-    expect(nomes(FROTA)).toHaveLength(15);
+    expect(nomes(FROTA)).toHaveLength(17);
     expect(nomes(DIRETORIA)).toContain('ranking_filiais');
     expect(nomes(DIRETORIA)).not.toContain('checklists_semana');
   });

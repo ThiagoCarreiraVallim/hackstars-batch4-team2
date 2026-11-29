@@ -128,6 +128,8 @@ services:
       # token do agente (BACKEND_TOKEN) e do MCP; mínimo 32 caracteres
       API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:?}
       CORS_ORIGIN: https://app.${DOMAIN}
+      # links de download dos relatórios do agente quando STORAGE_DRIVER=local (#102)
+      API_PUBLIC_URL: https://api.${DOMAIN}
       # fotos do checklist chegam em base64 pelo agente
       LIMITE_CORPO_JSON: ${LIMITE_CORPO_JSON:-70mb}
       # Prime: mock interno por padrão; Prime real com prime-api-url e prime-api-token no SSM

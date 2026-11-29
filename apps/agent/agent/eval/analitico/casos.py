@@ -76,6 +76,8 @@ class Caso(BaseModel):
     campos: list[str] = Field(default_factory=list)
     proibidas: list[str] = Field(default_factory=list)
     escrita: Escrita | None = None
+    # relatório ou gráfico (#102): o anexo que precisa sair no canal
+    arquivo: Literal["xlsx", "pdf", "png"] | None = None
     rapido: bool = False
     nota: str = ""
 

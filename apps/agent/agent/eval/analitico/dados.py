@@ -271,6 +271,7 @@ ABASTECIMENTOS = {
     "RQP3E45": [
         ("2026-11-28T08:12:00-04:00", "Auto Posto Sinop Norte", "Sinop", "gasolina", 60.0, 37_740, 18_240, "recusado", "Litros acima da capacidade do tanque (52 L)"),
         ("2026-11-20T16:45:00-04:00", "Posto Trevo", "Sinop", "gasolina", 38.5, 24_100, 17_960, "aprovado", None),
+        ("2026-10-14T11:30:00-04:00", "Posto Trevo", "Sinop", "gasolina", 41.0, 25_830, 17_610, "aprovado", None),
     ],
     "SBR2C34": [
         ("2026-11-27T07:30:00-04:00", "Posto Sorriso Centro", "Sorriso", "gasolina", 0.0, 0, 31_780, "recusado", "Checklist semanal vencido"),
@@ -279,6 +280,7 @@ ABASTECIMENTOS = {
     ],
     "QBF3D45": [
         ("2026-11-09T10:20:00-04:00", "Posto Trevo", "Sinop", "diesel_s10", 63.4, 41_230, 151_950, "aprovado", None),
+        ("2026-10-08T09:05:00-04:00", "Auto Posto Sinop Norte", "Sinop", "diesel_s10", 64.0, 41_600, 151_310, "aprovado", None),
     ],
 }
 

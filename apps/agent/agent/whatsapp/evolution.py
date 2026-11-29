@@ -1,6 +1,7 @@
 """Cliente assíncrono da Evolution API v2 (header `apikey`).
 
-Só o que o agente usa: texto, presença "digitando", mídia em base64, webhook e instância.
+Só o que o agente usa: texto, arquivo (`sendMedia`), presença "digitando", mídia em base64,
+webhook e instância.
 Referência: https://doc.evolution-api.com (v2).
 """
 
@@ -65,6 +66,29 @@ class EvolutionClient:
         if delay_ms > 0:
             corpo["delay"] = delay_ms
         return await self._req("POST", f"/message/sendText/{self.instancia}", corpo)
+
+    async def enviar_midia(
+        self,
+        numero: str,
+        *,
+        mediatype: str,
+        mimetype: str,
+        media: str,
+        nome: str,
+        legenda: str = "",
+    ) -> dict[str, Any]:
+        """Documento, imagem ou vídeo (`mediatype`). `media` é URL (a Evolution baixa) ou
+        base64; `nome` aparece como nome do arquivo no WhatsApp."""
+        corpo: dict[str, Any] = {
+            "number": numero,
+            "mediatype": mediatype,
+            "mimetype": mimetype,
+            "media": media,
+            "fileName": nome,
+        }
+        if legenda:
+            corpo["caption"] = legenda
+        return await self._req("POST", f"/message/sendMedia/{self.instancia}", corpo)
 
     async def enviar_presenca(
         self, numero: str, presenca: str = "composing", delay_ms: int = 1200

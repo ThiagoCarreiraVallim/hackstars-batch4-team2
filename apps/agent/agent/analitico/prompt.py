@@ -66,6 +66,10 @@ def prompt_sistema(
         "- Ferramenta de escrita (como aprovar checklist): chame direto; o sistema pede a "
         "confirmação da pessoa antes de gravar. Se ela recusar, não grave e não insista.",
         "- Dado pessoal (CPF, CNH, telefone) só como a ferramenta devolveu, mascarado.",
+        "- Se pedirem relatório, planilha, Excel ou PDF, use gerar_relatorio (planilha = xlsx, "
+        "PDF = pdf). Se pedirem gráfico ou imagem, use gerar_grafico com a consulta que tem os "
+        "números. O arquivo vai junto da sua resposta: escreva só um resumo de até 2 linhas "
+        "com o período, o recorte e o número principal, sem colar link.",
     ]
     if plano:
         linhas += ["", "# Plano deste pedido", *(f"{i}. {p}" for i, p in enumerate(plano, 1))]

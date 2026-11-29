@@ -8,7 +8,7 @@ const nomesPara = (u: Parameters<typeof podeUsar>[1]) =>
   catalogo.filter((f) => podeUsar(f, u)).map((f) => f.nome);
 
 describe('catálogo MCP', () => {
-  it('tem as 15 ferramentas da primeira leva, em snake_case e com nomes únicos', () => {
+  it('tem as 15 leituras da primeira leva e os 2 arquivos, em snake_case e com nomes únicos', () => {
     const nomes = catalogo.map((f) => f.nome);
     expect(nomes).toEqual([
       'gastos_por_periodo',
@@ -26,6 +26,8 @@ describe('catálogo MCP', () => {
       'precos_rede',
       'conciliacao_km',
       'fechamento_mes',
+      'gerar_relatorio',
+      'gerar_grafico',
     ]);
     expect(new Set(nomes).size).toBe(nomes.length);
     for (const f of catalogo) {
@@ -45,12 +47,12 @@ describe('catálogo MCP', () => {
     expect(nomesPara(CONDUTOR)).toEqual([]);
     expect(nomesPara(sessao('prestador'))).toEqual([]);
     const gestor = nomesPara(GESTOR);
-    expect(gestor).toHaveLength(13);
+    expect(gestor).toHaveLength(15);
     expect(gestor).not.toContain('ranking_filiais');
     expect(gestor).not.toContain('fechamento_mes');
-    expect(nomesPara(FROTA)).toHaveLength(15);
+    expect(nomesPara(FROTA)).toHaveLength(17);
     const diretoria = nomesPara(DIRETORIA);
-    expect(diretoria).toHaveLength(14);
+    expect(diretoria).toHaveLength(16);
     expect(diretoria).not.toContain('checklists_semana');
     // admin de TI tem painel:ler, mas não veículos nem checklists
     expect(nomesPara(sessao('admin_ti'))).not.toContain('ficha_veiculo');

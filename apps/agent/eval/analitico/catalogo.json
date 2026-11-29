@@ -655,6 +655,159 @@
       "_meta": {
         "frota/artefato": "report"
       }
+    },
+    {
+      "name": "gerar_relatorio",
+      "title": "Gerar relatório (planilha ou PDF)",
+      "description": "Gera um arquivo para a pessoa baixar: planilha (xlsx) com abas de dados e resumo, ou PDF de uma página com KPIs e tabela. Use quando pedirem relatório, planilha, Excel ou PDF. O arquivo vai junto da resposta.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "gastos",
+              "bloqueios",
+              "economia",
+              "checklists",
+              "chamados",
+              "veiculos",
+              "abastecimentos"
+            ],
+            "description": "Assunto do relatório."
+          },
+          "formato": {
+            "default": "xlsx",
+            "description": "planilha = xlsx; PDF = pdf.",
+            "type": "string",
+            "enum": ["xlsx", "pdf"]
+          },
+          "filtros": {
+            "default": {},
+            "description": "Período, área e filtros do assunto.",
+            "type": "object",
+            "properties": {
+              "de": {
+                "description": "Primeiro mês (AAAA-MM).",
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "ate": {
+                "description": "Último mês (AAAA-MM), incluído. Sem ele: o mês atual.",
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "empresa_id": {
+                "description": "Empresa (id de opcoes_filtro).",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "filial_id": {
+                "description": "Unidade/filial (id de opcoes_filtro).",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "departamento_id": {
+                "description": "Setor/departamento (id de opcoes_filtro).",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "agrupar": {
+                "description": "gastos: mes, empresa, filial, departamento ou combustivel; bloqueios: regra, mes, filial, departamento ou veiculo.",
+                "type": "string"
+              },
+              "categoria": {
+                "description": "gastos: combustivel, manutencao ou locacao.",
+                "type": "string"
+              },
+              "combustivel": {
+                "description": "gastos e abastecimentos: ex. diesel.",
+                "type": "string"
+              },
+              "status": {
+                "description": "checklists: situação do checklist; abastecimentos: aprovado ou recusado.",
+                "type": "string"
+              },
+              "situacao": {
+                "description": "veiculos: situação do veículo.",
+                "type": "string",
+                "enum": ["ativo", "manutencao", "bloqueado", "inativo", "sinistrado"]
+              },
+              "busca": {
+                "description": "veiculos: placa, marca ou modelo.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "placa": {
+                "description": "abastecimentos: um veículo só.",
+                "type": "string",
+                "minLength": 7,
+                "maxLength": 8
+              },
+              "incluir_resolvidos": {
+                "description": "chamados: conta resolvidos e cancelados.",
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": ["tipo"]
+      },
+      "annotations": {
+        "title": "Gerar relatório (planilha ou PDF)",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "file"
+      }
+    },
+    {
+      "name": "gerar_grafico",
+      "title": "Gerar gráfico (imagem)",
+      "description": "Gera uma imagem PNG de um gráfico de barras ou linhas a partir de uma consulta (mesmos argumentos dela). Use quando pedirem gráfico ou imagem. A imagem vai junto da resposta.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ferramenta": {
+            "type": "string",
+            "enum": ["gastos_por_periodo", "bloqueios_por_periodo"],
+            "description": "A consulta que dá os números do gráfico."
+          },
+          "argumentos": {
+            "default": {},
+            "description": "Os mesmos argumentos da consulta (ex.: de, ate, agrupar, filial_id).",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "titulo": {
+            "description": "Título do gráfico.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 120
+          }
+        },
+        "required": ["ferramenta"]
+      },
+      "annotations": {
+        "title": "Gerar gráfico (imagem)",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "frota/artefato": "file"
+      }
     }
   ],
   "por_papel": {
@@ -671,7 +824,9 @@
       "ficha_veiculo",
       "abastecimentos_veiculo",
       "precos_rede",
-      "conciliacao_km"
+      "conciliacao_km",
+      "gerar_relatorio",
+      "gerar_grafico"
     ],
     "gestao_frota": [
       "gastos_por_periodo",
@@ -688,7 +843,9 @@
       "abastecimentos_veiculo",
       "precos_rede",
       "conciliacao_km",
-      "fechamento_mes"
+      "fechamento_mes",
+      "gerar_relatorio",
+      "gerar_grafico"
     ],
     "diretoria": [
       "gastos_por_periodo",
@@ -704,7 +861,9 @@
       "abastecimentos_veiculo",
       "precos_rede",
       "conciliacao_km",
-      "fechamento_mes"
+      "fechamento_mes",
+      "gerar_relatorio",
+      "gerar_grafico"
     ],
     "financeiro": [
       "gastos_por_periodo",
@@ -716,7 +875,9 @@
       "chamados_resumo",
       "precos_rede",
       "conciliacao_km",
-      "fechamento_mes"
+      "fechamento_mes",
+      "gerar_relatorio",
+      "gerar_grafico"
     ],
     "admin_ti": [
       "gastos_por_periodo",
@@ -727,7 +888,9 @@
       "metas_status",
       "chamados_resumo",
       "precos_rede",
-      "conciliacao_km"
+      "conciliacao_km",
+      "gerar_relatorio",
+      "gerar_grafico"
     ]
   }
 }

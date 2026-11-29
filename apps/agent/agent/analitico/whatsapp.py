@@ -4,15 +4,20 @@ Cada formato de artefato vira um bloco (um balão, separado por linha em branco)
 - metric: uma linha;
 - bars: as 5 maiores; series: os 5 pontos mais recentes; com "Ver mais no sistema";
 - report: até 10 linhas; list e timeline: até 10 itens; comparison: todos os itens;
-- file: o link do arquivo.
+- file: vai como anexo (`enviar_arquivo`: documento para XLSX/PDF, imagem para PNG, #102);
+  se o anexo não sair, o link entra no texto.
 O texto inteiro fica em até 900 caracteres: bloco que não cabe sai e o fim diz "Ver mais".
 """
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
+from agent.analitico.canal import EnviadorMidia
 from agent.core.formato import para_whatsapp, reais
+
+log = logging.getLogger(__name__)
 
 LIMITE = 900
 TOP = 5
@@ -206,13 +211,14 @@ def _cortar(texto: str, limite: int) -> str:
 class CanalWhatsApp:
     nome = "whatsapp"
 
-    def __init__(self, limite: int = LIMITE) -> None:
+    def __init__(self, limite: int = LIMITE, enviador: EnviadorMidia | None = None) -> None:
         self.limite = limite
+        self.enviador = enviador
 
     def bloco(self, a: dict[str, Any]) -> str | None:
         kind = a.get("kind")
         if kind == "file":
-            return self.enviar_arquivo(str(a.get("url")), str(a.get("name") or "arquivo"))
+            return link_arquivo(a)
         desenhar = {
             "metric": bloco_metric,
             "bars": bloco_bars,
@@ -252,6 +258,37 @@ class CanalWhatsApp:
             pergunta = "Confirma estas ações?\n" + "\n".join(f"• {r}" for r in resumos)
         return f"{pergunta}\n\nResponda *sim* ou *não*."
 
-    def enviar_arquivo(self, url: str, nome: str) -> str:
-        """No WhatsApp o arquivo vai como link por enquanto (anexo de verdade na #102)."""
-        return f"📎 *{nome}*: {url}"
+    async def enviar_arquivo(self, destino: str, arquivo: dict[str, Any]) -> bool:
+        """Relatório (XLSX/PDF) como documento e gráfico (PNG) como imagem, pela Evolution
+        (`sendMedia`), com legenda curta. A Evolution baixa o arquivo pela URL temporária.
+        Sem enviador ou se a Evolution falhar: False, e o texto leva o link."""
+        url = arquivo.get("url")
+        if self.enviador is None or not isinstance(url, str) or not url:
+            return False
+        mimetype = str(arquivo.get("mimetype") or "application/octet-stream")
+        try:
+            await self.enviador.enviar_midia(
+                destino,
+                mediatype="image" if mimetype.startswith("image/") else "document",
+                mimetype=mimetype,
+                media=url,
+                nome=str(arquivo.get("name") or "arquivo"),
+                legenda=legenda_arquivo(arquivo),
+            )
+        except Exception as exc:  # o link no texto ainda entrega o arquivo
+            log.warning("arquivo nao enviado erro=%s", type(exc).__name__)
+            return False
+        return True
+
+
+def legenda_arquivo(a: dict[str, Any]) -> str:
+    """Título e período em uma linha; o recorte na segunda (até 200 caracteres)."""
+    linhas = [_titulo(a)]
+    if a.get("subtitle"):
+        linhas.append(str(a["subtitle"]))
+    return _cortar("\n".join(linhas), 200)
+
+
+def link_arquivo(a: dict[str, Any]) -> str:
+    """Quando o anexo não sai: o link (vale por 15 minutos)."""
+    return f"📎 *{a.get('name') or 'arquivo'}*: {a.get('url')}"

@@ -107,6 +107,7 @@ async def processar_resumos(
                 tipo=item.tipo,
                 periodo=item.periodo,
                 anterior=item.anterior,
+                telefone=item.telefone,
             )
             resposta = await resumir(item.usuario_id, pedido)
             if resposta is None:

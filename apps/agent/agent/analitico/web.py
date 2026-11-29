@@ -111,8 +111,10 @@ class CanalWeb:
             return f"{resumos[0]}. Confirma?"
         return "Confirma estas ações?\n" + "\n".join(f"- {r}" for r in resumos)
 
-    def enviar_arquivo(self, url: str, nome: str) -> str:
-        return f"[{nome}]({url})"
+    async def enviar_arquivo(self, destino: str, arquivo: dict[str, Any]) -> bool:
+        """Na web não há anexo (nem `sendMedia`): o arquivo já foi como evento `artifact`
+        `file`, e a tela desenha o link."""
+        return False
 
     def artefato(self, tool_call_id: str, artefato: dict[str, Any]) -> eventos.Evento:
         """Todo formato, `file` inclusive, vai inteiro: a tela desenha o cartão ou o link."""

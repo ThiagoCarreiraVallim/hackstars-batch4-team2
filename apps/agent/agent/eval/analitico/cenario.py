@@ -6,6 +6,9 @@ com os dados simulados de `dados.py`, sem rede e sem banco.
 - `tools/call`: valida os argumentos pelo `inputSchema` (como o zod da API), aplica o C4
   (filial e setores de quem pergunta) e devolve o resumo curto + o artefato no formato do
   `/mcp`. Ferramenta fora do papel = erro de protocolo (-32602), como na API.
+- `gerar_relatorio` e `gerar_grafico` (#102): montam o artefato `file` como a API (nome,
+  mimetype, período, recorte e o resumo da consulta de base), com um link `.invalid` que não
+  existe. 🔴 Nenhum arquivo é gerado nem enviado para o storage.
 - REST do checklist semanal (`GET /checklists/semana`, `POST /checklists/{id}/aprovar`) para
   a escrita confirmável. 🔴 Nada é gravado: a escrita fica só registrada em `escritas`.
 """
@@ -35,6 +38,7 @@ DICA = {
     "INVALID_INPUT": "Corrija os argumentos indicados e chame a ferramenta de novo.",
     "NOT_FOUND": "Não existe ou está fora da área desta pessoa. Confira o id com "
     "buscar_veiculo ou opcoes_filtro.",
+    "UNAUTHORIZED": "Esta pessoa não tem permissão para esta consulta. Explique isso a ela.",
 }
 ROTULO_CATEGORIA = {"combustivel": "Combustível", "manutencao": "Manutenção", "locacao": "Locação"}
 ROTULO_SEMANA = {
@@ -159,7 +163,7 @@ def mes_anterior(hoje: date = d.HOJE) -> str:
 def validar(esquema: dict[str, Any], args: Any) -> list[str]:
     if not isinstance(args, dict):
         return ["(argumentos): esperado um objeto"]
-    erros: list[str] = []
+    erros = [f"{n}: obrigatório" for n in esquema.get("required") or [] if args.get(n) is None]
     for nome, regra in (esquema.get("properties") or {}).items():
         if nome not in args or args[nome] is None:
             continue
@@ -171,6 +175,7 @@ def validar(esquema: dict[str, Any], args: Any) -> list[str]:
             "integer": isinstance(v, int) and not isinstance(v, bool),
             "number": isinstance(v, int | float) and not isinstance(v, bool),
             "array": isinstance(v, list),
+            "object": isinstance(v, dict),
         }.get(tipo, True)
         if not ok_tipo:
             erros.append(f"{nome}: esperado {tipo}")
@@ -187,6 +192,8 @@ def validar(esquema: dict[str, Any], args: Any) -> list[str]:
         if isinstance(v, int | float) and not isinstance(v, bool):
             if v < regra.get("minimum", float("-inf")) or v > regra.get("maximum", float("inf")):
                 erros.append(f"{nome}: fora do intervalo")
+        if isinstance(v, dict) and "properties" in regra:
+            erros += [f"{nome}.{e}" for e in validar(regra, v)]
     return erros
 
 
@@ -1161,6 +1168,245 @@ def fechamento_mes(c: Cenario, args: dict[str, Any]) -> Saida:
     return resumo, artefato
 
 
+# --- relatórios e gráficos (#102): o artefato `file`, sem gerar arquivo -----------------------
+
+URL_ARQUIVOS = "https://arquivos.cenario.invalid/relatorios"  # .invalid nunca resolve
+EXPIRA_ARQUIVO = "2026-11-28T16:15:00.000Z"  # 15 min depois de AGORA_ISO
+MIMETYPE_ARQUIVO = {
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
+    "png": "image/png",
+}
+LEITURA_DO_TIPO = {
+    "gastos": "gastos_por_periodo",
+    "bloqueios": "bloqueios_por_periodo",
+    "economia": "economia_combustivel",
+    "checklists": "checklists_semana",
+    "chamados": "chamados_resumo",
+    "veiculos": "buscar_veiculo",
+    "abastecimentos": "abastecimentos_veiculo",
+}
+TITULO_TIPO = {
+    "gastos": "Relatório de gastos",
+    "bloqueios": "Relatório de bloqueios de abastecimento",
+    "economia": "Relatório de economia de combustível",
+    "checklists": "Relatório do checklist semanal",
+    "chamados": "Relatório de chamados",
+    "veiculos": "Relatório de veículos",
+    "abastecimentos": "Relatório de abastecimentos",
+}
+SEM_ACESSO_RELATORIO = "Esta pessoa não tem acesso a este tipo de relatório."
+
+
+def nome_arquivo(base: str, periodo: str, extensao: str) -> str:
+    """Como o `nomeArquivo` da API: só ASCII, sem espaço (relatorio-gastos-2026-10.xlsx)."""
+
+    def slug(t: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "-", sem_acento(t)).strip("-")
+
+    return f"{'-'.join(x for x in (slug(base), slug(periodo)) if x)[:120]}.{extensao}"
+
+
+def periodo_texto(p: dict[str, str] | None) -> str | None:
+    """'10/2026', '09/2026 a 11/2026' ou com dias ('30/10/2026 a 28/11/2026')."""
+    if not p:
+        return None
+
+    def rotulo(v: str) -> str:
+        return mes_br(v) if len(v) == 7 else dia_br(v) if len(v) == 10 else v
+
+    de, ate = rotulo(p["from"]), rotulo(p["to"])
+    return de if de == ate else f"{de} a {ate}"
+
+
+def _recorte(c: Cenario, args: dict[str, Any]) -> str:
+    """O recorte em pt-BR, como o `recorte` da API: só os nomes que a pessoa vê."""
+    fora = "fora da sua área"
+    filiais = [f for f in d.FILIAIS if c.filial_visivel(f)]
+    partes = []
+    if args.get("empresa_id"):
+        ok = args["empresa_id"] == d.EMPRESA["id"] and filiais
+        partes.append(f"Empresa {d.EMPRESA['nome'] if ok else fora}")
+    if args.get("filial_id"):
+        f = next((x for x in filiais if x.id == args["filial_id"]), None)
+        partes.append(f"Unidade {f.nome if f else fora}")
+    if args.get("departamento_id"):
+        setor = args["departamento_id"]
+        visivel = setor in d.SETORES.values() and c.setor_visivel(setor)
+        partes.append(f"Setor {_setor_nome(setor) if visivel else fora}")
+    if partes:
+        return " · ".join(partes)
+    if not c.perfil.filial_id:
+        return "Toda a frota"
+    mais = f" e mais {len(filiais) - 3}" if len(filiais) > 3 else ""
+    return f"Sua área: {', '.join(f.nome for f in filiais[:3])}{mais}"
+
+
+def _linhas(a: dict[str, Any]) -> int:
+    chave = {"bars": "bars", "series": "points", "report": "rows", "list": "items"}
+    if a.get("kind") in chave:
+        return len(a.get(chave[a["kind"]]) or [])
+    return len(a.get("compare") or []) + 1  # metric: o valor e as comparações
+
+
+def _rotulo_periodo(p: dict[str, str] | None, hoje: date) -> str:
+    if not p:
+        return hoje.isoformat()
+    return p["from"] if p["from"] == p["to"] else f"{p['from']}-a-{p['to']}"
+
+
+def _arquivo(c: Cenario, nome: str, extensao: str, linhas: int, **campos: Any) -> dict[str, Any]:
+    """O artefato `file` com um link que não existe: nada é gerado nem publicado."""
+    return {
+        "kind": "file",
+        **{k: v for k, v in campos.items() if v},
+        "note": "Link válido por 15 minutos.",
+        "url": f"{URL_ARQUIVOS}/{c.perfil.id}/{nome}",
+        "name": nome,
+        "mimetype": MIMETYPE_ARQUIVO[extensao],
+        "size": 2_048 + 64 * linhas,
+        "expires": EXPIRA_ARQUIVO,
+    }
+
+
+def _abastecimentos_da_area(c: Cenario, f: dict[str, Any]) -> Saida:
+    """O tipo `abastecimentos` sem placa: todos os da área no período, como a API."""
+    de, ate, meses = _periodo(f, c.hoje)
+    veiculos = [c.veiculo({"placa": f["placa"]})] if f.get("placa") else c.veiculos(f)
+    combustivel, status = f.get("combustivel"), f.get("status")
+    rows = []
+    for v in veiculos:
+        condutor = d.PESSOAS[v.condutor].nome if v.condutor else None
+        for a in d.ABASTECIMENTOS.get(v.placa, []):
+            if a[0][:7] not in meses or (status in ("aprovado", "recusado") and a[7] != status):
+                continue
+            if combustivel and a[3] != combustivel and not a[3].startswith(f"{combustivel}_"):
+                continue
+            rows.append(
+                {
+                    "data": a[0][:10],
+                    "placa": v.placa,
+                    "condutor": condutor,
+                    "posto": a[1],
+                    "cidade": a[2],
+                    "combustivel": a[3],
+                    "litros": a[4],
+                    "valor": a[5],
+                    "preco_litro": round(a[5] / a[4]) if a[4] else None,
+                    "km": a[6],
+                    "status": a[7],
+                    "motivo": a[8],
+                }
+            )
+    rows.sort(key=lambda r: r["data"], reverse=True)
+    aprovados = [r for r in rows if r["status"] == "aprovado"]
+    litros = round(sum(r["litros"] for r in aprovados), 2)
+    valor = sum(r["valor"] for r in aprovados)
+    artefato = {
+        "kind": "report",
+        "title": "Abastecimentos",
+        "period": {"from": de, "to": ate},
+        "columns": [
+            {"key": "data", "label": "Data"},
+            {"key": "placa", "label": "Placa"},
+            {"key": "condutor", "label": "Condutor"},
+            {"key": "posto", "label": "Posto"},
+            {"key": "cidade", "label": "Cidade"},
+            {"key": "combustivel", "label": "Combustível"},
+            {"key": "litros", "label": "Litros", "unit": "litros"},
+            {"key": "valor", "label": "Valor", "unit": "centavos"},
+            {"key": "preco_litro", "label": "Preço do litro", "unit": "centavos_por_litro"},
+            {"key": "km", "label": "Km", "unit": "km"},
+            {"key": "status", "label": "Situação"},
+            {"key": "motivo", "label": "Motivo da recusa"},
+        ],
+        "rows": rows,
+        "totals": {"data": "Total aprovado", "litros": litros, "valor": valor},
+        "total": len(rows),
+    }
+    if not rows:
+        return f"Nenhum abastecimento em {periodo_br(de, ate)} com esses filtros.", artefato
+    recusados = len(rows) - len(aprovados)
+    resumo = (
+        f"{len(rows)} abastecimento(s) em {periodo_br(de, ate)}: {numero(litros, 1)} L e "
+        f"{reais(valor)} aprovados" + (f"; {recusados} recusado(s)" if recusados else "") + "."
+    )
+    return resumo, artefato
+
+
+def _pode(c: Cenario, ferramenta_: str) -> bool:
+    return ferramenta_ in c.catalogo.por_papel.get(c.perfil.papel or "", [])
+
+
+def _base_do_relatorio(c: Cenario, tipo: str, filtros: dict[str, Any]) -> Saida:
+    leitura = LEITURA_DO_TIPO[tipo]
+    if not _pode(c, leitura):  # a permissão do relatório é a da consulta (403 na API)
+        raise ErroFerramenta("UNAUTHORIZED", SEM_ACESSO_RELATORIO)
+    if tipo == "abastecimentos":
+        return _abastecimentos_da_area(c, filtros)
+    if tipo == "veiculos":
+        chaves = ("empresa_id", "filial_id", "departamento_id", "situacao", "busca")
+        return buscar_veiculo(c, {k: filtros[k] for k in chaves if k in filtros})
+    # a API roda a consulta com `entrada.parse`: as chaves dela valem, as outras saem
+    problemas = validar(c.catalogo.esquema(leitura), filtros)
+    if problemas:
+        raise ErroFerramenta("INVALID_INPUT", "; ".join(f"filtros.{p}" for p in problemas))
+    return FERRAMENTAS[leitura](c, filtros)
+
+
+def gerar_relatorio(c: Cenario, args: dict[str, Any]) -> Saida:
+    tipo, formato = args["tipo"], args.get("formato") or "xlsx"
+    filtros = dict(args.get("filtros") or {})
+    resumo_base, base = _base_do_relatorio(c, tipo, filtros)
+    titulo, periodo, recorte = TITULO_TIPO[tipo], base.get("period"), _recorte(c, filtros)
+    linhas = _linhas(base)
+    nome = nome_arquivo(f"relatorio-{tipo}", _rotulo_periodo(periodo, c.hoje), formato)
+    artefato = _arquivo(
+        c,
+        nome,
+        formato,
+        linhas,
+        title=f"{titulo} ({formato.upper()})",
+        subtitle=recorte,
+        period=periodo,
+        simulado=base.get("simulado"),
+    )
+    quando = periodo_texto(periodo)
+    resumo = (
+        f"Arquivo {nome} pronto ({linhas} linhas{f', {quando}' if quando else ''}, {recorte}); "
+        f"ele vai junto da sua resposta. {resumo_base}"
+    )
+    return resumo, artefato
+
+
+def gerar_grafico(c: Cenario, args: dict[str, Any]) -> Saida:
+    consulta = args["ferramenta"]
+    if not _pode(c, consulta):
+        raise ErroFerramenta("UNAUTHORIZED", SEM_ACESSO_RELATORIO)
+    argumentos = dict(args.get("argumentos") or {})
+    problemas = validar(c.catalogo.esquema(consulta), argumentos)
+    if problemas:
+        raise ErroFerramenta("INVALID_INPUT", "; ".join(problemas))
+    resumo_base, base = FERRAMENTAS[consulta](c, argumentos)
+    if base.get("kind") not in ("bars", "series"):
+        raise ErroFerramenta("UNAUTHORIZED", "Esta consulta não vira gráfico.")
+    titulo = args.get("titulo") or base["title"]
+    periodo, area = base.get("period"), _recorte(c, argumentos)
+    nome = nome_arquivo(f"grafico-{titulo}", _rotulo_periodo(periodo, c.hoje), "png")
+    artefato = _arquivo(
+        c,
+        nome,
+        "png",
+        _linhas(base),
+        title=titulo,
+        subtitle=" · ".join(x for x in (periodo_texto(periodo), area) if x),
+        period=periodo,
+        simulado=base.get("simulado"),
+    )
+    resumo = f"Imagem {nome} pronta ({area}); ela vai junto da sua resposta. {resumo_base}"
+    return resumo, artefato
+
+
 FERRAMENTAS: dict[str, Callable[[Cenario, dict[str, Any]], Saida]] = {
     "gastos_por_periodo": gastos_por_periodo,
     "bloqueios_por_periodo": bloqueios_por_periodo,
@@ -1177,4 +1423,6 @@ FERRAMENTAS: dict[str, Callable[[Cenario, dict[str, Any]], Saida]] = {
     "precos_rede": precos_rede,
     "conciliacao_km": conciliacao_km,
     "fechamento_mes": fechamento_mes,
+    "gerar_relatorio": gerar_relatorio,
+    "gerar_grafico": gerar_grafico,
 }

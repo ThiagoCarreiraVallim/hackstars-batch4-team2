@@ -9,11 +9,11 @@ describe('McpModule', () => {
     const modulo = await compilarModulo(McpModule);
     expect(modulo.get(McpService)).toBeInstanceOf(McpService);
     const ferramentas = modulo.get<Ferramenta[]>(FERRAMENTAS);
-    expect(ferramentas).toHaveLength(15);
+    expect(ferramentas).toHaveLength(17);
     await modulo.close();
   });
 
   it('montarFerramentas recebe os services na ordem de inject', () => {
-    expect(montarFerramentas()).toHaveLength(15);
+    expect(montarFerramentas()).toHaveLength(17);
   });
 });

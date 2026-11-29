@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 import { AbastecimentosModule } from '../abastecimentos/abastecimentos.module';
 import { AbastecimentosService } from '../abastecimentos/abastecimentos.service';
+import { ArquivosTemporariosService } from '../armazenamento/arquivos-temporarios';
 import { ChamadosModule } from '../chamados/chamados.module';
 import { ChamadosService } from '../chamados/chamados.service';
 import { ChecklistsModule } from '../checklists/checklists.module';
 import { ChecklistSemanalService } from '../checklists/semanal/checklist-semanal.service';
 import { ConciliacaoModule } from '../conciliacao/conciliacao.module';
 import { ConciliacaoService } from '../conciliacao/conciliacao.service';
+import { AuditoriaService } from '../core/auditoria.service';
 import { DiretoriaModule } from '../diretoria/diretoria.module';
 import { DiretoriaService } from '../diretoria/diretoria.service';
 import { EconomiaModule } from '../economia/economia.module';
@@ -43,6 +45,8 @@ const SERVICOS = [
   PostosService,
   ConciliacaoService,
   FechamentosService,
+  ArquivosTemporariosService,
+  AuditoriaService,
 ] as const;
 
 export function montarFerramentas(...s: unknown[]) {
@@ -60,6 +64,8 @@ export function montarFerramentas(...s: unknown[]) {
     postos,
     conciliacao,
     fechamentos,
+    arquivos,
+    auditoria,
   ] = s;
   return criarFerramentas({
     indicadores,
@@ -75,6 +81,8 @@ export function montarFerramentas(...s: unknown[]) {
     postos,
     conciliacao,
     fechamentos,
+    arquivos,
+    auditoria,
   } as ServicosFerramentas);
 }
 

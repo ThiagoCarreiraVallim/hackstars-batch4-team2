@@ -39,11 +39,16 @@ def criar_responder(
     canal: Canal | None = None,
 ) -> ResponderAnalitico:
     base = settings.backend_url.rstrip("/")
+    if canal is None:
+        # import tardio: só o canal do WhatsApp conhece a Evolution (relatórios como anexo)
+        from agent.whatsapp.evolution import EvolutionClient
+
+        canal = CanalWhatsApp(enviador=EvolutionClient.from_settings(settings))
     return ResponderAnalitico(
         construir_grafo(modelo, checkpointer),
         DelegadorHttp(base, settings.backend_token),
         lambda token: ApiDelegadaHttp(base, token),
-        canal or CanalWhatsApp(),
+        canal,
         planejar=settings.agente_planejador,
     )
 
