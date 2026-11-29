@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AGORA, apiFalsa, documento, veiculo } from './__fixtures__/campo';
-import { carregarCrlv, montarCrlv, pilulaCrlv } from './crlv';
+import { AGORA, VEICULO_ID, apiFalsa, crlvMeta, veiculo } from './__fixtures__/campo';
+import { carregarCrlv, montarCrlv, pilulaCrlv, urlBaixarCrlv } from './crlv';
 
 describe('CRLV', () => {
   it('pílula pela regra de vencimentos (30 dias)', () => {
@@ -10,8 +10,8 @@ describe('CRLV', () => {
     expect(pilulaCrlv(null, AGORA).rotulo).toBe('Em dia');
   });
 
-  it('liberado: dados do dialog', () => {
-    const c = montarCrlv([documento()], veiculo, AGORA);
+  it('liberado: dados do dialog e Baixar pela rota única', () => {
+    const c = montarCrlv(crlvMeta(), veiculo, AGORA);
     expect(c).toEqual({
       liberado: true,
       dados: expect.objectContaining({
@@ -21,11 +21,11 @@ describe('CRLV', () => {
         propriedade: 'Frota própria',
         exercicio: '2025',
         validade: '31/10/2026',
-        url: null,
+        url: `/veiculos/${VEICULO_ID}/crlv`,
       }),
     });
     const locado = montarCrlv(
-      [documento({ descricao: null, placa: null, url: '/arq' })],
+      crlvMeta({ exercicio: null }),
       { ...veiculo, contrato: 'localiza', combustivel: null },
       AGORA,
     );
@@ -33,22 +33,23 @@ describe('CRLV', () => {
       propriedade: 'Locadora',
       combustivel: 'não informado',
       exercicio: '2026',
-      url: '/arq',
     });
+    expect(urlBaixarCrlv('a b')).toBe('/veiculos/a%20b/crlv');
   });
 
-  it('não liberado: sem arquivo ou recusado', async () => {
-    expect(montarCrlv([documento({ enviado: false })], veiculo, AGORA)).toEqual({
+  it('não liberado: 404 da API, liberação desligada ou sem arquivo', async () => {
+    expect(montarCrlv(null, veiculo, AGORA)).toEqual({ liberado: false });
+    expect(montarCrlv(crlvMeta({ liberado: false }), veiculo, AGORA)).toEqual({
       liberado: false,
     });
-    expect(montarCrlv([documento({ revisao: 'recusado' })], veiculo, AGORA)).toEqual({
-      liberado: false,
-    });
-    const sem = montarCrlv([documento({ vencimento: null, descricao: 'CRLV' })], veiculo, AGORA);
+    expect(montarCrlv(crlvMeta({ sha256: null }), veiculo, AGORA)).toEqual({ liberado: false });
+    const sem = montarCrlv(crlvMeta({ vencimento: null, exercicio: 'CRLV' }), veiculo, AGORA);
     expect(sem.liberado && sem.dados).toMatchObject({
       exercicio: 'não informado',
       validade: 'não informada',
     });
     expect((await carregarCrlv(apiFalsa(), veiculo, AGORA)).liberado).toBe(true);
+    const nada = apiFalsa({ crlv: async () => null });
+    expect((await carregarCrlv(nada, veiculo, AGORA)).liberado).toBe(false);
   });
 });

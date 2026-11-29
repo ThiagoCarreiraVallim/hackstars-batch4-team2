@@ -1,7 +1,9 @@
-// CRLV do veículo no /campo (crlvCard e modalCrlv). Liberado = documento com arquivo enviado
-// e revisão diferente de "recusado". "Vence em breve" segue a regra de vencimentos (30 dias).
+// CRLV do veículo no /campo (crlvCard e modalCrlv). A regra é a da ficha (#49): a API
+// (GET /veiculos/:id/crlv) só devolve o CRLV ao condutor vinculado e com o CRLV liberado pela
+// gestão; senão, 404. Liberado aqui = API devolveu, `liberado` ligado e há arquivo. "Vence em
+// breve" segue a regra de vencimentos (30 dias).
 import { situacaoVencimento } from '@frota/domain';
-import type { CampoApi, DocumentoCampo, VeiculoCampo } from './api';
+import type { CampoApi, CrlvCampo, VeiculoCampo } from './api';
 
 export type PilulaCrlv = { rotulo: string; tom: 'ok' | 'atencao' | 'critico' };
 
@@ -14,12 +16,17 @@ export interface CrlvDados {
   exercicio: string;
   validade: string;
   pilula: PilulaCrlv;
-  /** Download do arquivo, se a API expuser (rota da #49). */
-  url: string | null;
+  /** "Baixar CRLV": Route Handler da web que repassa `GET /veiculos/:id/crlv/arquivo`. */
+  url: string;
   simulado: boolean;
 }
 
 export type Crlv = { liberado: true; dados: CrlvDados } | { liberado: false };
+
+type VeiculoCrlv = Pick<
+  VeiculoCampo,
+  'id' | 'placa' | 'modelo' | 'combustivel' | 'contrato' | 'simulado'
+>;
 
 const COMBUSTIVEL: Record<string, string> = {
   gasolina: 'Gasolina',
@@ -41,39 +48,34 @@ export function pilulaCrlv(vencimento: string | null, agora: Date): PilulaCrlv {
   return { rotulo: 'Em dia', tom: 'ok' };
 }
 
-export const liberado = (d: DocumentoCampo) => d.enviado && d.revisao !== 'recusado';
+/** Rota da web que baixa o CRLV (a API confere vínculo e liberação e audita o download). */
+export const urlBaixarCrlv = (veiculoId: string) =>
+  `/veiculos/${encodeURIComponent(veiculoId)}/crlv`;
 
-export function montarCrlv(
-  documentos: DocumentoCampo[],
-  veiculo: Pick<VeiculoCampo, 'placa' | 'modelo' | 'combustivel' | 'contrato'>,
-  agora: Date,
-): Crlv {
-  const doc = documentos
-    .filter((d) => d.tipo === 'crlv' && liberado(d))
-    .sort((a, b) => (b.vencimento ?? '').localeCompare(a.vencimento ?? ''))[0];
-  if (!doc) return { liberado: false };
-  const ano = doc.descricao?.match(/\b(19|20)\d{2}\b/)?.[0] ?? doc.vencimento?.slice(0, 4);
+export function montarCrlv(crlv: CrlvCampo | null, veiculo: VeiculoCrlv, agora: Date): Crlv {
+  if (!crlv || !crlv.liberado || !crlv.sha256) return { liberado: false };
+  const ano = crlv.exercicio?.match(/\b(19|20)\d{2}\b/)?.[0] ?? crlv.vencimento?.slice(0, 4);
   return {
     liberado: true,
     dados: {
-      documentoId: doc.id,
-      placa: doc.placa ?? veiculo.placa,
+      documentoId: crlv.documentoId,
+      placa: veiculo.placa,
       modelo: veiculo.modelo,
       combustivel: veiculo.combustivel ? COMBUSTIVEL[veiculo.combustivel]! : 'não informado',
       propriedade: veiculo.contrato === 'proprio' ? 'Frota própria' : 'Locadora',
       exercicio: ano ?? 'não informado',
-      validade: doc.vencimento ? formatarDiaIso(doc.vencimento) : 'não informada',
-      pilula: pilulaCrlv(doc.vencimento, agora),
-      url: doc.url,
-      simulado: doc.simulado,
+      validade: crlv.vencimento ? formatarDiaIso(crlv.vencimento) : 'não informada',
+      pilula: pilulaCrlv(crlv.vencimento, agora),
+      url: urlBaixarCrlv(veiculo.id),
+      simulado: veiculo.simulado,
     },
   };
 }
 
 export async function carregarCrlv(
-  api: Pick<CampoApi, 'documentos'>,
-  veiculo: Pick<VeiculoCampo, 'id' | 'placa' | 'modelo' | 'combustivel' | 'contrato'>,
+  api: Pick<CampoApi, 'crlv'>,
+  veiculo: VeiculoCrlv,
   agora: Date,
 ): Promise<Crlv> {
-  return montarCrlv(await api.documentos(veiculo.id, 'crlv'), veiculo, agora);
+  return montarCrlv(await api.crlv(veiculo.id), veiculo, agora);
 }

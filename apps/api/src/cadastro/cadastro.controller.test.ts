@@ -8,12 +8,10 @@ import {
 } from '../__fixtures__/cadastro';
 import { criarAppModulo, type AppModulo } from '../__fixtures__/modulo';
 import { AcessosService } from '../acessos/acessos.service';
-import { Armazenamento } from '../armazenamento/armazenamento';
-import { ArmazenamentoModule } from '../armazenamento/armazenamento.module';
 import { CadastroModule } from './cadastro.module';
 import { CadastroRepositorio } from './cadastro.repositorio';
 
-@Module({ imports: [ArmazenamentoModule, CadastroModule] })
+@Module({ imports: [CadastroModule] })
 class ModuloTeste {}
 
 const JOAO = 'c0000000-0000-4000-8000-000000000001';
@@ -33,16 +31,13 @@ describe('CadastroController (HTTP)', () => {
     }),
     trocarPapel: vi.fn().mockResolvedValue(false),
   };
-  const armazenamento = { ler: vi.fn().mockResolvedValue(Buffer.from('%PDF-1.4')) };
 
   beforeAll(async () => {
     repo.pessoas.push(pessoaCadastro({ id: JOAO, nome: 'João Simulado' }));
     repo.veiculos.push(veiculoCadastro({ id: VEICULO, placa: 'ABC1D23' }));
-    repo.crlvs.set(VEICULO, { url: 'docs/crlv.pdf', mimetype: 'application/pdf' });
     t = await criarAppModulo(ModuloTeste, [
       [CadastroRepositorio, repo],
       [AcessosService, acessos],
-      [Armazenamento, armazenamento],
     ]);
   });
   afterAll(() => t.fechar());
@@ -156,12 +151,5 @@ describe('CadastroController (HTTP)', () => {
     const registro = await t.http().get('/cadastro/registro?limite=8').set('authorization', FROTA);
     expect(registro.status).toBe(200);
     expect(registro.body).toEqual([]);
-  });
-
-  it('GET /veiculos/:id/crlv/arquivo baixa o PDF como anexo', async () => {
-    const r = await t.http().get(`/veiculos/${VEICULO}/crlv/arquivo`).set('authorization', FROTA);
-    expect(r.status).toBe(200);
-    expect(r.headers['content-type']).toContain('application/pdf');
-    expect(r.headers['content-disposition']).toBe('attachment; filename="CRLV-ABC1D23.pdf"');
   });
 });

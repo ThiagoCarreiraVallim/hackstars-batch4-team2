@@ -7,7 +7,6 @@ import {
   veiculoCadastro,
 } from '../__fixtures__/cadastro';
 import type { AcessosService } from '../acessos/acessos.service';
-import type { Armazenamento } from '../armazenamento/armazenamento';
 import { DESENVOLVIMENTO, type Autenticado } from '../auth/usuario-atual';
 import type { AuditoriaService } from '../core/auditoria.service';
 import {
@@ -71,13 +70,11 @@ function montar() {
     validar: vi.fn().mockResolvedValue(undefined),
     definir: vi.fn().mockResolvedValue(undefined),
   };
-  const armazenamento = { ler: vi.fn().mockResolvedValue(Buffer.from('%PDF')) };
   const servico = new CadastroService(
     repo,
     acessos as unknown as AcessosService,
     setores as unknown as SetoresDoGestor,
     auditoria as unknown as AuditoriaService,
-    armazenamento as unknown as Armazenamento,
   );
   repo.pessoas.push(
     pessoaCadastro({ id: JOAO, nome: 'João Simulado', telefones: ['+5565999990001'] }),
@@ -90,7 +87,7 @@ function montar() {
     }),
   );
   repo.veiculos.push(veiculoCadastro({ id: VEICULO, placa: 'ABC1D23' }));
-  return { repo, auditoria, acessos, setores, armazenamento, servico };
+  return { repo, auditoria, acessos, setores, servico };
 }
 
 const novaPessoa = (extra: Record<string, unknown> = {}) =>
@@ -380,36 +377,6 @@ describe('CadastroService veículos', () => {
     expect(r).toMatchObject({ total: 1, itens: [{ placa: 'ABC1D23' }] });
     expect(frotaDe({ contrato: null, vinculoPrime: 'locado' })).toBe('locada');
     expect(frotaDe({ contrato: null, vinculoPrime: null })).toBe('propria');
-  });
-});
-
-describe('CadastroService.arquivoCrlv', () => {
-  it('gestão de frota baixa e grava veiculo.crlv_baixado', async () => {
-    const { servico, repo, auditoria } = montar();
-    repo.crlvs.set(VEICULO, { url: 'docs/crlv.pdf', mimetype: 'application/pdf' });
-    const r = await servico.arquivoCrlv(VEICULO, frota);
-    expect(r).toMatchObject({ mimetype: 'application/pdf', nome: 'CRLV-ABC1D23.pdf' });
-    expect(auditoria.registrar).toHaveBeenCalledWith(
-      expect.objectContaining({ acao: 'veiculo.crlv_baixado', entidadeId: VEICULO }),
-    );
-  });
-
-  it('condutor só baixa o CRLV liberado do próprio veículo', async () => {
-    const { servico, repo } = montar();
-    repo.crlvs.set(VEICULO, { url: 'docs/crlv.pdf', mimetype: null });
-    await expect(servico.arquivoCrlv(VEICULO, condutor)).rejects.toMatchObject({ status: 403 });
-    Object.assign(repo.veiculos[0]!, { condutorId: JOAO, crlvDisponivel: true });
-    await expect(servico.arquivoCrlv(VEICULO, condutor)).resolves.toMatchObject({
-      mimetype: 'application/pdf',
-    });
-  });
-
-  it('sem arquivo ou veículo: 404', async () => {
-    const { servico } = montar();
-    await expect(servico.arquivoCrlv(VEICULO, frota)).rejects.toMatchObject({ status: 404 });
-    await expect(
-      servico.arquivoCrlv('d0000000-0000-4000-8000-000000000099', frota),
-    ).rejects.toMatchObject({ status: 404 });
   });
 });
 

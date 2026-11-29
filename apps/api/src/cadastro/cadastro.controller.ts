@@ -1,17 +1,7 @@
 // Rotas do /cadastro (#44). Finas: validação com ZodPipe e regra no CadastroService.
 // Correção (abas Pessoas e Veículos) exige `veiculos:editar`; o Novo cadastro também aceita o
 // gestor de filial na própria filial (checado no service).
-import {
-  Body,
-  Controller,
-  Get,
-  Header,
-  Param,
-  Patch,
-  Post,
-  Query,
-  StreamableFile,
-} from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ExigeEscopo, UsuarioAtual, type Autenticado } from '../auth/usuario-atual';
@@ -120,15 +110,5 @@ export class CadastroController {
   @ApiConsultaZod(registroSchema)
   registro(@Query(new ZodPipe(registroSchema)) q: z.output<typeof registroSchema>) {
     return this.cadastro.registro(q.limite);
-  }
-
-  @Get('veiculos/:id/crlv/arquivo')
-  @ApiOperation({ summary: 'Baixa o CRLV do veículo (auditado: veiculo.crlv_baixado)' })
-  async crlv(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
-    const { conteudo, mimetype, nome } = await this.cadastro.arquivoCrlv(id, usuario);
-    return new StreamableFile(conteudo, {
-      type: mimetype,
-      disposition: `attachment; filename="${nome}"`,
-    });
   }
 }

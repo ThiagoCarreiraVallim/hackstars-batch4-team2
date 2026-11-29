@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diaEmMt, situacaoRevisao, situacaoVencimento } from './vencimentos';
+import { diaEmMt, situacaoCrlv, situacaoRevisao, situacaoVencimento } from './vencimentos';
 
 // 28/11/2026 às 22:30 em MT = 29/11 02:30 UTC: "hoje" ainda é 28/11 em MT
 const AGORA = new Date('2026-11-29T02:30:00Z');
@@ -78,5 +78,25 @@ describe('situacaoRevisao', () => {
     );
     expect(r.situacao).toBe('em_dia');
     expect(r.motivo).toBe('Vence em 185 dias. Faltam 500 km.');
+  });
+});
+
+describe('situacaoCrlv', () => {
+  it('vence no mês corrente ou no próximo = vence_em_breve (dia de MT)', () => {
+    expect(situacaoCrlv(dia('2026-11-28'), AGORA)).toBe('vence_em_breve');
+    expect(situacaoCrlv(dia('2026-12-31'), AGORA)).toBe('vence_em_breve');
+    expect(situacaoCrlv(dia('2027-01-01'), AGORA)).toBe('em_dia');
+  });
+
+  it('data passada = vencido; sem data = sem_documento', () => {
+    expect(situacaoCrlv(dia('2026-11-27'), AGORA)).toBe('vencido');
+    expect(situacaoCrlv(null, AGORA)).toBe('sem_documento');
+    expect(situacaoCrlv(new Date('x'), AGORA)).toBe('sem_documento');
+  });
+
+  it('virada de ano: em dezembro, janeiro ainda é "em breve"', () => {
+    const dezembro = new Date('2026-12-10T12:00:00Z');
+    expect(situacaoCrlv(dia('2027-01-31'), dezembro)).toBe('vence_em_breve');
+    expect(situacaoCrlv(dia('2027-02-01'), dezembro)).toBe('em_dia');
   });
 });

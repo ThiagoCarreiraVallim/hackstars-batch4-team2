@@ -68,7 +68,7 @@ export interface Cadastro {
 }
 
 export async function carregarCadastro(
-  api: Pick<CampoApi, 'condutor' | 'telefones' | 'documentos'>,
+  api: Pick<CampoApi, 'condutor' | 'telefones' | 'crlv'>,
   ctx: Pick<ContextoOk, 'condutorId' | 'departamento' | 'filial' | 'veiculos' | 'veiculoAtual'>,
   agora: Date,
 ): Promise<Cadastro> {

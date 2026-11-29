@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AGORA, documento, veiculo } from '@/lib/campo/__fixtures__/campo';
+import { AGORA, crlvMeta, veiculo } from '@/lib/campo/__fixtures__/campo';
 import { montarCrlv, type CrlvDados } from '@/lib/campo/crlv';
 import { DialogCrlv, linhasCrlv } from './dialog-crlv';
 
-const dados = (montarCrlv([documento()], veiculo, AGORA) as { dados: CrlvDados }).dados;
+const dados = (montarCrlv(crlvMeta(), veiculo, AGORA) as { dados: CrlvDados }).dados;
 
 describe('DialogCrlv', () => {
   it('botão que abre o CRLV digital', () => {

@@ -134,6 +134,13 @@
       "when": 1795934454542,
       "tag": "0018_chamados_evidencias_protocolo",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795935799939,
+      "tag": "0019_veiculo_condutores_crlv",
+      "breakpoints": true
     }
   ]
 }

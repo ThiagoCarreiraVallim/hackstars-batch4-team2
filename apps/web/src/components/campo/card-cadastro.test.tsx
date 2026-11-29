@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AGORA, documento, veiculo } from '@/lib/campo/__fixtures__/campo';
+import { AGORA, crlvMeta, veiculo } from '@/lib/campo/__fixtures__/campo';
 import type { Cadastro } from '@/lib/campo/cadastro';
 import { montarCrlv } from '@/lib/campo/crlv';
 import { CardCadastro } from './card-cadastro';
@@ -15,7 +15,7 @@ const base: Cadastro = {
   seloCnh: { rotulo: 'Cadastrada', tom: 'ok' },
   telefones: [{ id: 't', mascarado: '(65) •••••-0001', principal: true }],
   veiculos: ['TST-1A23 · Picape Teste'],
-  crlv: montarCrlv([documento()], veiculo, AGORA),
+  crlv: montarCrlv(crlvMeta(), veiculo, AGORA),
   simulado: true,
 };
 

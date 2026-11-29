@@ -1,5 +1,6 @@
 // Postgres real (DATABASE_URL_TESTE, banco migrado e com `pnpm db:seed`). Sem a variável: skipped.
-import { auditLog, filiais } from '@frota/db';
+import { auditLog, documentos, filiais } from '@frota/db';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco, sufixo } from '../__fixtures__/banco';
 import { ACOES_REGISTRO, CadastroRepositorioDrizzle } from './cadastro.repositorio';
@@ -91,6 +92,7 @@ describeComBanco('CadastroRepositorioDrizzle (Postgres real)', () => {
       contrato: 'proprio',
       cotaLitrosMes: 200,
       crlvDisponivel: true,
+      crlvValidade: new Date('2027-12-31T00:00:00Z'),
     });
     expect(await repo.veiculoComPlaca([placa])).toBe(id);
     expect(await repo.veiculoComPlaca([placa], id)).toBeNull();
@@ -100,9 +102,20 @@ describeComBanco('CadastroRepositorioDrizzle (Postgres real)', () => {
       new Date(Date.now() + 1000),
     );
     expect(await repo.veiculo(id)).toMatchObject({ contrato: 'localiza', kmAtual: 99 });
+    // a validade mora no documento `crlv`: corrigir atualiza o mesmo documento
+    await repo.corrigirVeiculo(
+      id,
+      { crlvValidade: new Date('2028-06-30T00:00:00Z') },
+      new Date(Date.now() + 2000),
+    );
+    expect((await repo.veiculo(id))?.crlvValidade).toEqual(new Date('2028-06-30T00:00:00Z'));
+    const docs = await conexao.db
+      .select({ vencimento: documentos.vencimento })
+      .from(documentos)
+      .where(and(eq(documentos.veiculoId, id), eq(documentos.tipo, 'crlv')));
+    expect(docs).toEqual([{ vencimento: new Date('2028-06-30T00:00:00Z') }]);
     const lista = await repo.listarVeiculos({ busca: placa, limite: 25, offset: 0 });
     expect(lista.itens.map((v) => v.id)).toEqual([id]);
-    expect(await repo.arquivoCrlv(id)).toBeNull();
 
     await conexao.db.insert(auditLog).values({
       atorId: 'teste',

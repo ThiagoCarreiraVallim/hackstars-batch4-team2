@@ -3,12 +3,12 @@ import {
   abastecimentoJson,
   chamadoJson,
   CONDUTOR_ID,
-  documentoJson,
+  crlvJson,
   semanaJson,
   VEICULO_ID,
   veiculoJson,
 } from './__fixtures__/campo';
-import { ApiError, criarCampoApi, documentoSchema, veiculoSchema } from './api';
+import { ApiError, criarCampoApi, crlvSchema, veiculoSchema } from './api';
 
 function resposta(corpo: unknown, status = 200) {
   return new Response(JSON.stringify(corpo), { status });
@@ -79,7 +79,7 @@ describe('CampoApi', () => {
       resposta([veiculoJson]),
       resposta([{ id: 'c', realizado_em: '2025-11-20T10:00:00Z', revisao: 'aprovado' }]),
       resposta([{ id: 'p', nome: 'Posto', precos: [] }]),
-      resposta([documentoJson()]),
+      resposta(crlvJson()),
       resposta([{ id: 'r', descricao: 'R', realizada: false }]),
       resposta([{ id: 't', telefone: '+5565999990001' }]),
       resposta({ cota_litros_mes: 100, consumido_litros: 40 }),
@@ -88,7 +88,7 @@ describe('CampoApi', () => {
     expect((await a.veiculosDoCondutor(CONDUTOR_ID))[0]!.prime?.saldoContratado).toBe(1000);
     expect((await a.checklists(VEICULO_ID, 2))[0]!.km).toBeNull();
     expect((await a.postos({ cidade: 'X', produto: 'etanol', limite: 3 }))[0]!.precos).toEqual([]);
-    expect((await a.documentos(VEICULO_ID, 'crlv'))[0]!.enviado).toBe(true);
+    expect((await a.crlv(VEICULO_ID))!.liberado).toBe(true);
     expect((await a.revisoes(VEICULO_ID))[0]!.kmPrevisto).toBeNull();
     expect((await a.telefones(CONDUTOR_ID))[0]!.principal).toBe(false);
     expect((await a.cotaPessoa(CONDUTOR_ID))!.cotaLitrosMes).toBe(100);
@@ -97,9 +97,12 @@ describe('CampoApi', () => {
 });
 
 describe('schemas', () => {
-  it('veículo sem Prime e documento sem arquivo', () => {
+  it('veículo sem Prime e CRLV sem arquivo', () => {
     expect(veiculoSchema.parse({ ...veiculoJson, prime: null }).prime).toBeNull();
-    expect(documentoSchema.parse(documentoJson({ enviado: false })).enviado).toBe(false);
-    expect(documentoSchema.parse(documentoJson({ enviado: false, url: '/x' })).enviado).toBe(true);
+    expect(crlvSchema.parse(crlvJson({ sha256: null, exercicio: null }))).toMatchObject({
+      sha256: null,
+      exercicio: null,
+      liberado: true,
+    });
   });
 });

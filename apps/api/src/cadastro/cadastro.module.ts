@@ -6,7 +6,10 @@ import { CadastroRepositorio, CadastroRepositorioDrizzle } from './cadastro.repo
 import { CadastroService } from './cadastro.service';
 import { SetoresDoGestor, SetoresDoGestorDrizzle } from './setores.port';
 
-/** /cadastro (#44): Novo cadastro, correção de pessoas e veículos e download do CRLV. */
+/**
+ * /cadastro (#44): Novo cadastro e correção de pessoas e veículos. O download do CRLV é a rota
+ * única da ficha (`GET /veiculos/:id/crlv/arquivo`, `CrlvService`).
+ */
 @Module({
   imports: [AcessosModule],
   controllers: [CadastroController],

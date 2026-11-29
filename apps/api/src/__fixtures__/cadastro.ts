@@ -61,7 +61,6 @@ export class CadastroRepositorioFalso extends CadastroRepositorio {
   pessoas: PessoaCadastro[] = [];
   veiculos: VeiculoCadastro[] = [];
   eventos: EventoRegistro[] = [];
-  crlvs = new Map<string, { url: string; mimetype: string | null }>();
   base = { total: 0, ativos: 0, ativosSemCelular: 0, ativosCnhVencida: 0, unidades: 0 };
   filtrosPessoas: FiltroPessoas[] = [];
   private seq = 0;
@@ -165,9 +164,5 @@ export class CadastroRepositorioFalso extends CadastroRepositorio {
 
   async registro(limite: number) {
     return this.eventos.slice(0, limite);
-  }
-
-  async arquivoCrlv(veiculoId: string) {
-    return this.crlvs.get(veiculoId) ?? null;
   }
 }

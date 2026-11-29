@@ -15,20 +15,7 @@ import {
 } from '@frota/db';
 import type { Combustivel, ContratoTipo, Papel, VeiculoSituacao, VeiculoTipo } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNotNull,
-  ne,
-  notInArray,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { dataIso } from '../comum/consulta';
 import { DB } from '../core/tokens';
@@ -189,8 +176,6 @@ export abstract class CadastroRepositorio {
   abstract criarVeiculo(d: NovoVeiculo, agora: Date): Promise<string>;
   abstract corrigirVeiculo(id: string, d: Partial<DadosVeiculo>, agora: Date): Promise<void>;
   abstract registro(limite: number): Promise<EventoRegistro[]>;
-  /** Último CRLV enviado do veículo (chave no storage). */
-  abstract arquivoCrlv(veiculoId: string): Promise<{ url: string; mimetype: string | null } | null>;
 }
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -451,6 +436,12 @@ export class CadastroRepositorioDrizzle extends CadastroRepositorio {
       select c.tipo from contratos c where c.veiculo_id = "veiculos"."id"
       order by c.inicio desc, c.criado_em desc limit 1)`;
     const condutor = alias(condutores, 'condutor_fixo');
+    // Validade do CRLV = vencimento do documento `crlv` mais recente (mesma regra da ficha).
+    const validadeCrlv = sql<string | null>`(
+      select d.vencimento from documentos d where d.veiculo_id = "veiculos"."id" and d.tipo = 'crlv'
+      order by d.atualizado_em desc limit 1)`.mapWith((v: string | null) =>
+      v === null ? null : new Date(`${v}T00:00:00Z`),
+    );
     return this.db
       .select({
         id: veiculos.id,
@@ -471,7 +462,7 @@ export class CadastroRepositorioDrizzle extends CadastroRepositorio {
         condutor: condutor.nome,
         cotaLitrosMes: veiculos.cotaLitrosMes,
         crlvDisponivel: veiculos.crlvDisponivel,
-        crlvValidade: veiculos.crlvValidade,
+        crlvValidade: validadeCrlv,
         situacao: veiculos.situacao,
       })
       .from(veiculos)
@@ -521,8 +512,35 @@ export class CadastroRepositorioDrizzle extends CadastroRepositorio {
   }
 
   private colunasVeiculo(d: Partial<DadosVeiculo>) {
-    const { setorId, contrato: _contrato, ...resto } = d;
+    const { setorId, contrato: _contrato, crlvValidade: _validade, ...resto } = d;
     return { ...resto, ...(setorId !== undefined && { centroCustoId: setorId }) };
+  }
+
+  /**
+   * A validade do CRLV mora só em `documentos.vencimento` (documento `crlv` mais recente). Sem
+   * documento, cria um pendente de envio (url nula), que a ficha completa com o arquivo.
+   */
+  private async gravarValidadeCrlv(tx: Tx, veiculoId: string, validade: Date | null, agora: Date) {
+    const [atual] = await tx
+      .select({ id: documentos.id })
+      .from(documentos)
+      .where(and(eq(documentos.veiculoId, veiculoId), eq(documentos.tipo, 'crlv')))
+      .orderBy(desc(documentos.atualizadoEm))
+      .limit(1);
+    if (atual) {
+      await tx
+        .update(documentos)
+        .set({ vencimento: validade, atualizadoEm: agora })
+        .where(eq(documentos.id, atual.id));
+    } else if (validade) {
+      await tx.insert(documentos).values({
+        veiculoId,
+        tipo: 'crlv',
+        vencimento: validade,
+        criadoEm: agora,
+        atualizadoEm: agora,
+      });
+    }
   }
 
   async criarVeiculo(d: NovoVeiculo, agora: Date) {
@@ -542,6 +560,7 @@ export class CadastroRepositorioDrizzle extends CadastroRepositorio {
         })
         .returning({ id: veiculos.id });
       await tx.insert(contratos).values({ veiculoId: novo!.id, tipo: d.contrato, inicio: agora });
+      if (d.crlvValidade) await this.gravarValidadeCrlv(tx, novo!.id, d.crlvValidade, agora);
       return novo!.id;
     });
   }
@@ -554,6 +573,9 @@ export class CadastroRepositorioDrizzle extends CadastroRepositorio {
         .where(eq(veiculos.id, id));
       if (d.contrato) {
         await tx.insert(contratos).values({ veiculoId: id, tipo: d.contrato, inicio: agora });
+      }
+      if (d.crlvValidade !== undefined) {
+        await this.gravarValidadeCrlv(tx, id, d.crlvValidade, agora);
       }
     });
   }
@@ -580,21 +602,5 @@ export class CadastroRepositorioDrizzle extends CadastroRepositorio {
       .orderBy(desc(auditLog.ocorridoEm), desc(auditLog.id))
       .limit(limite);
     return linhas;
-  }
-
-  async arquivoCrlv(veiculoId: string) {
-    const [d] = await this.db
-      .select({ url: documentos.url, mimetype: documentos.mimetype })
-      .from(documentos)
-      .where(
-        and(
-          eq(documentos.veiculoId, veiculoId),
-          eq(documentos.tipo, 'crlv'),
-          isNotNull(documentos.url),
-        ),
-      )
-      .orderBy(desc(documentos.enviadoEm), desc(documentos.criadoEm))
-      .limit(1);
-    return d?.url ? { url: d.url, mimetype: d.mimetype } : null;
   }
 }

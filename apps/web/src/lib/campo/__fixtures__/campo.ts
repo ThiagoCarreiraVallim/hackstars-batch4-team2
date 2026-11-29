@@ -5,7 +5,7 @@ import {
   chamadoSchema,
   checklistSchema,
   condutorSchema,
-  documentoSchema,
+  crlvSchema,
   postoSchema,
   regraSchema,
   revisaoSchema,
@@ -133,16 +133,16 @@ export const regraJson = {
   simulado: true,
 };
 
-export const documentoJson = (extra: Record<string, unknown> = {}) => ({
-  id: '00000000-0000-4000-8000-0000000000e1',
-  veiculo_id: VEICULO_ID,
-  placa: 'TST1A23',
-  tipo: 'crlv',
-  descricao: 'CRLV 2025',
+/** Resposta de GET /veiculos/:id/crlv: liberado e com arquivo. */
+export const crlvJson = (extra: Record<string, unknown> = {}) => ({
+  documento_id: '00000000-0000-4000-8000-0000000000e1',
   vencimento: '2026-10-31',
-  enviado: true,
-  revisao: 'aprovado',
-  simulado: true,
+  situacao_vencimento: 'em_dia',
+  exercicio: '2025',
+  liberado: true,
+  enviado_em: '2025-11-01T12:00:00.000Z',
+  sha256: 'a'.repeat(64),
+  mimetype: 'application/pdf',
   ...extra,
 });
 
@@ -189,8 +189,7 @@ export const abastecimento = (n: number, extra?: Record<string, unknown>) =>
 export const posto = (n: number, precos: { produto: string; preco: number }[]) =>
   postoSchema.parse(postoJson(n, precos));
 export const regra = regraSchema.parse(regraJson);
-export const documento = (extra?: Record<string, unknown>) =>
-  documentoSchema.parse(documentoJson(extra));
+export const crlvMeta = (extra?: Record<string, unknown>) => crlvSchema.parse(crlvJson(extra));
 export const revisao = (extra?: Record<string, unknown>) => revisaoSchema.parse(revisaoJson(extra));
 export const chamado = (n: number, extra?: Record<string, unknown>) =>
   chamadoSchema.parse(chamadoJson(n, extra));
@@ -209,7 +208,7 @@ export function apiFalsa(sobrescrever: Partial<Record<keyof CampoApi, unknown>> 
     abastecimentos: async () => [abastecimento(1), abastecimento(2)],
     postos: async () => [],
     regraVigente: async () => regra,
-    documentos: async () => [documento()],
+    crlv: async () => crlvMeta(),
     revisoes: async () => [revisao()],
     chamados: async () => [chamado(1)],
     criarChamado: async () => chamado(1),

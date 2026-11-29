@@ -1,5 +1,5 @@
-// Cadastro (#44, protótipo v14): Novo cadastro, correção de pessoas e de veículos, registro
-// de mudanças e download do CRLV. Toda correção grava `cadastro.corrigido` no audit_log com
+// Cadastro (#44, protótipo v14): Novo cadastro, correção de pessoas e de veículos e registro
+// de mudanças (o download do CRLV fica no `CrlvService`, rota única). Toda correção grava `cadastro.corrigido` no audit_log com
 // antes e depois, sem CPF e sem telefone completo (só mascarado).
 import { can, mascararCelular } from '@frota/auth';
 import {
@@ -18,7 +18,6 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Armazenamento } from '../armazenamento/armazenamento';
 import { escopoDaSessao } from '../auth/escopo';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
 import { AcessosService } from '../acessos/acessos.service';
@@ -190,7 +189,6 @@ export class CadastroService {
     private readonly acessos: AcessosService,
     private readonly setores: SetoresDoGestor,
     private readonly auditoria: AuditoriaService,
-    private readonly armazenamento: Armazenamento,
   ) {}
 
   private exigirCadastro(u: Autenticado, papel: string, filialId: string) {
@@ -419,30 +417,5 @@ export class CadastroService {
       ocorridoEm: e.ocorridoEm.toISOString(),
       texto: textoDoRegistro(e),
     }));
-  }
-
-  /** GET /veiculos/:id/crlv/arquivo: gestão de frota, ou CRLV liberado ao condutor/gestor. */
-  async arquivoCrlv(veiculoId: string, u: Autenticado) {
-    const v = await this.repo.veiculo(veiculoId);
-    if (!v) throw new NotFoundException('Veículo não encontrado.');
-    const daArea =
-      u.condutorId === v.condutorId ||
-      (u.papel === 'gestor_filial' && (filiaisDoAtor(u) ?? []).includes(v.filialId));
-    if (!podeCorrigir(u) && !(v.crlvDisponivel && daArea)) {
-      throw new ForbiddenException('O CRLV deste veículo não está liberado para você.');
-    }
-    const doc = await this.repo.arquivoCrlv(veiculoId);
-    const conteudo = doc ? await this.armazenamento.ler(doc.url) : null;
-    if (!doc || !conteudo)
-      throw new NotFoundException('O CRLV deste veículo ainda não foi enviado.');
-    await this.auditoria.registrar({
-      atorId: atorId(u),
-      acao: 'veiculo.crlv_baixado',
-      entidade: 'veiculo',
-      entidadeId: veiculoId,
-    });
-    const mimetype = doc.mimetype ?? 'application/pdf';
-    const extensao = mimetype === 'application/pdf' ? 'pdf' : (mimetype.split('/')[1] ?? 'bin');
-    return { conteudo, mimetype, nome: `CRLV-${v.placa}.${extensao}` };
   }
 }

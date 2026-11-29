@@ -250,35 +250,25 @@ export const regraSchema = z
   }));
 export type RegraCampo = z.output<typeof regraSchema>;
 
-export const documentoSchema = z
+/** Metadados do CRLV (GET /veiculos/:id/crlv, regra da #49). */
+export const crlvSchema = z
   .object({
-    id: z.string(),
-    veiculo_id: textoOpcional,
-    placa: textoOpcional,
-    tipo: z.string(),
-    descricao: textoOpcional,
+    documento_id: z.string(),
     /** AAAA-MM-DD */
     vencimento: textoOpcional,
-    enviado: z.boolean().default(false),
-    /** Download do arquivo, se a API expuser (rota da #49). */
-    url: textoOpcional,
-    enviado_em: dataOpcional,
-    revisao: z.string().default('pendente'),
-    simulado,
+    exercicio: textoOpcional,
+    liberado: z.boolean().default(false),
+    /** null = documento ainda sem arquivo. */
+    sha256: textoOpcional,
   })
-  .transform((d) => ({
-    id: d.id,
-    veiculoId: d.veiculo_id,
-    placa: d.placa,
-    tipo: d.tipo,
-    descricao: d.descricao,
-    vencimento: d.vencimento,
-    enviado: d.enviado || !!d.url || !!d.enviado_em,
-    url: d.url,
-    revisao: d.revisao,
-    simulado: d.simulado,
+  .transform((c) => ({
+    documentoId: c.documento_id,
+    vencimento: c.vencimento,
+    exercicio: c.exercicio,
+    liberado: c.liberado,
+    sha256: c.sha256,
   }));
-export type DocumentoCampo = z.output<typeof documentoSchema>;
+export type CrlvCampo = z.output<typeof crlvSchema>;
 
 export const revisaoSchema = z
   .object({
@@ -446,9 +436,10 @@ export class CampoApi {
     return r === null ? null : regraSchema.parse(r);
   }
 
-  async documentos(veiculoId: string, tipo: string): Promise<DocumentoCampo[]> {
-    const q = montarQuery({ veiculo_id: veiculoId, tipo });
-    return z.array(documentoSchema).parse(await this.chamar('GET', `/documentos${q}`));
+  /** null = sem CRLV visível para a sessão (404: não vinculado, não liberado ou sem documento). */
+  async crlv(veiculoId: string): Promise<CrlvCampo | null> {
+    const r = await this.talvez('GET', `/veiculos/${id(veiculoId)}/crlv`);
+    return r === null ? null : crlvSchema.parse(r);
   }
 
   async revisoes(veiculoId: string): Promise<RevisaoCampo[]> {
