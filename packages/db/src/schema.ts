@@ -440,6 +440,28 @@ export const usuarios = pgTable('usuarios', {
 });
 
 /**
+ * Visões personalizadas salvas por pessoa (F11). `config` segue `configVisaoSchema` de
+ * @frota/domain (validada na API antes de gravar). Sem seed: cada pessoa monta as suas.
+ */
+export const visoesSalvas = pgTable(
+  'visoes_salvas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    nome: text().notNull(),
+    config: jsonb().$type<Record<string, unknown>>().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('visoes_salvas_usuario_nome_uq').on(t.usuarioId, sql`lower(${t.nome})`),
+    index('visoes_salvas_usuario_idx').on(t.usuarioId),
+    check('visoes_salvas_nome_ck', sql`char_length(${t.nome}) between 1 and 60`),
+  ],
+);
+
+/**
  * Setores que o gestor de filial acompanha (C4). Sem linha = vê a filial inteira. O usuário
  * nasce no primeiro login (JIT), então o seed não grava aqui.
  */

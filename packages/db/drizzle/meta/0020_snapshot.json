@@ -1,5 +1,5 @@
 {
-  "id": "b58cc361-325b-47ca-9b1a-9ea065315c3e",
+  "id": "27026efe-9e19-4dbf-9f70-d25f815926e4",
   "prevId": "03b0bafe-70e4-4f55-9a6d-2fd1c99b14c2",
   "version": "7",
   "dialect": "postgresql",
@@ -2336,124 +2336,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "id_mensagem"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.conciliacoes_km": {
-      "name": "conciliacoes_km",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "veiculo_id": {
-          "name": "veiculo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "competencia": {
-          "name": "competencia",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "km_abastecido": {
-          "name": "km_abastecido",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "km_rastreado": {
-          "name": "km_rastreado",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "km_faturado": {
-          "name": "km_faturado",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "maior_desvio_pct": {
-          "name": "maior_desvio_pct",
-          "type": "numeric(7, 1)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "justificativa": {
-          "name": "justificativa",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aprovado_por": {
-          "name": "aprovado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aprovado_em": {
-          "name": "aprovado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "conciliacoes_km_veiculo_id_veiculos_id_fk": {
-          "name": "conciliacoes_km_veiculo_id_veiculos_id_fk",
-          "tableFrom": "conciliacoes_km",
-          "tableTo": "veiculos",
-          "columnsFrom": [
-            "veiculo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "conciliacoes_km_veiculo_competencia_uq": {
-          "name": "conciliacoes_km_veiculo_competencia_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "veiculo_id",
-            "competencia"
           ]
         }
       },
@@ -7480,6 +7362,114 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.visoes_salvas": {
+      "name": "visoes_salvas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "config": {
+          "name": "config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "visoes_salvas_usuario_nome_uq": {
+          "name": "visoes_salvas_usuario_nome_uq",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"nome\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "visoes_salvas_usuario_idx": {
+          "name": "visoes_salvas_usuario_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "visoes_salvas_usuario_id_usuarios_id_fk": {
+          "name": "visoes_salvas_usuario_id_usuarios_id_fk",
+          "tableFrom": "visoes_salvas",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "visoes_salvas_nome_ck": {
+          "name": "visoes_salvas_nome_ck",
+          "value": "char_length(\"visoes_salvas\".\"nome\") between 1 and 60"
+        }
+      },
       "isRLSEnabled": false
     }
   },
