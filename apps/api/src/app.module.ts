@@ -16,6 +16,7 @@ import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.modul
 import { CoreModule, type OpcoesCore } from './core/core.module';
 import { CotasModule } from './cotas/cotas.module';
 import { EconomiaModule } from './economia/economia.module';
+import { EmprestimosModule } from './emprestimos/emprestimos.module';
 import { DiretoriaModule } from './diretoria/diretoria.module';
 import { EscopoModule } from './escopo/escopo.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
@@ -78,6 +79,7 @@ export class AppModule {
         MetasModule,
         NotaFrotaModule,
         DiretoriaModule,
+        EmprestimosModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],
