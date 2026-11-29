@@ -1,14 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { exigirPapel } from '../auth/exigir-papel';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
+import { dataIso } from '../comum/consulta';
 import { AuditoriaService } from '../core/auditoria.service';
 import { PostosRepositorio } from './postos.repositorio';
 import {
   precosManuais,
   type CorrigirPosto,
   type FiltrosPostos,
+  type FiltrosPrecosRede,
   type PostoResposta,
+  type PrecoRedeResposta,
 } from './postos.schema';
+import { resumirPrecosRede } from './precos-rede';
 
 /** Postos da rede do Prime; a gestão de frota corrige cadastro e preço no Cadastro. */
 @Injectable()
@@ -20,6 +24,12 @@ export class PostosService {
 
   listar(filtros: FiltrosPostos): Promise<PostoResposta[]> {
     return this.repo.listar(filtros);
+  }
+
+  /** Tabela "Preços da rede" (#91): menor, média e posto mais barato por cidade e produto. */
+  async precosRede(filtros: FiltrosPrecosRede): Promise<PrecoRedeResposta[]> {
+    const resumo = resumirPrecosRede(await this.repo.precosVigentes(filtros));
+    return resumo.map((r) => ({ ...r, coletadoEm: dataIso(r.coletadoEm)! }));
   }
 
   async detalhe(id: string): Promise<PostoResposta> {

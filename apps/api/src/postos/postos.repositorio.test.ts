@@ -81,4 +81,13 @@ describeComBanco('PostosRepositorioDrizzle (Postgres real)', () => {
     });
     expect(await repo.corrigir('00000000-0000-4000-8000-000000000999', {}, [], agora)).toBeNull();
   });
+
+  it('preço vigente por posto e produto, com filtro de cidade e produto', async () => {
+    const todos = await repo.precosVigentes({});
+    expect(todos.length).toBeGreaterThan(0);
+    const chaves = todos.map((l) => `${l.postoId}:${l.produto}`);
+    expect(new Set(chaves).size).toBe(chaves.length);
+    const sinop = await repo.precosVigentes({ cidade: 'sinop', produto: 'gasolina' });
+    expect(sinop.every((l) => l.cidade === 'Sinop' && l.produto === 'gasolina')).toBe(true);
+  });
 });

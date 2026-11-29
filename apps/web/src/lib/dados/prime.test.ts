@@ -1,14 +1,7 @@
 import { validarCnpj } from '@frota/domain';
 import { describe, expect, it } from 'vitest';
 import { POSTOS_REDE } from './__fixtures__/postos';
-import {
-  CIDADES_REDE,
-  cadastroPrime,
-  listarPrecosRede,
-  tomTransacao,
-  transacoesPrime,
-  unidadeDaCidade,
-} from './prime';
+import { cadastroPrime, tomTransacao, transacoesPrime, unidadeDaCidade } from './prime';
 
 const V = {
   id: '11111111-0000-4000-8000-000000000001',
@@ -61,16 +54,7 @@ describe('dados do Prime (mock no formato real)', () => {
     expect(fora.every((t) => t.produto !== 'DIESEL S10')).toBe(true);
   });
 
-  it('preços da rede: CNPJ válido, filtro por cidade e por produto (mais barato primeiro)', async () => {
+  it('postos da rede do mock com CNPJ válido', () => {
     expect(POSTOS_REDE.every((p) => validarCnpj(p.cnpj))).toBe(true);
-    expect(CIDADES_REDE[0]).toBe('Alta Floresta');
-    expect(await listarPrecosRede()).toHaveLength(POSTOS_REDE.length);
-    const sinop = await listarPrecosRede({ cidade: 'Sinop' });
-    expect(sinop.every((p) => p.cidade === 'Sinop')).toBe(true);
-    const diesel = await listarPrecosRede({ produto: 'diesel_s10' });
-    expect(diesel.length).toBeLessThan(POSTOS_REDE.length);
-    const precos = diesel.map((p) => p.precoFiltro!);
-    expect([...precos].sort((a, b) => a - b)).toEqual(precos);
-    expect((await listarPrecosRede({ produto: 'arla' })).length).toBe(POSTOS_REDE.length);
   });
 });
