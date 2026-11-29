@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lerRegras, lerSubunidade, lerTanques } from './formulario';
+import { MSG_TANQUE, lerCapacidade, lerRegras, lerSubunidade, lerTanques } from './formulario';
 
 const REGRAS = {
   horaInicio: '05:00',
@@ -88,5 +88,15 @@ describe('lerSubunidade', () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(Object.keys(r.erros).sort()).toEqual(['codigo', 'nome', 'tipo']);
+  });
+});
+
+describe('lerCapacidade (tanque por veículo)', () => {
+  it('vazio = do modelo; 20..500 L com vírgula; resto é erro', () => {
+    expect(lerCapacidade('  ')).toEqual({ ok: true, valor: null });
+    expect(lerCapacidade('55,5')).toEqual({ ok: true, valor: 55.5 });
+    expect(lerCapacidade('19')).toEqual({ ok: false, erro: MSG_TANQUE });
+    expect(lerCapacidade('abc')).toEqual({ ok: false, erro: MSG_TANQUE });
+    expect(lerCapacidade('501')).toEqual({ ok: false, erro: MSG_TANQUE });
   });
 });

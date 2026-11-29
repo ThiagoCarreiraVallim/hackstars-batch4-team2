@@ -19,6 +19,9 @@ const ROTAS = new Set([
   '/veiculos',
   '/chamados',
   '/relatorios',
+  '/conciliacao',
+  '/fechamento',
+  '/antes-depois',
 ]);
 
 /** A tela filtra por empresa, unidade e setor do topo? (`/gastos/<indicador>` também.) */

@@ -206,6 +206,15 @@ export const vinculoPrime = pgEnum('vinculo_prime', ['proprio', 'locado', 'empre
 export const produtoPosto = pgEnum('produto_posto', ['gasolina', 'etanol', 'diesel', 'diesel_s10']);
 export const origemPreco = pgEnum('origem_preco', ['rpa', 'manual']);
 export const seloPosto = pgEnum('selo_posto', ['melhor_escolha', 'boa']);
+export const emprestimoSituacao = pgEnum('emprestimo_situacao', [
+  'solicitado',
+  'recusado',
+  'saida_pendente',
+  'emprestado',
+  'devolucao_pendente',
+  'devolvido',
+  'cancelado',
+]);
 
 // --- colunas comuns ---------------------------------------------------------------------
 
@@ -688,6 +697,104 @@ export const possesVeiculo = pgTable(
   (t) => [index('posses_veiculo_veiculo_inicio_idx').on(t.veiculoId, t.inicio)],
 );
 
+// --- empréstimo entre departamentos (F01, #45) ------------------------------------------
+
+/**
+ * Empréstimo de veículo entre departamentos: o gestor do setor destino pede, o Gestor de Frota
+ * autoriza, o setor dono (origem) faz o checklist de saída e o destino, o de devolução. Os
+ * checklists são checklists normais do veículo (contam como o semanal, C2). Um ativo por
+ * veículo (índice parcial). `numero` vira o código exibido (EMP-0001).
+ */
+export const emprestimos = pgTable(
+  'emprestimos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    numero: integer().notNull().unique().generatedAlwaysAsIdentity(),
+    veiculoId: uuid()
+      .notNull()
+      .references(() => veiculos.id),
+    /** Filial do veículo (setor dono = esta filial + departamento de origem). */
+    filialId: uuid()
+      .notNull()
+      .references(() => filiais.id),
+    departamentoOrigemId: uuid()
+      .notNull()
+      .references(() => departamentos.id),
+    /** Filial do gestor que pediu (setor destino = esta filial + departamento de destino). */
+    filialDestinoId: uuid()
+      .notNull()
+      .references(() => filiais.id),
+    departamentoDestinoId: uuid()
+      .notNull()
+      .references(() => departamentos.id),
+    /** Null = seed ou sessão de desenvolvimento. */
+    solicitadoPor: uuid().references(() => usuarios.id),
+    /** Quem vai usar o veículo (pessoa da equipe do destino). */
+    condutorId: uuid()
+      .notNull()
+      .references(() => condutores.id),
+    dias: integer().notNull(),
+    motivo: text().notNull(),
+    situacao: emprestimoSituacao().notNull().default('solicitado'),
+    /** `sub` do Logto de quem autorizou ou recusou. */
+    autorizadoPor: text(),
+    autorizadoEm: timestamp({ withTimezone: true }),
+    motivoRecusa: text(),
+    saidaExecutorId: uuid().references(() => condutores.id),
+    saidaDesignadoPor: text(),
+    saidaChecklistId: uuid().references(() => checklists.id),
+    saidaKm: integer(),
+    saidaNivelCombustivel: nivelCombustivel(),
+    /** Rótulos das perguntas com resposta de problema no checklist de saída. */
+    saidaProblemas: jsonb().$type<string[]>().notNull().default([]),
+    saidaEm: timestamp({ withTimezone: true }),
+    devolucaoPrevistaEm: timestamp({ withTimezone: true }),
+    devolucaoExecutorId: uuid().references(() => condutores.id),
+    devolucaoDesignadoPor: text(),
+    devolucaoChecklistId: uuid().references(() => checklists.id),
+    devolucaoKm: integer(),
+    devolucaoNivelCombustivel: nivelCombustivel(),
+    devolucaoProblemas: jsonb().$type<string[]>().notNull().default([]),
+    devolvidoEm: timestamp({ withTimezone: true }),
+    kmRodados: integer(),
+    /** Problemas da devolução que não estavam na saída. */
+    problemasNovos: jsonb().$type<string[]>().notNull().default([]),
+    /** Posse aberta na saída para quem vai usar (multa e dano caem nela); fechada na devolução. */
+    posseId: uuid().references(() => possesVeiculo.id),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('emprestimos_veiculo_ativo_uq')
+      .on(t.veiculoId)
+      .where(
+        sql`${t.situacao} IN ('solicitado', 'saida_pendente', 'emprestado', 'devolucao_pendente')`,
+      ),
+    index('emprestimos_situacao_idx').on(t.situacao),
+    index('emprestimos_origem_idx').on(t.filialId, t.departamentoOrigemId),
+    index('emprestimos_destino_idx').on(t.filialDestinoId, t.departamentoDestinoId),
+    check('emprestimos_dias_ck', sql`${t.dias} BETWEEN 1 AND 365`),
+  ],
+);
+
+/** Linha do tempo do empréstimo (sem CPF/CNH nem telefone). */
+export const emprestimosHistorico = pgTable(
+  'emprestimos_historico',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    emprestimoId: uuid()
+      .notNull()
+      .references(() => emprestimos.id, { onDelete: 'cascade' }),
+    ocorridoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** `sub` do Logto, `servico` ou `seed`. */
+    atorId: text().notNull(),
+    situacao: emprestimoSituacao().notNull(),
+    texto: text().notNull(),
+    simulado,
+  },
+  (t) => [index('emprestimos_historico_emprestimo_idx').on(t.emprestimoId, t.ocorridoEm)],
+);
+
 // --- atendimento (WhatsApp) e chamados --------------------------------------------------
 
 /** OS do atendimento: aberta em silêncio na 1ª mensagem da conversa (F08). */
@@ -845,7 +952,11 @@ export const ordensServico = pgTable(
 /** "Se a resposta for X, pede Y ou libera Z" (VALIDACAO-CLIENTE §3.7). */
 export interface RegraChecklist {
   se: { item: string; resposta: string | number | boolean };
-  /** `abrir_chamado`: `alvo` = categoria do chamado; `se.resposta` = 'sim' | 'nao'. */
+  /**
+   * `abrir_chamado`: `alvo` = categoria do chamado; `se.resposta` = resposta que é problema
+   * ('sim' | 'nao'; 'nok' em item OK/NOK). Sem `alvo`, só marca qual resposta é problema e
+   * não abre chamado (F14: a gestão de frota edita isso em /configuracoes).
+   */
   entao: 'pedir_foto' | 'pedir_item' | 'liberar' | 'bloquear' | 'abrir_chamado';
   alvo?: string;
 }
@@ -1493,6 +1604,34 @@ export const rastreamentosKm = pgTable(
     criadoEm: timestamps.criadoEm,
   },
   (t) => [unique('rastreamentos_km_veiculo_data_fonte_uq').on(t.veiculoId, t.data, t.fonte)],
+);
+
+/**
+ * F06: divergência de km de um veículo no mês conferida e aprovada por uma pessoa (R10). Guarda
+ * os km de cada fonte no momento da aprovação; a trilha fica no audit_log
+ * (`conciliacao.aprovada`). Uma por veículo e mês: aprovar de novo atualiza.
+ */
+export const conciliacoesKm = pgTable(
+  'conciliacoes_km',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    veiculoId: uuid()
+      .notNull()
+      .references(() => veiculos.id),
+    /** Primeiro dia do mês. */
+    competencia: date({ mode: 'date' }).notNull(),
+    kmAbastecido: integer(),
+    kmRastreado: integer(),
+    kmFaturado: integer(),
+    /** Maior desvio entre as fontes, em %, no momento da aprovação. */
+    maiorDesvioPct: numeric({ precision: 7, scale: 1, mode: 'number' }),
+    justificativa: text().notNull(),
+    aprovadoPor: text().notNull(),
+    aprovadoEm: timestamp({ withTimezone: true }).notNull(),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [unique('conciliacoes_km_veiculo_competencia_uq').on(t.veiculoId, t.competencia)],
 );
 
 export interface DivergenciaFechamento {

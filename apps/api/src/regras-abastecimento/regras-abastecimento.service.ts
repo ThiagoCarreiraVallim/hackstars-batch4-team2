@@ -1,3 +1,4 @@
+import type { Restricao } from '@frota/auth';
 import { escolherRegraAbastecimento } from '@frota/domain';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditoriaService } from '../core/auditoria.service';
@@ -6,10 +7,12 @@ import { RegrasAbastecimentoRepositorio } from './regras-abastecimento.repositor
 import type {
   AtualizarRegra,
   AtualizarTanque,
+  CapacidadeVeiculo,
   CriarRegra,
   CriarTanque,
   FiltrosRegras,
   FiltrosTanques,
+  FiltrosTanquesVeiculos,
   RegraResposta,
 } from './regras-abastecimento.schema';
 
@@ -126,5 +129,37 @@ export class RegrasAbastecimentoService {
       dados: { antes },
     });
     return antes;
+  }
+
+  // --- tanque por veículo ----------------------------------------------------------------
+
+  tanquesVeiculos(filtros: FiltrosTanquesVeiculos, area: Restricao) {
+    return this.repo.tanquesVeiculos(filtros, area);
+  }
+
+  /** Grava `veiculos.capacidade_tanque_l` (null = usa a do modelo) com auditoria antes/depois. */
+  async definirTanqueVeiculo(
+    veiculoId: string,
+    { capacidadeTanqueL }: CapacidadeVeiculo,
+    atorId: string,
+    agora = new Date(),
+  ) {
+    const antes = await this.repo.tanqueVeiculo(veiculoId);
+    if (!antes) throw new NotFoundException('Veículo não encontrado.');
+    const depois = await this.repo.definirTanqueVeiculo(veiculoId, capacidadeTanqueL, agora);
+    if (!depois) throw new NotFoundException('Veículo não encontrado.');
+    await this.auditoria.registrar({
+      atorId,
+      acao: 'veiculo.tanque_alterado',
+      entidade: 'veiculo',
+      entidadeId: veiculoId,
+      dados: {
+        placa: antes.placa,
+        antes: { capacidadeTanqueL: antes.capacidadeVeiculoL },
+        depois: { capacidadeTanqueL: depois.capacidadeVeiculoL },
+        capacidadeModeloL: depois.capacidadeModeloL,
+      },
+    });
+    return depois;
   }
 }

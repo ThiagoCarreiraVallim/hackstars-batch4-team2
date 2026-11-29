@@ -30,5 +30,8 @@ export const config = {
     '/veiculos',
     '/chamados',
     '/relatorios',
+    '/conciliacao',
+    '/fechamento',
+    '/antes-depois',
   ],
 };

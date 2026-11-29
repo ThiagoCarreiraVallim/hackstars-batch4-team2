@@ -25,6 +25,9 @@ describe('rotas do filtro global', () => {
       '/veiculos',
       '/chamados',
       '/relatorios',
+      '/conciliacao',
+      '/fechamento',
+      '/antes-depois',
     ]) {
       expect(rotaComFiltroGlobal(r)).toBe(true);
     }

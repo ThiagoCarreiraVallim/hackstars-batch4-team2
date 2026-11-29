@@ -1,6 +1,6 @@
-// Abas de /configuracoes (#91), todas lidas da API: regras de abastecimento e tanque por
-// modelo (editáveis), modelo de checklist vigente e prazos do checklist semanal (só leitura,
-// a API não tem rota de edição) e subunidades.
+// Abas de /configuracoes (#91, #47), todas lidas da API: regras de abastecimento e tanque por
+// modelo e por veículo (editáveis), modelo de checklist versionado (editável, F14), prazos do
+// checklist semanal (só leitura, regra C2) e subunidades.
 import { APROVACAO_AUTOMATICA_MIN, PRAZO_HORA } from '@frota/domain';
 import {
   Badge,
@@ -16,7 +16,9 @@ import Link from 'next/link';
 import { FormAcao } from '@/components/form-acao';
 import {
   acaoCadastrarSubunidade,
+  acaoSalvarChecklist,
   acaoSalvarRegras,
+  acaoSalvarTanqueVeiculo,
   acaoSalvarTanques,
 } from '@/lib/configuracoes/acoes';
 import {
@@ -27,10 +29,14 @@ import {
   type Subunidade,
   type Tanque,
   type TipoSubunidadeTela,
+  type VersaoChecklist,
 } from '@/lib/configuracoes/api';
+import { rodapeVersao } from '@/lib/configuracoes/apresentacao';
 import { COMBUSTIVEIS_REGRA } from '@/lib/configuracoes/formulario';
 import type { DadosRegras } from '@/lib/configuracoes/tela';
 import { formatarDataHora } from '@/lib/formatar';
+import { ChecklistEditor } from './checklist-editor';
+import { TanquesCard } from './tanques-card';
 
 const COMBUSTIVEL_ROTULOS = { gasolina: 'Gasolina', etanol: 'Etanol', diesel: 'Diesel' } as const;
 
@@ -50,16 +56,16 @@ const resumoRegra = (r: Regra) =>
   `${r.horaInicio} às ${r.horaFim} · intervalo ${r.intervaloMinimoMin} min · até ${r.maxPorDia} por dia`;
 
 export function SecaoRegras({ dados }: { dados: DadosRegras }) {
-  const { geral, especificas, tanques } = dados;
+  const { geral, especificas, tanques, tanquesVeiculos } = dados;
   const r = geral ?? PADRAO;
   return (
     <>
       <Secao>
         <SecaoCabecalho
-          titulo="Abastecimento fora do normal · F14"
+          titulo="Regras de abastecimento"
           descricao={
             geral
-              ? `Regra geral, versão ${geral.versao}, alterada em ${formatarDataHora(geral.atualizadoEm)}. Fora destas regras o Prime recusa ou o abastecimento vira alerta para a gestão confirmar.`
+              ? `Valem para todas as filiais sem regra própria. ${rodapeVersao(geral)}.`
               : 'Ainda não há regra geral ativa. Os valores abaixo são o padrão do manual de bloqueios; salve para criar a regra.'
           }
         />
@@ -206,6 +212,8 @@ export function SecaoRegras({ dados }: { dados: DadosRegras }) {
           </FormAcao>
         )}
       </Secao>
+
+      <TanquesCard lista={tanquesVeiculos} acao={acaoSalvarTanqueVeiculo} />
     </>
   );
 }
@@ -226,23 +234,15 @@ export const PARAMETROS_SEMANAL = [
   { rotulo: 'Lembrete', valor: 'quando faltam menos de 24 h para o prazo' },
 ];
 
-export function SecaoChecklist({ modelo }: { modelo: ModeloChecklist | null }) {
+export function SecaoChecklist({
+  modelo,
+  versoes,
+}: {
+  modelo: ModeloChecklist | null;
+  versoes: VersaoChecklist[];
+}) {
   return (
     <>
-      <Secao>
-        <SecaoCabecalho
-          titulo="Checklist semanal · prazos"
-          descricao="Regra do contrato C2, igual para toda a frota. Mudar exige nova versão do sistema."
-        />
-        <dl className="grid gap-3 sm:grid-cols-2">
-          {PARAMETROS_SEMANAL.map((p) => (
-            <div key={p.rotulo} className="rounded-lg border border-border p-3">
-              <dt className="text-sm text-muted-foreground">{p.rotulo}</dt>
-              <dd className="font-semibold text-ink">{p.valor}</dd>
-            </div>
-          ))}
-        </dl>
-      </Secao>
       <Secao>
         {modelo === null ? (
           <EstadoVazio
@@ -252,49 +252,32 @@ export function SecaoChecklist({ modelo }: { modelo: ModeloChecklist | null }) {
         ) : (
           <>
             <SecaoCabecalho
-              titulo={`Modelo vigente · ${modelo.nome}`}
-              descricao={`Versão ${modelo.versao}: ${modelo.fotos.length} fotos, ${modelo.perguntas.length} perguntas e ${modelo.itens.length} itens de conferência.`}
-              nivel={2}
+              titulo="Checklist semanal (padrão do grupo)"
+              descricao="Só o Gestor de Frota muda o checklist. O condutor vê a mudança no próximo checklist."
             />
-            <div className="grid gap-6 lg:grid-cols-2">
-              <div>
-                <h3 className="mb-2 font-semibold text-ink">Fotos</h3>
-                <ol className="flex flex-col gap-1 text-sm">
-                  {[...modelo.fotos]
-                    .sort((a, b) => a.ordem - b.ordem)
-                    .map((f) => (
-                      <li key={f.id} className="flex items-center justify-between gap-2">
-                        <span>{f.rotulo}</span>
-                        <Badge variant={f.obrigatoria ? 'default' : 'outline'}>
-                          {f.obrigatoria ? 'obrigatória' : 'opcional'}
-                        </Badge>
-                      </li>
-                    ))}
-                </ol>
-              </div>
-              <div>
-                <h3 className="mb-2 font-semibold text-ink">Perguntas Sim/Não</h3>
-                {modelo.perguntas.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Sem perguntas neste modelo.</p>
-                ) : (
-                  <ul className="flex flex-col gap-1 text-sm">
-                    {modelo.perguntas.map((p) => (
-                      <li key={p.codigo} className="flex flex-col">
-                        <span>{p.rotulo}</span>
-                        <span className="text-xs text-muted-foreground">
-                          problema quando “{p.problemaQuando === 'sim' ? 'Sim' : 'Não'}”
-                          {p.abreChamado && p.categoriaChamado
-                            ? ` · abre chamado de ${p.categoriaChamado}`
-                            : ''}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
+            <ChecklistEditor
+              key={`${modelo.id}:${modelo.versao}`}
+              modelo={modelo}
+              versoes={versoes}
+              acao={acaoSalvarChecklist}
+            />
           </>
         )}
+      </Secao>
+      <Secao>
+        <SecaoCabecalho
+          titulo="Checklist semanal · prazos"
+          descricao="Regra do contrato C2, igual para toda a frota. Mudar exige nova versão do sistema."
+          nivel={2}
+        />
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {PARAMETROS_SEMANAL.map((p) => (
+            <div key={p.rotulo} className="rounded-lg border border-border p-3">
+              <dt className="text-sm text-muted-foreground">{p.rotulo}</dt>
+              <dd className="font-semibold text-ink">{p.valor}</dd>
+            </div>
+          ))}
+        </dl>
       </Secao>
     </>
   );

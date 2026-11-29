@@ -16,6 +16,19 @@ describeComBanco('OrcamentosRepositorioDrizzle (Postgres real)', () => {
     ).toBe(true);
     const ate = await repo.listar({ ano: 2026, ateMes: new Date('2026-03-01T00:00:00Z') });
     expect(ate.every((l) => l.competencia <= '2026-03')).toBe(true);
+    const mes = new Date('2026-03-01T00:00:00Z');
+    const umMes = await repo.listar({ ano: 2026, deMes: mes, ateMes: mes });
+    expect(umMes.every((l) => l.competencia === '2026-03')).toBe(true);
+    const fora = await repo.listar({
+      ano: 2026,
+      restricao: { incluirSemDepartamento: false, vazio: true },
+    });
+    expect(fora).toEqual([]);
+    const daFilial = await repo.listar({
+      ano: 2026,
+      restricao: { filialIds: [linhas[0]!.filialId], incluirSemDepartamento: false, vazio: false },
+    });
+    expect(daFilial.every((l) => l.filialId === linhas[0]!.filialId)).toBe(true);
     const base = linhas[0]!;
     const agora = new Date();
     const salvo = await repo.salvar(

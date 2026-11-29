@@ -71,6 +71,20 @@ describe('OrcamentosService', () => {
     expect(porMes.grupos[0]).toMatchObject({ area: 'Serviços', categoria: 'combustivel_diesel' });
   });
 
+  it('cruza o filtro com a área da sessão (C4)', async () => {
+    const { servico, repo } = criar();
+    await servico.listar({ filialId: 'f2' }, AGORA, { filialIds: ['f1'] });
+    expect(repo.listar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restricao: expect.objectContaining({ vazio: true }) }),
+    );
+    await servico.resumo(resumoOrcamentoSchema.parse({}), AGORA, { filialIds: ['f1'] });
+    expect(repo.listar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        restricao: expect.objectContaining({ filialIds: ['f1'], vazio: false }),
+      }),
+    );
+  });
+
   it('salva e atualiza com auditoria; 404', async () => {
     const { servico, registrar, repo } = criar();
     await servico.salvar(

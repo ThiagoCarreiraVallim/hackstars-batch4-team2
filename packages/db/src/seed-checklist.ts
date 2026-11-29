@@ -1,11 +1,15 @@
 // Modelo padrão C1 (checklist semanal obrigatório), igual ao formulário de papel do cliente
 // (CONHECIMENTO-CLIENTE.md §B e VALIDACAO-CLIENTE.md §3.6-3.7). O gestor edita depois.
+import { codigoItem } from '@frota/domain';
 import type {
   checklistBlocos,
   checklistFotosExigidas,
   checklistItens,
   checklistModelos,
 } from './schema';
+
+/** "Óleo do motor" → "oleo_do_motor" (regra em @frota/domain; reexportada para quem já usava). */
+export { codigoItem };
 
 export const MODELO_C1_ID = '7c000000-0000-4000-8000-000000000001';
 
@@ -94,16 +98,6 @@ const BLOCOS_C1: [titulo: string, itens: string[]][] = [
     ],
   ],
 ];
-
-/** "Óleo do motor" → "oleo_do_motor". */
-export function codigoItem(rotulo: string): string {
-  return rotulo
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_|_$/g, '');
-}
 
 export function gerarChecklistPadrao() {
   const checklistModelosRows: (typeof checklistModelos.$inferInsert)[] = [

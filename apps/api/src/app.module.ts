@@ -1,24 +1,29 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AcessosModule } from './acessos/acessos.module';
+import { AntesDepoisModule } from './antes-depois/antes-depois.module';
 import { CadastroModule } from './cadastro/cadastro.module';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
 import { AuthModule } from './auth/auth.module';
+import { ChecklistVersoesModule } from './checklist-modelos/checklist-versoes.module';
 import { ChecklistsModule } from './checklists/checklists.module';
 import { ChecklistsIaModule } from './checklists/ia/checklists-ia.module';
 import { ChamadosModule } from './chamados/chamados.module';
 import { ComprovantesModule } from './comprovantes/comprovantes.module';
 import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
+import { ConciliacaoModule } from './conciliacao/conciliacao.module';
 import { CondutoresModule } from './condutores/condutores.module';
 import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.module';
 import { CoreModule, type OpcoesCore } from './core/core.module';
 import { CotasModule } from './cotas/cotas.module';
 import { EconomiaModule } from './economia/economia.module';
+import { EmprestimosModule } from './emprestimos/emprestimos.module';
 import { DiretoriaModule } from './diretoria/diretoria.module';
 import { EscopoModule } from './escopo/escopo.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
+import { FechamentosModule } from './fechamentos/fechamentos.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
 import { IndicadoresModule } from './indicadores/indicadores.module';
@@ -58,6 +63,7 @@ export class AppModule {
         UtilizacoesModule,
         ChecklistsModule,
         ChecklistsIaModule,
+        ChecklistVersoesModule,
         GestaoUsuariosModule,
         EstruturaModule,
         EscopoModule,
@@ -69,6 +75,8 @@ export class AppModule {
         RelatoriosModule,
         ImportacoesModule,
         OrcamentosModule,
+        ConciliacaoModule,
+        FechamentosModule,
         ManutencaoModule,
         MultasDocumentosModule,
         PostosModule,
@@ -79,6 +87,8 @@ export class AppModule {
         MetasModule,
         NotaFrotaModule,
         DiretoriaModule,
+        AntesDepoisModule,
+        EmprestimosModule,
         VisoesSalvasModule,
       ],
       controllers: [SaudeController],

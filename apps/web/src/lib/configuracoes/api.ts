@@ -1,7 +1,7 @@
-// Contratos da API usados em /configuracoes (#91): regras de abastecimento (F14), tanque por
-// modelo, modelo de checklist vigente e subunidades. A API fala snake_case; a resposta passa
-// pelo zod (R7) e vira camelCase aqui.
-import { SUBUNIDADE_TIPOS } from '@frota/domain';
+// Contratos da API usados em /configuracoes (#91, #47): regras de abastecimento (F14), tanque
+// por modelo e por veículo, modelo de checklist versionado e subunidades. A API fala
+// snake_case; a resposta passa pelo zod (R7) e vira camelCase aqui.
+import { SUBUNIDADE_TIPOS, TIPOS_PERGUNTA_CHECKLIST } from '@frota/domain';
 import { z } from 'zod';
 
 const dataHora = z.coerce.date();
@@ -26,6 +26,9 @@ export const regraSchema = z
     ativo: z.boolean(),
     versao: z.number(),
     atualizado_em: dataHora,
+    atualizado_por: z.string().nullable().optional(),
+    /** Nome de quem alterou (usuarios.nome); null = seed, agente ou sem cadastro. */
+    atualizado_por_nome: z.string().nullable().optional(),
   })
   .transform((r) => ({
     id: r.id,
@@ -41,6 +44,8 @@ export const regraSchema = z
     ativo: r.ativo,
     versao: r.versao,
     atualizadoEm: r.atualizado_em,
+    atualizadoPor: r.atualizado_por ?? null,
+    atualizadoPorNome: r.atualizado_por_nome ?? null,
   }));
 export type Regra = z.output<typeof regraSchema>;
 
@@ -55,39 +60,136 @@ export const tanqueSchema = z
   .transform(({ capacidade_l, ...t }) => ({ ...t, capacidadeL: capacidade_l }));
 export type Tanque = z.output<typeof tanqueSchema>;
 
-export const modeloChecklistSchema = z.object({
-  id: z.string(),
-  versao: z.number(),
-  nome: z.string(),
-  fotos: z.array(
-    z.object({
-      id: z.string(),
-      posicao: z.string(),
-      rotulo: z.string(),
-      obrigatoria: z.boolean(),
-      ordem: z.number(),
-    }),
-  ),
-  perguntas: z.array(
-    z
-      .object({
-        codigo: z.string(),
-        rotulo: z.string(),
-        problema_quando: z.enum(['sim', 'nao']),
-        abre_chamado: z.boolean(),
-        categoria_chamado: z.string().nullable(),
-      })
-      .transform((p) => ({
-        codigo: p.codigo,
-        rotulo: p.rotulo,
-        problemaQuando: p.problema_quando,
-        abreChamado: p.abre_chamado,
-        categoriaChamado: p.categoria_chamado,
-      })),
-  ),
-  itens: z.array(z.object({ codigo: z.string(), rotulo: z.string(), bloco: z.string() })),
+// --- tanque por veículo (GET|PUT /regras-abastecimento/tanques-veiculos) -----------------
+
+export const tanqueVeiculoSchema = z
+  .object({
+    veiculo_id: z.string(),
+    placa: z.string(),
+    marca: z.string(),
+    modelo: z.string(),
+    capacidade_veiculo_l: z.number().nullable(),
+    capacidade_modelo_l: z.number().nullable(),
+    capacidade_efetiva_l: z.number().nullable(),
+  })
+  .transform((t) => ({
+    veiculoId: t.veiculo_id,
+    placa: t.placa,
+    marca: t.marca,
+    modelo: t.modelo,
+    capacidadeVeiculoL: t.capacidade_veiculo_l,
+    capacidadeModeloL: t.capacidade_modelo_l,
+    capacidadeEfetivaL: t.capacidade_efetiva_l,
+  }));
+export type TanqueVeiculo = z.output<typeof tanqueVeiculoSchema>;
+
+export const listaTanquesVeiculosSchema = z.object({
+  itens: z.array(tanqueVeiculoSchema),
+  total: z.number(),
 });
+export type ListaTanques = z.output<typeof listaTanquesVeiculosSchema>;
+
+// --- modelo de checklist para editar (GET /checklist-modelos/configuracao) -------------------
+
+export const fotoModeloSchema = z.object({
+  id: z.string(),
+  posicao: z.string(),
+  rotulo: z.string(),
+  instrucao: z.string(),
+  obrigatoria: z.boolean(),
+  ativo: z.boolean(),
+  ordem: z.number(),
+  /** A do painel não desliga: a IA lê o hodômetro dela. */
+  travada: z.boolean(),
+});
+export type FotoModelo = z.output<typeof fotoModeloSchema>;
+
+export const perguntaModeloSchema = z
+  .object({
+    id: z.string(),
+    codigo: z.string(),
+    bloco: z.string(),
+    rotulo: z.string(),
+    tipo: z.enum(TIPOS_PERGUNTA_CHECKLIST),
+    ativo: z.boolean(),
+    abre_chamado: z.boolean(),
+    resposta_problema: z.enum(['sim', 'nao']).nullable(),
+    categoria_chamado: z.string().nullable(),
+    ordem: z.number(),
+  })
+  .transform((p) => ({
+    id: p.id,
+    codigo: p.codigo,
+    bloco: p.bloco,
+    rotulo: p.rotulo,
+    tipo: p.tipo,
+    ativo: p.ativo,
+    abreChamado: p.abre_chamado,
+    respostaProblema: p.resposta_problema,
+    categoriaChamado: p.categoria_chamado,
+    ordem: p.ordem,
+  }));
+export type PerguntaModelo = z.output<typeof perguntaModeloSchema>;
+
+export const modeloChecklistSchema = z
+  .object({
+    id: z.string(),
+    codigo: z.string(),
+    nome: z.string(),
+    versao: z.number().int(),
+    atualizado_em: dataHora,
+    atualizado_por: z.string().nullable(),
+    atualizado_por_nome: z.string().nullable(),
+    fotos: z.array(fotoModeloSchema),
+    perguntas: z.array(perguntaModeloSchema),
+  })
+  .transform((m) => ({
+    id: m.id,
+    codigo: m.codigo,
+    nome: m.nome,
+    versao: m.versao,
+    atualizadoEm: m.atualizado_em,
+    atualizadoPor: m.atualizado_por,
+    atualizadoPorNome: m.atualizado_por_nome,
+    fotos: m.fotos,
+    perguntas: m.perguntas,
+  }));
 export type ModeloChecklist = z.output<typeof modeloChecklistSchema>;
+
+export const versaoChecklistSchema = z
+  .object({
+    id: z.string(),
+    versao: z.number().int(),
+    ativo: z.boolean(),
+    atualizado_em: dataHora,
+    atualizado_por: z.string().nullable(),
+    atualizado_por_nome: z.string().nullable(),
+    resumo: z.array(z.string()),
+  })
+  .transform((v) => ({
+    id: v.id,
+    versao: v.versao,
+    ativo: v.ativo,
+    atualizadoEm: v.atualizado_em,
+    atualizadoPor: v.atualizado_por,
+    atualizadoPorNome: v.atualizado_por_nome,
+    resumo: v.resumo,
+  }));
+export type VersaoChecklist = z.output<typeof versaoChecklistSchema>;
+
+/** Corpo do POST /checklist-modelos/:id/versoes (só o que mudou). */
+export interface CorpoNovaVersao {
+  versao_base: number;
+  fotos: { id: string; ativo: boolean }[];
+  perguntas: {
+    id: string | null;
+    rotulo: string;
+    ativo: boolean;
+    abre_chamado: boolean;
+    resposta_problema: 'sim' | 'nao' | null;
+    categoria_chamado: string | null;
+  }[];
+}
 
 export const subunidadeSchema = z.object({
   id: z.string(),
