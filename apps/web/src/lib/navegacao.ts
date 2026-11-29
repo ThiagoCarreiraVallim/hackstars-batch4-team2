@@ -7,6 +7,8 @@ import { podeGerirWhatsapp, type Sessao } from './sessao';
 /** Ícone do item na sidebar (o componente lucide é escolhido em components/casca). */
 export type IconeMenu =
   | 'painel'
+  | 'gastos'
+  | 'bloqueios'
   | 'veiculos'
   | 'usuarios'
   | 'integracoes'
@@ -37,6 +39,20 @@ const MENU_GESTAO: ItemMenu[] = [
     href: '/painel',
     rotulo: 'Painel',
     icone: 'painel',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/gastos/total',
+    rotulo: 'Gastos',
+    icone: 'gastos',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/bloqueios',
+    rotulo: 'Bloqueios',
+    icone: 'bloqueios',
     secao: 'Visão geral',
     escopo: 'painel:ler',
   },
