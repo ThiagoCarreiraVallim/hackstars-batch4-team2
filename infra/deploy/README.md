@@ -25,7 +25,7 @@ Internet ──80/443──► Caddy ─┬─ app.<DOMAIN>         ► web:3000
 | `docker-compose.prod.yml` | todos os serviços, com `build:` de web, api e agent; variáveis explícitas     |
 | `Caddyfile`               | proxy e HTTPS por subdomínio                                                  |
 | `user-data.sh.tftpl`      | 1º boot: Docker, compose, buildx, swap 4 GiB, `/opt/frota/.env`, clone, timer |
-| `scripts/deploy.sh`       | build das 3 imagens no host (uma por vez), `up -d --wait`, limpeza            |
+| `scripts/deploy.sh`       | build das 3 imagens no host (uma por vez), `up -d --wait`, limpeza e disco    |
 | `.env.example`            | todas as variáveis do compose e de onde vêm                                   |
 
 ## Como funciona
@@ -43,6 +43,14 @@ Internet ──80/443──► Caddy ─┬─ app.<DOMAIN>         ► web:3000
   `git fetch` da `main`; se o commit mudou, `deploy.sh` builda api, web e agent no host e sobe
   o compose. O build leva uns 10 a 15 min numa t4g.medium. Um commit que falhou não é
   tentado de novo a cada ciclo, só com um commit novo ou `frota-deploy --force`.
+- **Disco.** Cada build deixa uns 6 GB de cache do Docker, e o disco de 30 GB encheu em 29/11
+  (`ENOSPC`). Depois de um deploy ok, o `deploy.sh` roda `docker builder prune -af` (o build
+  seguinte começa sem cache) e apaga imagens com mais de 72 h. O log avisa
+  (`deploy: AVISO disco em N %`) quando o disco passa de 80 % (`DISCO_LIMITE`); se isso
+  acontece antes do build, o cache é apagado antes de buildar.
+- **`.env.local` salvo no Windows.** O `deploy.sh` tira os `\r` do arquivo antes de lê-lo
+  (o `\r` no fim do valor quebrava a assinatura da AWS no S3 e no Rekognition). A api e o
+  agente também removem espaços e `\r` das pontas das credenciais ao ler a config.
 - **Banco.** Postgres em container (`enable_rds = false`, perfil `db-local`). Antes da api, o
   one-shot `migrate` (imagem da api, `node dist/migrar.cli.js`) aplica as migrações de
   `packages/db/drizzle` e, com `seed_simulado = true` (padrão), grava os dados simulados da
