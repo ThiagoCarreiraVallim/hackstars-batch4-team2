@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import {
   Select,
@@ -36,6 +37,17 @@ export interface FiltroSelect {
   rotuloTodos?: string;
 }
 
+export interface FiltroRecolhido {
+  /** Resumo do que está filtrado, ex.: "Grupo · 12 meses completos". */
+  resumo: ReactNode;
+  /** Quantos filtros estão ligados (aparece no botão). */
+  ativos?: number;
+  /** Nota ao lado do resumo, ex.: "mês atual parcial". */
+  dica?: ReactNode;
+  /** Painel começa aberto. Padrão: false. */
+  abertoInicial?: boolean;
+}
+
 export interface FiltroBarProps {
   periodo?: PeriodoFiltro;
   onPeriodoChange?: (periodo: PeriodoFiltro) => void;
@@ -47,24 +59,63 @@ export interface FiltroBarProps {
   comPeriodo?: boolean;
   /** Ações à direita (ex.: exportar, limpar filtros). */
   acoes?: ReactNode;
+  /**
+   * Filtros recolhidos: uma linha "Mostrando: …" e o botão "⚙ Filtros (n)", que abre o painel
+   * completo. Sem esta prop, o painel aparece sempre (como antes).
+   */
+  recolhido?: FiltroRecolhido;
+  /** Controles extras dentro do painel (ex.: chips de empresa, período de/até). */
+  children?: ReactNode;
   className?: string;
 }
 
 /**
  * Barra de filtros controlada: chips de período e selects de recorte. Só visual; quem usa
- * decide o que fazer com a mudança (estado local ou searchParams, ver `FiltroBarUrl` no web).
+ * decide o que fazer com a mudança (estado local ou searchParams).
  */
-export function FiltroBar({
+export function FiltroBar({ recolhido, className, ...props }: FiltroBarProps) {
+  const id = useId();
+  const [aberto, setAberto] = useState(recolhido?.abertoInicial ?? false);
+  if (!recolhido) return <PainelFiltros {...props} className={className} />;
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
+        <p className="text-sm">
+          <span className="text-muted-foreground">Mostrando:</span>{' '}
+          <strong className="font-semibold text-ink">{recolhido.resumo}</strong>
+          {recolhido.dica && (
+            <span className="ml-2 text-xs text-muted-foreground">{recolhido.dica}</span>
+          )}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          aria-expanded={aberto}
+          aria-controls={id}
+          onClick={() => setAberto((a) => !a)}
+        >
+          <span aria-hidden="true">⚙</span> {`Filtros (${recolhido.ativos ?? 0})`}
+        </Button>
+      </div>
+      {aberto && <PainelFiltros {...props} id={id} />}
+    </div>
+  );
+}
+
+function PainelFiltros({
   periodo = 'mes',
   onPeriodoChange,
   filtros = [],
   onFiltroChange,
   comPeriodo = true,
   acoes,
+  children,
   className,
-}: FiltroBarProps) {
+  id,
+}: Omit<FiltroBarProps, 'recolhido'> & { id?: string }) {
   return (
     <div
+      id={id}
       role="search"
       aria-label="Filtros"
       className={cn('flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3', className)}
@@ -116,6 +167,7 @@ export function FiltroBar({
           </div>
         );
       })}
+      {children}
       {acoes && <div className="ml-auto flex items-center gap-2">{acoes}</div>}
     </div>
   );

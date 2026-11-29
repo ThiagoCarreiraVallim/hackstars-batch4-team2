@@ -19,6 +19,7 @@ import { DiretoriaModule } from './diretoria/diretoria.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
+import { IndicadoresModule } from './indicadores/indicadores.module';
 import { KmRegistrosModule } from './km-registros/km-registros.module';
 import { ManutencaoModule } from './manutencao/manutencao.module';
 import { MetasModule } from './metas/metas.module';
@@ -60,6 +61,7 @@ export class AppModule {
         AbastecimentosModule,
         RegrasAbastecimentoModule,
         PainelModule,
+        IndicadoresModule,
         RelatoriosModule,
         ImportacoesModule,
         OrcamentosModule,

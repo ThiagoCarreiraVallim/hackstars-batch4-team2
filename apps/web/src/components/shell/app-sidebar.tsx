@@ -20,6 +20,7 @@ import {
 } from '@frota/ui';
 import {
   ArrowLeftRightIcon,
+  BanIcon,
   BriefcaseBusinessIcon,
   Columns2Icon,
   FileBarChartIcon,
@@ -33,6 +34,7 @@ import {
   TruckIcon,
   TvIcon,
   UsersIcon,
+  WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
 import Image from 'next/image';
@@ -44,6 +46,8 @@ import { NavUser, type UsuarioNav } from './nav-user';
 
 export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   painel: LayoutDashboardIcon,
+  gastos: WalletIcon,
+  bloqueios: BanIcon,
   veiculos: TruckIcon,
   usuarios: UsersIcon,
   integracoes: ArrowLeftRightIcon,
