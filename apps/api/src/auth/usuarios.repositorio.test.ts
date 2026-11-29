@@ -19,6 +19,8 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
       papeisLogto: ['gestao_frota'],
     });
     expect(atualizado.id).toBe(criado.id);
+    expect((await repo.porId(criado.id))?.logtoId).toBe(logtoId);
+    expect(await repo.porId('00000000-0000-4000-8000-000000000999')).toBeNull();
     expect(atualizado).toMatchObject({ nome: 'Segundo', papel: 'gestao_frota' });
 
     const quando = new Date('2026-11-28T12:00:00Z');

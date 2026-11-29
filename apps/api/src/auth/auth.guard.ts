@@ -20,6 +20,7 @@ import {
   type Autenticado,
   type RequisicaoAutenticada,
 } from './usuario-atual';
+import { AssinadorDelegado, ehTokenDelegado } from './token-delegado';
 import { UsuariosService } from './usuarios.service';
 import { VERIFICADOR, type Verificador } from './verificador';
 
@@ -32,18 +33,23 @@ export function mesmoToken(a: string, b: string): boolean {
 
 /**
  * Guard global: toda rota exige `Authorization: Bearer <token>`, exceto as marcadas com
- * @Publico(). Aceita o access token do Logto (com sincronização JIT do usuário) ou o
- * API_SERVICE_TOKEN do agente/MCP. Rota com @ExigeEscopo também passa por `can()`.
+ * @Publico(). Aceita o access token do Logto (com sincronização JIT do usuário), o
+ * API_SERVICE_TOKEN do agente/MCP ou o token delegado (o agente falando por uma pessoa, #99).
+ * Rota com @ExigeEscopo também passa por `can()`.
  * Com AUTH_DISABLED=1 (só fora de produção), requisição sem token vira DESENVOLVIMENTO.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
+  private readonly delegado: AssinadorDelegado;
+
   constructor(
     private readonly reflector: Reflector,
     @Inject(CONFIG) private readonly config: Config,
     @Inject(VERIFICADOR) private readonly verificar: Verificador,
     private readonly usuarios: UsuariosService,
-  ) {}
+  ) {
+    this.delegado = new AssinadorDelegado(config.API_SERVICE_TOKEN);
+  }
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const alvos = [ctx.getHandler(), ctx.getClass()];
@@ -82,6 +88,13 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Envie o header Authorization: Bearer <token>.');
     }
     if (mesmoToken(token, this.config.API_SERVICE_TOKEN)) return SERVICO;
+    if (ehTokenDelegado(token)) {
+      try {
+        return await this.delegado.verificar(token);
+      } catch {
+        throw new UnauthorizedException('Token delegado inválido ou expirado.');
+      }
+    }
 
     let verificado: VerifiedToken;
     try {

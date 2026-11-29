@@ -14,6 +14,8 @@ export type DadosUsuario = Omit<
 /** Acesso a `usuarios`. O service depende desta abstração; nos testes, use um falso. */
 export abstract class UsuariosRepositorio {
   abstract porLogtoId(logtoId: string): Promise<Usuario | null>;
+  /** Pelo id de `usuarios` (token delegado, #99). */
+  abstract porId(id: string): Promise<Usuario | null>;
   /** Insere ou, se o logtoId já existe, atualiza os dados vindos do Logto. */
   abstract salvarDoLogto(dados: DadosUsuario, acessoEm?: Date): Promise<Usuario>;
   abstract registrarAcesso(id: string, quando: Date): Promise<void>;
@@ -39,6 +41,11 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
 
   async porLogtoId(logtoId: string) {
     const [u] = await this.db.select().from(usuarios).where(eq(usuarios.logtoId, logtoId));
+    return u ?? null;
+  }
+
+  async porId(id: string) {
+    const [u] = await this.db.select().from(usuarios).where(eq(usuarios.id, id));
     return u ?? null;
   }
 
