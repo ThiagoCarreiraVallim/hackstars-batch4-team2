@@ -20,6 +20,7 @@ const sha256 = z
   .regex(/^[a-f0-9]{64}$/, 'SHA-256 inválido');
 const posicao = z.string().regex(/^[a-z0-9_]{1,50}$/, 'posição inválida');
 const coordenada = (lim: number) => z.number().min(-lim).max(lim).nullish();
+const validacaoToken = z.string().min(1).max(8000);
 
 export const dadosEnvioSchema = z.object({
   id: z.uuid(),
@@ -30,6 +31,8 @@ export const dadosEnvioSchema = z.object({
     .max(100),
   itens_nok: z.array(z.string().min(1).max(200)).max(100),
   realizado_em: z.coerce.date(),
+  /** #86: só a contagem vai para a auditoria. */
+  pre_validacoes_reprovadas: z.number().int().min(0).max(1000).optional(),
   fotos: z
     .array(
       z.object({
@@ -39,6 +42,8 @@ export const dadosEnvioSchema = z.object({
         capturada_em: z.coerce.date(),
         latitude: coordenada(90),
         longitude: coordenada(180),
+        /** Token da pré-validação (#86): a API grava a validação sem o worker. */
+        validacao_token: validacaoToken.optional(),
       }),
     )
     .max(MAXIMO_FOTOS),
@@ -115,11 +120,15 @@ export function montarCorpoApi(
       capturada_em: meta.capturada_em.toISOString(),
       latitude: meta.latitude ?? null,
       longitude: meta.longitude ?? null,
+      ...(meta.validacao_token ? { validacao_token: meta.validacao_token } : {}),
     })),
     respostas: dados.respostas,
     itens_nok: dados.itens_nok,
     realizado_em: dados.realizado_em.toISOString(),
     origem: 'web' as const,
+    ...(dados.pre_validacoes_reprovadas != null
+      ? { pre_validacoes_reprovadas: dados.pre_validacoes_reprovadas }
+      : {}),
   };
 }
 
@@ -221,7 +230,12 @@ export async function consultarValidacao(
   return r.success ? completarPosicoes(r.data, posicoes) : validacaoPendente(checklistId, posicoes);
 }
 
-export const refazerFotoSchema = z.object({ checklist_id: z.uuid(), posicao, sha256 });
+export const refazerFotoSchema = z.object({
+  checklist_id: z.uuid(),
+  posicao,
+  sha256,
+  validacao_token: validacaoToken.optional(),
+});
 
 /** Foto refeita: confere o hash e manda para POST /checklists/:id/fotos (multipart). */
 export async function refazerFoto(form: FormData, deps: Deps): Promise<ResultadoSimples> {
@@ -231,6 +245,7 @@ export async function refazerFoto(form: FormData, deps: Deps): Promise<Resultado
     checklist_id: form.get('checklist_id'),
     posicao: form.get('posicao'),
     sha256: form.get('sha256'),
+    validacao_token: form.get('validacao_token') || undefined,
   });
   const arquivo = form.get('arquivo');
   if (!campos.success || !arquivo || typeof arquivo === 'string')
@@ -247,6 +262,7 @@ export async function refazerFoto(form: FormData, deps: Deps): Promise<Resultado
   saida.set('arquivo', new Blob([bytes], { type: arquivo.type }), `${campos.data.posicao}.jpg`);
   saida.set('posicao', campos.data.posicao);
   saida.set('sha256', campos.data.sha256);
+  if (campos.data.validacao_token) saida.set('validacao_token', campos.data.validacao_token);
   try {
     await deps.api.enviarFoto(campos.data.checklist_id, saida);
     return { ok: true };

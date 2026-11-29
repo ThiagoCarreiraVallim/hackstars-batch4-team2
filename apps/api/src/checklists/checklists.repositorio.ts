@@ -48,7 +48,10 @@ export interface FotoNova extends EvidenciaGravada {
   longitude: number | null;
 }
 
-export type NovoChecklist = Omit<CriarChecklist, 'fotos' | 'km' | 'modeloId' | 'realizadoEm'> & {
+export type NovoChecklist = Omit<
+  CriarChecklist,
+  'fotos' | 'km' | 'modeloId' | 'realizadoEm' | 'preValidacoesReprovadas'
+> & {
   id: string;
   km: number;
   /** true = o km veio do condutor e vira registro de km. */

@@ -13,6 +13,9 @@ import { fotoBase64Schema, sha256Schema } from '../armazenamento/evidencias.sche
 import { idMensagemSchema } from '../atendimentos/atendimentos.schema';
 import { kmSchema } from '../km-registros/km-registros.schema';
 
+/** Token da pré-validação (#86); formato conferido no service. */
+const validacaoTokenSchema = z.string().trim().min(1).max(8000);
+
 const posicaoSchema = z
   .string()
   .trim()
@@ -24,6 +27,8 @@ export const fotoChecklistSchema = fotoBase64Schema.extend({
   capturadaEm: z.coerce.date().optional(),
   latitude: z.number().min(-90).max(90).nullish(),
   longitude: z.number().min(-180).max(180).nullish(),
+  /** Token de POST /checklists/fotos/pre-validacao: válido, grava a validação sem o worker. */
+  validacaoToken: validacaoTokenSchema.nullish(),
 });
 export type FotoChecklist = z.output<typeof fotoChecklistSchema>;
 
@@ -65,6 +70,8 @@ export const criarChecklistSchema = z.object({
   origem: z.enum(ORIGENS).default('web'),
   idMensagem: idMensagemSchema.optional(),
   atendimentoId: z.uuid().nullish(),
+  /** PWA (#86): quantas pré-validações deram reprovada antes do envio (só vai para a auditoria). */
+  preValidacoesReprovadas: z.number().int().min(0).max(1000).optional(),
 });
 export type CriarChecklist = z.output<typeof criarChecklistSchema>;
 
@@ -75,6 +82,7 @@ export const enviarFotoSchema = z.object({
   capturadaEm: z.coerce.date().optional(),
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),
+  validacaoToken: validacaoTokenSchema.optional(),
 });
 export type EnviarFoto = z.output<typeof enviarFotoSchema>;
 

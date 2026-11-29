@@ -96,6 +96,22 @@ describe('RekognitionVisao', () => {
     expect(Buffer.from(input.Image!.Bytes!).toString()).toBe('foto');
   });
 
+  it('timeoutMs por chamada: a AWS que demora mais vira ErroVisao indisponivel', async () => {
+    const send = vi.fn(
+      (_cmd: unknown, { abortSignal }: { abortSignal: AbortSignal }) =>
+        new Promise((_, falhar) =>
+          abortSignal.addEventListener('abort', () => falhar(abortSignal.reason as Error)),
+        ),
+    );
+    const visao = new RekognitionVisao({ send } as never);
+    await expect(
+      visao.analisar({ imagem: { bytes: new Uint8Array([1]) }, timeoutMs: 5 }),
+    ).rejects.toMatchObject({
+      codigo: 'indisponivel',
+      message: expect.stringContaining('Timeout'),
+    });
+  });
+
   it('acima de 5 MB sem S3: arquivo_grande sem chamar a AWS nem ler o arquivo', async () => {
     const ler = vi.fn();
     expect(

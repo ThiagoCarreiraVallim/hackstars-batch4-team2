@@ -9,6 +9,11 @@ import {
 } from './validacao-fotos.repositorio';
 import { ValidacaoFotosService } from './validacao-fotos.service';
 import { ValidacaoFotosWorker } from './validacao-fotos.worker';
+import {
+  PreValidacaoRepositorio,
+  PreValidacaoRepositorioDrizzle,
+} from './pre-validacao.repositorio';
+import { PreValidacaoService } from './pre-validacao.service';
 
 describe('ChecklistsIaModule', () => {
   it('liga Drizzle, Rekognition e o aviso; sem VALIDACAO_IA_ATIVA o worker fica parado', async () => {
@@ -19,6 +24,8 @@ describe('ChecklistsIaModule', () => {
     expect(modulo.get(AvisoFoto)).toBeInstanceOf(AvisoFoto);
     expect(modulo.get(ValidacaoFotosService)).toBeInstanceOf(ValidacaoFotosService);
     expect(modulo.get(ValidacaoFotosWorker).ligado).toBe(false);
+    expect(modulo.get(PreValidacaoRepositorio)).toBeInstanceOf(PreValidacaoRepositorioDrizzle);
+    expect(modulo.get(PreValidacaoService)).toBeInstanceOf(PreValidacaoService);
     await modulo.close();
   });
 });

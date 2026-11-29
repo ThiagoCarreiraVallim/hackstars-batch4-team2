@@ -42,6 +42,7 @@ export const MODELO_VIGENTE_FALSO: ModeloVigente = {
   nome: 'Checklist semanal (C1)',
   fotos: [
     {
+      id: '7f000000-0000-4000-8000-000000000001',
       posicao: 'frente',
       rotulo: 'Frente',
       instrucao: 'Pegue a frente.',
@@ -49,6 +50,7 @@ export const MODELO_VIGENTE_FALSO: ModeloVigente = {
       ordem: 1,
     },
     {
+      id: '7f000000-0000-4000-8000-000000000005',
       posicao: 'painel_hodometro',
       rotulo: 'Painel',
       instrucao: 'Pegue o painel.',

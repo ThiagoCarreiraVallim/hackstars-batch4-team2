@@ -91,4 +91,15 @@ describe('envio', () => {
     expect(JSON.parse(String(form.get('dados'))).id).toBe('11111111-1111-4111-8111-111111111111');
     expect(form.getAll('foto')).toHaveLength(3);
   });
+
+  it('#86: token da pré-validação por foto e a contagem de reprovadas', () => {
+    const r = completo();
+    r.fotos.frente = { ...r.fotos.frente!, validacao: { situacao: 'aprovada', token: 'tok' } };
+    r.fotos.traseira = { ...r.fotos.traseira!, validacao: { situacao: 'indefinida', token: null } };
+    r.preValidacoesReprovadas = 2;
+    const { dados } = dadosDoEnvio(r, MODELO);
+    expect(dados.pre_validacoes_reprovadas).toBe(2);
+    expect(dados.fotos[0]).toMatchObject({ posicao: 'frente', validacao_token: 'tok' });
+    expect(dados.fotos[1]).not.toHaveProperty('validacao_token');
+  });
 });
