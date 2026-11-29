@@ -129,3 +129,16 @@ export function lerSubunidade(c: Campos): Lido<CorpoSubunidade> {
   const r = subunidadeSchema.safeParse(c);
   return r.success ? { ok: true, valor: r.data } : { ok: false, erros: errosDe(r.error) };
 }
+
+export const MSG_TANQUE = 'Use de 20 a 500 litros, ou deixe vazio para usar a do modelo.';
+
+/** Tanque deste veículo (F14): vazio = usa a capacidade do modelo (null). */
+export function lerCapacidade(
+  texto: string,
+): { ok: true; valor: number | null } | { ok: false; erro: string } {
+  if (texto.trim() === '') return { ok: true, valor: null };
+  const n = numero(texto);
+  if (n === undefined || !Number.isFinite(n) || n < 20 || n > 500)
+    return { ok: false, erro: MSG_TANQUE };
+  return { ok: true, valor: Math.round(n * 100) / 100 };
+}

@@ -91,6 +91,8 @@ export const regraRespostaSchema = z.object({
   ativo: z.boolean(),
   versao: z.number().int(),
   atualizadoPor: z.string().nullable(),
+  /** Nome de quem alterou por último (usuarios.nome pelo `sub`); null = seed, agente ou sem cadastro. */
+  atualizadoPorNome: z.string().nullable(),
   simulado: z.boolean(),
   criadoEm: z.date(),
   atualizadoEm: z.date(),
@@ -129,3 +131,43 @@ export const tanqueRespostaSchema = z.object({
   atualizadoEm: z.date(),
 });
 export type TanqueResposta = z.output<typeof tanqueRespostaSchema>;
+
+// --- capacidade do tanque por veículo (F14) ------------------------------------------
+
+export const filtrosTanquesVeiculosSchema = z.object({
+  /** Trecho da placa (com ou sem hífen), da marca ou do modelo. */
+  busca: z.string().trim().min(1).max(50).optional(),
+  filialId: z.uuid().optional(),
+  pagina: z.coerce.number().int().min(1).default(1),
+  porPagina: z.coerce.number().int().min(1).max(100).default(40),
+});
+export type FiltrosTanquesVeiculos = z.output<typeof filtrosTanquesVeiculosSchema>;
+
+/** null = usa a capacidade do modelo (tanques_modelo). */
+export const capacidadeVeiculoSchema = z.object({
+  capacidadeTanqueL: z
+    .number({ error: 'Informe a capacidade em litros ou null.' })
+    .min(20, 'Tanque com pelo menos 20 L.')
+    .max(500, 'Tanque com no máximo 500 L.')
+    .nullable(),
+});
+export type CapacidadeVeiculo = z.output<typeof capacidadeVeiculoSchema>;
+
+export const tanqueVeiculoSchema = z.object({
+  veiculoId: z.uuid(),
+  placa: z.string(),
+  marca: z.string(),
+  modelo: z.string(),
+  /** Do veículo (sobrepõe o modelo). */
+  capacidadeVeiculoL: z.number().nullable(),
+  capacidadeModeloL: z.number().nullable(),
+  /** A que vale: do veículo, senão a do modelo. */
+  capacidadeEfetivaL: z.number().nullable(),
+});
+export type TanqueVeiculo = z.output<typeof tanqueVeiculoSchema>;
+
+export const listaTanquesVeiculosSchema = z.object({
+  itens: z.array(tanqueVeiculoSchema),
+  total: z.number().int(),
+});
+export type ListaTanquesVeiculos = z.output<typeof listaTanquesVeiculosSchema>;

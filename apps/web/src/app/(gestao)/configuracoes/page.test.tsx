@@ -20,9 +20,11 @@ vi.mock('@/lib/configuracoes/tela', async (original) => ({
 vi.mock('@/lib/configuracoes/acoes', () => ({
   acaoSalvarRegras: vi.fn(),
   acaoSalvarTanques: vi.fn(),
+  acaoSalvarTanqueVeiculo: vi.fn(),
+  acaoSalvarChecklist: vi.fn(),
   acaoCadastrarSubunidade: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ redirect }));
+vi.mock('next/navigation', () => ({ redirect, useRouter: () => ({ refresh: vi.fn() }) }));
 
 const { default: ConfiguracoesPage } = await import('./page');
 const { default: Carregando } = await import('./loading');
@@ -64,11 +66,20 @@ describe('página de configurações', () => {
   });
 
   it('vazio e com dados, sem etiqueta de simulado', async () => {
-    carregarRegras.mockResolvedValue({ ok: true, geral: null, especificas: [], tanques: [] });
-    const regras = await pagina();
+    carregarRegras.mockResolvedValue({
+      ok: true,
+      geral: null,
+      especificas: [],
+      tanques: [],
+      tanquesVeiculos: { itens: [], total: 0, pagina: 1, paginas: 1 },
+    });
+    const regras = await pagina({ busca: 'abc', pagina: '2' });
+    expect(regras).toContain('Regras e checklist');
+    expect(regras).toContain('Regras de abastecimento e checklist padrão do grupo.');
     expect(regras).toContain('Criar regra geral');
+    expect(carregarRegras).toHaveBeenCalledWith({}, { busca: 'abc', pagina: '2' });
     expect(regras).not.toContain('simulado');
-    carregarChecklist.mockResolvedValue({ ok: true, modelo: null });
+    carregarChecklist.mockResolvedValue({ ok: true, modelo: null, versoes: [] });
     expect(await pagina({ aba: 'checklist' })).toContain('Nenhum modelo de checklist ativo.');
     carregarSubunidades.mockResolvedValue({ ok: true, subunidades: [] });
     const sub = await pagina({ aba: 'subunidades' });

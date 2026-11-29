@@ -952,7 +952,11 @@ export const ordensServico = pgTable(
 /** "Se a resposta for X, pede Y ou libera Z" (VALIDACAO-CLIENTE §3.7). */
 export interface RegraChecklist {
   se: { item: string; resposta: string | number | boolean };
-  /** `abrir_chamado`: `alvo` = categoria do chamado; `se.resposta` = 'sim' | 'nao'. */
+  /**
+   * `abrir_chamado`: `alvo` = categoria do chamado; `se.resposta` = resposta que é problema
+   * ('sim' | 'nao'; 'nok' em item OK/NOK). Sem `alvo`, só marca qual resposta é problema e
+   * não abre chamado (F14: a gestão de frota edita isso em /configuracoes).
+   */
   entao: 'pedir_foto' | 'pedir_item' | 'liberar' | 'bloquear' | 'abrir_chamado';
   alvo?: string;
 }

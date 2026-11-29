@@ -15,13 +15,13 @@ import { obterIndicadoresApi } from '@/lib/metas/cliente';
 import { exigirEscopo } from '@/lib/permissao';
 import { podeGerirWhatsapp } from '@/lib/sessao';
 
-export const metadata: Metadata = { title: 'Configurações' };
+export const metadata: Metadata = { title: 'Regras e checklist' };
 export const dynamic = 'force-dynamic';
 
 export default async function ConfiguracoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ aba?: string; tipo?: string }>;
+  searchParams: Promise<{ aba?: string; tipo?: string; busca?: string; pagina?: string }>;
 }) {
   const { sessao, permitido } = await exigirEscopo('veiculos:editar');
   if (!permitido) {
@@ -43,7 +43,7 @@ export default async function ConfiguracoesPage({
   if (aba === 'checklist') {
     const c = await carregarChecklist(api);
     conteudo = c.ok ? (
-      <SecaoChecklist modelo={c.modelo} />
+      <SecaoChecklist modelo={c.modelo} versoes={c.versoes} />
     ) : (
       <EstadoErro href={aqui} detalhe={c.erro} />
     );
@@ -55,15 +55,15 @@ export default async function ConfiguracoesPage({
       <EstadoErro href={aqui} detalhe={c.erro} />
     );
   } else {
-    const c = await carregarRegras(api);
+    const c = await carregarRegras(api, busca);
     conteudo = c.ok ? <SecaoRegras dados={c} /> : <EstadoErro href={aqui} detalhe={c.erro} />;
   }
 
   return (
     <>
       <PaginaCabecalho
-        titulo="Configurações"
-        subtitulo="A gestão de frota muda regras e cadastros aqui, sem novo deploy."
+        titulo="Regras e checklist"
+        subtitulo="Regras de abastecimento e checklist padrão do grupo."
       />
       <AbasNav
         rotulo="Seções de configurações"

@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFalsa, falha, type Rotas } from '../__fixtures__/api-falsa';
-import { REGRA_GERAL, SUBUNIDADES, TANQUES } from './__fixtures__/respostas';
+import {
+  MODELO,
+  MODELO_ID,
+  REGRA_GERAL,
+  SUBUNIDADES,
+  TANQUES,
+  TANQUE_VEICULO,
+  VEICULO_ID,
+} from './__fixtures__/respostas';
 
 const revalidatePath = vi.fn();
 const obterSessao = vi.fn();
@@ -9,7 +17,13 @@ vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('../sessao', () => ({ obterSessao }));
 vi.mock('../metas/cliente', () => ({ obterIndicadoresApi: () => falsa.api }));
 
-const { acaoCadastrarSubunidade, acaoSalvarRegras, acaoSalvarTanques } = await import('./acoes');
+const {
+  acaoCadastrarSubunidade,
+  acaoSalvarChecklist,
+  acaoSalvarRegras,
+  acaoSalvarTanqueVeiculo,
+  acaoSalvarTanques,
+} = await import('./acoes');
 
 const form = (dados: Record<string, string>) => {
   const f = new FormData();
@@ -119,5 +133,89 @@ describe('ações de /configuracoes', () => {
     ).toEqual({ ok: false, mensagem: 'Já existe.' });
     expect(await acaoCadastrarSubunidade(inicial, form({}))).toMatchObject({ ok: false });
     expect(chamadas).toHaveLength(1);
+  });
+
+  it('tanque por veículo: PUT com a capacidade; vazio volta para a do modelo', async () => {
+    const url = `PUT /regras-abastecimento/tanques-veiculos/${VEICULO_ID}`;
+    let chamadas = usar({
+      [url]: { ...TANQUE_VEICULO, capacidade_veiculo_l: 60, capacidade_efetiva_l: 60 },
+    });
+    expect(await acaoSalvarTanqueVeiculo(VEICULO_ID, '60')).toEqual({
+      ok: true,
+      capacidadeEfetivaL: 60,
+      capacidadeVeiculoL: 60,
+    });
+    expect(chamadas[0]).toMatchObject({ metodo: 'PUT', corpo: { capacidade_tanque_l: 60 } });
+    expect(revalidatePath).toHaveBeenCalledWith('/configuracoes');
+    chamadas = usar({ [url]: TANQUE_VEICULO });
+    await acaoSalvarTanqueVeiculo(VEICULO_ID, ' ');
+    expect(chamadas[0]!.corpo).toEqual({ capacidade_tanque_l: null });
+  });
+
+  it('tanque por veículo: valor fora da faixa, id inválido, erro da API e sem permissão', async () => {
+    const chamadas = usar({
+      [`PUT /regras-abastecimento/tanques-veiculos/${VEICULO_ID}`]: falha(
+        404,
+        'Veículo não encontrado.',
+      ),
+    });
+    expect(await acaoSalvarTanqueVeiculo(VEICULO_ID, '5')).toEqual({
+      ok: false,
+      erro: 'Use de 20 a 500 litros, ou deixe vazio para usar a do modelo.',
+    });
+    expect(await acaoSalvarTanqueVeiculo('x', '50')).toEqual({
+      ok: false,
+      erro: 'Veículo inválido.',
+    });
+    expect(chamadas).toEqual([]);
+    expect(await acaoSalvarTanqueVeiculo(VEICULO_ID, '50')).toEqual({
+      ok: false,
+      erro: 'Veículo não encontrado.',
+    });
+    obterSessao.mockResolvedValue({ id: 'u2', nome: 'Carla', roles: ['gestor_filial'] });
+    expect(await acaoSalvarTanqueVeiculo(VEICULO_ID, '50')).toEqual({
+      ok: false,
+      erro: 'Seu perfil não altera as configurações.',
+    });
+  });
+
+  it('checklist: POST da versão nova; 409 avisa para recarregar; 400 traz a mensagem', async () => {
+    const url = `POST /checklist-modelos/${MODELO_ID}/versoes`;
+    const corpo = {
+      versao_base: 3,
+      fotos: [{ id: MODELO.fotos[1]!.id, ativo: false }],
+      perguntas: [],
+    };
+    let chamadas = usar({ [url]: { ...MODELO, versao: 4 } });
+    expect(await acaoSalvarChecklist(MODELO_ID, corpo)).toEqual({ ok: true, versao: 4 });
+    expect(chamadas[0]).toMatchObject({ metodo: 'POST', corpo });
+    expect(revalidatePath).toHaveBeenCalledWith('/configuracoes');
+
+    usar({ [url]: falha(409, 'O checklist mudou desde que você abriu. Recarregue a página.') });
+    expect(await acaoSalvarChecklist(MODELO_ID, corpo)).toEqual({
+      ok: false,
+      erro: 'O checklist mudou desde que você abriu. Recarregue a página.',
+      mensagens: ['O checklist mudou desde que você abriu. Recarregue a página.'],
+      conflito: true,
+    });
+    usar({ [url]: falha(400, 'Deixe pelo menos uma pergunta ligada.') });
+    expect(await acaoSalvarChecklist(MODELO_ID, corpo)).toMatchObject({
+      ok: false,
+      conflito: false,
+      mensagens: ['Deixe pelo menos uma pergunta ligada.'],
+    });
+
+    chamadas = usar({ [url]: MODELO });
+    expect(await acaoSalvarChecklist(MODELO_ID, { ...corpo, versao_base: 0 })).toMatchObject({
+      ok: false,
+      erro: 'Não deu para ler as mudanças. Recarregue a página.',
+    });
+    expect(await acaoSalvarChecklist('x', corpo)).toMatchObject({ ok: false });
+    expect(chamadas).toEqual([]);
+    obterSessao.mockResolvedValue({ id: 'u2', nome: 'Carla', roles: ['gestor_filial'] });
+    expect(await acaoSalvarChecklist(MODELO_ID, corpo)).toMatchObject({
+      ok: false,
+      erro: 'Seu perfil não altera as configurações.',
+    });
   });
 });

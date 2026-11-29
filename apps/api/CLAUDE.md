@@ -67,3 +67,13 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   em `fotos[].validacao_token` ou `POST /checklists/:id/fotos`), token válido com o mesmo
   sha256 grava a validação sem o Rekognition; sem token, segue o worker. Reprovada e usada
   assim mesmo vira `alerta` (`usada_reprovada`).
+- **Regras e checklist configurável (F14, #47):** escritas de `/regras-abastecimento` e
+  `/tanques-modelo` exigem `veiculos:editar`; tanque por veículo em
+  `GET|PUT /regras-abastecimento/tanques-veiculos` (auditoria `veiculo.tanque_alterado`). O modelo
+  de checklist é versionado em `src/checklist-modelos/`: `GET /checklist-modelos/configuracao`
+  (tudo, inclusive o desligado), `GET /checklist-modelos/:codigo/versoes` e
+  `POST /checklist-modelos/:id/versoes` (versão base + 1 numa transação, 409 se a base mudou,
+  auditoria `checklist_modelo.versionado` na mesma transação). "Abre chamado", categoria e
+  resposta-problema ficam nas regras `abrir_chamado` do jsonb `checklist_modelos.regras` (o que
+  `src/checklists` já lê). `GET /antes-depois/indicadores` (`painel:ler`) mede checklists em dia
+  (status C2), chamados com responsável e no prazo (30 dias).
