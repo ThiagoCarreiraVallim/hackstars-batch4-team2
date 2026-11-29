@@ -1,3 +1,4 @@
+import { condutorIdDoUsername } from '@frota/auth';
 import { condutores, telefonesPessoa, usuarios, type Db } from '@frota/db';
 import { variantesTelefoneE164 } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
@@ -18,11 +19,13 @@ export abstract class UsuariosRepositorio {
   abstract registrarAcesso(id: string, quando: Date): Promise<void>;
   /**
    * Cadastro único (condutores) com o mesmo e-mail ou com o telefone entre os da pessoa
-   * (telefones_pessoa; aceita com ou sem o nono dígito).
+   * (telefones_pessoa; aceita com ou sem o nono dígito). Username de pessoa (p_<id>, #56)
+   * vincula pelo id antes do telefone e do e-mail.
    */
   abstract condutorPorContato(contato: {
     email?: string | null;
     telefone?: string | null;
+    username?: string | null;
   }): Promise<{ id: string; filialId: string } | null>;
 }
 
@@ -70,10 +73,20 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
   async condutorPorContato({
     email,
     telefone,
+    username,
   }: {
     email?: string | null;
     telefone?: string | null;
+    username?: string | null;
   }) {
+    const porId = condutorIdDoUsername(username);
+    if (porId) {
+      const [c] = await this.db
+        .select({ id: condutores.id, filialId: condutores.filialId })
+        .from(condutores)
+        .where(eq(condutores.id, porId));
+      if (c) return c;
+    }
     const telefones = telefone ? variantesTelefoneE164(telefone) : [];
     const filtros = [
       email ? eq(condutores.email, email) : undefined,

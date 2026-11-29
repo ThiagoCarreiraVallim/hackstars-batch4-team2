@@ -47,4 +47,16 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
     expect((await repo.condutorPorContato({ telefone: '5566999990021' }))?.id).toBe(joao);
     expect(await repo.condutorPorContato({ telefone: '5566900000000' })).toBeNull();
   });
+
+  it('username de pessoa (p_<id>) vincula pelo id antes do telefone', async () => {
+    const joao = 'c0000000-0000-4000-8000-000000000001';
+    expect(
+      (
+        await repo.condutorPorContato({
+          username: 'p_c0000000000040008000000000000001',
+          telefone: '5566900000000',
+        })
+      )?.id,
+    ).toBe(joao);
+  });
 });

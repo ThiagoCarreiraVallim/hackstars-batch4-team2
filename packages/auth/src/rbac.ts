@@ -45,6 +45,7 @@ export const SCOPES = {
   'integracoes:gerir': 'Configurar integrações e importações',
   'usuarios:gerir': 'Gerir perfis e permissões',
   'auditoria:ler': 'Consultar trilha de auditoria',
+  'acessos:resetar': 'Resetar senha e gerar acesso de pessoas da sua área',
 } as const;
 export type Scope = keyof typeof SCOPES;
 export const SCOPE_NAMES = Object.keys(SCOPES) as Scope[];
@@ -63,6 +64,7 @@ export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
     'documentos:ler',
     'painel:ler',
     'telemetria:ler',
+    'acessos:resetar',
   ],
   gestao_frota: [
     'veiculos:ler',
@@ -83,6 +85,7 @@ export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
     'telemetria:ler',
     'dados_pessoais:ler',
     'auditoria:ler',
+    'acessos:resetar',
   ],
   diretoria: ['veiculos:ler', 'painel:ler', 'fechamento:aprovar', 'auditoria:ler'],
   financeiro: [

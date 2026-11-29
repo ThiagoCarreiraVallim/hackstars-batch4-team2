@@ -4,13 +4,21 @@ import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { configTeste, ENV_TESTE } from '../__fixtures__/config';
 import { AuthGuard, mesmoToken } from './auth.guard';
-import { DESENVOLVIMENTO, ExigeEscopo, Publico, SERVICO } from './usuario-atual';
+import {
+  DESENVOLVIMENTO,
+  ExigeEscopo,
+  PermiteSenhaTemporaria,
+  Publico,
+  SERVICO,
+} from './usuario-atual';
 import type { UsuariosService } from './usuarios.service';
 
 class Rotas {
   @Publico()
   aberta() {}
   fechada() {}
+  @PermiteSenhaTemporaria()
+  troca() {}
 }
 
 function ctx(handler: () => void, authorization?: string) {
@@ -23,8 +31,8 @@ function ctx(handler: () => void, authorization?: string) {
   return { c, req };
 }
 
-function montar(verificar = vi.fn()) {
-  const garantir = vi.fn().mockResolvedValue({ tipo: 'pessoa', logtoId: 'sub-1' });
+function montar(verificar = vi.fn(), trocarSenha = false) {
+  const garantir = vi.fn().mockResolvedValue({ tipo: 'pessoa', logtoId: 'sub-1', trocarSenha });
   const guard = new AuthGuard(new Reflector(), configTeste(), verificar, {
     garantir,
   } as unknown as UsuariosService);
@@ -32,6 +40,19 @@ function montar(verificar = vi.fn()) {
 }
 
 describe('AuthGuard', () => {
+  it('com senha temporária só libera rota @PermiteSenhaTemporaria', async () => {
+    const verificado = { sub: 'sub-1', roles: [], scopes: [], clientId: null, payload: {} };
+    const { guard } = montar(vi.fn().mockResolvedValue(verificado), true);
+    const erro = await guard
+      .canActivate(ctx(Rotas.prototype.fechada, 'Bearer jwt').c)
+      .catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ForbiddenException);
+    expect((erro as ForbiddenException).getResponse()).toMatchObject({
+      codigo: 'troca_de_senha_obrigatoria',
+    });
+    expect(await guard.canActivate(ctx(Rotas.prototype.troca, 'Bearer jwt').c)).toBe(true);
+  });
+
   it('libera rota @Publico sem token', async () => {
     const { guard } = montar();
     expect(await guard.canActivate(ctx(Rotas.prototype.aberta).c)).toBe(true);

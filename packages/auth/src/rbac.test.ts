@@ -48,6 +48,13 @@ describe('RBAC', () => {
     }
   });
 
+  it('acessos:resetar só para gestor de filial e gestão de frota', () => {
+    expect(can({ roles: ['gestor_filial'] }, 'acessos:resetar')).toBe(true);
+    expect(can({ roles: ['gestao_frota'] }, 'acessos:resetar')).toBe(true);
+    expect(can({ roles: ['condutor'] }, 'acessos:resetar')).toBe(false);
+    expect(can({ roles: ['admin_ti'] }, 'acessos:resetar')).toBe(false);
+  });
+
   it('can() prioriza escopos do access token', () => {
     expect(can({ roles: ['admin_ti'], scopes: ['painel:ler'] }, 'usuarios:gerir')).toBe(false);
     expect(can({ scopes: ['painel:ler'] }, 'painel:ler')).toBe(true);
