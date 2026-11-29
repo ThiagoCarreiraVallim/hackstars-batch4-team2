@@ -1,8 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILIAL_SINOP, POLO, VeiculosRepositorioFalso } from '../__fixtures__/veiculos';
+import { DESENVOLVIMENTO, SERVICO, type Autenticado } from '../auth/usuario-atual';
 import type { AuditoriaService } from '../core/auditoria.service';
-import { VeiculosService, diferencas } from './veiculos.service';
+import { VeiculosService, diferencas, paraUsuario } from './veiculos.service';
 import { filtrosVeiculosSchema } from './veiculos.schema';
 
 const filtros = (f: Record<string, unknown> = {}) => filtrosVeiculosSchema.parse(f);
@@ -19,21 +20,24 @@ describe('VeiculosService', () => {
   });
 
   it('lista com filtros por filial e situação', async () => {
-    expect((await servico.listar(filtros())).map((v) => v.placa)).toEqual(['RQP3E45', 'SBU5F67']);
-    expect(await servico.listar(filtros({ filialId: FILIAL_SINOP }))).toHaveLength(1);
-    expect(await servico.listar(filtros({ situacao: 'manutencao' }))).toMatchObject([
+    expect((await servico.listar(filtros(), SERVICO)).map((v) => v.placa)).toEqual([
+      'RQP3E45',
+      'SBU5F67',
+    ]);
+    expect(await servico.listar(filtros({ filialId: FILIAL_SINOP }), SERVICO)).toHaveLength(1);
+    expect(await servico.listar(filtros({ situacao: 'manutencao' }), SERVICO)).toMatchObject([
       { placa: 'SBU5F67' },
     ]);
   });
 
   it('detalhe e placa: 404 quando não existe; placa normalizada', async () => {
-    expect((await servico.detalhe(POLO.id)).placa).toBe('RQP3E45');
-    await expect(servico.detalhe('00000000-0000-4000-8000-000000000999')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    expect((await servico.porPlaca('rqp-3e45')).id).toBe(POLO.id);
-    await expect(servico.porPlaca('XYZ9Z99')).rejects.toBeInstanceOf(NotFoundException);
-    await expect(servico.porPlaca('123')).rejects.toBeInstanceOf(BadRequestException);
+    expect((await servico.detalhe(POLO.id, SERVICO)).placa).toBe('RQP3E45');
+    await expect(
+      servico.detalhe('00000000-0000-4000-8000-000000000999', SERVICO),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect((await servico.porPlaca('rqp-3e45', SERVICO)).id).toBe(POLO.id);
+    await expect(servico.porPlaca('XYZ9Z99', SERVICO)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(servico.porPlaca('123', SERVICO)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('cria e audita', async () => {
@@ -73,6 +77,20 @@ describe('VeiculosService', () => {
     await expect(
       servico.atualizar('00000000-0000-4000-8000-000000000999', { kmAtual: 1 }, 'x'),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('código do Prime só sai com o escopo dados_pessoais:ler', async () => {
+    const gestorFilial: Autenticado = {
+      ...DESENVOLVIMENTO,
+      papeis: ['gestor_filial'],
+      escopos: [],
+    };
+    const [semEscopo] = await servico.listar(filtros({ filialId: FILIAL_SINOP }), SERVICO);
+    expect(semEscopo!.prime).toMatchObject({ codigo: null, unidade: 'SIN01' });
+    expect((await servico.detalhe(POLO.id, gestorFilial)).prime?.codigo).toBeNull();
+    expect((await servico.porPlaca('RQP3E45', gestorFilial)).prime?.codigo).toBeNull();
+    expect((await servico.detalhe(POLO.id, DESENVOLVIMENTO)).prime?.codigo).toBe(5);
+    expect(paraUsuario({ ...POLO, prime: null }, SERVICO).prime).toBeNull();
   });
 
   it('diferencas ignora atualizadoEm', () => {

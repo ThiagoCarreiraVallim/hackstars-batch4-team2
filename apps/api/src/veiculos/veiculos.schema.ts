@@ -95,7 +95,8 @@ export type AtualizarVeiculo = z.output<typeof atualizarVeiculoSchema>;
 /** Resposta (contrato do agente: backend/modelos.py › Veiculo). */
 /** O que o export do Prime traz sobre o veículo (unidade, subunidade, vínculo, saldo). */
 export const primeVeiculoSchema = z.object({
-  codigo: z.number().int(),
+  /** cod_veiculo do Prime; null sem o escopo dados_pessoais:ler (liga ao cadastro real). */
+  codigo: z.number().int().nullable(),
   /** Unidade do Prime (= filial), como o Prime escreve. */
   unidade: z.string().nullable(),
   /** Subunidade do Prime (= centro de custo). */
@@ -136,7 +137,11 @@ export const veiculoRespostaSchema = z.object({
   /** Cadastro do veículo no Prime; null = veículo sem código do Prime. */
   prime: primeVeiculoSchema.nullable(),
   exigirDocumentacao: z.boolean(),
-  /** sistema, simulado ou prime_anonimizado (docs/DADOS-REAIS.md). */
+  /**
+   * sistema, simulado ou prime_anonimizado. `prime_anonimizado` = carga do Prime
+   * PSEUDONIMIZADA (o nome do valor ficou da 1ª versão; continua sendo dado pessoal, LGPD
+   * art. 13 §4; docs/DADOS-REAIS.md).
+   */
   origemDado: z.enum(ORIGENS_DADO),
   simulado: z.boolean(),
   criadoEm: z.date(),
