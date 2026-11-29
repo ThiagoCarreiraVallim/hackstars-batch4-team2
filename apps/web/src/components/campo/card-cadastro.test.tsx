@@ -34,7 +34,7 @@ describe('CardCadastro', () => {
     expect(html).toContain('TST-1A23 · Picape Teste');
     expect(html).toContain('Ver CRLV');
     expect(html).toContain('Dado pessoal protegido (LGPD)');
-    expect(html).toContain('cadastro simulado');
+    expect(html).not.toContain('simulad');
   });
 
   it('sem telefones, sem veículo e sem CRLV', () => {

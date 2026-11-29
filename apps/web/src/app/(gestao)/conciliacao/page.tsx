@@ -1,5 +1,4 @@
 import {
-  AvisoSimulado,
   Secao,
   EstadoVazio,
   OrigemBadge,
@@ -46,7 +45,6 @@ export default async function ConciliacaoPage({
         subtitulo="Abastecido (Prime) × rastreado (Mobi7/SigaSul) × faturado ao cliente (OS de serviço)"
         acoes={
           <>
-            <AvisoSimulado />
             <Link
               href={url({ todos: soDesvios, placa: sel?.placa })}
               aria-current={soDesvios ? 'true' : undefined}

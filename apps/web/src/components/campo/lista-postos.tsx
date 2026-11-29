@@ -1,7 +1,6 @@
 // Aba Postos do /campo: postos recomendados (os 3 mais baratos da cidade da filial) e as
 // regras de abastecimento do veículo. Componentes de servidor; só a distância roda no cliente.
 import {
-  AvisoSimulado,
   Badge,
   Card,
   CardAction,
@@ -48,7 +47,6 @@ function LinhaPosto({
         <div className="flex flex-wrap items-center gap-2">
           <p className="min-w-0 font-semibold break-words text-ink">{posto.nome}</p>
           <Badge variant={primeiro ? 'ok' : 'info'}>{primeiro ? 'Melhor escolha' : 'Boa'}</Badge>
-          {posto.simulado && <AvisoSimulado texto="simulado" />}
         </div>
         {endereco && <p className="text-sm break-words text-muted-foreground">{endereco}</p>}
         <p className="text-sm text-ink tabular-nums">
@@ -168,7 +166,6 @@ export function CardRegras({
             <p className="text-sm break-words text-ink tabular-nums">
               {textoRegra(carga.dado, veiculo)}
             </p>
-            {carga.dado.simulado && <AvisoSimulado />}
           </>
         )}
       </CardContent>

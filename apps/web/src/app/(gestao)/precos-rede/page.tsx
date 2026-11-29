@@ -1,6 +1,5 @@
 import { PRODUTOS_POSTO } from '@frota/domain';
 import {
-  AvisoSimulado,
   Button,
   Secao,
   DataTable,
@@ -42,7 +41,6 @@ export default async function PrecosRedePage({
       <PaginaCabecalho
         titulo="Preços da rede"
         subtitulo="Postos credenciados no Prime e o preço que cada um informou · com produto, do mais barato ao mais caro"
-        acoes={<AvisoSimulado />}
       />
       <Secao>
         <form method="get" className="grid gap-4 md:grid-cols-4 md:items-end">

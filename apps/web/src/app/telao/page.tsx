@@ -39,17 +39,9 @@ export default async function TelaoPage({
       <header className="flex flex-wrap items-center justify-between gap-6">
         <div className="flex flex-wrap items-baseline gap-4">
           <span className="text-[32px] font-extrabold">Frota 360</span>
-          <span className="text-xl text-white/80">
-            demonstração ao vivo · HackaLucas · Amazônia Máquinas
-          </span>
+          <span className="text-xl text-white/80">ao vivo · HackaLucas · Amazônia Máquinas</span>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="rounded-full border border-white/40 px-3.5 py-2 text-[15px] font-bold">
-            protótipo · dados simulados
-          </span>
-          <span className="rounded-full border border-white/40 px-3.5 py-2 text-[15px] font-bold">
-            Prime: simulador local
-          </span>
           <Link
             href="/painel"
             className="flex min-h-11 items-center rounded-xl bg-primary px-4 text-[15px] font-bold"
@@ -70,7 +62,7 @@ export default async function TelaoPage({
           <QrIlustrativo
             semente={424_242}
             modulo={14}
-            rotulo="QR que abre o checklist do veículo de demonstração (ilustrativo)"
+            rotulo="QR que abre o checklist do veículo (ilustrativo)"
             className="rounded-2xl border-2 p-4"
           />
           <p className="text-center text-xl leading-relaxed text-foreground">

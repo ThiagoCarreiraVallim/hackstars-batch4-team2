@@ -1,7 +1,6 @@
 // "Cota de combustível do mês" no Início: do veículo (gasto + saldo do cartão no Prime) e
 // da pessoa (todos os veículos). Origem e atualidade do dado do Prime (F01).
 import {
-  AvisoSimulado,
   Badge,
   Card,
   CardContent,
@@ -102,7 +101,6 @@ export function CardCota({ cota, agora }: { cota: CotaDoMes; agora: Date }) {
         <p className="tabular-nums">
           Km registrados no mês: {cota.kmNoMes === null ? '—' : formatarKm(cota.kmNoMes)}
         </p>
-        {cota.simulado && <AvisoSimulado texto="dados simulados" />}
         <Link href="/campo/postos" className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
           Onde abastecer e extrato
         </Link>

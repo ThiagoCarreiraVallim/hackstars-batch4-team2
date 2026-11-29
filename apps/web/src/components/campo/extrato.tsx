@@ -1,7 +1,6 @@
 // Aba Postos do /campo: último abastecimento e extrato do veículo (transações do Prime). O
 // frentista lança; o condutor só consulta. Recusa mostra o motivo real e o texto do Prime.
 import {
-  AvisoSimulado,
   Badge,
   Card,
   CardContent,
@@ -75,7 +74,6 @@ export function CardUltimoAbastecimento({ carga }: { carga: Carga<Extrato> }) {
               <p className="text-2xl font-bold text-ink tabular-nums">{formatarMoeda(a.valor)}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <Selo a={a} />
-                {a.simulado && <AvisoSimulado texto="simulado" />}
               </div>
             </div>
             <p className="font-semibold break-words text-ink">{a.posto}</p>

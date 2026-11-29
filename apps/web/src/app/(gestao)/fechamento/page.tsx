@@ -1,4 +1,4 @@
-import { AvisoSimulado, Secao, EstadoVazio, StatusBadge, cx, buttonVariants, cn } from '@frota/ui';
+import { Secao, EstadoVazio, StatusBadge, cx, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { QrIlustrativo, sementeDe } from '@/components/qr-ilustrativo';
@@ -49,7 +49,6 @@ export default async function FechamentoPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AvisoSimulado />
           <ol aria-label="Etapas do fechamento" className="flex flex-wrap gap-2">
             {f.etapas.map((e) => (
               <li
@@ -258,7 +257,7 @@ export default async function FechamentoPage({
           <span className="text-xs text-muted-foreground">
             Assinado em {sel.pacote.assinadoEm} · {sel.pacote.assinadoPor}
           </span>
-          <nav aria-label="Conferir um arquivo (demonstração)" className="grid grid-cols-2 gap-2">
+          <nav aria-label="Conferir um arquivo" className="grid grid-cols-2 gap-2">
             {(
               [
                 ['ok', 'Conferir o original'],
