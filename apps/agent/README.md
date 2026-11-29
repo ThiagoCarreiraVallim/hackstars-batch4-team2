@@ -236,6 +236,10 @@ START → hidratar → [planejar] → agente ⇄ ferramentas
   gestor; o condutor começa no modo condutor. A escolha fica na memória do processo.
 - `AGENTE_PLANEJADOR=1` liga o planejador (2 a 5 passos, uma chamada a mais ao modelo).
 - Thread no checkpointer: `analitico:whatsapp:<usuario_id>`.
+- Resumos agendados (#104): **assinar resumo semanal** (ou mensal, ou diário), **parar
+  resumos** e **meus resumos** vão direto para `GET`/`PUT /agente/assinaturas` com o token
+  delegado (sem o modelo; `analitico/assinaturas.py`). A API manda os resumos devidos em
+  `POST /resumos` (abaixo).
 
 ## Memória da conversa (Postgres)
 
@@ -303,6 +307,31 @@ precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Dock
   a gestora de filial não cuidar do departamento do veículo; a foto reprovada não vai a
   gestor. Falha da Evolution libera o `id_evento` para a API reenviar. O aviso entra no
   histórico do número, para o agente entender a resposta ("aprovar", "checklist").
+
+- `POST /resumos` (`agent/resumos.py`, #104): resumos agendados que o tick da API manda na
+  hora marcada. Mesmo header e mesmo registro de idempotência do `/notificacoes`.
+
+  ```json
+  {
+    "itens": [
+      {
+        "id_evento": "resumo:semanal_filial:<usuario_id>:2026-11-23",
+        "tipo": "semanal_filial",
+        "usuario_id": "<uuid>",
+        "telefone": "+5566999990004",
+        "periodo": { "de": "2026-11-16", "ate": "2026-11-22" },
+        "anterior": { "de": "2026-11-09", "ate": "2026-11-15" }
+      }
+    ]
+  }
+  ```
+
+  Tipos: `semanal_filial`, `mensal_diretoria`, `diario_bloqueios`. No background confere de
+  novo a identidade e o consentimento (#100), roda o grafo analítico com a pergunta fixa do
+  tipo (`analitico/resumos.py`) numa thread só do envio, só com leituras, e envia com
+  cabeçalho e "parar resumos" no fim. O resumo entra na conversa da pessoa, para ela pedir
+  detalhes. Falha antes do envio libera o `id_evento`. O PDF do fechamento mensal (#102) sai
+  quando o catálogo tiver `gerar_relatorio`. Só com `BACKEND_MODO=api`.
 
 ## Regras do webhook
 

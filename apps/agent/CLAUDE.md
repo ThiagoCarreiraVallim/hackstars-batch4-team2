@@ -30,3 +30,8 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
   `aprovar_checklists`, pela rota REST) para no `portao` (interrupt + sim/não). Roteamento por
   papel em `core/roteamento.py`: "modo gestor" / "modo condutor" para quem tem os dois.
   Testes com `tests/apoio_analitico.py` (MCP e delegador falsos).
+- Resumos agendados (#104): `POST /resumos` (`agent/resumos.py`, token e registro do C1) →
+  `ResponderAnalitico.resumir` (pergunta fixa de `analitico/resumos.py`, thread
+  `analitico:resumo:<id_evento>` apagada no fim, `somente_leitura`). Comandos "assinar resumo
+  semanal" / "parar resumos" / "meus resumos" em `analitico/assinaturas.py` (`PUT
+/agente/assinaturas` com o token delegado).

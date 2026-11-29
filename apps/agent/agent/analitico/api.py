@@ -91,6 +91,7 @@ class ApiDelegada(Protocol):
     async def chamar_ferramenta(self, nome: str, argumentos: dict[str, Any]) -> ResultadoMcp: ...
     async def get(self, caminho: str, params: dict[str, Any] | None = None) -> Any: ...
     async def post(self, caminho: str, corpo: dict[str, Any]) -> Any: ...
+    async def put(self, caminho: str, corpo: dict[str, Any]) -> Any: ...
 
 
 class DelegadorHttp:
@@ -247,5 +248,10 @@ class ApiDelegadaHttp:
 
     async def post(self, caminho: str, corpo: dict[str, Any]) -> Any:
         r = await self._client.post(caminho, json=corpo, headers=self._headers)
+        r.raise_for_status()
+        return r.json() if r.content else None
+
+    async def put(self, caminho: str, corpo: dict[str, Any]) -> Any:
+        r = await self._client.put(caminho, json=corpo, headers=self._headers)
         r.raise_for_status()
         return r.json() if r.content else None
