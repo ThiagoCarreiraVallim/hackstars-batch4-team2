@@ -124,6 +124,30 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
     }
   }
 
+  # Relatórios e gráficos do agente (#102): arquivos de baixar uma vez, com link de 15 min.
+  # Somem do bucket depois de temporary_expiration_days; a versão antiga sai no dia seguinte
+  # (com Object Lock, só depois do prazo de proteção, que o S3 respeita sozinho).
+  dynamic "rule" {
+    for_each = var.temporary_expiration_days == null ? [] : [var.temporary_expiration_days]
+
+    content {
+      id     = "relatorios-temporarios"
+      status = "Enabled"
+
+      filter {
+        prefix = var.temporary_prefix
+      }
+
+      expiration {
+        days = rule.value
+      }
+
+      noncurrent_version_expiration {
+        noncurrent_days = 1
+      }
+    }
+  }
+
   depends_on = [aws_s3_bucket_versioning.this]
 }
 

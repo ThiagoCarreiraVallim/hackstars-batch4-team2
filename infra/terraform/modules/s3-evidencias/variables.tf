@@ -80,3 +80,25 @@ variable "retention_days" {
     error_message = "retention_days deve ser null ou pelo menos 1."
   }
 }
+
+variable "temporary_prefix" {
+  description = "Prefixo dos arquivos temporários do agente (relatórios e gráficos, #102)."
+  type        = string
+  default     = "relatorios/"
+
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9_-]*/$", var.temporary_prefix))
+    error_message = "temporary_prefix: minúsculas, números, _ ou -, terminando em /."
+  }
+}
+
+variable "temporary_expiration_days" {
+  description = "Dias até apagar os arquivos de temporary_prefix. null = não apagar."
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = var.temporary_expiration_days == null ? true : var.temporary_expiration_days >= 1
+    error_message = "temporary_expiration_days deve ser null ou pelo menos 1."
+  }
+}
