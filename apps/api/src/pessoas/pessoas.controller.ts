@@ -8,17 +8,21 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { escopoDaSessao } from '../auth/escopo';
+import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { idPipe } from '../comum/id-pipe';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe, esquemaOpenApi } from '../comum/zod';
 import { PessoasService } from './pessoas.service';
 import {
   atualizarTelefoneSchema,
+  consultaFichaSchema,
   consultaPessoaSchema,
+  fichaPessoaSchema,
   novoTelefoneSchema,
   pessoaRespostaSchema,
   telefoneRespostaSchema,
   type AtualizarTelefone,
+  type ConsultaFicha,
   type ConsultaPessoa,
   type NovoTelefone,
 } from './pessoas.schema';
@@ -43,6 +47,25 @@ export class PessoasController {
   @ApiNotFoundResponse({ description: 'Telefone não cadastrado ou cadastro inativo.' })
   porTelefone(@Query(new ZodPipe(consultaPessoaSchema)) consulta: ConsultaPessoa) {
     return this.pessoas.porTelefone(consulta.telefone);
+  }
+
+  @Get(':id')
+  @ExigeEscopo('veiculos:ler')
+  @ApiOperation({
+    summary: 'Ficha da pessoa: cadastro, telefones, veículos e posse aberta',
+    description:
+      'C4: fora da área da sessão = 404. CPF, CNH e telefones mascarados; `revelar=true` ' +
+      'com `dados_pessoais:ler` devolve sem máscara e grava no audit_log.',
+  })
+  @ApiConsultaZod(consultaFichaSchema)
+  @ApiOkResponse({ schema: esquemaOpenApi(fichaPessoaSchema, 'output') })
+  @ApiNotFoundResponse({ description: 'Pessoa não existe ou está fora da sua área.' })
+  ficha(
+    @Param('id', idPipe) id: string,
+    @Query(new ZodPipe(consultaFichaSchema)) consulta: ConsultaFicha,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.pessoas.ficha(id, consulta, usuario, escopoDaSessao(usuario));
   }
 
   @Get(':id/telefones')

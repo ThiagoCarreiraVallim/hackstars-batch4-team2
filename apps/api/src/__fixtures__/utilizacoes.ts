@@ -1,18 +1,25 @@
 import { randomUUID } from 'node:crypto';
+import { dentroDaRestricao, type Restricao } from '@frota/auth';
 import { decidirPosse } from '@frota/domain';
+import { SEM_RESTRICAO } from '../comum/escopo-sql';
 import {
   UtilizacoesRepositorio,
+  type CondutorPassagem,
   type ResultadoPassagem,
   type ResultadoUtilizacao,
+  type VeiculoArea,
 } from '../utilizacoes/utilizacoes.repositorio';
 import type {
   CriarUtilizacao,
   FiltrosPosses,
   FiltrosUtilizacoes,
   Passagem,
+  PosseListada,
   PosseResposta,
   UtilizacaoResposta,
 } from '../utilizacoes/utilizacoes.schema';
+import { NAO_EXISTE } from './cenario';
+import { FILIAL_SINOP } from './veiculos';
 
 /** Mesma semântica do Drizzle: decidirPosse + saída sem retorno + km. */
 export class UtilizacoesRepositorioFalso extends UtilizacoesRepositorio {
@@ -111,12 +118,43 @@ export class UtilizacoesRepositorioFalso extends UtilizacoesRepositorio {
     return { encerrada: aberta ? { ...aberta } : null, aberta: nova, decisao };
   }
 
-  async posses(f: FiltrosPosses) {
-    return this.possesLista.filter(
-      (p) =>
-        (!f.veiculoId || p.veiculoId === f.veiculoId) &&
-        (!f.condutorId || p.condutorId === f.condutorId) &&
-        (!f.abertas || p.fim === null),
+  async posses(f: FiltrosPosses, area: Restricao = SEM_RESTRICAO): Promise<PosseListada[]> {
+    return this.possesLista
+      .filter(
+        (p) =>
+          (!f.veiculoId || p.veiculoId === f.veiculoId) &&
+          (!f.condutorId || p.condutorId === f.condutorId) &&
+          (!f.abertas || p.fim === null) &&
+          dentroDaRestricao(this.areaDoVeiculo(p.veiculoId), area),
+      )
+      .map((p) => ({ ...p, condutorNome: this.nomes.get(p.condutorId) ?? 'Condutor' }));
+  }
+
+  /** Veículos do cenário: todos em Sinop, sem setor, salvo o que o teste trocar aqui. */
+  readonly areas = new Map<string, VeiculoArea>();
+  /** Quem pode receber numa passagem (padrão: ativo em Sinop, CNH válida). */
+  readonly condutores = new Map<string, CondutorPassagem>();
+  readonly nomes = new Map<string, string>();
+
+  private areaDoVeiculo(id: string): VeiculoArea {
+    return this.areas.get(id) ?? { id, filialId: FILIAL_SINOP, departamentoId: null };
+  }
+
+  async veiculoArea(id: string) {
+    return id === NAO_EXISTE ? null : this.areaDoVeiculo(id);
+  }
+
+  async condutorPassagem(id: string) {
+    if (id === NAO_EXISTE) return null;
+    return (
+      this.condutores.get(id) ?? {
+        id,
+        filialId: FILIAL_SINOP,
+        departamentoId: null,
+        ativo: true,
+        cadastroBloqueado: false,
+        cnhValidade: new Date('2030-01-01T00:00:00Z'),
+      }
     );
   }
 }

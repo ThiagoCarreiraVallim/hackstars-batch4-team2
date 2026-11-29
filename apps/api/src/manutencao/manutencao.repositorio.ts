@@ -1,8 +1,18 @@
-import { manutencoes, ordensServico, revisoesProgramadas, veiculos, type Db } from '@frota/db';
+import type { Restricao } from '@frota/auth';
+import {
+  chamados,
+  manutencoes,
+  ordensServico,
+  revisoesProgramadas,
+  usuarios,
+  veiculos,
+  type Db,
+} from '@frota/db';
 import { diaCodigoOs, gerarCodigoOs, proximoSequencialOs } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, ilike, like, lt, lte, or, type SQL } from 'drizzle-orm';
 import { fimDiaMt, inicioDiaMt } from '../comum/consulta';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AtualizarManutencao,
@@ -20,9 +30,12 @@ import type {
 } from './manutencao.schema';
 
 export abstract class ManutencaoRepositorio {
-  abstract veiculo(id: string): Promise<{ id: string; filialId: string } | null>;
+  abstract veiculo(
+    id: string,
+  ): Promise<{ id: string; filialId: string; departamentoId: string | null } | null>;
 
-  abstract ordens(filtros: FiltrosOrdens): Promise<OrdemLinha[]>;
+  /** `area` = restrição C4 já resolvida (filial da OS e setor do veículo). */
+  abstract ordens(filtros: FiltrosOrdens, area?: Restricao): Promise<OrdemLinha[]>;
   abstract ordemPorId(id: string): Promise<OrdemLinha | null>;
   /** Gera o código OS-AAAAMMDD-NNNN do dia (fuso de Cuiabá). */
   abstract criarOrdem(dados: CriarOrdem, criadoPor: string, agora: Date): Promise<OrdemLinha>;
@@ -66,7 +79,11 @@ export class ManutencaoRepositorioDrizzle extends ManutencaoRepositorio {
 
   async veiculo(id: string) {
     const [v] = await this.db
-      .select({ id: veiculos.id, filialId: veiculos.filialId })
+      .select({
+        id: veiculos.id,
+        filialId: veiculos.filialId,
+        departamentoId: veiculos.departamentoId,
+      })
       .from(veiculos)
       .where(eq(veiculos.id, id));
     return v ?? null;
@@ -76,20 +93,32 @@ export class ManutencaoRepositorioDrizzle extends ManutencaoRepositorio {
 
   private async consultaOrdens(onde: SQL | undefined, limite = 1000, offset = 0) {
     const linhas = await this.db
-      .select({ o: ordensServico, placa: veiculos.placa })
+      .select({
+        o: ordensServico,
+        placa: veiculos.placa,
+        departamentoId: veiculos.departamentoId,
+        chamadoProtocolo: chamados.protocolo,
+        criadoPorNome: usuarios.nome,
+      })
       .from(ordensServico)
       .leftJoin(veiculos, eq(veiculos.id, ordensServico.veiculoId))
+      .leftJoin(chamados, eq(chamados.id, ordensServico.chamadoId))
+      .leftJoin(usuarios, eq(usuarios.logtoId, ordensServico.criadoPor))
       .where(onde)
       .orderBy(desc(ordensServico.abertaEm))
       .limit(limite)
       .offset(offset);
-    return linhas.map(({ o, placa }): OrdemLinha => ({ ...o, placa }));
+    return linhas.map(({ o, ...extras }): OrdemLinha => ({ ...o, ...extras }));
   }
 
-  ordens(f: FiltrosOrdens) {
+  ordens(f: FiltrosOrdens, area: Restricao = SEM_RESTRICAO) {
     const busca = f.busca && `%${f.busca}%`;
     return this.consultaOrdens(
       and(
+        condicaoDeArea(area, {
+          filialId: ordensServico.filialId,
+          departamentoId: veiculos.departamentoId,
+        }),
         f.veiculoId ? eq(ordensServico.veiculoId, f.veiculoId) : undefined,
         f.filialId ? eq(ordensServico.filialId, f.filialId) : undefined,
         f.situacao ? eq(ordensServico.situacao, f.situacao) : undefined,

@@ -21,6 +21,18 @@ describeComBanco('PessoasRepositorioDrizzle (Postgres real)', () => {
     expect(await repo.existe(PESSOAS.joao)).toBe(true);
   });
 
+  it('ficha: cadastro com filial, telefones (principal primeiro) e veículos vinculados', async () => {
+    const f = await repo.ficha(PESSOAS.joao);
+    expect(f?.pessoa.id).toBe(PESSOAS.joao);
+    expect(f?.filial).toEqual(expect.any(String));
+    expect(f!.telefones.length).toBeGreaterThanOrEqual(2);
+    expect(f!.telefones[0]!.principal).toBe(true);
+    for (const v of f!.veiculos)
+      expect(v).toMatchObject({ id: expect.any(String), placa: expect.any(String) });
+    expect(f!.posseAtual === null || typeof f!.posseAtual.placa === 'string').toBe(true);
+    expect(await repo.ficha('00000000-0000-4000-8000-000000000999')).toBeNull();
+  });
+
   it('adiciona, troca o principal (espelha em condutores.telefone) e remove', async () => {
     const pessoa = PESSOAS.carlos;
     const numero = `+55669${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;

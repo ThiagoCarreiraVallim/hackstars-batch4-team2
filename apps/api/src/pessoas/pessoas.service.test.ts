@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NAO_EXISTE, THIAGO } from '../__fixtures__/cenario';
+import { NAO_EXISTE, THIAGO, VEICULOS } from '../__fixtures__/cenario';
+import { pessoa } from '../__fixtures__/ficha-veiculo';
 import { PessoasRepositorioFalso, TELEFONE_EXTRA_THIAGO } from '../__fixtures__/pessoas';
 import type { AuditoriaService } from '../core/auditoria.service';
 import { PessoasService, finalTelefone, paraPessoa } from './pessoas.service';
@@ -102,5 +103,63 @@ describe('PessoasService', () => {
 
   it('finalTelefone', () => {
     expect(finalTelefone('+5566999990004')).toBe('***0004');
+  });
+
+  describe('ficha', () => {
+    const frota = pessoa('gestao_frota');
+    const AGORA = new Date('2026-11-28T15:00:00Z');
+
+    it('mascara CPF, CNH e telefones por padrão e não audita', async () => {
+      repo.extrasFicha.set(THIAGO.id, {
+        veiculos: [{ id: VEICULOS.polo, placa: 'RQP3E45', principal: true }],
+        posseAtual: { veiculoId: VEICULOS.polo, placa: 'RQP3E45', inicio: AGORA },
+      });
+      const f = await servico.ficha(THIAGO.id, { revelar: false }, frota, {}, AGORA);
+      expect(f).toMatchObject({
+        cpf: '***.995.350-**',
+        cnh: '*******9900',
+        cnhValidade: '2030-08-15',
+        alertaCnh: { situacao: 'em_dia' },
+        dadosVisiveis: false,
+        filial: 'Sinop',
+        veiculos: [{ placa: 'RQP3E45', principal: true }],
+        posseAtual: { placa: 'RQP3E45' },
+      });
+      expect(f.telefones.map((t) => [t.numero, t.principal])).toEqual([
+        ['(66) •••••-0004', true],
+        ['(66) •••••-0044', false],
+      ]);
+      expect(registrar).not.toHaveBeenCalled();
+    });
+
+    it('revelar: sem máscara só com dados_pessoais:ler, e audita a leitura', async () => {
+      const f = await servico.ficha(THIAGO.id, { revelar: true }, frota, {}, AGORA);
+      expect(f).toMatchObject({ cpf: THIAGO.cpf, cnh: THIAGO.cnh, dadosVisiveis: true });
+      expect(f.telefones[0]!.numero).toBe('(66) 99999-0004');
+      expect(registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'pessoa.dados_pessoais_lidos',
+          entidadeId: THIAGO.id,
+          atorId: 'sub-gestao_frota',
+        }),
+      );
+      // gestor de filial não tem o escopo: pedir não adianta
+      const filial = pessoa('gestor_filial', { filialId: THIAGO.filialId });
+      const g = await servico.ficha(THIAGO.id, { revelar: true }, filial, {}, AGORA);
+      expect(g).toMatchObject({ cpf: '***.995.350-**', dadosVisiveis: false });
+    });
+
+    it('C4: fora da área ou inexistente = 404', async () => {
+      await expect(
+        servico.ficha(THIAGO.id, { revelar: false }, frota, { filialIds: ['outra'] }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(servico.ficha(NAO_EXISTE, { revelar: false }, frota, {})).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      const dentro = await servico.ficha(THIAGO.id, { revelar: false }, frota, {
+        filialIds: [THIAGO.filialId],
+      });
+      expect(dentro.id).toBe(THIAGO.id);
+    });
   });
 });
