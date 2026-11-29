@@ -22,6 +22,7 @@ import { OrcamentosModule } from './orcamentos/orcamentos.module';
 import { PainelModule } from './painel/painel.module';
 import { PessoasModule } from './pessoas/pessoas.module';
 import { PostosModule } from './postos/postos.module';
+import { RelatoriosModule } from './relatorios/relatorios.module';
 import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastecimento.module';
 import { SaudeController } from './saude/saude.controller';
 import { UtilizacoesModule } from './utilizacoes/utilizacoes.module';
@@ -53,6 +54,7 @@ export class AppModule {
         AbastecimentosModule,
         RegrasAbastecimentoModule,
         PainelModule,
+        RelatoriosModule,
         ImportacoesModule,
         OrcamentosModule,
         ManutencaoModule,
