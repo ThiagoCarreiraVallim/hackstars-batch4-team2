@@ -81,11 +81,34 @@ describe('PessoasController (HTTP)', () => {
       .expect(404);
   });
 
+  it('GET /pessoas/:id/telefones: agente inteiro; sessão mascarada, C4 e revelar', async () => {
+    const url = `/pessoas/${THIAGO.id}/telefones`;
+    const agente = await http().get(url).set('Authorization', TOKEN_SERVICO).expect(200);
+    expect(agente.body[0].telefone).toBe('+5566999990004');
+
+    const frota = tokenPessoa('sub-frota-tel', 'gestao_frota');
+    const mascarado = await http().get(url).set('Authorization', frota).expect(200);
+    expect(mascarado.body[0]).toMatchObject({ telefone: '(66) •••••-0004', principal: true });
+
+    t.auditoria.registrar.mockClear();
+    const aberto = await http().get(`${url}?revelar=true`).set('Authorization', frota).expect(200);
+    expect(aberto.body[0].telefone).toBe('+5566999990004');
+    expect(t.auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ acao: 'pessoa.dados_pessoais_lidos', entidadeId: THIAGO.id }),
+    );
+
+    // gestor de filial sem filial no cadastro: fora da área (C4)
+    await http()
+      .get(url)
+      .set('Authorization', tokenPessoa('sub-sem-filial-tel', 'gestor_filial'))
+      .expect(404);
+  });
+
   it('gestão dos telefones: lista, adiciona, duplicado 409, principal, remove', async () => {
     const gestor = tokenPessoa('sub-ana', 'gestor_filial');
     const lista = await http()
       .get(`/pessoas/${THIAGO.id}/telefones`)
-      .set('Authorization', gestor)
+      .set('Authorization', TOKEN_SERVICO)
       .expect(200);
     expect(lista.body).toHaveLength(2);
     expect(lista.body[0]).toMatchObject({ principal: true, pessoa_id: THIAGO.id });

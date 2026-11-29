@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AcessosModule } from './acessos/acessos.module';
+import { AgenteIdentidadeModule } from './agente-identidade/agente-identidade.module';
 import { AntesDepoisModule } from './antes-depois/antes-depois.module';
 import { CadastroModule } from './cadastro/cadastro.module';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
@@ -61,6 +62,7 @@ export class AppModule {
         KmRegistrosModule,
         ComprovantesModule,
         ConsultasAgenteModule,
+        AgenteIdentidadeModule,
         UtilizacoesModule,
         ChecklistsModule,
         ChecklistsIaModule,

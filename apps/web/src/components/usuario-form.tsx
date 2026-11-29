@@ -21,9 +21,18 @@ export interface UsuarioFormProps {
   inicial?: NonNullable<EstadoFormulario['valores']>;
   /** Departamentos ativos: setores que o gestor de filial pode acompanhar (C4). */
   setores?: OpcaoSetor[];
+  /** No editar: WhatsApp do agente atual, já mascarado pela API (null = nenhum). */
+  telefoneAtual?: string | null;
 }
 
-export function UsuarioForm({ modo, papeis, acao, inicial = {}, setores = [] }: UsuarioFormProps) {
+export function UsuarioForm({
+  modo,
+  papeis,
+  acao,
+  inicial = {},
+  setores = [],
+  telefoneAtual = null,
+}: UsuarioFormProps) {
   const [estado, enviar, pendente] = useActionState(acao, { valores: inicial });
   const v = estado.valores ?? inicial;
   const erros = estado.erros ?? {};
@@ -68,6 +77,28 @@ export function UsuarioForm({ modo, papeis, acao, inicial = {}, setores = [] }: 
         defaultValue={v.email ?? ''}
         erro={erros.email}
       />
+      <TextField
+        id="telefone"
+        name="telefone"
+        type="tel"
+        inputMode="tel"
+        rotulo="WhatsApp do agente"
+        placeholder="(66) 99999-0001"
+        defaultValue={v.telefone ?? ''}
+        autoComplete="off"
+        ajuda={
+          criando
+            ? 'DDD + número. O agente de WhatsApp reconhece a pessoa por este número.'
+            : `Atual: ${telefoneAtual ?? 'nenhum'}. Deixe em branco para manter.`
+        }
+        erro={erros.telefone}
+      />
+      {!criando && telefoneAtual && (
+        <label className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" name="remover_telefone" className="size-5 accent-primary" />
+          <span className="text-sm">Remover o WhatsApp do agente</span>
+        </label>
+      )}
       <TextField
         id="senha"
         name="senha"

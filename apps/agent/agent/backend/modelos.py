@@ -417,3 +417,28 @@ class ChecklistAprovado(BaseModel):
 class GastoCategoria(BaseModel):
     categoria: str
     valor: float
+
+
+# --- identidade de quem fala com o agente (#100) ---
+TipoIdentidade = Literal["usuario", "condutor", "desconhecido"]
+
+
+class IdentidadeAgente(BaseModel):
+    """GET /agente/identidade: usuário do sistema (gestor, diretoria, financeiro, TI),
+    condutor, os dois (usuario com condutor_id) ou desconhecido."""
+
+    tipo: TipoIdentidade
+    usuario_id: str | None = None
+    condutor_id: str | None = None
+    papeis: list[str] = Field(default_factory=list)
+    nome_curto: str | None = None
+    consentimento: bool = False  # LGPD: o usuário respondeu SIM ao termo do agente
+
+
+class PerguntaAgente(BaseModel):
+    """POST /agente/perguntas (audit_log `agente.pergunta`): nunca leva o texto."""
+
+    usuario_id: str
+    tamanho: int = Field(ge=0)
+    ferramentas: list[str] = Field(default_factory=list)
+    canal: Literal["whatsapp", "web"] = "whatsapp"

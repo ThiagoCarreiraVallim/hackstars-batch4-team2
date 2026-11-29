@@ -30,6 +30,8 @@ export abstract class PessoasRepositorio {
   /** Pessoa ativa dona de um dos telefones (E.164, variantes do mesmo número). */
   abstract porTelefones(telefones: string[]): Promise<PessoaPorTelefone | null>;
   abstract existe(pessoaId: string): Promise<boolean>;
+  /** Linha do cadastro (para conferir o escopo C4); null = não existe. */
+  abstract pessoa(pessoaId: string): Promise<LinhaPessoa | null>;
   abstract telefones(pessoaId: string): Promise<TelefoneResposta[]>;
   abstract adicionarTelefone(
     pessoaId: string,
@@ -92,6 +94,11 @@ export class PessoasRepositorioDrizzle extends PessoasRepositorio {
       .from(condutores)
       .where(eq(condutores.id, pessoaId));
     return Boolean(linha);
+  }
+
+  async pessoa(pessoaId: string) {
+    const [linha] = await this.db.select().from(condutores).where(eq(condutores.id, pessoaId));
+    return linha ?? null;
   }
 
   async telefones(pessoaId: string) {

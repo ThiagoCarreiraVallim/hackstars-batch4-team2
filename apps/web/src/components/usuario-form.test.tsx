@@ -34,6 +34,22 @@ describe('UsuarioForm', () => {
     expect(html).not.toMatch(/<input[^>]*checked=""[^>]*value="admin_ti"/);
   });
 
+  it('WhatsApp do agente: no editar mostra o atual mascarado e a opção de remover', () => {
+    const criar = renderToStaticMarkup(<UsuarioForm modo="criar" papeis={papeis} acao={acao} />);
+    expect(criar).toContain('WhatsApp do agente');
+    expect(criar).not.toContain('remover_telefone');
+    const editar = renderToStaticMarkup(
+      <UsuarioForm modo="editar" papeis={papeis} acao={acao} telefoneAtual="(66) •••••-0001" />,
+    );
+    expect(editar).toContain('Atual: (66) •••••-0001. Deixe em branco para manter.');
+    expect(editar).toContain('name="remover_telefone"');
+    const semNumero = renderToStaticMarkup(
+      <UsuarioForm modo="editar" papeis={papeis} acao={acao} />,
+    );
+    expect(semNumero).toContain('Atual: nenhum.');
+    expect(semNumero).not.toContain('remover_telefone');
+  });
+
   it('gestor de filial marcado mostra os setores (C4) com a dica e o erro', () => {
     const html = renderToStaticMarkup(
       <UsuarioForm

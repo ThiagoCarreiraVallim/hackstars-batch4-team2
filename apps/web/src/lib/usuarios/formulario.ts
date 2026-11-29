@@ -1,4 +1,5 @@
 import { ROLES } from '@frota/auth';
+import { normalizarTelefoneE164 } from '@frota/domain';
 import { z } from 'zod';
 import { lerSetores, validarSetores } from '../departamentos/formulario';
 import type { AlteracaoUsuarioDados, NovoUsuarioDados } from './api';
@@ -15,6 +16,14 @@ const campos = {
   nome: z.string().min(1, 'Informe o nome').max(100, 'Máximo de 100 caracteres'),
   email: z.union([z.literal(''), z.email('E-mail inválido')]),
   papeis: z.array(z.enum(ROLES)),
+  /** WhatsApp do agente (#100): vazio = sem número (no editar, mantém o atual). */
+  telefone: z.string().transform((v, ctx) => {
+    if (!v) return '';
+    const e164 = normalizarTelefoneE164(v);
+    if (e164) return e164;
+    ctx.addIssue({ code: 'custom', message: 'WhatsApp inválido: use DDD + número' });
+    return z.NEVER;
+  }),
 };
 
 const criarSchema = z.object({
@@ -45,6 +54,7 @@ function lerComuns(formData: FormData) {
   return {
     nome: texto(formData, 'nome'),
     email: texto(formData, 'email'),
+    telefone: texto(formData, 'telefone'),
     papeis: formData.getAll('papeis').map(String),
   };
 }
@@ -73,8 +83,12 @@ export function lerNovoUsuario(formData: FormData): Resultado<NovoUsuarioDados> 
       },
     };
   }
-  const { email, ...resto } = r.data;
-  return { ok: true, dados: { ...resto, ...(email ? { email } : {}) }, setores: setores.setores };
+  const { email, telefone, ...resto } = r.data;
+  return {
+    ok: true,
+    dados: { ...resto, ...(email ? { email } : {}), ...(telefone ? { telefone } : {}) },
+    setores: setores.setores,
+  };
 }
 
 export function lerAlteracaoUsuario(formData: FormData): Resultado<AlteracaoUsuarioDados> {
@@ -90,13 +104,16 @@ export function lerAlteracaoUsuario(formData: FormData): Resultado<AlteracaoUsua
       },
     };
   }
-  const { email, senha, ...resto } = r.data;
+  const { email, senha, telefone, ...resto } = r.data;
+  // WhatsApp: vazio mantém o atual; a caixa "remover" apaga
+  const removerTelefone = formData.get('remover_telefone') === 'on';
   return {
     ok: true,
     setores: setores.setores,
     dados: {
       ...resto,
       email: email || null,
+      ...(telefone ? { telefone } : removerTelefone ? { telefone: null } : {}),
       suspenso: formData.get('suspenso') === 'on',
       ...(senha ? { senha } : {}),
     },

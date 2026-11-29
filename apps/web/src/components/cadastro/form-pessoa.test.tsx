@@ -28,6 +28,8 @@ describe('FormPessoa', () => {
     expect(html).not.toContain('OUT0A00');
     expect(html).toMatch(/name="cota_litros_mes"[^>]*value="120"/);
     expect(html).toContain('Cadastrar pessoa');
+    expect(html).toContain('Celulares (WhatsApp do agente)');
+    expect(html).toContain('O primeiro é o WhatsApp do agente.');
   });
 
   it('gestor de filial cadastra só Operação', () => {

@@ -147,6 +147,10 @@ describe('LogtoManagement (gestão de usuários)', () => {
       409,
       'E-mail já em uso.',
     ]);
+    expect(await status(json({ code: 'user.phone_already_in_use' }, 422))).toEqual([
+      409,
+      'Este WhatsApp já é de outro usuário.',
+    ]);
     expect((await status(json({ code: 'user.password_policy_violation' }, 422)))[0]).toBe(422);
     expect(await status(json({ message: 'campo x' }, 400))).toEqual([
       422,

@@ -57,6 +57,34 @@ describe('lerNovoUsuario', () => {
   });
 });
 
+describe('WhatsApp do agente', () => {
+  const base = { username: 'ana_1', nome: 'Ana', email: '', senha: 'senha-forte-1' };
+  it('criar: normaliza para E.164; vazio fica de fora; inválido dá erro', () => {
+    expect(lerNovoUsuario(form({ ...base, telefone: '(66) 99999-0001' }))).toMatchObject({
+      ok: true,
+      dados: { telefone: '+5566999990001' },
+    });
+    const vazio = lerNovoUsuario(form({ ...base, telefone: '' }));
+    expect(vazio.ok && 'telefone' in vazio.dados).toBe(false);
+    expect(lerNovoUsuario(form({ ...base, telefone: '123' }))).toEqual({
+      ok: false,
+      erros: { telefone: 'WhatsApp inválido: use DDD + número' },
+    });
+  });
+  it('editar: vazio mantém, número troca e a caixa remover apaga', () => {
+    const edicao = { nome: 'Ana', email: '', senha: '', papeis: ['admin_ti'] };
+    const mantem = lerAlteracaoUsuario(form({ ...edicao, telefone: '' }));
+    expect(mantem.ok && 'telefone' in mantem.dados).toBe(false);
+    expect(lerAlteracaoUsuario(form({ ...edicao, telefone: '66999990001' }))).toMatchObject({
+      ok: true,
+      dados: { telefone: '+5566999990001' },
+    });
+    expect(
+      lerAlteracaoUsuario(form({ ...edicao, telefone: '', remover_telefone: 'on' })),
+    ).toMatchObject({ ok: true, dados: { telefone: null } });
+  });
+});
+
 describe('lerAlteracaoUsuario', () => {
   it('senha em branco é omitida; e-mail vazio vira null; suspenso lê o checkbox', () => {
     expect(

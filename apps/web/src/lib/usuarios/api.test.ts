@@ -35,7 +35,10 @@ describe('UsuariosApi', () => {
     expect(r.itens[0]).toMatchObject({
       ultimoAcessoEm: null,
       criadoEm: '2026-01-01T00:00:00.000Z',
+      telefone: null,
     });
+    const comTelefone = montar(json({ ...usuario, telefone: '(66) •••••-0001' }));
+    expect((await comTelefone.api.buscar('u1')).telefone).toBe('(66) •••••-0001');
     const [url, init] = http.mock.calls[0]!;
     expect(url).toBe('http://api/usuarios?busca=ana&pagina=2&por_pagina=20');
     expect(init.headers.authorization).toBe('Bearer tok');

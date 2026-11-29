@@ -2,7 +2,7 @@ import { condutorIdDoUsername } from '@frota/auth';
 import { condutores, telefonesPessoa, usuarioDepartamentos, usuarios, type Db } from '@frota/db';
 import { variantesTelefoneE164 } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { DB } from '../core/tokens';
 
 export type Usuario = typeof usuarios.$inferSelect;
@@ -31,6 +31,11 @@ export abstract class UsuariosRepositorio {
   }): Promise<{ id: string; filialId: string } | null>;
   /** C4: ids dos setores que o usuário acompanha (`usuario_departamentos`). */
   abstract departamentosDoUsuario(usuarioId: string): Promise<string[]>;
+  /**
+   * Outro usuário ativo já usa este WhatsApp? `digitos` = variantes só com dígitos (com e
+   * sem o nono dígito). O Logto guarda o telefone assim e a sincronização copia para cá.
+   */
+  abstract outroAtivoComTelefone(digitos: string[], excetoLogtoId?: string): Promise<boolean>;
 }
 
 @Injectable()
@@ -124,5 +129,21 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
       .from(usuarioDepartamentos)
       .where(eq(usuarioDepartamentos.usuarioId, usuarioId));
     return linhas.map((l) => l.id);
+  }
+
+  async outroAtivoComTelefone(digitos: string[], excetoLogtoId?: string) {
+    if (!digitos.length) return false;
+    const [linha] = await this.db
+      .select({ id: usuarios.id })
+      .from(usuarios)
+      .where(
+        and(
+          eq(usuarios.ativo, true),
+          inArray(usuarios.telefone, digitos),
+          excetoLogtoId ? ne(usuarios.logtoId, excetoLogtoId) : undefined,
+        ),
+      )
+      .limit(1);
+    return Boolean(linha);
   }
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "usuarios" ADD COLUMN "agente_consentimento_em" timestamp with time zone;

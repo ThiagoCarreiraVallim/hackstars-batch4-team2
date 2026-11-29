@@ -76,4 +76,20 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
       )?.id,
     ).toBe(joao);
   });
+
+  it('WhatsApp único entre usuários ativos (o próprio e o inativo não contam)', async () => {
+    const telefone = `55669${String(Date.now()).slice(-8)}`;
+    const ativo = `teste-${sufixo()}`;
+    await repo.salvarDoLogto({ logtoId: ativo, telefone, papeisLogto: [] });
+    await repo.salvarDoLogto({
+      logtoId: `teste-${sufixo()}`,
+      telefone: '5566900000001',
+      papeisLogto: [],
+      ativo: false,
+    });
+    expect(await repo.outroAtivoComTelefone([telefone])).toBe(true);
+    expect(await repo.outroAtivoComTelefone([telefone], ativo)).toBe(false);
+    expect(await repo.outroAtivoComTelefone(['5566900000001'])).toBe(false);
+    expect(await repo.outroAtivoComTelefone([])).toBe(false);
+  });
 });

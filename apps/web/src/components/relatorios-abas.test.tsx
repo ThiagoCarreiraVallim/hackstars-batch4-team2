@@ -48,6 +48,8 @@ describe('abas do relatório', () => {
       />,
     );
     expect(vazio).toContain('Sem dados no período.');
+    expect(html).not.toContain('exemplo');
+    expect(html).not.toContain('simulado');
   });
 
   it('filiais: tabela e vazio', () => {

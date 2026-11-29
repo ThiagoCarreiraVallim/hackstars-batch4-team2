@@ -16,6 +16,7 @@ from agent.backend.modelos import (
     CotaPessoa,
     Filial,
     GastoCategoria,
+    IdentidadeAgente,
     Multa,
     NovaUtilizacao,
     NovoAtendimento,
@@ -23,6 +24,7 @@ from agent.backend.modelos import (
     NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
+    PerguntaAgente,
     Pessoa,
     Posto,
     RegistroKm,
@@ -82,6 +84,11 @@ class BackendFrota(Protocol):
     async def gastos_mes(
         self, *, mes: str, filial_id: str | None, departamento: str | None = None
     ) -> list[GastoCategoria] | None: ...  # None = C3 indisponível
+
+    # --- quem fala com o agente: usuário do sistema, consentimento LGPD e auditoria (#100) ---
+    async def identidade(self, telefone: str) -> IdentidadeAgente: ...
+    async def definir_consentimento(self, usuario_id: str, aceito: bool) -> None: ...
+    async def registrar_pergunta(self, pergunta: PerguntaAgente) -> None: ...
 
 
 class JaAprovado(Exception):
