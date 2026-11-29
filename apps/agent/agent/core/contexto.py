@@ -10,7 +10,9 @@ from agent.contrato import Midia
 FUSO_MT = timezone(timedelta(hours=-4))  # Cuiabá, sem horário de verão
 MAX_FOTOS_SESSAO = 8
 
-TipoRegistro = Literal["km", "chamado", "comprovante", "checklist", "utilizacao"]
+TipoRegistro = Literal[
+    "km", "chamado", "comprovante", "checklist", "utilizacao", "aprovacao_checklist"
+]
 
 ROTULOS_MIDIA = {
     "audio": "um áudio",

@@ -6,10 +6,13 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
 import respx
 
 from agent.backend import HttpBackend, criar_backend
+from agent.backend.base import JaAprovado
 from agent.backend.modelos import (
+    AprovacaoChecklist,
     AtualizacaoAtendimento,
     Foto,
     NovaUtilizacao,
@@ -153,3 +156,57 @@ def test_criar_backend_api_com_token():
     assert b._client.headers["Authorization"] == "Bearer tk"
     sem_token = criar_backend(Settings(backend_modo="http", backend_url=BASE, backend_token=""))
     assert "Authorization" not in sem_token._client.headers
+
+
+@respx.mock
+async def test_checklist_semanal_c2_no_formato_da_api():
+    semana = respx.get(
+        f"{BASE}/checklists/semana", params={"filial_id": "f1", "departamento": "d1"}
+    ).respond(json=API["checklists_semana"])
+    ck_id = API["checklist_aprovado"]["id"]
+    aprovar = respx.post(f"{BASE}/checklists/{ck_id}/aprovar").respond(
+        json=API["checklist_aprovado"]
+    )
+    respx.post(f"{BASE}/checklists/outro/aprovar").respond(
+        409, json={"message": "Checklist não está em aprovação."}
+    )
+    b = HttpBackend(BASE, token="token-de-servico")
+
+    polo, uno = await b.checklists_semana(filial_id="f1", departamento="d1")
+    assert semana.called
+    assert polo.status == "em_aprovacao" and polo.aprovacao_ate.isoformat().startswith(
+        "2026-11-28T16:05"
+    )
+    assert polo.usuarios[0].nome == "Thiago Vallim" and polo.checklist_id == ck_id
+    assert uno.status == "bloqueado" and uno.checklist_id is None
+    assert uno.fotos_refazer == ["traseira", "painel"]
+
+    feito = await b.aprovar_checklist(
+        ck_id, AprovacaoChecklist(pessoa_id=P, origem="whatsapp", id_mensagem="wamid.9:0")
+    )
+    assert feito.prazo_situacao == "aprovado_gestor" and feito.placa == "RQP3E45"
+    pedido = aprovar.calls.last.request
+    assert json.loads(pedido.content) == {
+        "pessoa_id": P,
+        "origem": "whatsapp",
+        "id_mensagem": "wamid.9:0",
+    }
+    assert pedido.headers["Idempotency-Key"] == "wamid.9:0"
+    with pytest.raises(JaAprovado):
+        await b.aprovar_checklist("outro", AprovacaoChecklist(pessoa_id=P, id_mensagem="wamid.9:1"))
+    await b.aclose()
+
+
+@respx.mock
+async def test_gastos_c3_soma_por_categoria_e_404_vira_none():
+    rota = respx.get(
+        f"{BASE}/indicadores/gastos",
+        params={"de": "2026-11", "ate": "2026-11", "filial_id": "f1", "agrupar": "categoria"},
+    ).respond(json=API["gastos"])
+    b = HttpBackend(BASE)
+    gastos = {g.categoria: g.valor for g in await b.gastos_mes(mes="2026-11", filial_id="f1")}
+    assert gastos == {"combustivel": 1600.0, "manutencao": 830.0, "locacao": 6300.0}
+    assert rota.called
+    respx.get(f"{BASE}/indicadores/gastos").respond(404)
+    assert await b.gastos_mes(mes="2026-11", filial_id=None) is None
+    await b.aclose()

@@ -171,8 +171,18 @@ que é o atendimento automático. Prompt em `agent/core/prompt.py`.
 - **Só o setor resolve:** `encaminhar_setor_frota` marca a OS como encaminhada (prioridade
   alta) com placa, posto e mensagem, e diz se o setor está no horário.
 - **Checklist semanal (Parte A):** pede 5 fotos uma a uma (frente, laterais, traseira,
-  painel), confere cada uma, anota só os itens com problema e grava com confirmação. Libera
-  na hora.
+  painel), confere cada uma, anota só os itens com problema e grava com confirmação. No prazo
+  (sexta 17h, Cuiabá) libera na hora; fora do prazo fica em aprovação e libera sozinho em até
+  10 min. O status vem do C2 (`GET /checklists/semana`); no mock, de
+  `agent/core/checklist_semanal.py` (cópia da regra do `packages/domain`).
+- **Modo gestor (gestor de filial, gestão de frota e diretoria):** `resumo_gestao` (entregues
+  X de N, vencendo, bloqueados, em aprovação, chamados atrasados e gasto do mês),
+  `checklists_bloqueados`, `chamados_atrasados` e `aprovar_checklists` (prévia + "sim"; a
+  diretoria não aprova). Escopo na tool: gestor de filial vê a filial e, se tiver
+  departamentos, só os deles. Rotas novas assumidas (ver `agent/backend/http.py`):
+  `GET /checklists/semana`, `POST /checklists/{id}/aprovar` (com `pessoa_id`, `origem` e
+  `Idempotency-Key`; `409` = já aprovado) e `GET /indicadores/gastos?agrupar=categoria`
+  (C3; `404` ou erro = "Gasto do mês: indisponível no momento.").
 - **Peguei/devolvi (Parte B):** `registrar_utilizacao` com km, nível do tanque, itinerário,
   finalidade e passageiros.
 - **Chamado (dano, defeito, manutenção):** a foto é obrigatória. O agente pede a foto logo no
