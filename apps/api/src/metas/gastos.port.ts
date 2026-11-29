@@ -1,7 +1,6 @@
 // Porta dos gastos agregados no formato do contrato C3 (GET /indicadores/gastos), em
 // camelCase dentro da API. Metas, Nota da Frota e diretoria só falam com esta porta.
-// TODO(C3): quando o serviço de /indicadores/gastos estiver no main, troque o provider de
-// `FonteGastos` por um adaptador que chama esse serviço em processo.
+// Implementação: GastosDoIndicadores (gastos-c3.adapter.ts), que chama o serviço da C3.
 import type { Recorte } from './recorte';
 
 export const DIMENSOES_GASTOS = [

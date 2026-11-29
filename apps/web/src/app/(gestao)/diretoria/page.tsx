@@ -268,6 +268,9 @@ export default async function DiretoriaPage({ searchParams }: { searchParams: Pr
                 >
                   Ver ranking completo
                 </Link>
+                <Link href="/gastos" className={buttonVariants({ variant: 'ghost' })}>
+                  Ver gastos em detalhe
+                </Link>
               </CardContent>
             </Card>
           </div>
