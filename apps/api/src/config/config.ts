@@ -113,6 +113,12 @@ export const configSchema = z
       z.coerce.number().int().min(0).max(86_400).default(0),
     ),
     /**
+     * #104: segundos entre ticks dos resumos agendados por WhatsApp dentro da API. Vazio = o
+     * mesmo valor de CHECKLIST_TICK_INTERVALO_S; 0 = desligado (agendamento externo roda
+     * `pnpm resumos:tick`).
+     */
+    RESUMOS_TICK_INTERVALO_S: opcional(z.coerce.number().int().min(0).max(86_400)),
+    /**
      * Virada da política do checklist semanal (AAAA-MM-DD, 00:00 em Cuiabá): prazos anteriores
      * não bloqueiam. Vazio = todo prazo vencido sem entrega bloqueia.
      */

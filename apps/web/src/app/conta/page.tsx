@@ -1,4 +1,5 @@
 import { ROLE_LABELS, SCOPES, isRole, scopesForRoles } from '@frota/auth';
+import { tiposResumoDoPapel } from '@frota/domain';
 import { Button } from '@frota/ui';
 import { getLogtoContext, signOut } from '@logto/next/server-actions';
 import type { Metadata } from 'next';
@@ -12,6 +13,9 @@ import {
   getLogtoConfig,
   rolesFromClaims,
 } from '@/lib/logto';
+import { carregarResumosConta } from '@/lib/resumos-whatsapp/api';
+import { resumosDaSessao } from '@/lib/resumos-whatsapp/cliente';
+import { ResumosWhatsappSecao } from '@/components/conta/resumos-whatsapp';
 
 export const metadata: Metadata = { title: 'Minha conta' };
 // lê o cookie de sessão: sempre dinâmica, nunca pré-renderizada no build
@@ -75,6 +79,10 @@ export default async function ContaPage({
 
   const roles = rolesFromClaims(claims);
   const scopes = scopesForRoles(roles);
+  // #104: só quem tem papel que assina algum resumo consulta a API
+  const resumos = tiposResumoDoPapel(roles).length
+    ? await carregarResumosConta(resumosDaSessao('pagina'))
+    : null;
 
   return (
     <Shell>
@@ -110,6 +118,14 @@ export default async function ContaPage({
           ))}
         </ul>
       </section>
+
+      {resumos?.resumos ? <ResumosWhatsappSecao inicial={resumos.resumos} /> : null}
+      {resumos?.erro ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-semibold">Resumos no WhatsApp</h2>
+          <p className="text-sm text-muted-foreground">{resumos.erro}</p>
+        </section>
+      ) : null}
 
       <form action={sair}>
         <Button type="submit" variant="outline">

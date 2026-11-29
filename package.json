@@ -21,6 +21,7 @@
     "db:seed": "pnpm --filter @frota/db db:seed",
     "checklists:tick": "pnpm --filter @frota/api checklists:tick",
     "lembretes:checklist": "pnpm checklists:tick",
+    "resumos:tick": "pnpm --filter @frota/api resumos:tick",
     "api:dev": "pnpm --filter @frota/api dev",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down",

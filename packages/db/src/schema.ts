@@ -215,6 +215,12 @@ export const emprestimoSituacao = pgEnum('emprestimo_situacao', [
   'devolvido',
   'cancelado',
 ]);
+/** #104: resumos agendados do agente de WhatsApp (espelha TIPOS_RESUMO). */
+export const resumoTipo = pgEnum('resumo_tipo', [
+  'semanal_filial',
+  'mensal_diretoria',
+  'diario_bloqueios',
+]);
 
 // --- colunas comuns ---------------------------------------------------------------------
 
@@ -452,6 +458,43 @@ export const usuarios = pgTable('usuarios', {
   agenteConsentimentoEm: timestamp({ withTimezone: true }),
   ...timestamps,
 });
+
+/**
+ * Resumos agendados que a pessoa assina para receber pelo WhatsApp (#104). Uma linha por
+ * pessoa e tipo; o tick da API manda ao agente quem tem `ativo`, consentimento
+ * (`usuarios.agente_consentimento_em`) e telefone. `horario` é HH:MM em Cuiabá; `dia` é o dia
+ * da semana ISO (1 = segunda) no semanal, o dia do mês (1 a 28) no mensal e null no diário.
+ * `ultimoEnvioEm` é a trava de idempotência: o tick só reserva o envio com um UPDATE
+ * condicional (`ultimo_envio_em` anterior ao agendamento). Sem seed: cada pessoa assina.
+ */
+export const agenteAssinaturas = pgTable(
+  'agente_assinaturas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    tipo: resumoTipo().notNull(),
+    ativo: boolean().notNull().default(true),
+    horario: text().notNull(),
+    dia: integer(),
+    ultimoEnvioEm: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('agente_assinaturas_usuario_tipo_uq').on(t.usuarioId, t.tipo),
+    index('agente_assinaturas_ativas_idx')
+      .on(t.tipo)
+      .where(sql`${t.ativo}`),
+    check('agente_assinaturas_horario_ck', sql`${t.horario} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+    check(
+      'agente_assinaturas_dia_ck',
+      sql`(${t.tipo} = 'diario_bloqueios' and ${t.dia} is null)
+        or (${t.tipo} = 'semanal_filial' and ${t.dia} between 1 and 7)
+        or (${t.tipo} = 'mensal_diretoria' and ${t.dia} between 1 and 28)`,
+    ),
+  ],
+);
 
 /**
  * Visões personalizadas salvas por pessoa (F11). `config` segue `configVisaoSchema` de
