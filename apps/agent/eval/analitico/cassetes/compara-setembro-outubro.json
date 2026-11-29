@@ -1,0 +1,30 @@
+{
+  "caso": "compara-setembro-outubro",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "gastos_por_periodo",
+          "args": {
+            "de": "2026-09",
+            "ate": "2026-09"
+          },
+          "id": "c1"
+        },
+        {
+          "name": "gastos_por_periodo",
+          "args": {
+            "de": "2026-10",
+            "ate": "2026-10"
+          },
+          "id": "c2"
+        }
+      ]
+    },
+    {
+      "content": "Na filial Sinop, o gasto total foi de R$ 37.879,00 em setembro e R$ 37.041,77 em outubro de 2026. O combustível subiu de R$ 14.779,00 para R$ 16.247,27, a manutenção caiu de R$ 8.430,00 para R$ 6.124,50 e a locação ficou em R$ 14.670,00 nos dois meses."
+    }
+  ]
+}

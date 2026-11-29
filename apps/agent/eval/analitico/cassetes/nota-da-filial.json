@@ -1,0 +1,19 @@
+{
+  "caso": "nota-da-filial",
+  "origem": "escrita à mão no formato do --gravar (regrave com --completo --gravar)",
+  "respostas": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "nota_da_frota",
+          "args": {},
+          "id": "c1"
+        }
+      ]
+    },
+    {
+      "content": "A Nota da Frota da filial Sinop em novembro de 2026 está em 80,0, na faixa boa. O ponto mais fraco é chamados com responsável: 16,0 de 20."
+    }
+  ]
+}

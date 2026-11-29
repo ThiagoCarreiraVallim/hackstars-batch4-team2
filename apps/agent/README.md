@@ -240,6 +240,9 @@ START → hidratar → [planejar] → agente ⇄ ferramentas
   resumos** e **meus resumos** vão direto para `GET`/`PUT /agente/assinaturas` com o token
   delegado (sem o modelo; `analitico/assinaturas.py`). A API manda os resumos devidos em
   `POST /resumos` (abaixo).
+- Avaliação (#103): `uv run python -m agent.eval.analitico --rapido` (CI, cassetes) ou
+  `--completo` (OpenRouter). Casos, checks e como acrescentar um caso em
+  [`eval/analitico/README.md`](eval/analitico/README.md).
 
 ## Memória da conversa (Postgres)
 

@@ -35,3 +35,7 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
   `analitico:resumo:<id_evento>` apagada no fim, `somente_leitura`). Comandos "assinar resumo
   semanal" / "parar resumos" / "meus resumos" em `analitico/assinaturas.py` (`PUT
 /agente/assinaturas` com o token delegado).
+- Avaliação do analítico (#103): `eval/analitico/` (casos, cassetes, catálogo) e
+  `agent/eval/analitico/` (cenário, checks, runner). Só dados simulados. `--rapido` roda no
+  CI e falha abaixo de 100 % em `lgpd`/`escopo`; `--completo` (OpenRouter) é para pessoa
+  rodar. Mudou o `/mcp`: regrave `catalogo.json` (ver o README de lá).
