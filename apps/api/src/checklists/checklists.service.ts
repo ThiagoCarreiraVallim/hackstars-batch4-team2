@@ -1,15 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { decidirRecebimento } from '@frota/domain';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { EvidenciasService } from '../armazenamento/evidencias.service';
-import { repetido, type Repetido } from '../comum/idempotencia.interceptor';
+import { ChamadosService } from '../chamados/chamados.service';
+import { desembrulhar, repetido, type Repetido } from '../comum/idempotencia.interceptor';
 import { AuditoriaService } from '../core/auditoria.service';
+import { chamadosDasRespostas, fotoDoChamado } from './checklist-chamados';
+import { ChecklistModelosRepositorio } from './checklist-modelos.repositorio';
 import {
   ChecklistsRepositorio,
   type FotoNova,
   type ModeloChecklist,
 } from './checklists.repositorio';
 import type {
+  ChamadoAberto,
   ChecklistResposta,
   CriarChecklist,
   EnviarFoto,
@@ -40,11 +50,15 @@ export function posicaoDaFoto(
 
 @Injectable()
 export class ChecklistsService {
+  private readonly log = new Logger(ChecklistsService.name);
+
   constructor(
     private readonly repo: ChecklistsRepositorio,
     private readonly evidencias: EvidenciasService,
     private readonly auditoria: AuditoriaService,
     private readonly semanal: ChecklistSemanalService,
+    @Optional() private readonly chamados?: ChamadosService,
+    @Optional() private readonly modelos?: ChecklistModelosRepositorio,
   ) {}
 
   listar(filtros: FiltrosChecklists): Promise<ChecklistResposta[]> {
@@ -130,6 +144,13 @@ export class ChecklistsService {
         atendimentoId: checklist.atendimentoId,
       },
     });
+    const chamadosAbertos = await this.abrirChamadosDasRespostas(
+      checklist,
+      modelo,
+      ator,
+      dados.respostas,
+      fotos,
+    );
     if (decisao.prazoSituacao === 'no_prazo') {
       const liberacao = await this.semanal.liberarSeTravado(
         veiculo,
@@ -137,7 +158,7 @@ export class ChecklistsService {
         ator,
         agora,
       );
-      return { ...checklist, liberacao };
+      return { ...checklist, liberacao, chamadosAbertos };
     }
     await this.auditoria.registrar({
       atorId: ator,
@@ -148,7 +169,7 @@ export class ChecklistsService {
     });
     await this.semanal.avisarEmAprovacao(id, veiculo.id, agora);
     const liberacao: Liberacao = { cartao: 'mantido', motivo: decisao.motivo, prime: false };
-    return { ...checklist, liberacao };
+    return { ...checklist, liberacao, chamadosAbertos };
   }
 
   private async gravarFoto(
@@ -232,5 +253,62 @@ export class ChecklistsService {
       });
     }
     return depois;
+  }
+
+  /**
+   * Respostas Sim/Não com problema abrem chamado (regra `abrir_chamado` do modelo), com a foto
+   * da posição mais relevante. Falha ao abrir não desfaz o checklist: fica no log e na auditoria.
+   * TODO(C5): trocar `foto` por `evidencias` e usar o `protocolo` do chamado.
+   */
+  private async abrirChamadosDasRespostas(
+    checklist: ChecklistResposta,
+    modelo: ModeloChecklist | null,
+    ator: string,
+    respostas: CriarChecklist['respostas'],
+    fotos: FotoChecklist[],
+  ): Promise<ChamadoAberto[]> {
+    if (!this.chamados || !this.modelos || !respostas.length) return [];
+    const completo = await this.modelos.vigente(checklist.modeloId ?? undefined);
+    if (!completo) return [];
+    const comPosicao = fotos.map((f, i) => ({
+      ...f,
+      posicao: posicaoDaFoto(f, i, modelo).posicao,
+    }));
+    const abertos: ChamadoAberto[] = [];
+    for (const { categoria, descricao } of chamadosDasRespostas(completo, respostas)) {
+      const foto = fotoDoChamado(categoria, comPosicao);
+      try {
+        const chamado = desembrulhar(
+          await this.chamados.abrir(
+            {
+              veiculoId: checklist.veiculoId,
+              abertoPor: checklist.condutorId,
+              categoria,
+              prioridade: 'media',
+              descricao,
+              foto: foto
+                ? { base64: foto.base64, mimetype: foto.mimetype, sha256: foto.sha256 }
+                : null,
+              origem: 'web',
+            },
+            ator,
+          ),
+        );
+        const protocolo = (chamado as { protocolo?: string | null }).protocolo ?? null;
+        abertos.push({ id: chamado.id, categoria, protocolo });
+      } catch (erro) {
+        this.log.warn(
+          `Chamado de ${categoria} do checklist ${checklist.id} falhou: ${(erro as Error).message}`,
+        );
+        await this.auditoria.registrar({
+          atorId: ator,
+          acao: 'checklist.chamado_falhou',
+          entidade: 'checklist',
+          entidadeId: checklist.id,
+          dados: { categoria },
+        });
+      }
+    }
+    return abertos;
   }
 }

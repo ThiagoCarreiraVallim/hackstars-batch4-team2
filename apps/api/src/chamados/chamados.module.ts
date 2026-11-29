@@ -9,5 +9,6 @@ import { ChamadosService } from './chamados.service';
     { provide: ChamadosRepositorio, useClass: ChamadosRepositorioDrizzle },
     ChamadosService,
   ],
+  exports: [ChamadosService],
 })
 export class ChamadosModule {}

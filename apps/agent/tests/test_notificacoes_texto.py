@@ -34,24 +34,15 @@ def test_data_em_cuiaba():
 
 
 CASOS = [
-    ("checklist_lembrete", CHK, CONDUTOR, ["Olá, Fulana.", "*ABC1D23*", "*sexta, 05/12 às 17:00*"]),
     ("checklist_lembrete", CHK, GESTORA, ["ainda não foi entregue", "Prazo: *sexta, 05/12"]),
-    ("checklist_bloqueio", CHK, CONDUTOR, ["Fulana, o veículo *ABC1D23* foi bloqueado"]),
     ("checklist_bloqueio", CHK, GESTORA, ["Veículo *ABC1D23* bloqueado", "já foram avisados"]),
-    (
-        "checklist_em_aprovacao",
-        {**CHK, "aprovacao_ate": ATE},
-        CONDUTOR,
-        ["fora do prazo", "automaticamente até *18:10*", "se o gestor aprovar"],
-    ),
     (
         "checklist_em_aprovacao",
         {**CHK, "aprovacao_ate": ATE},
         GESTORA,
         ["acontece às *18:10*", 'responda "aprovar"'],
     ),
-    ("checklist_em_aprovacao", CHK, CONDUTOR, ["em até 10 minutos"]),
-    ("checklist_liberado", CHK, CONDUTOR, ["aprovado. O cartão de combustível está liberado."]),
+    ("checklist_em_aprovacao", CHK, GESTORA, ["acontece em até 10 minutos"]),
     ("checklist_liberado", CHK, GESTORA, ["Veículo *ABC1D23* liberado: checklist aprovado."]),
     (
         "chamado_atualizado",
@@ -96,8 +87,63 @@ def test_texto_por_tipo_e_variante(tipo, dados, quem, trechos):
     assert "de Teste" not in texto
 
 
-def test_so_primeiro_nome():
-    assert "de Teste" not in texto_aviso("checklist_lembrete", CHK, CONDUTOR)
+RODAPE = "Prazo semanal: todas as sextas-feiras, até as 17:00."
+QUINTA_18H = datetime(2025, 12, 4, 22, tzinfo=UTC)  # 23 h antes do prazo
+QUARTA_8H = datetime(2025, 12, 3, 12, tzinfo=UTC)  # 2 dias e 9 h antes do prazo
+
+ESTADOS = [
+    (
+        "checklist_lembrete",
+        CHK,
+        QUARTA_8H,
+        "🕘 *Lembrete amigável* · ABC1D23. Seu checklist semanal está disponível. "
+        "Reserve alguns segundos para atualizá-lo.\n" + RODAPE,
+    ),
+    (
+        "checklist_lembrete",
+        CHK,
+        QUINTA_18H,
+        "⚠ *Prazo próximo* · ABC1D23. Atualize seu checklist até *sexta, 05/12 às 17:00* "
+        "para evitar interrupções no abastecimento.\n" + RODAPE,
+    ),
+    (
+        "checklist_bloqueio",
+        CHK,
+        ATE,
+        "🔒 *Regularização necessária* · ABC1D23. Abastecimento temporariamente indisponível. "
+        "Regularize seu checklist ou solicite suporte ao gestor.\n" + RODAPE,
+    ),
+    (
+        "checklist_em_aprovacao",
+        CHK,
+        ATE,
+        "⏳ *Quase lá* · ABC1D23. Checklist recebido. A liberação acontece em até 10 minutos.\n"
+        + RODAPE,
+    ),
+    (
+        "checklist_em_aprovacao",
+        {**CHK, "aprovacao_ate": ATE},
+        ATE,
+        "⏳ *Quase lá* · ABC1D23. Checklist recebido. A liberação acontece até as *18:10*.\n"
+        + RODAPE,
+    ),
+    (
+        "checklist_liberado",
+        CHK,
+        ATE,
+        "✅ *Tudo em dia!* · ABC1D23. Parabéns! Seu checklist está atualizado.",
+    ),
+]
+
+
+@pytest.mark.parametrize(("tipo", "dados", "agora", "esperado"), ESTADOS)
+def test_condutor_nos_5_estados_da_comunicacao_progressiva(tipo, dados, agora, esperado):
+    assert texto_aviso(tipo, dados, CONDUTOR, agora) == esperado
+
+
+def test_lembrete_sem_agora_usa_o_relogio():
+    # prazo de 2025 já passou: sem `agora`, o lembrete é o de prazo próximo
+    assert texto_aviso("checklist_lembrete", CHK, CONDUTOR).startswith("⚠ *Prazo próximo*")
 
 
 def test_posicao_e_tipo_desconhecido():
