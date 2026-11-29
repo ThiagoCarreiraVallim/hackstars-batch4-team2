@@ -33,6 +33,9 @@ function dbFalso() {
     update() {
       return { set: () => ({ where: () => Promise.resolve() }) };
     },
+    select() {
+      return { from: () => ({ where: () => Promise.resolve([]) }) };
+    },
     execute() {
       return Promise.resolve();
     },

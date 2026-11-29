@@ -6,6 +6,7 @@ import {
   inicioPorSessao,
   itemAtivo,
   menuGestao,
+  temPapel,
   tituloDaPagina,
 } from './navegacao';
 import { sessaoSimulada } from './sessao';
@@ -17,6 +18,20 @@ describe('menuGestao', () => {
     expect(hrefs('gestao_frota')).toContain('/configuracoes');
     expect(hrefs('gestao_frota')).toContain('/fechamento');
     expect(hrefs('gestao_frota')).toContain('/precos-rede');
+  });
+
+  it('metas para quem lê painel; Nota da Frota e diretoria só para gestão de frota e diretoria', () => {
+    expect(hrefs('gestor_filial')).toContain('/metas');
+    expect(hrefs('gestor_filial')).not.toContain('/filiais-nota');
+    expect(hrefs('gestor_filial')).not.toContain('/diretoria');
+    for (const papel of ['gestao_frota', 'diretoria']) {
+      expect(hrefs(papel)).toEqual(
+        expect.arrayContaining(['/metas', '/filiais-nota', '/diretoria', '/diretoria/ranking']),
+      );
+    }
+    expect(hrefs('financeiro')).not.toContain('/diretoria/ranking');
+    expect(temPapel(null, ['diretoria'])).toBe(false);
+    expect(temPapel(null)).toBe(true);
   });
 
   it('admin de TI vê Configurações mas não Veículos', () => {

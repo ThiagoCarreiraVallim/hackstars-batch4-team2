@@ -120,6 +120,13 @@
       "when": 1795932798826,
       "tag": "0016_departamentos_editaveis",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795933687747,
+      "tag": "0017_metas",
+      "breakpoints": true
     }
   ]
 }

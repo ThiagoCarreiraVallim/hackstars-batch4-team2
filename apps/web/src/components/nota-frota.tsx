@@ -1,5 +1,6 @@
 // Nota da Frota (0 a 100) no painel da diretoria: cartão com a filial escolhida e os 4
-// componentes, e o ranking das filiais. Server Component; a escolha da filial é por URL.
+// componentes (pesos 30/30/20/20, faixas 85/65), e o ranking das filiais. Server Component; a
+// escolha da filial é por URL.
 import { Secao, LinkPadrao, StatusBadge, cx, type LinkComponent } from '@frota/ui';
 import { COMPONENTES_NOTA, faixaNota, type NotaFilial, type NotaFrota } from '@/lib/dados';
 
@@ -32,13 +33,15 @@ export function NotaFrotaCard({ nota, filial }: { nota: NotaFrota; filial: NotaF
       </p>
       <ul className="flex flex-col gap-3">
         {filial.componentes.map((c) => {
-          const peso = COMPONENTES_NOTA.find((x) => x.id === c.id)!.peso;
+          const peso = COMPONENTES_NOTA.find((x) => x.id === c.id)?.peso ?? 0;
           return (
             <li key={c.id} className="flex flex-col gap-1">
               <span className="flex justify-between gap-2 text-sm">
                 <span className="font-semibold text-ink">
                   {c.rotulo}{' '}
-                  <span className="font-normal text-muted-foreground">· peso {peso * 100}%</span>
+                  <span className="font-normal text-muted-foreground">
+                    · peso {Math.round(peso * 100)}%
+                  </span>
                 </span>
                 <strong className="tabular-nums">{c.pontos}</strong>
               </span>
@@ -57,8 +60,9 @@ export function NotaFrotaCard({ nota, filial }: { nota: NotaFrota; filial: NotaF
         })}
       </ul>
       <p className="text-xs text-muted-foreground">
-        Calculada com dados que o sistema já coleta (checklists, chamados e cadastro). Valores
-        simulados.
+        Calculada com dados que o sistema já coleta: checklists semanais, prazo e responsável dos
+        chamados e cadastro das pessoas da própria filial.
+        {nota.simulado ? ' Valores simulados.' : ''}
       </p>
     </Secao>
   );

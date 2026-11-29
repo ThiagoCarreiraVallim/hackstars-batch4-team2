@@ -1,13 +1,10 @@
 import {
   agruparOrcamento,
-  calcularNotaFrota,
   checklistVencido,
   diaEmMt,
   limiteChecklist,
   situacaoVencimento,
   totalizarOrcamento,
-  type NotaFrota,
-  type PesosNota,
 } from '@frota/domain';
 import { restringir } from '@frota/auth';
 import { Injectable } from '@nestjs/common';
@@ -15,14 +12,14 @@ import { AbastecimentosService } from '../abastecimentos/abastecimentos.service'
 import type { ConsumoResposta } from '../abastecimentos/abastecimentos.schema';
 import type { Escopo as EscopoSessao } from '../auth/escopo';
 import { dataIso, fimDiaMt, inicioDiaMt, mesAtual, mesSeguinte } from '../comum/consulta';
+import { listarMeses, type Recorte } from '../metas/recorte';
+import { NotaFrotaService } from '../nota-frota/nota-frota.service';
 import { PainelRepositorio } from './painel.repositorio';
 import type {
   AlertaDados,
   ChamadoPainel,
-  CondutorPainel,
   Escopo,
   Excecao,
-  FiltrosNota,
   FiltrosPainel,
   Kpi,
   Tom,
@@ -86,19 +83,33 @@ export function resolverEscopo(
 export const chamadoNoPrazo = (c: ChamadoPainel, agora: Date) =>
   ((c.resolvidoEm ?? agora).getTime() - c.abertoEm.getTime()) / HORA_MS <= c.slaHoras;
 
+/** Escopo do painel como recorte da Nota da Frota (meses que o período cobre). */
+export function recorteDoEscopo(e: Escopo): Recorte {
+  return {
+    empresaIds: e.empresaIds,
+    filialIds: e.filialIds,
+    departamentoIds: e.departamentoIds,
+    incluirSemDepartamento: e.incluirSemDepartamento,
+    meses: listarMeses(mesAtual(e.inicio), mesAtual(new Date(e.fim.getTime() - 1))),
+    inicio: e.inicio,
+    fim: e.fim,
+    vazio: e.vazio,
+  };
+}
+
 /** Veículo com cadastro completo: departamento, combustível, cartão e condutor (ou coletivo). */
 export const veiculoCompleto = (v: VeiculoPainel) =>
   !!v.departamentoId &&
   !!v.combustivel &&
   !!v.cartaoFinal &&
   (!!v.condutorId || v.uso === 'coletivo');
-const condutorCompleto = (c: CondutorPainel) => !!c.telefone;
 
 @Injectable()
 export class PainelService {
   constructor(
     private readonly repo: PainelRepositorio,
     private readonly abastecimentos: AbastecimentosService,
+    private readonly notas: NotaFrotaService,
   ) {}
 
   async painel(f: FiltrosPainel, sessao: EscopoSessao = {}, agora = new Date()) {
@@ -373,11 +384,7 @@ export class PainelService {
       this.consumo(escopo, veiculos),
       this.repo.orcamento(escopo),
       this.repo.empresas(),
-      this.notaFrota(
-        { ...f, pesoChecklists: 25, pesoChamados: 25, pesoCadastros: 25, pesoTempo: 25 },
-        escopoDaArea(escopo),
-        agora,
-      ),
+      this.notas.porFilial(recorteDoEscopo(escopo), agora),
     ]);
     const filialDe = new Map(veiculos.map((v) => [v.id, v.filialId]));
     const empresaDaFilial = new Map(filiais.map((fl) => [fl.id, fl.empresaId]));
@@ -442,71 +449,6 @@ export class PainelService {
     return { kpis, notaFrota: notas.geral, porEmpresa, porFilial, excecoes: [], simulado: false };
   }
 
-  // --- Nota da Frota -----------------------------------------------------------------------
-
-  async notaFrota(f: FiltrosNota, sessao: EscopoSessao = {}, agora = new Date()) {
-    const escopo = resolverEscopo(f, agora, sessao);
-    const pesos: PesosNota = {
-      checklists_em_dia: f.pesoChecklists,
-      chamados_no_prazo: f.pesoChamados,
-      cadastros_completos: f.pesoCadastros,
-      tempo_resposta: f.pesoTempo,
-    };
-    const [filiais, veiculos, chamados, condutores] = await Promise.all([
-      this.repo.filiais(escopo),
-      this.repo.veiculos(escopo),
-      this.repo.chamados(escopo),
-      this.repo.condutores(escopo),
-    ]);
-    const calcular = (
-      vs: VeiculoPainel[],
-      cs: ChamadoPainel[],
-      ps: CondutorPainel[],
-    ): NotaFrota => {
-      const tempos = cs.map(
-        (c) => ((c.resolvidoEm ?? agora).getTime() - c.abertoEm.getTime()) / HORA_MS,
-      );
-      const media = (xs: number[]) =>
-        xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
-      return calcularNotaFrota(
-        {
-          checklists: {
-            emDia: vs.filter((v) => !checklistVencido(v.ultimoChecklistEm, agora)).length,
-            total: vs.length,
-          },
-          chamados: {
-            noPrazo: cs.filter((c) => chamadoNoPrazo(c, agora)).length,
-            total: cs.length,
-          },
-          cadastros: {
-            completos: vs.filter(veiculoCompleto).length + ps.filter(condutorCompleto).length,
-            total: vs.length + ps.length,
-          },
-          tempoResposta: {
-            horasMedias: media(tempos),
-            slaMedioHoras: media(cs.map((c) => c.slaHoras)),
-          },
-        },
-        pesos,
-      );
-    };
-    const porFilial = filiais
-      .map((fl) => {
-        const vs = veiculos.filter((v) => v.filialId === fl.id);
-        const cs = chamados.filter((c) => c.filialId === fl.id);
-        const ps = condutores.filter((c) => c.filialId === fl.id);
-        return { filialId: fl.id, filial: fl.cidade, veiculos: vs.length, ...calcular(vs, cs, ps) };
-      })
-      .filter((n) => n.veiculos > 0)
-      .sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1));
-    return {
-      mes: escopo.rotulo,
-      pesos,
-      geral: calcular(veiculos, chamados, condutores),
-      filiais: porFilial,
-    };
-  }
-
   private filtrosAbastecimento(e: Escopo) {
     // o período do painel é [inicio, fim) em UTC; os filtros de abastecimento são dias de MT
     const desde = new Date(e.inicio.getTime() - 4 * HORA_MS);
@@ -525,8 +467,8 @@ export class PainelService {
 }
 
 /**
- * A área já resolvida volta a ser um escopo: abastecimentos (pelo veículo; o painel ainda
- * filtra pelos veículos dele) e a Nota da Frota da visão diretoria. `vazio` continua vazio.
+ * A área já resolvida volta a ser um escopo para abastecimentos (pelo veículo; o painel
+ * ainda filtra pelos veículos dele). `vazio` continua vazio.
  */
 export function escopoDaArea(e: Escopo): EscopoSessao {
   if (e.vazio) return { filialIds: [] };

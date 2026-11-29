@@ -15,7 +15,7 @@ describe('Nota da Frota', () => {
       'Checklists em dia',
       'Chamados no prazo',
       'Cadastros completos',
-      'Tempo de resposta',
+      'Chamados com responsável',
     ])
       expect(html).toContain(r);
     expect(html).toContain('peso 30%');
