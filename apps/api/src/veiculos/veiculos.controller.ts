@@ -3,6 +3,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import { escopoDaSessao } from '../auth/escopo';
 import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe, esquemaOpenApi } from '../comum/zod';
 import { VeiculosService, paraUsuario } from './veiculos.service';
@@ -33,21 +34,21 @@ export class VeiculosController {
     @Query(new ZodPipe(filtrosVeiculosSchema)) filtros: FiltrosVeiculos,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.veiculos.listar(filtros, usuario);
+    return this.veiculos.listar(filtros, usuario, escopoDaSessao(usuario));
   }
 
   @Get('placa/:placa')
   @ApiOperation({ summary: 'Veículo pela placa (aceita ABC-1D23 ou abc1d23)' })
   @ApiOkResponse({ schema: veiculoDoc })
   porPlaca(@Param('placa') placa: string, @UsuarioAtual() usuario: Autenticado) {
-    return this.veiculos.porPlaca(placa, usuario);
+    return this.veiculos.porPlaca(placa, usuario, escopoDaSessao(usuario));
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Detalhe do veículo' })
   @ApiOkResponse({ schema: veiculoDoc })
   detalhe(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
-    return this.veiculos.detalhe(id, usuario);
+    return this.veiculos.detalhe(id, usuario, escopoDaSessao(usuario));
   }
 
   @Post()

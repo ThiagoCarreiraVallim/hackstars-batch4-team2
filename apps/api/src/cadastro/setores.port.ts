@@ -1,26 +1,52 @@
-// Setores que o gestor de filial acompanha (C4). Enquanto a tabela `usuario_departamentos`
-// não existe no main, a implementação só registra a escolha no audit_log.
-import { Injectable } from '@nestjs/common';
+// Setores que o gestor de filial acompanha (C4): departamentos gravados em
+// `usuario_departamentos` pelo mesmo repositório do PUT /usuarios/:logtoId/departamentos.
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { AuditoriaService } from '../core/auditoria.service';
+import { EscopoRepositorio } from '../escopo/escopo.repositorio';
+import { MSG_SETOR_DESCONTINUADO } from '../escopo/escopo.service';
 
-export abstract class SetoresDoGestor {
-  abstract definir(pessoaId: string, setorIds: string[], atorId: string): Promise<void>;
+export interface GestorAlvo {
+  pessoaId: string;
+  /** Linha em `usuarios` da pessoa; null = ainda sem conta sincronizada. */
+  usuarioId: string | null;
 }
 
-// TODO(C4): gravar em `usuario_departamentos` quando a issue do escopo por setor entrar.
+export abstract class SetoresDoGestor {
+  /** 422 se algum departamento não existe ou está descontinuado. */
+  abstract validar(departamentoIds: string[]): Promise<void>;
+  /** Substitui os setores do usuário da pessoa. Sem usuário: só fica no audit_log. */
+  abstract definir(alvo: GestorAlvo, departamentoIds: string[], atorId: string): Promise<void>;
+}
+
 @Injectable()
-export class SetoresDoGestorAuditoria extends SetoresDoGestor {
-  constructor(private readonly auditoria: AuditoriaService) {
+export class SetoresDoGestorDrizzle extends SetoresDoGestor {
+  constructor(
+    private readonly escopo: EscopoRepositorio,
+    private readonly auditoria: AuditoriaService,
+  ) {
     super();
   }
 
-  async definir(pessoaId: string, setorIds: string[], atorId: string): Promise<void> {
+  async validar(departamentoIds: string[]): Promise<void> {
+    const encontrados = await this.escopo.departamentosPorIds(departamentoIds);
+    if (encontrados.length !== new Set(departamentoIds).size) {
+      throw new UnprocessableEntityException('Setor não encontrado.');
+    }
+    if (encontrados.some((d) => !d.ativo)) {
+      throw new UnprocessableEntityException(MSG_SETOR_DESCONTINUADO);
+    }
+  }
+
+  async definir(alvo: GestorAlvo, departamentoIds: string[], atorId: string): Promise<void> {
+    if (alvo.usuarioId) {
+      await this.escopo.definirSetores(alvo.usuarioId, departamentoIds, atorId);
+    }
     await this.auditoria.registrar({
       atorId,
       acao: 'gestor.setores_definidos',
       entidade: 'condutor',
-      entidadeId: pessoaId,
-      dados: { setorIds },
+      entidadeId: alvo.pessoaId,
+      dados: { departamentoIds, usuarioId: alvo.usuarioId, pendente: !alvo.usuarioId },
     });
   }
 }

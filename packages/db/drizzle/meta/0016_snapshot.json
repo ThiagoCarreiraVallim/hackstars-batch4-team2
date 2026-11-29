@@ -1,5 +1,5 @@
 {
-  "id": "57166b6a-175b-4ae1-be03-700ec3a5e3b7",
+  "id": "2e6669b7-9944-4fe8-b1d4-3854545158a6",
   "prevId": "268fbac6-8494-4826-9f44-35ff209274a6",
   "version": "7",
   "dialect": "postgresql",
@@ -2200,6 +2200,21 @@
           "method": "btree",
           "with": {}
         },
+        "condutores_departamento_idx": {
+          "name": "condutores_departamento_idx",
+          "columns": [
+            {
+              "expression": "departamento_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "condutores_empresa_codigo_prime_uq": {
           "name": "condutores_empresa_codigo_prime_uq",
           "columns": [
@@ -2640,8 +2655,7 @@
         },
         "codigo": {
           "name": "codigo",
-          "type": "departamento_codigo",
-          "typeSchema": "public",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -2650,9 +2664,53 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "simulado": {
+          "name": "simulado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "departamentos_nome_uq": {
+          "name": "departamentos_nome_uq",
+          "columns": [
+            {
+              "expression": "lower(\"nome\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -3423,78 +3481,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.intervalos_revisao": {
-      "name": "intervalos_revisao",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "marca": {
-          "name": "marca",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "modelo": {
-          "name": "modelo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "intervalo_km": {
-          "name": "intervalo_km",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "atualizado_por": {
-          "name": "atualizado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "intervalos_revisao_marca_modelo_uq": {
-          "name": "intervalos_revisao_marca_modelo_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "marca",
-            "modelo"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "intervalos_revisao_intervalo_km_ck": {
-          "name": "intervalos_revisao_intervalo_km_ck",
-          "value": "\"intervalos_revisao\".\"intervalo_km\" BETWEEN 1000 AND 100000"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.liberacoes_abastecimento": {
@@ -5768,6 +5754,95 @@
       },
       "isRLSEnabled": false
     },
+    "public.usuario_departamentos": {
+      "name": "usuario_departamentos",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "departamento_id": {
+          "name": "departamento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "criado_por": {
+          "name": "criado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "usuario_departamentos_departamento_idx": {
+          "name": "usuario_departamentos_departamento_idx",
+          "columns": [
+            {
+              "expression": "departamento_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usuario_departamentos_usuario_id_usuarios_id_fk": {
+          "name": "usuario_departamentos_usuario_id_usuarios_id_fk",
+          "tableFrom": "usuario_departamentos",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "usuario_departamentos_departamento_id_departamentos_id_fk": {
+          "name": "usuario_departamentos_departamento_id_departamentos_id_fk",
+          "tableFrom": "usuario_departamentos",
+          "tableTo": "departamentos",
+          "columnsFrom": [
+            "departamento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usuario_departamentos_usuario_id_departamento_id_pk": {
+          "name": "usuario_departamentos_usuario_id_departamento_id_pk",
+          "columns": [
+            "usuario_id",
+            "departamento_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.usuarios": {
       "name": "usuarios",
       "schema": "",
@@ -6144,133 +6219,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.veiculo_condutores": {
-      "name": "veiculo_condutores",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "veiculo_id": {
-          "name": "veiculo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "condutor_id": {
-          "name": "condutor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "principal": {
-          "name": "principal",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "vinculado_em": {
-          "name": "vinculado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "vinculado_por": {
-          "name": "vinculado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "veiculo_condutores_principal_uq": {
-          "name": "veiculo_condutores_principal_uq",
-          "columns": [
-            {
-              "expression": "veiculo_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"veiculo_condutores\".\"principal\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "veiculo_condutores_condutor_idx": {
-          "name": "veiculo_condutores_condutor_idx",
-          "columns": [
-            {
-              "expression": "condutor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "veiculo_condutores_veiculo_id_veiculos_id_fk": {
-          "name": "veiculo_condutores_veiculo_id_veiculos_id_fk",
-          "tableFrom": "veiculo_condutores",
-          "tableTo": "veiculos",
-          "columnsFrom": [
-            "veiculo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "veiculo_condutores_condutor_id_condutores_id_fk": {
-          "name": "veiculo_condutores_condutor_id_condutores_id_fk",
-          "tableFrom": "veiculo_condutores",
-          "tableTo": "condutores",
-          "columnsFrom": [
-            "condutor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "veiculo_condutores_veiculo_condutor_uq": {
-          "name": "veiculo_condutores_veiculo_condutor_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "veiculo_id",
-            "condutor_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.veiculos": {
       "name": "veiculos",
       "schema": "",
@@ -6436,6 +6384,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "crlv_validade": {
+          "name": "crlv_validade",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         },
         "codigo_prime": {
           "name": "codigo_prime",
@@ -6832,20 +6786,6 @@
         "localiza",
         "transamerica",
         "locacao_americas"
-      ]
-    },
-    "public.departamento_codigo": {
-      "name": "departamento_codigo",
-      "schema": "public",
-      "values": [
-        "servicos",
-        "comercial",
-        "pecas",
-        "administrativo",
-        "oficina",
-        "corporativo",
-        "estoque",
-        "consorcio"
       ]
     },
     "public.documento_tipo": {

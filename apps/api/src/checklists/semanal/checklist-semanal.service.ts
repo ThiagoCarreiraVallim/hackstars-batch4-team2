@@ -46,7 +46,7 @@ import {
   type VeiculoSemana,
 } from './checklist-semanal.repositorio';
 import { gestoresDoVeiculo, interseccao, montarNotificacoes, semRepetir } from './destinatarios';
-import { ESCOPO, type PortaEscopo } from './escopo.stub';
+import { ESCOPO, type PortaEscopo } from './escopo';
 
 export const AGENTE = Symbol('AGENTE');
 export type AgenteNotificacoes = Pick<AgenteClient, 'configurado' | 'enviarNotificacoes'>;

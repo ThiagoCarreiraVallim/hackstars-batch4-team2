@@ -33,4 +33,27 @@ describe('UsuarioForm', () => {
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="diretoria"/);
     expect(html).not.toMatch(/<input[^>]*checked=""[^>]*value="admin_ti"/);
   });
+
+  it('gestor de filial marcado mostra os setores (C4) com a dica e o erro', () => {
+    const html = renderToStaticMarkup(
+      <UsuarioForm
+        modo="editar"
+        papeis={[...papeis, { valor: 'gestor_filial', rotulo: 'Gestor de filial' }]}
+        acao={acao}
+        setores={[{ id: 'd1', nome: 'Serviços' }]}
+        inicial={{ username: 'g', nome: 'G', papeis: ['gestor_filial'], departamentos: ['d1'] }}
+      />,
+    );
+    expect(html).toContain('Setores que este gestor acompanha');
+    expect(html).toContain(
+      'O gestor só vê veículos, pessoas, gastos e metas dos setores marcados.',
+    );
+    expect(html).toContain('<input type="hidden" name="departamentos" value="d1"/>');
+  });
+  it('sem gestor de filial, sem o grupo de setores', () => {
+    const html = renderToStaticMarkup(
+      <UsuarioForm modo="criar" papeis={papeis} acao={acao} setores={[{ id: 'd1', nome: 'X' }]} />,
+    );
+    expect(html).not.toContain('Setores que este gestor acompanha');
+  });
 });

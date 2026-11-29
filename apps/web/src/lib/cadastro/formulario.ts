@@ -33,7 +33,8 @@ export function lerPessoa(form: FormData, modo: 'criar' | 'corrigir'): Leitura {
   if (!filialId) erros.push('Escolha a filial.');
   const setorIds = form.getAll('setor_ids').map(String).filter(Boolean);
   const setorId = ouNulo(texto(form, 'setor_id'));
-  if (papel === 'gestor_filial' && !setorIds.length && !setorId) {
+  // na correção, nenhum marcado = mantém os setores atuais
+  if (papel === 'gestor_filial' && modo === 'criar' && !setorIds.length) {
     erros.push('Marque pelo menos um setor para o gestor.');
   }
   const celularesTexto = texto(form, 'celulares');

@@ -1,3 +1,4 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { FILIAL_A, FILIAL_B } from '../__fixtures__/acessos';
 import {
@@ -15,7 +16,11 @@ import {
   frotaDe,
   textoDoRegistro,
 } from './cadastro.service';
-import { criarPessoaSchema, criarVeiculoCadastroSchema } from './cadastro.schema';
+import {
+  MSG_SETOR_DO_GESTOR,
+  criarPessoaSchema,
+  criarVeiculoCadastroSchema,
+} from './cadastro.schema';
 import type { SetoresDoGestor } from './setores.port';
 
 const JOAO = 'c0000000-0000-4000-8000-000000000001';
@@ -61,7 +66,10 @@ function montar() {
     }),
     trocarPapel: vi.fn().mockResolvedValue(true),
   };
-  const setores = { definir: vi.fn().mockResolvedValue(undefined) };
+  const setores = {
+    validar: vi.fn().mockResolvedValue(undefined),
+    definir: vi.fn().mockResolvedValue(undefined),
+  };
   const servico = new CadastroService(
     repo,
     acessos as unknown as AcessosService,
@@ -123,19 +131,43 @@ describe('CadastroService.criarPessoa', () => {
     });
   });
 
-  it('gestor de filial: grava os setores pela porta e usa o 1º como setor', async () => {
-    const { servico, setores, repo } = montar();
+  it('gestor de filial: valida antes, grava os setores no usuário criado pelo acesso', async () => {
+    const { servico, setores, repo, acessos } = montar();
+    acessos.criarAcesso.mockImplementationOnce(async (pessoaId: string) => {
+      // criarAcesso sincroniza a linha em `usuarios`
+      repo.pessoas.find((p) => p.id === pessoaId)!.usuarioId = 'u-rita';
+      return { senhaTemporaria: '482913', logtoId: 'logto-1', telefones: [] };
+    });
     await servico.criarPessoa(
-      novaPessoa({ papel: 'gestor_filial', setorIds: [SETOR, SETOR_2], veiculoId: null }),
+      novaPessoa({ papel: 'gestor_filial', setorIds: [SETOR, SETOR_2, SETOR], veiculoId: null }),
       frota,
       AGORA,
     );
-    expect(repo.pessoas.at(-1)!.setorId).toBe(SETOR);
+    const criada = repo.pessoas.at(-1)!;
+    expect(criada.setorId).toBeNull();
+    expect(setores.validar).toHaveBeenCalledWith([SETOR, SETOR_2]);
     expect(setores.definir).toHaveBeenCalledWith(
-      repo.pessoas.at(-1)!.id,
+      { pessoaId: criada.id, usuarioId: 'u-rita' },
       [SETOR, SETOR_2],
       'logto-ana',
     );
+  });
+
+  it('gestor com setor inválido: 422 antes de criar a pessoa', async () => {
+    const { servico, setores, repo } = montar();
+    const antes = repo.pessoas.length;
+    setores.validar.mockRejectedValueOnce(
+      new UnprocessableEntityException('Setor não encontrado.'),
+    );
+    await expect(
+      servico.criarPessoa(
+        novaPessoa({ papel: 'gestor_filial', setorIds: [SETOR], veiculoId: null }),
+        frota,
+        AGORA,
+      ),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(repo.pessoas).toHaveLength(antes);
+    expect(setores.definir).not.toHaveBeenCalled();
   });
 
   it('Logto fora do ar: pessoa fica criada, sem senha e com aviso', async () => {
@@ -197,13 +229,21 @@ describe('CadastroService.corrigirPessoa', () => {
 
   it('virar gestor: setores pela porta; celular de outra pessoa: 409; inexistente: 404', async () => {
     const { servico, setores } = montar();
+    await expect(
+      servico.corrigirPessoa(MARIA, { papel: 'gestor_filial' }, frota, AGORA),
+    ).rejects.toMatchObject({ status: 422, message: MSG_SETOR_DO_GESTOR });
     await servico.corrigirPessoa(
       MARIA,
       { papel: 'gestor_filial', setorIds: [SETOR_2] },
       frota,
       AGORA,
     );
-    expect(setores.definir).toHaveBeenCalledWith(MARIA, [SETOR_2], 'logto-ana');
+    expect(setores.validar).toHaveBeenCalledWith([SETOR_2]);
+    expect(setores.definir).toHaveBeenCalledWith(
+      { pessoaId: MARIA, usuarioId: null },
+      [SETOR_2],
+      'logto-ana',
+    );
     await expect(
       servico.corrigirPessoa(MARIA, { celulares: ['+5565999990001'] }, frota, AGORA),
     ).rejects.toMatchObject({ status: 409 });

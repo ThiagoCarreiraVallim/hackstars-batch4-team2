@@ -269,6 +269,15 @@ export class CadastroApi {
       .parse(await this.chamar('GET', '/subunidades?tipo=centro_custo&ativo=true'));
   }
 
+  /** C4: departamentos ativos, os setores que o gestor de filial acompanha. */
+  async setoresGestor(): Promise<Opcao[]> {
+    return z
+      .array(z.object({ id: z.string(), nome: z.string(), ativo: z.boolean() }))
+      .parse(await this.chamar('GET', '/departamentos'))
+      .filter((d) => d.ativo)
+      .map(({ id, nome }) => ({ id, nome }));
+  }
+
   async veiculosOpcoes(): Promise<OpcaoVeiculo[]> {
     return z.array(veiculoOpcaoSchema).parse(await this.chamar('GET', '/veiculos?limite=1000'));
   }

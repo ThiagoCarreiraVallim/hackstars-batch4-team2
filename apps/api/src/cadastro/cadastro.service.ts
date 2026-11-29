@@ -16,6 +16,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { escopoDaSessao } from '../auth/escopo';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
@@ -30,13 +31,14 @@ import {
   type PessoaCadastro,
   type VeiculoCadastro,
 } from './cadastro.repositorio';
-import type {
-  CorrigirPessoa,
-  CorrigirVeiculo,
-  CriarPessoa,
-  CriarVeiculoCadastro,
-  FiltrosPessoas,
-  FiltrosVeiculosCadastro,
+import {
+  MSG_SETOR_DO_GESTOR,
+  type CorrigirPessoa,
+  type CorrigirVeiculo,
+  type CriarPessoa,
+  type CriarVeiculoCadastro,
+  type FiltrosPessoas,
+  type FiltrosVeiculosCadastro,
 } from './cadastro.schema';
 import { SetoresDoGestor } from './setores.port';
 
@@ -251,7 +253,9 @@ export class CadastroService {
     this.exigirCadastro(u, d.papel, d.filialId);
     await this.conferirCelulares(d.celulares, u);
     const gestor = d.papel === 'gestor_filial';
-    const setorIds = gestor ? [...new Set([...(d.setorId ? [d.setorId] : []), ...d.setorIds])] : [];
+    // C4: setores do gestor são departamentos; `setorId` segue sendo a subunidade da pessoa
+    const setorIds = gestor ? [...new Set(d.setorIds)] : [];
+    if (gestor) await this.setores.validar(setorIds);
     const condutor = d.papel === 'condutor';
     const pessoaId = await this.repo.criarPessoa(
       {
@@ -259,7 +263,7 @@ export class CadastroService {
         cargo: d.cargo,
         papel: d.papel,
         filialId: d.filialId,
-        setorId: d.setorId ?? setorIds[0] ?? null,
+        setorId: d.setorId ?? null,
         telefones: d.celulares,
         cnhValidade: d.cnhValidade,
         cotaLitrosMes: condutor ? (d.cotaLitrosMes ?? 120) : d.cotaLitrosMes,
@@ -267,7 +271,6 @@ export class CadastroService {
       },
       agora,
     );
-    if (gestor) await this.setores.definir(pessoaId, setorIds, atorId(u));
     await this.auditoria.registrar({
       atorId: atorId(u),
       acao: 'pessoa.cadastrada',
@@ -281,17 +284,31 @@ export class CadastroService {
       },
     });
     const base = { pessoaId, nome: d.nome, papel: d.papel };
-    try {
-      const acesso = await this.acessos.criarAcesso(pessoaId, u);
-      return { ...base, senhaTemporaria: acesso.senhaTemporaria, telefones: acesso.telefones };
-    } catch {
-      return {
+    const resposta = await this.acessos.criarAcesso(pessoaId, u).then(
+      (acesso) => ({
+        ...base,
+        senhaTemporaria: acesso.senhaTemporaria as string | null,
+        telefones: acesso.telefones,
+      }),
+      () => ({
         ...base,
         senhaTemporaria: null,
         telefones: d.celulares.map(mascararCelular),
         aviso: AVISO_SEM_ACESSO,
-      };
-    }
+      }),
+    );
+    // depois do acesso: criarAcesso sincroniza a linha em `usuarios` que recebe os setores
+    if (gestor) await this.definirSetores(pessoaId, setorIds, u);
+    return resposta;
+  }
+
+  private async definirSetores(pessoaId: string, setorIds: string[], u: Autenticado) {
+    const pessoa = await this.repo.pessoa(pessoaId);
+    await this.setores.definir(
+      { pessoaId, usuarioId: pessoa?.usuarioId ?? null },
+      setorIds,
+      atorId(u),
+    );
   }
 
   async corrigirPessoa(id: string, d: CorrigirPessoa, u: Autenticado, agora = new Date()) {
@@ -308,14 +325,14 @@ export class CadastroService {
       ...(d.celulares !== undefined && { telefones: d.celulares }),
       ...(d.cnhValidade !== undefined && { cnhValidade: d.cnhValidade }),
     };
-    if (papel === 'gestor_filial' && d.setorIds?.length && mudar.setorId === undefined) {
-      mudar.setorId =
-        antes.setorId && d.setorIds.includes(antes.setorId) ? antes.setorId : d.setorIds[0]!;
+    const virouGestor = papel === 'gestor_filial' && antes.papel !== 'gestor_filial';
+    if (virouGestor && !d.setorIds?.length) {
+      throw new UnprocessableEntityException(MSG_SETOR_DO_GESTOR);
     }
+    const setorIds =
+      papel === 'gestor_filial' && d.setorIds?.length ? [...new Set(d.setorIds)] : [];
+    if (setorIds.length) await this.setores.validar(setorIds);
     await this.repo.corrigirPessoa(id, mudar, agora);
-    if (papel === 'gestor_filial' && d.setorIds) {
-      await this.setores.definir(id, d.setorIds, atorId(u));
-    }
     let aviso: string | undefined;
     if (d.papel && d.papel !== antes.papel) {
       aviso = await this.acessos.trocarPapel(id, d.papel).then(
@@ -323,6 +340,7 @@ export class CadastroService {
         () => AVISO_PAPEL,
       );
     }
+    if (setorIds.length) await this.definirSetores(id, setorIds, u);
     const depois = (await this.repo.pessoa(id))!;
     const [a, b] = [itemPessoa(antes, agora), itemPessoa(depois, agora)];
     await this.auditoria.registrar({

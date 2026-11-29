@@ -192,7 +192,11 @@ describe('FichaVeiculoService', () => {
 
   it('condutores: telefone mascarado sem dados_pessoais:ler; nunca CPF/CNH', async () => {
     const { service } = montar();
-    const [filial] = await service.condutores(POLO.id, pessoa('gestor_filial'), AGORA_FICHA);
+    const [filial] = await service.condutores(
+      POLO.id,
+      pessoa('gestor_filial', { filialId: POLO.filialId }),
+      AGORA_FICHA,
+    );
     expect(filial).toMatchObject({
       telefones: ['(65) •••••-0001'],
       cnhSituacao: 'vence_30d',

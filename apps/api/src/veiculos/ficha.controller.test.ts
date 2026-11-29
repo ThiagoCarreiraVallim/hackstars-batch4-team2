@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ArmazenamentoMemoria } from '../__fixtures__/armazenamento';
 import { FichaVeiculoRepositorioFalso, PESSOA_A, PESSOA_B } from '../__fixtures__/ficha-veiculo';
 import { TOKEN_SERVICO, criarAppModulo, type AppModulo } from '../__fixtures__/modulo';
-import { POLO, VeiculosRepositorioFalso } from '../__fixtures__/veiculos';
+import { FILIAL_SINOP, POLO, VeiculosRepositorioFalso } from '../__fixtures__/veiculos';
 import { Armazenamento } from '../armazenamento/armazenamento';
 import { FichaVeiculoRepositorio } from './ficha.repositorio';
 import { VeiculosModule } from './veiculos.module';
@@ -25,6 +25,13 @@ describe('FichaVeiculoController (HTTP)', () => {
       [VeiculosRepositorio, new VeiculosRepositorioFalso()],
       [Armazenamento, new ArmazenamentoMemoria()],
     ]);
+    // gestor de filial de Sinop, a filial do Polo (C4: sem filial ele não vê nada)
+    await t.usuarios.salvarDoLogto({
+      logtoId: 'sub-filial',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: FILIAL_SINOP,
+    });
   });
   afterAll(() => t.fechar());
 

@@ -108,6 +108,10 @@ describe('CadastroApi', () => {
     const { http, api } = montar(
       json([{ id: 'f1', nome: 'Sinop', cidade: 'x' }]),
       json([{ id: 's1', nome: 'Serviços', filial_id: null }]),
+      json([
+        { id: 'd1', codigo: 'pecas', nome: 'Peças', ativo: true, pessoas: 0, veiculos: 0 },
+        { id: 'd2', codigo: 'antigo', nome: 'Antigo', ativo: false, pessoas: 0, veiculos: 0 },
+      ]),
       json([{ id: 'v1', placa: 'ABC1D23', filial_id: 'f1' }]),
       json([{ id: 'c1', nome: 'João', filial_id: 'f1' }]),
       json([{ ocorrido_em: '2026-11-29T12:00:00Z', texto: 'Veículo ABC1D23 cadastrado por Ana' }]),
@@ -115,11 +119,13 @@ describe('CadastroApi', () => {
     );
     expect(await api.filiais()).toEqual([{ id: 'f1', nome: 'Sinop' }]);
     expect(await api.setores()).toEqual([{ id: 's1', nome: 'Serviços', filialId: null }]);
+    expect(await api.setoresGestor()).toEqual([{ id: 'd1', nome: 'Peças' }]);
     expect((await api.veiculosOpcoes())[0]!.placa).toBe('ABC1D23');
     expect((await api.condutoresOpcoes())[0]!.filialId).toBe('f1');
     expect((await api.registro())[0]!.texto).toContain('ABC1D23');
     expect(await api.idPorPlaca('ABC1D23')).toBe('v1');
     expect(chamada(http, 1)[0]).toBe('http://api/subunidades?tipo=centro_custo&ativo=true');
+    expect(chamada(http, 2)[0]).toBe('http://api/departamentos');
   });
 
   it('erros viram ApiError com a mensagem da API', async () => {
