@@ -74,6 +74,14 @@ def _desembrulhar(message: dict[str, Any]) -> dict[str, Any]:
     return message
 
 
+def duracao_audio(bruto: dict[str, Any]) -> int | None:
+    """Segundos do `audioMessage` (o WhatsApp informa antes de baixar); None se não veio."""
+    message = bruto.get("message")
+    audio = _desembrulhar(message).get("audioMessage") if isinstance(message, dict) else None
+    segundos = audio.get("seconds") if isinstance(audio, dict) else None
+    return segundos if isinstance(segundos, int) and not isinstance(segundos, bool) else None
+
+
 def _timestamp(valor: Any) -> datetime:
     if isinstance(valor, dict):  # Long do protobuf: {"low": ..., "high": ...}
         valor = valor.get("low")

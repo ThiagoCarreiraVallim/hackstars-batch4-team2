@@ -34,6 +34,7 @@ from agent.notificacoes_registro import RegistroNotificacoes, criar_registro
 from agent.resumos import ItemResumo, PedidoResumos, ProcessarResumos, processar_resumos
 from agent.whatsapp.evolution import EvolutionClient
 from agent.whatsapp.processamento import CacheDedupe, ClienteWhatsApp, processar
+from agent.whatsapp.transcricao import Transcrever, criar_transcritor
 from agent.whatsapp.webhook import numero_permitido, parse_webhook
 
 log = logging.getLogger(__name__)
@@ -88,10 +89,13 @@ def criar_app(
     resumos: ProcessarResumos | None = None,
     hoje: Callable[[], str] = _hoje_mt,
     chat: ObterServico | None = None,
+    transcrever: Transcrever | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     evolution = cliente or EvolutionClient.from_settings(settings)
     responder = responder or _responder_padrao
+    # mensagens de voz viram texto antes do agente (None sem OPENROUTER_API_KEY)
+    transcrever = transcrever or criar_transcritor(settings)
     dedupe = dedupe or CacheDedupe()
     lembretes = lembretes or _lembretes_padrao
     notificacoes = notificacoes or _notificacoes_padrao
@@ -182,7 +186,7 @@ def criar_app(
                 ignoradas += 1
                 continue
             log.info("mensagem aceita id=%s midia=%s", ev.msg.id_mensagem, ev.msg.midia is not None)
-            tarefas.add_task(processar, ev, evolution, responder)
+            tarefas.add_task(processar, ev, evolution, responder, transcrever)
             aceitas += 1
         return {"aceitas": aceitas, "ignoradas": ignoradas}
 

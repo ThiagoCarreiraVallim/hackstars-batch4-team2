@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_model: str = "anthropic/claude-sonnet-4.5"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # transcrição das mensagens de voz (mesma chave); precisa aceitar `input_audio` em OGG/Opus
+    openrouter_modelo_transcricao: str = "google/gemini-2.5-flash"
 
     evolution_api_url: str = "http://localhost:8080"
     evolution_api_key: str = ""

@@ -390,7 +390,11 @@ CHECKPOINT_DB_URL_TESTE=postgresql://agente:agente@localhost:5432/agente uv run 
 - Mensagens com foto vão para o checkpoint com a imagem em base64; se o banco crescer demais,
   guarde só o hash e o link do S3.
 - Sem retry no envio; a Evolution não reenvia o webhook se o agente estiver fora.
-- Áudio chega em base64 para o agente; transcrição fica com ele.
+- Mensagem de voz: `whatsapp/transcricao.py` transcreve (OpenRouter, `OPENROUTER_MODELO_TRANSCRICAO`,
+  OGG/Opus direto, sem ffmpeg) e o texto segue como se a pessoa tivesse digitado, nos dois
+  grafos e no sim/não. Até 2 min / 5 MB; acima disso ou em falha, responde pedindo outro áudio
+  ou texto. Transcrição de até 120 caracteres volta como "🎤 Entendi: …". O áudio não vai para
+  disco, log nem checkpoint; o log leva só o tamanho da transcrição.
 - Respostas só em texto (sem botões, listas ou envio de mídia).
 - Fotos do checklist e do chamado ficam só na memória do processo até a confirmação (o
   registro pendente guarda só o hash); se o agente reiniciar no meio, ele pede as fotos de
