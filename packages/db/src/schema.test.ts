@@ -31,6 +31,7 @@ import {
   PRODUTOS_POSTO,
   SELOS_POSTO,
   EMPRESTIMO_SITUACOES,
+  TIPOS_RESUMO,
   REGRA_ESCOPOS,
   REVISAO_SITUACOES,
   SUBUNIDADE_TIPOS,
@@ -92,6 +93,7 @@ describe('schema do banco × domínio', () => {
     ['origem_preco', schema.origemPreco.enumValues, ORIGENS_PRECO],
     ['selo_posto', schema.seloPosto.enumValues, SELOS_POSTO],
     ['emprestimo_situacao', schema.emprestimoSituacao.enumValues, EMPRESTIMO_SITUACOES],
+    ['resumo_tipo', schema.resumoTipo.enumValues, TIPOS_RESUMO],
   ])('enum %s igual ao domínio', (_nome, banco, dominio) => {
     expect(banco).toEqual([...dominio]);
   });

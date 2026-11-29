@@ -49,6 +49,7 @@ from langgraph.types import interrupt
 from agent.analitico import planejador
 from agent.analitico.api import ResultadoMcp
 from agent.analitico.artefatos import normalizar, quantias_do_artefato
+from agent.analitico.escrita import ESCRITAS
 from agent.analitico.estado import ContextoAnalitico, Estado, estado_do_turno
 from agent.analitico.politica import escrita, montar_catalogo, nomes_por_tipo, titulos
 from agent.analitico.prompt import prompt_sistema
@@ -169,7 +170,9 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
         return {
             **estado_do_turno(),
             "perfil": ctx.perfil.model_dump(),
-            "catalogo": montar_catalogo(ferramentas, ctx.perfil),
+            "catalogo": montar_catalogo(
+                ferramentas, ctx.perfil, () if ctx.somente_leitura else ESCRITAS
+            ),
             "hoje": ctx.hoje().isoformat(),
         }
 

@@ -83,6 +83,18 @@ min`, sem liberar, e avisa usuários e gestores (C1 `checklist_em_aprovacao`).
   EventBridge. Seed simulado: `packages/db/src/seed-checklist-semanal.ts` (placas `CKS...`, um
   veículo em cada status).
 
+### Resumos agendados por WhatsApp (#104)
+
+- `GET` e `PUT /agente/assinaturas`: a própria pessoa (sessão do web ou token delegado do
+  agente) liga e desliga `semanal_filial`, `mensal_diretoria` e `diario_bloqueios`
+  (`agente_assinaturas`). Quem pode assinar cada tipo: `PAPEIS_RESUMO` em `@frota/domain`.
+  Auditoria `agente_assinatura.alterada` com o canal (`web` ou `whatsapp`).
+- **Tick** (`ResumosAgendadosService`, `RESUMOS_TICK_INTERVALO_S`; vazio = o do checklist; ou
+  `pnpm resumos:tick`): na hora marcada (Cuiabá, janela de 3 h) reserva o envio com um UPDATE
+  condicional em `ultimo_envio_em` e manda `POST {AGENTE_URL}/resumos` com o token do C1. Só
+  vai para quem tem consentimento (#100), telefone e o papel do tipo. Falha do agente desfaz a
+  reserva; o agente também ignora `id_evento` repetido.
+
 ## Problemas comuns
 
 - **A API não sobe:** alguma variável do `.env` falta ou é inválida; a mensagem diz qual.

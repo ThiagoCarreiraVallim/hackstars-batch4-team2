@@ -10,6 +10,7 @@
     "start": "node --enable-source-maps dist/main.js",
     "checklists:tick": "node --env-file-if-exists=.env --import tsx src/checklist-semanal.cli.ts",
     "lembretes:checklist": "pnpm checklists:tick",
+    "resumos:tick": "node --env-file-if-exists=.env --import tsx src/resumos-agendados.cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

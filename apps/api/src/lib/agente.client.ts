@@ -1,3 +1,4 @@
+import type { TipoResumo } from '@frota/domain';
 import { z } from 'zod';
 
 /** Falha ao falar com o agente. `status` segue a semântica HTTP (502 ou 503); sem dado pessoal. */
@@ -50,6 +51,24 @@ const respostaNotificacoes = z.object({
 
 export type ResultadoNotificacoes = z.infer<typeof respostaNotificacoes>;
 
+/** Datas AAAA-MM-DD (inclusivas), no relógio de Cuiabá. */
+export interface IntervaloResumo {
+  de: string;
+  ate: string;
+}
+
+/** Um resumo agendado (#104): o agente roda o grafo analítico pela pessoa e envia. */
+export interface ResumoAgendado {
+  /** `resumo:<tipo>:<usuario>:<data do agendamento>`; o agente não repete. */
+  idEvento: string;
+  tipo: TipoResumo;
+  usuarioId: string;
+  /** E.164 (+5566999990001). Nunca vai para log nem para mensagem de erro. */
+  telefone: string;
+  periodo: IntervaloResumo;
+  anterior: IntervaloResumo | null;
+}
+
 /** Cliente do agente de WhatsApp (apps/agent). Erros nunca levam o corpo da resposta. */
 export class AgenteClient {
   private readonly http: typeof fetch;
@@ -65,32 +84,57 @@ export class AgenteClient {
 
   /** C1: POST /notificacoes. O agente envia em background e ignora `id_evento` repetido. */
   async enviarNotificacoes(itens: Notificacao[]): Promise<ResultadoNotificacoes> {
+    return this.postar('/notificacoes', 'os avisos', {
+      itens: itens.map((i) => ({
+        id_evento: i.idEvento,
+        tipo: i.tipo,
+        pessoa_id: i.pessoaId,
+        telefone: i.telefone,
+        dados: i.dados,
+      })),
+    });
+  }
+
+  /**
+   * #104: POST /resumos, com o mesmo token do C1. O agente confere o consentimento, roda o
+   * grafo analítico com a pergunta fixa do tipo e envia em background.
+   */
+  async enviarResumos(itens: ResumoAgendado[]): Promise<ResultadoNotificacoes> {
+    return this.postar('/resumos', 'os resumos', {
+      itens: itens.map((i) => ({
+        id_evento: i.idEvento,
+        tipo: i.tipo,
+        usuario_id: i.usuarioId,
+        telefone: i.telefone,
+        periodo: i.periodo,
+        anterior: i.anterior,
+      })),
+    });
+  }
+
+  private async postar(
+    caminho: string,
+    oque: string,
+    corpo: unknown,
+  ): Promise<ResultadoNotificacoes> {
     if (!this.options.notificacaoToken) {
       throw new AgenteErro(503, 'Agente não configurado: defina AGENTE_NOTIFICACAO_TOKEN');
     }
     let res: Response;
     try {
-      res = await this.http(`${this.options.url}/notificacoes`, {
+      res = await this.http(`${this.options.url}${caminho}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'x-notificacao-token': this.options.notificacaoToken,
         },
-        body: JSON.stringify({
-          itens: itens.map((i) => ({
-            id_evento: i.idEvento,
-            tipo: i.tipo,
-            pessoa_id: i.pessoaId,
-            telefone: i.telefone,
-            dados: i.dados,
-          })),
-        }),
+        body: JSON.stringify(corpo),
         signal: AbortSignal.timeout(this.options.timeoutMs ?? 30_000),
       });
     } catch {
       throw new AgenteErro(502, 'Agente indisponível');
     }
-    if (!res.ok) throw new AgenteErro(502, `Agente recusou os avisos (HTTP ${res.status})`);
+    if (!res.ok) throw new AgenteErro(502, `Agente recusou ${oque} (HTTP ${res.status})`);
     const dados = respostaNotificacoes.safeParse(await res.json().catch(() => null));
     if (!dados.success) throw new AgenteErro(502, 'Resposta inválida do agente');
     return dados.data;

@@ -93,3 +93,9 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   sessão com C4 e mascarado (`revelar` + `dados_pessoais:ler`, auditado). `POST`, `PATCH` e
   `DELETE` dos telefones: sessão precisa de `podeCadastrar` (403) e de C4 ou do próprio cadastro
   (404) e recebe o número mascarado; o token de serviço segue sem C4 e em E.164.
+- **Resumos agendados (#104)** (`src/agente-assinaturas/`): `GET|PUT /agente/assinaturas` da
+  própria pessoa (sessão ou token delegado; serviço = 403), tabela `agente_assinaturas`, regra
+  de agenda e período em `@frota/domain` › `resumos-agendados.ts`. Tick no padrão do checklist
+  (`RESUMOS_TICK_INTERVALO_S`, vazio = `CHECKLIST_TICK_INTERVALO_S`; `pnpm resumos:tick`):
+  reserva com UPDATE condicional em `ultimo_envio_em` (idempotente por período) e chama
+  `AgenteClient.enviarResumos` (`POST /resumos`, mesmo token do C1).

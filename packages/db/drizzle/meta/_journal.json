@@ -169,6 +169,13 @@
       "when": 1795944899272,
       "tag": "0023_usuarios_agente_consentimento",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795949145182,
+      "tag": "0024_agente_assinaturas",
+      "breakpoints": true
     }
   ]
 }
