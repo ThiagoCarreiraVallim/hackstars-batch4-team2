@@ -29,6 +29,7 @@ const pessoa = (extra: Partial<Autenticado>): Autenticado => ({
   logtoId: 'sub-pessoa',
   nome: null,
   email: null,
+  trocarSenha: false,
   papel: null,
   papeis: [],
   escopos: [],
