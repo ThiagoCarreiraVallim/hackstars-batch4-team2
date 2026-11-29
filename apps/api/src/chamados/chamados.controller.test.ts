@@ -213,7 +213,7 @@ describe('ChamadosController (HTTP)', () => {
       .expect(200);
   });
 
-  it('arquivo da evidência: gestão baixa, condutor sem vínculo recebe 403', async () => {
+  it('arquivo da evidência: gestão baixa; condutor que não abriu e fora da área recebe 404', async () => {
     const c = repo.linhas[0]!;
     const ev = c.evidencias[0]!;
     const r = await http()
@@ -224,6 +224,6 @@ describe('ChamadosController (HTTP)', () => {
     await http()
       .get(`/chamados/${c.id}/evidencias/${ev.id}/arquivo`)
       .set('Authorization', CONDUTOR)
-      .expect(403);
+      .expect(404);
   });
 });

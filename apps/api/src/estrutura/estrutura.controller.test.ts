@@ -18,6 +18,15 @@ const SINOP = {
   atualizadoEm: AGORA,
 };
 
+const DEPTO = {
+  id: '7a000000-0000-4000-8000-0000000000d1',
+  codigo: 'servicos',
+  nome: 'Serviços',
+  ativo: true,
+  pessoas: 1,
+  veiculos: 2,
+};
+
 describe('EstruturaController (HTTP)', () => {
   let t: AppModulo;
   const repo = {
@@ -37,6 +46,11 @@ describe('EstruturaController (HTTP)', () => {
     criarFilial: vi.fn(async () => SINOP),
     atualizarFilial: vi.fn(),
     departamentos: vi.fn().mockResolvedValue([]),
+    departamentoPorId: vi.fn(async (id: string) => (id === DEPTO.id ? { ...DEPTO } : null)),
+    departamentoPorNome: vi.fn().mockResolvedValue(null),
+    codigosDepartamento: vi.fn().mockResolvedValue([]),
+    criarDepartamento: vi.fn(async (d: object) => ({ ...DEPTO, ...d })),
+    atualizarDepartamento: vi.fn(async (_id: string, d: object) => ({ ...DEPTO, ...d })),
     subunidades: vi.fn().mockResolvedValue([]),
     subunidadePorId: vi.fn(),
     criarSubunidade: vi.fn(),
@@ -65,7 +79,7 @@ describe('EstruturaController (HTTP)', () => {
       veiculos: 1,
       empresa_id: null,
     });
-    expect(repo.filiais).toHaveBeenCalledWith({ busca: 'sin' });
+    expect(repo.filiais).toHaveBeenCalledWith({ busca: 'sin' }, expect.anything());
   });
 
   it('GET /filiais/:id e /filiais/:id/veiculos', async () => {
@@ -159,5 +173,59 @@ describe('EstruturaController (HTTP)', () => {
     expect(t.auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ acao: 'filial.criada', atorId: 'sub-ana' }),
     );
+  });
+
+  it('departamentos: incluir_inativos, POST e PATCH com veiculos:editar (C4)', async () => {
+    await t
+      .http()
+      .get('/departamentos?incluir_inativos=1')
+      .set('Authorization', tokenPessoa('sub-g', 'gestor_filial'))
+      .expect(403);
+    await t
+      .http()
+      .get('/departamentos?incluir_inativos=1')
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .expect(200);
+    expect(repo.departamentos).toHaveBeenLastCalledWith({ incluirInativos: true, ids: undefined });
+
+    await t
+      .http()
+      .post('/departamentos')
+      .set('Authorization', tokenPessoa('sub-g', 'gestor_filial'))
+      .send({ nome: 'Locação' })
+      .expect(403);
+    await t
+      .http()
+      .post('/departamentos')
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({ nome: ' x ' })
+      .expect(400);
+    const criado = await t
+      .http()
+      .post('/departamentos')
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({ nome: '  Locação  ' })
+      .expect(201);
+    expect(criado.body).toMatchObject({ codigo: 'locacao', nome: 'Locação' });
+
+    const emUso = await t
+      .http()
+      .patch(`/departamentos/${DEPTO.id}`)
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({ ativo: false })
+      .expect(409);
+    expect(emUso.body).toMatchObject({ codigo: 'departamento_em_uso', pessoas: 1, veiculos: 2 });
+    await t
+      .http()
+      .patch(`/departamentos/${DEPTO.id}`)
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({ ativo: false, confirmar: true })
+      .expect(200);
+    await t
+      .http()
+      .patch(`/departamentos/${DEPTO.id}`)
+      .set('Authorization', tokenPessoa('sub-ana'))
+      .send({})
+      .expect(400);
   });
 });

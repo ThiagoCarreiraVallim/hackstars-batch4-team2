@@ -65,6 +65,11 @@ export const configSchema = z
     /** API do Prime para liberar o cartão quando o checklist chega. Vazio = só no banco. */
     PRIME_API_URL: opcional(z.url()),
     PRIME_API_TOKEN: opcional(z.string().min(1)),
+    /**
+     * Chave HMAC da pseudonimização (mesma do `importar:prime`, ≥ 32 caracteres). Vazia = a
+     * importação da base de pessoas responde 503. Nunca vai para log, resposta ou audit_log.
+     */
+    PRIME_ANONIMIZACAO_CHAVE: opcional(z.string()),
     /** Agente de WhatsApp (apps/agent): recebe os avisos do checklist semanal (C1). */
     AGENTE_URL: z
       .url()

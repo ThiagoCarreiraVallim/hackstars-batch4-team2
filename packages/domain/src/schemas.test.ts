@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { chamadoSchema, placaSchema, veiculoSchema } from './schemas';
+import {
+  chamadoSchema,
+  DEPARTAMENTOS,
+  departamentoSchema,
+  placaSchema,
+  veiculoSchema,
+} from './schemas';
 
 describe('schemas', () => {
   it('placaSchema normaliza e valida', () => {
@@ -47,5 +53,18 @@ describe('schemas', () => {
     expect(chamadoSchema.safeParse(base).success).toBe(true);
     expect(chamadoSchema.safeParse({ ...base, protocolo: 'OS-20261128-0001' }).success).toBe(true);
     expect(chamadoSchema.safeParse({ ...base, protocolo: 'OS-20261135-07' }).success).toBe(false);
+  });
+
+  it('departamentoSchema aceita código livre em slug (C4) e exige ativo', () => {
+    const base = { id: '00000000-0000-4000-8000-000000000003', nome: 'Locação', ativo: true };
+    expect(departamentoSchema.safeParse({ ...base, codigo: 'locacao_2' }).success).toBe(true);
+    for (const codigo of DEPARTAMENTOS) {
+      expect(departamentoSchema.safeParse({ ...base, codigo }).success).toBe(true);
+    }
+    expect(departamentoSchema.safeParse({ ...base, codigo: 'Locação' }).success).toBe(false);
+    expect(departamentoSchema.safeParse({ ...base, codigo: 'a'.repeat(51) }).success).toBe(false);
+    expect(departamentoSchema.safeParse({ id: base.id, nome: 'X', codigo: 'x' }).success).toBe(
+      false,
+    );
   });
 });

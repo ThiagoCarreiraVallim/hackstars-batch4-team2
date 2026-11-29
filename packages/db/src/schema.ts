@@ -14,6 +14,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   time,
   timestamp,
@@ -38,16 +39,6 @@ export const veiculoSituacao = pgEnum('veiculo_situacao', [
   'bloqueado',
   'inativo',
   'sinistrado',
-]);
-export const departamentoCodigo = pgEnum('departamento_codigo', [
-  'servicos',
-  'comercial',
-  'pecas',
-  'administrativo',
-  'oficina',
-  'corporativo',
-  'estoque',
-  'consorcio',
 ]);
 export const empresaCodigo = pgEnum('empresa_codigo', ['amazonia', 'araguaia', 'tratormaq']);
 export const veiculoUso = pgEnum('veiculo_uso', ['individual', 'coletivo']);
@@ -176,6 +167,8 @@ export const importacaoFonte = pgEnum('importacao_fonte', [
   'outro',
   'planilha_frota',
   'planilha_orcamento',
+  'planilha_pessoas',
+  'planilha_unidades',
 ]);
 export const importacaoSituacao = pgEnum('importacao_situacao', [
   'recebida',
@@ -201,6 +194,7 @@ export const orcamentoCategoria = pgEnum('orcamento_categoria', [
   'locacao_caminhao',
   'locacao_manutencao_multa',
   'rastreador',
+  'manutencao_frota',
 ]);
 export const orcamentoOrigem = pgEnum('orcamento_origem', [
   'cartao_prime',
@@ -286,11 +280,24 @@ export const filiais = pgTable(
   (t) => [uniqueIndex('filiais_empresa_unidade_prime_uq').on(t.empresaId, t.unidadePrime)],
 );
 
-export const departamentos = pgTable('departamentos', {
-  id: uuid().primaryKey().defaultRandom(),
-  codigo: departamentoCodigo().notNull().unique(),
-  nome: text().notNull(),
-});
+/**
+ * Departamento (setor) dentro da filial, editável pelo gestor de frota (C4). `codigo` é um
+ * slug estável (`^[a-z0-9_]{1,50}$`; os de DEPARTAMENTOS vêm da planilha e do Prime) e
+ * renomear muda só o `nome`. Descontinuado (`ativo = false`) sai das listas e dos novos
+ * cadastros, mas continua nos registros antigos e no escopo dos gestores.
+ */
+export const departamentos = pgTable(
+  'departamentos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    codigo: text().notNull().unique(),
+    nome: text().notNull(),
+    ativo: boolean().notNull().default(true),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('departamentos_nome_uq').on(sql`lower(${t.nome})`)],
+);
 
 /**
  * Entidades de agrupamento para filtros e orçamento: regional, centro de custo / área
@@ -327,8 +334,8 @@ export const condutores = pgTable(
     nome: text().notNull(),
     /** LGPD: só dígitos; exibir mascarado (mascararCpf). Null = sem CPF no Prime. */
     cpf: char({ length: 11 }).unique(),
-    /** LGPD: só dígitos; exibir mascarado (mascararCnh). */
-    cnh: char({ length: 11 }).notNull(),
+    /** LGPD: só dígitos; exibir mascarado (mascararCnh). Null = cadastro só com a validade. */
+    cnh: char({ length: 11 }),
     /** Null = sem validade informada. */
     cnhValidade: date({ mode: 'date' }),
     /** Categoria da CNH como o Prime traz (A, B, AB, D, AE...). */
@@ -338,6 +345,8 @@ export const condutores = pgTable(
       .references(() => filiais.id),
     /** Subunidade do Prime (centro de custo) da pessoa. */
     subunidadeId: uuid().references(() => subunidades.id),
+    /** Setor da pessoa (C4: "Pessoas" do departamento e escopo do gestor). Null = sem setor. */
+    departamentoId: uuid().references(() => departamentos.id),
     /** Empresa onde a pessoa foi importada do Prime (com `codigoPrime` = reg_condutor). */
     empresaId: uuid().references(() => empresas.id),
     codigoPrime: integer(),
@@ -368,6 +377,7 @@ export const condutores = pgTable(
   },
   (t) => [
     index('condutores_filial_idx').on(t.filialId),
+    index('condutores_departamento_idx').on(t.departamentoId),
     uniqueIndex('condutores_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
     check(
       'condutores_cota_litros_mes_ck',
@@ -429,6 +439,29 @@ export const usuarios = pgTable('usuarios', {
   ...timestamps,
 });
 
+/**
+ * Setores que o gestor de filial acompanha (C4). Sem linha = vê a filial inteira. O usuário
+ * nasce no primeiro login (JIT), então o seed não grava aqui.
+ */
+export const usuarioDepartamentos = pgTable(
+  'usuario_departamentos',
+  {
+    usuarioId: uuid()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    departamentoId: uuid()
+      .notNull()
+      .references(() => departamentos.id),
+    criadoEm: timestamps.criadoEm,
+    /** `sub` do Logto de quem definiu (ou `servico`). */
+    criadoPor: text(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.usuarioId, t.departamentoId] }),
+    index('usuario_departamentos_departamento_idx').on(t.departamentoId),
+  ],
+);
+
 // --- veículos ---------------------------------------------------------------------------
 
 /** Capacidade do tanque por modelo (regra 2 do Prime), editável pelo gestor de frota. */
@@ -479,6 +512,12 @@ export const veiculos = pgTable(
     cartaoAtualizadoEm: timestamp({ withTimezone: true }),
     /** F17: o gestor liga a exigência de documentação por cadastro. */
     exigirDocumentacao: boolean().notNull().default(false),
+    /** Cota de combustível do veículo em litros por mês. Null = sem cota própria. */
+    cotaLitrosMes: litros(),
+    /** O condutor pode ver e baixar o CRLV (cadastro, #44). */
+    crlvDisponivel: boolean().notNull().default(false),
+    /** Validade do CRLV (último dia do mês informado). */
+    crlvValidade: date({ mode: 'date' }),
     // --- Prime (export de veículos) ---
     /** `cod_veiculo` do Prime; único por empresa. */
     codigoPrime: integer(),
@@ -508,6 +547,7 @@ export const veiculos = pgTable(
     index('veiculos_filial_idx').on(t.filialId),
     index('veiculos_condutor_idx').on(t.condutorId),
     uniqueIndex('veiculos_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
+    check('veiculos_cota_litros_mes_ck', sql`${t.cotaLitrosMes} IS NULL OR ${t.cotaLitrosMes} > 0`),
   ],
 );
 

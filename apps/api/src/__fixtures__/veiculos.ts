@@ -1,3 +1,5 @@
+import { dentroDaRestricao, type Restricao } from '@frota/auth';
+import { SEM_RESTRICAO } from '../comum/escopo-sql';
 import { VeiculosRepositorio } from '../veiculos/veiculos.repositorio';
 import type {
   AtualizarVeiculo,
@@ -71,11 +73,12 @@ export class VeiculosRepositorioFalso extends VeiculosRepositorio {
     super();
   }
 
-  async listar(f: FiltrosVeiculos) {
+  async listar(f: FiltrosVeiculos, area: Restricao = SEM_RESTRICAO) {
     const busca = f.busca?.toLowerCase();
     return this.linhas
       .filter(
         (v) =>
+          dentroDaRestricao(v, area) &&
           (!f.empresaId || v.empresaId === f.empresaId) &&
           (!f.filialId || v.filialId === f.filialId) &&
           (!f.centroCustoId || v.centroCustoId === f.centroCustoId) &&

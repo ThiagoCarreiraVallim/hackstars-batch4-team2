@@ -49,8 +49,8 @@ export class ChamadosController {
   @Get(':id')
   @ApiOperation({ summary: 'Chamado com evidências e histórico' })
   @ApiOkResponse({ schema: chamadoDoc })
-  detalhe(@Param('id', idPipe) id: string) {
-    return this.chamados.detalhe(id);
+  detalhe(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
+    return this.chamados.detalhe(id, usuario);
   }
 
   @Post()

@@ -131,6 +131,8 @@ services:
       # Prime: mock interno por padrão; Prime real com prime-api-url e prime-api-token no SSM
       PRIME_API_URL: ${PRIME_API_URL:-http://prime-mock:4010}
       PRIME_API_TOKEN: ${PRIME_API_TOKEN:-dev-token}
+      # pseudonimização da base de pessoas (POST /importacoes); a mesma do importar:prime
+      PRIME_ANONIMIZACAO_CHAVE: ${PRIME_ANONIMIZACAO_CHAVE:-}
       # evidências no bucket do Terraform com a access key do usuário IAM do app (o host
       # não tem role). Sem a chave: STORAGE_DRIVER=local no volume api-storage.
       STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}

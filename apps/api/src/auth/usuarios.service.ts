@@ -74,6 +74,7 @@ export class UsuariosService {
       escopos: token.scopes,
       condutorId: usuario.condutorId,
       filialId: usuario.filialId,
+      departamentoIds: await this.repo.departamentosDoUsuario(usuario.id),
     };
   }
 

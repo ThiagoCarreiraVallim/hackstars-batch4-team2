@@ -1,3 +1,4 @@
+import type { Restricao } from '@frota/auth';
 import {
   CHAMADO_STATUS,
   atrasado as estaAtrasado,
@@ -27,15 +28,19 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
+  isNull,
   like,
   lt,
   max,
   not,
   or,
   sql,
+  type AnyColumn,
   type SQL,
 } from 'drizzle-orm';
 import type { EvidenciaGravada } from '../armazenamento/evidencias.schema';
+import { condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   CategoriaResposta,
@@ -44,7 +49,6 @@ import type {
   FiltrosChamados,
   HistoricoResposta,
 } from './chamados.schema';
-import type { EscopoSessao } from './escopo.stub';
 
 type ChamadoStatus = (typeof CHAMADO_STATUS)[number];
 
@@ -89,6 +93,15 @@ export interface ContatoAutor {
   telefone: string;
 }
 
+/**
+ * O que a sessão vê na lista (C4). `area` = filial e setores já cruzados com o filtro pedido;
+ * `autorId` = condutores.id da sessão, que sempre vê os chamados que abriu.
+ */
+export interface VisaoChamados {
+  area: Restricao;
+  autorId?: string | null;
+}
+
 export interface ArquivoEvidencia {
   chave: string;
   mimetype: string;
@@ -99,7 +112,7 @@ export abstract class ChamadosRepositorio {
   abstract categorias(): Promise<CategoriaResposta[]>;
   abstract listar(
     filtros: FiltrosChamados,
-    escopo: EscopoSessao,
+    visao: VisaoChamados,
     agora: Date,
   ): Promise<ChamadoResposta[]>;
   abstract porId(id: string, agora: Date): Promise<ChamadoResposta | null>;
@@ -227,6 +240,30 @@ export async function ultimoCodigoOsDoDia(db: Executor, dia: string): Promise<st
 
 const prazoSql = sql`coalesce(${chamados.prazoEm}, ${chamados.abertoEm} + ${chamados.slaHoras} * interval '1 hour')`;
 
+/** Área do chamado: a do veículo; sem veículo, a de quem abriu (cadastro em `condutores`). */
+const areaDoChamado = (veiculo: AnyColumn, autor: AnyColumn) =>
+  sql<string | null>`case when ${chamados.veiculoId} is null then ${autor} else ${veiculo} end`;
+
+/** Condição C4 da lista. `undefined` = sem restrição. */
+export function condicaoDaVisao({ area, autorId }: VisaoChamados): SQL | undefined {
+  const doVeiculo = condicaoDeArea(area, {
+    empresaId: veiculos.empresaId,
+    filialId: veiculos.filialId,
+    departamentoId: veiculos.departamentoId,
+  });
+  if (!doVeiculo) return undefined;
+  const doAutor = condicaoDeArea(area, {
+    empresaId: condutores.empresaId,
+    filialId: condutores.filialId,
+    departamentoId: condutores.departamentoId,
+  });
+  const naArea = or(
+    and(isNotNull(chamados.veiculoId), doVeiculo),
+    and(isNull(chamados.veiculoId), doAutor),
+  );
+  return autorId ? or(naArea, eq(chamados.abertoPor, autorId)) : naArea;
+}
+
 @Injectable()
 export class ChamadosRepositorioDrizzle extends ChamadosRepositorio {
   constructor(@Inject(DB) private readonly db: Db) {
@@ -252,8 +289,8 @@ export class ChamadosRepositorioDrizzle extends ChamadosRepositorio {
       .select({
         c: chamados,
         placa: veiculos.placa,
-        filialId: veiculos.filialId,
-        departamentoId: veiculos.departamentoId,
+        filialId: areaDoChamado(veiculos.filialId, condutores.filialId),
+        departamentoId: areaDoChamado(veiculos.departamentoId, condutores.departamentoId),
         categoriaNome: categoriasChamado.nome,
         categoriaPrazoDias: categoriasChamado.prazoDias,
         autorId: condutores.id,
@@ -301,7 +338,7 @@ export class ChamadosRepositorioDrizzle extends ChamadosRepositorio {
     );
   }
 
-  async listar(f: FiltrosChamados, escopo: EscopoSessao, agora: Date) {
+  async listar(f: FiltrosChamados, visao: VisaoChamados, agora: Date) {
     const fechado = inArray(chamados.status, ['resolvido', 'cancelado']);
     // prazoSql é expressão crua: o Date vai como texto ISO com cast explícito
     const agoraSql = sql`${agora.toISOString()}::timestamptz`;
@@ -314,17 +351,14 @@ export class ChamadosRepositorioDrizzle extends ChamadosRepositorio {
       f.atrasado === true ? atrasadoSql : undefined,
       f.atrasado === false ? or(fechado, gte(prazoSql, agoraSql)) : undefined,
       f.responsavel ? eq(chamados.responsavel, f.responsavel) : undefined,
-      f.filialId ? eq(veiculos.filialId, f.filialId) : undefined,
-      f.departamentoId ? eq(veiculos.departamentoId, f.departamentoId) : undefined,
       f.desde
         ? f.etapa === 'resolvido'
           ? gte(chamados.resolvidoEm, f.desde)
           : gte(chamados.abertoEm, f.desde)
         : undefined,
       f.atendimentoId ? eq(chamados.atendimentoId, f.atendimentoId) : undefined,
-      escopo.empresaIds ? inArray(veiculos.empresaId, escopo.empresaIds) : undefined,
-      escopo.filialIds ? inArray(veiculos.filialId, escopo.filialIds) : undefined,
-      escopo.departamentoIds ? inArray(veiculos.departamentoId, escopo.departamentoIds) : undefined,
+      // filialId/departamentoId do filtro já vêm dentro de `visao.area` (restringir)
+      condicaoDaVisao(visao),
     ];
     const linhas = await this.consulta()
       .where(and(...condicoes))

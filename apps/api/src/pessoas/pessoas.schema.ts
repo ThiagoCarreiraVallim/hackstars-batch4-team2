@@ -31,7 +31,7 @@ export const pessoaRespostaSchema = z.object({
   /** Mascarado: ***.982.247-**; null = cadastro sem CPF (vem assim do Prime). */
   cpf: z.string().nullable(),
   /** Mascarado: *******5678 */
-  cnh: z.string(),
+  cnh: z.string().nullable(),
   /** AAAA-MM-DD */
   cnhValidade: z.string().nullable(),
   ativo: z.boolean(),

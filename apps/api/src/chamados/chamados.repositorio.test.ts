@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco, sufixo } from '../__fixtures__/banco';
+import { SEM_RESTRICAO } from '../comum/escopo-sql';
 import { PESSOAS, VEICULOS } from '../__fixtures__/cenario';
 import {
   ChamadosRepositorioDrizzle,
@@ -164,10 +165,23 @@ describeComBanco('ChamadosRepositorioDrizzle (Postgres real)', () => {
     });
     const doJoao = await repo.listar(
       filtrosChamadosSchema.parse({ abertoPor: PESSOAS.joao, atrasado: 'true' }),
-      {},
+      { area: SEM_RESTRICAO },
       agora,
     );
     expect(doJoao.length).toBeGreaterThan(0);
+
+    // C4: área do veículo; fora dela só o autor vê
+    expect(novo.filialId).not.toBeNull();
+    const ids = async (area: Parameters<typeof repo.listar>[1]) =>
+      (await repo.listar(filtrosChamadosSchema.parse({ limite: 500 }), area, agora)).map(
+        (c) => c.id,
+      );
+    const naFilial = { ...SEM_RESTRICAO, filialIds: [novo.filialId!] };
+    const outraFilial = { ...SEM_RESTRICAO, filialIds: [randomUUID()] };
+    expect(await ids({ area: naFilial })).toContain(novo.id);
+    expect(await ids({ area: outraFilial })).not.toContain(novo.id);
+    expect(await ids({ area: outraFilial, autorId: PESSOAS.thiago })).toContain(novo.id);
+    expect(await ids({ area: { ...SEM_RESTRICAO, vazio: true } })).toEqual([]);
     expect(await repo.contatoDoAutor('Visitante')).toBeNull();
   });
 });

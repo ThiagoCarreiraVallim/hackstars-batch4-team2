@@ -1,10 +1,13 @@
 import { ROLES } from '@frota/auth';
 import { z } from 'zod';
+import { lerSetores, validarSetores } from '../departamentos/formulario';
 import type { AlteracaoUsuarioDados, NovoUsuarioDados } from './api';
 
 export type Erros = Record<string, string>;
 
-export type Resultado<T> = { ok: true; dados: T } | { ok: false; erros: Erros };
+/** `setores`: ids dos setores do gestor de filial (C4); null quando não é gestor de filial. */
+export type Resultado<T> =
+  { ok: true; dados: T; setores: string[] | null } | { ok: false; erros: Erros };
 
 const texto = (formData: FormData, nome: string) => String(formData.get(nome) ?? '').trim();
 
@@ -46,6 +49,13 @@ function lerComuns(formData: FormData) {
   };
 }
 
+/** Gestor de filial precisa de pelo menos um setor (`departamentos`). */
+function lerSetoresDoGestor(formData: FormData, papeis: string[]) {
+  const setores = lerSetores(formData);
+  const erro = validarSetores(papeis, setores);
+  return { erro, setores: papeis.includes('gestor_filial') ? setores : null };
+}
+
 export function lerNovoUsuario(formData: FormData): Resultado<NovoUsuarioDados> {
   const bruto = {
     username: texto(formData, 'username'),
@@ -53,18 +63,37 @@ export function lerNovoUsuario(formData: FormData): Resultado<NovoUsuarioDados> 
     senha: String(formData.get('senha') ?? ''),
   };
   const r = criarSchema.safeParse(bruto);
-  if (!r.success) return { ok: false, erros: erros(r.error) };
+  const setores = lerSetoresDoGestor(formData, bruto.papeis);
+  if (!r.success || setores.erro) {
+    return {
+      ok: false,
+      erros: {
+        ...(r.success ? {} : erros(r.error)),
+        ...(setores.erro && { departamentos: setores.erro }),
+      },
+    };
+  }
   const { email, ...resto } = r.data;
-  return { ok: true, dados: { ...resto, ...(email ? { email } : {}) } };
+  return { ok: true, dados: { ...resto, ...(email ? { email } : {}) }, setores: setores.setores };
 }
 
 export function lerAlteracaoUsuario(formData: FormData): Resultado<AlteracaoUsuarioDados> {
   const bruto = { ...lerComuns(formData), senha: String(formData.get('senha') ?? '') };
   const r = editarSchema.safeParse(bruto);
-  if (!r.success) return { ok: false, erros: erros(r.error) };
+  const setores = lerSetoresDoGestor(formData, bruto.papeis);
+  if (!r.success || setores.erro) {
+    return {
+      ok: false,
+      erros: {
+        ...(r.success ? {} : erros(r.error)),
+        ...(setores.erro && { departamentos: setores.erro }),
+      },
+    };
+  }
   const { email, senha, ...resto } = r.data;
   return {
     ok: true,
+    setores: setores.setores,
     dados: {
       ...resto,
       email: email || null,

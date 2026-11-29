@@ -8,6 +8,8 @@ export const SITUACOES_CNH = ['vencida', 'vencendo', 'alerta', 'em_dia'] as cons
 
 export const filtrosCondutoresSchema = z.object({
   filialId: z.uuid().optional(),
+  /** Setor da pessoa (C4). */
+  departamentoId: z.uuid().optional(),
   papel: z.enum(PAPEIS).optional(),
   ativo: booleanoConsulta.optional(),
   /** Trecho do nome. */
@@ -40,11 +42,13 @@ export const condutorRespostaSchema = z.object({
   /** Mascarado (***.456.789-**) salvo com revelar=true e o escopo; null = sem CPF. */
   cpf: z.string().nullable(),
   /** Mascarado (*******8901) salvo com revelar=true e o escopo. */
-  cnh: z.string(),
+  cnh: z.string().nullable(),
   cnhValidade: z.string().nullable().describe('AAAA-MM-DD'),
   alertaCnh: alertaCnhSchema,
   filialId: z.uuid(),
   filial: z.string().nullable(),
+  /** Setor da pessoa (C4); null = sem setor. */
+  departamentoId: z.uuid().nullable(),
   telefone: z.string().nullable(),
   email: z.string().nullable(),
   papel: z.enum(PAPEIS),

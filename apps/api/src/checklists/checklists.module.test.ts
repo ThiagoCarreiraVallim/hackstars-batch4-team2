@@ -14,7 +14,8 @@ import {
   ChecklistSemanalService,
   OPCOES_SEMANAL,
 } from './semanal/checklist-semanal.service';
-import { ESCOPO, ESCOPO_STUB } from './semanal/escopo.stub';
+import { escopoDaSessao } from '../auth/escopo';
+import { ESCOPO, type PortaEscopo } from './semanal/escopo';
 
 describe('ChecklistsModule', () => {
   it('liga os services aos repositórios Drizzle; sem PRIME_API_URL o Prime fica null', async () => {
@@ -28,7 +29,7 @@ describe('ChecklistsModule', () => {
     expect(modulo.get(PRIME)).toBeNull();
     expect(modulo.get(AGENTE)).toBeInstanceOf(AgenteClient);
     expect(modulo.get(OPCOES_SEMANAL)).toEqual({ politicaInicio: undefined, tickIntervaloS: 0 });
-    expect(modulo.get(ESCOPO)).toBe(ESCOPO_STUB);
+    expect(modulo.get<PortaEscopo>(ESCOPO).escopoDaSessao).toBe(escopoDaSessao);
     await modulo.close();
   });
 });

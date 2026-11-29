@@ -9,7 +9,6 @@ import {
   CHECKLIST_PRAZO_SITUACOES,
   COMBUSTIVEIS,
   CONTRATO_TIPOS,
-  DEPARTAMENTOS,
   DOCUMENTO_TIPOS,
   EVIDENCIA_TIPOS,
   EMPRESAS,
@@ -49,7 +48,6 @@ describe('schema do banco × domínio', () => {
   it.each([
     ['contrato_tipo', schema.contratoTipo.enumValues, CONTRATO_TIPOS],
     ['veiculo_situacao', schema.veiculoSituacao.enumValues, VEICULO_SITUACOES],
-    ['departamento_codigo', schema.departamentoCodigo.enumValues, DEPARTAMENTOS],
     ['chamado_status', schema.chamadoStatus.enumValues, CHAMADO_STATUS],
     ['prioridade', schema.prioridade.enumValues, PRIORIDADES],
     ['evidencia_tipo', schema.evidenciaTipo.enumValues, EVIDENCIA_TIPOS],
@@ -94,6 +92,23 @@ describe('schema do banco × domínio', () => {
     ['selo_posto', schema.seloPosto.enumValues, SELOS_POSTO],
   ])('enum %s igual ao domínio', (_nome, banco, dominio) => {
     expect(banco).toEqual([...dominio]);
+  });
+
+  it('departamentos.codigo é texto (C4: departamentos editáveis, sem enum fixo)', () => {
+    expect(schema.departamentos.codigo.getSQLType()).toBe('text');
+    expect(schema.departamentos.codigo.isUnique).toBe(true);
+    expect(schema.departamentos.ativo.default).toBe(true);
+    const indices = getTableConfig(schema.departamentos).indexes.map((i) => i.config.name);
+    expect(indices).toContain('departamentos_nome_uq');
+  });
+
+  it('usuario_departamentos tem PK composta e cascata no usuário', () => {
+    const config = getTableConfig(schema.usuarioDepartamentos);
+    expect(config.primaryKeys[0]?.columns.map((c) => c.name)).toEqual([
+      'usuarioId',
+      'departamentoId',
+    ]);
+    expect(config.foreignKeys.map((f) => f.onDelete)).toContain('cascade');
   });
 
   it('registros gravados pelo agente têm id_mensagem único (idempotência)', () => {

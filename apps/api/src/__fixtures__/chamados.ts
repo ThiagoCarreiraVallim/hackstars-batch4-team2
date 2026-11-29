@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { dentroDaRestricao } from '@frota/auth';
 import {
   CATEGORIAS_CHAMADO_C5,
   atrasado,
@@ -14,13 +15,13 @@ import {
   type EventoHistorico,
   type MudancaChamado,
   type NovoChamado,
+  type VisaoChamados,
 } from '../chamados/chamados.repositorio';
 import type {
   CategoriaResposta,
   ChamadoResposta,
   FiltrosChamados,
 } from '../chamados/chamados.schema';
-import type { EscopoSessao } from '../chamados/escopo.stub';
 
 /** Categorias do C5 com ids fixos (1..11). */
 export const CATEGORIAS_FALSAS: CategoriaResposta[] = CATEGORIAS_CHAMADO_C5.map((c, i) => ({
@@ -47,6 +48,8 @@ export class ChamadosRepositorioFalso extends ChamadosRepositorio {
   readonly codigosExternos: string[] = [];
   /** Pessoas cadastradas: condutores.id → { nome, telefone principal }. */
   readonly pessoas = new Map<string, { nome: string; telefone: string | null }>();
+  /** Área (C4) de cada veículo: veiculoId → filial e setor. Sem entrada = sem área. */
+  readonly areas = new Map<string, { filialId: string; departamentoId: string | null }>();
   /** Quantas vezes o próximo `criar` deve falhar com protocolo duplicado. */
   falhasDeProtocolo = 0;
 
@@ -62,7 +65,7 @@ export class ChamadosRepositorioFalso extends ChamadosRepositorio {
     return { ...c, atrasado: atrasado({ etapa: c.etapa, prazoEm: c.prazoEm, agora }) };
   }
 
-  async listar(f: FiltrosChamados, _escopo: EscopoSessao, agora: Date) {
+  async listar(f: FiltrosChamados, visao: VisaoChamados, agora: Date) {
     return this.linhas
       .map((c) => this.comAtraso(c, agora))
       .filter(
@@ -73,8 +76,8 @@ export class ChamadosRepositorioFalso extends ChamadosRepositorio {
           (!f.etapa || STATUS_DA_ETAPA[f.etapa].includes(c.status)) &&
           (f.atrasado === undefined || c.atrasado === f.atrasado) &&
           (!f.responsavel || c.responsavel === f.responsavel) &&
-          (!f.filialId || c.filialId === f.filialId) &&
-          (!f.departamentoId || c.departamentoId === f.departamentoId) &&
+          ((!!visao.autorId && c.abertoPor === visao.autorId) ||
+            dentroDaRestricao(c, visao.area)) &&
           (!f.desde ||
             (f.etapa === 'resolvido'
               ? (c.resolvidoEm ?? new Date(0)) >= f.desde
@@ -150,8 +153,8 @@ export class ChamadosRepositorioFalso extends ChamadosRepositorio {
       atrasado: false,
       autor: autor ? { pessoaId: d.abertoPor, nome: autor.nome } : null,
       placa: d.veiculoId ? 'TST1A23' : null,
-      filialId: null,
-      departamentoId: null,
+      filialId: (d.veiculoId && this.areas.get(d.veiculoId)?.filialId) || null,
+      departamentoId: (d.veiculoId && this.areas.get(d.veiculoId)?.departamentoId) || null,
       evidencias,
       historico: [this.evento(d.abertura, agora)],
     };

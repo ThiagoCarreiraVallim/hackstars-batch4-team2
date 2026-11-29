@@ -30,15 +30,33 @@ describe('menuGestao', () => {
     expect(hrefs('diretoria')).not.toContain('/usuarios');
   });
 
+  it('Departamentos só para quem edita cadastros (veiculos:editar)', () => {
+    expect(hrefs('gestao_frota')).toContain('/departamentos');
+    expect(hrefs('gestor_filial')).not.toContain('/departamentos');
+    expect(hrefs('diretoria')).not.toContain('/departamentos');
+  });
+
   it('Pessoas e senhas só para quem reseta senha (gestor de filial e gestão de frota)', () => {
     expect(hrefs('gestor_filial')).toContain('/pessoas-senhas');
     expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');
     expect(hrefs('admin_ti')).not.toContain('/pessoas-senhas');
   });
-  it('Cadastro (filiais, postos e preços) só para a gestão de frota', () => {
+
+  it('Integrações só para quem importa (veiculos:editar ou integracoes:gerir)', () => {
+    expect(hrefs('gestao_frota')).toContain('/importacao');
+    expect(hrefs('admin_ti')).toContain('/importacao');
+    expect(hrefs('diretoria')).not.toContain('/importacao');
+    expect(hrefs('gestor_filial')).not.toContain('/importacao');
+    expect(hrefs('financeiro')).not.toContain('/importacao');
+  });
+
+  it('Cadastro para a gestão de frota e o gestor de filial (pelo papel)', () => {
     expect(hrefs('gestao_frota')).toContain('/cadastro');
-    for (const papel of ['gestor_filial', 'diretoria', 'admin_ti', 'condutor'])
-      expect(hrefs(papel)).not.toContain('/cadastro');
+    expect(hrefs('gestor_filial')).toContain('/cadastro');
+    expect(hrefs('diretoria')).not.toContain('/cadastro');
+    expect(hrefs('condutor')).not.toContain('/cadastro');
+    expect(hrefs('admin_ti')).not.toContain('/cadastro');
+    expect(hrefs('gestao_frota').filter((h) => h === '/cadastro')).toHaveLength(1);
   });
 
   it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
@@ -100,8 +118,19 @@ describe('itemAtivo', () => {
     expect(itemAtivo('/campo', itens)).toBe('/campo');
     expect(itemAtivo('/campoX', itens)).toBeUndefined();
   });
-  it('menu do campo tem 4 itens', () => {
-    expect(MENU_CAMPO).toHaveLength(4);
+  it('menu do campo: 5 abas fixas, sem "Peguei/devolvi"; Postos, Chamados e Cadastro travam', () => {
+    expect(MENU_CAMPO.map((i) => i.href)).toEqual([
+      '/campo',
+      '/campo/checklist',
+      '/campo/postos',
+      '/campo/chamado',
+      '/campo/cadastro',
+    ]);
+    expect(MENU_CAMPO.filter((i) => i.travavel).map((i) => i.rotulo)).toEqual([
+      'Postos',
+      'Chamados',
+      'Cadastro',
+    ]);
   });
 });
 

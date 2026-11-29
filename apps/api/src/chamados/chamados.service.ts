@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { can } from '@frota/auth';
+import { can, dentroDoEscopo, restringir } from '@frota/auth';
 import {
   categoriaPorNome,
   podeMover,
@@ -18,6 +18,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { decodificarBase64, EvidenciasService } from '../armazenamento/evidencias.service';
+import { escopoDaSessao } from '../auth/escopo';
 import type { Autenticado } from '../auth/usuario-atual';
 import { atorId } from '../auth/usuario-atual';
 import { repetido, type Repetido } from '../comum/idempotencia.interceptor';
@@ -38,7 +39,6 @@ import {
   type EvidenciaChamadoEnviada,
   type FiltrosChamados,
 } from './chamados.schema';
-import { escopoDaSessao } from './escopo.stub';
 
 /** Pelo WhatsApp a foto do problema é obrigatória; os outros canais seguem a regra da categoria. */
 export const MSG_CHAMADO_WHATSAPP_SEM_FOTO =
@@ -73,6 +73,16 @@ export type AgenteAvisos = Pick<AgenteClient, 'configurado' | 'enviarNotificacoe
 
 const nomeDoAtor = (u: Autenticado) => (u.tipo === 'pessoa' ? u.nome : null);
 const podeGerir = (u: Autenticado) => can({ scopes: u.escopos, roles: u.papeis }, 'chamados:gerir');
+const ehAutor = (u: Autenticado, c: Pick<ChamadoResposta, 'abertoPor'>) =>
+  u.condutorId !== null && u.condutorId === c.abertoPor;
+
+/**
+ * C4: gestor de filial vê os chamados da filial e dos setores dele (área do veículo ou, sem
+ * veículo, de quem abriu); quem abriu sempre vê o próprio chamado.
+ */
+export function chamadoVisivel(c: ChamadoResposta, usuario: Autenticado): boolean {
+  return ehAutor(usuario, c) || dentroDoEscopo(c, escopoDaSessao(usuario));
+}
 
 @Injectable()
 export class ChamadosService {
@@ -89,17 +99,22 @@ export class ChamadosService {
     return this.repo.categorias();
   }
 
+  /** Filtro de filial/setor fora da área da sessão devolve só os chamados que ela abriu. */
   listar(
     filtros: FiltrosChamados,
     usuario: Autenticado,
     agora = new Date(),
   ): Promise<ChamadoResposta[]> {
-    return this.repo.listar(filtros, escopoDaSessao(usuario), agora);
+    const area = restringir(filtros, escopoDaSessao(usuario));
+    return this.repo.listar(filtros, { area, autorId: usuario.condutorId }, agora);
   }
 
-  async detalhe(id: string, agora = new Date()): Promise<ChamadoResposta> {
+  /** Fora da área da sessão = 404 (não revela que existe). */
+  async detalhe(id: string, usuario: Autenticado, agora = new Date()): Promise<ChamadoResposta> {
     const chamado = await this.repo.porId(id, agora);
-    if (!chamado) throw new NotFoundException('Chamado não encontrado.');
+    if (!chamado || !chamadoVisivel(chamado, usuario)) {
+      throw new NotFoundException('Chamado não encontrado.');
+    }
     return chamado;
   }
 
@@ -208,7 +223,7 @@ export class ChamadosService {
     usuario: Autenticado,
     agora = new Date(),
   ): Promise<ChamadoResposta> {
-    const antes = await this.detalhe(id, agora);
+    const antes = await this.detalhe(id, usuario, agora);
     const de = antes.etapa;
     const para = dados.status && dados.status !== de ? dados.status : undefined;
     const responsavel = dados.responsavel ?? antes.responsavel;
@@ -304,9 +319,8 @@ export class ChamadosService {
     evidenciaId: string,
     usuario: Autenticado,
   ): Promise<{ conteudo: Buffer; mimetype: string; nome: string }> {
-    const chamado = await this.detalhe(id);
-    const autor = usuario.condutorId !== null && usuario.condutorId === chamado.abertoPor;
-    if (!podeGerir(usuario) && !autor) {
+    const chamado = await this.detalhe(id, usuario);
+    if (!podeGerir(usuario) && !ehAutor(usuario, chamado)) {
       throw new ForbiddenException('Seu perfil não pode ver as evidências deste chamado.');
     }
     const evidencia = await this.repo.evidencia(id, evidenciaId);

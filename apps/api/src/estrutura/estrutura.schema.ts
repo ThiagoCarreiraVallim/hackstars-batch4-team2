@@ -1,6 +1,12 @@
 // DTOs da estrutura organizacional: empresas do grupo, filiais (cidade), departamentos e
 // subunidades (regional, centro de custo / área do orçamento...). JSON em snake_case.
-import { DEPARTAMENTOS, EMPRESAS, SUBUNIDADE_TIPOS, filialSchema } from '@frota/domain';
+import {
+  EMPRESAS,
+  SUBUNIDADE_TIPOS,
+  departamentoCodigoSchema,
+  filialSchema,
+  normalizarNomeDepartamento,
+} from '@frota/domain';
 import { z } from 'zod';
 import { booleanoConsulta } from '../comum/consulta';
 
@@ -30,6 +36,31 @@ export const atualizarFilialSchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Informe ao menos um campo.');
 export type AtualizarFilial = z.output<typeof atualizarFilialSchema>;
+
+export const filtrosDepartamentosSchema = z.object({
+  /** `incluir_inativos=1` traz também os descontinuados (exige `veiculos:editar`). */
+  incluirInativos: booleanoConsulta.default(false),
+});
+export type FiltrosDepartamentos = z.output<typeof filtrosDepartamentosSchema>;
+
+const MSG_NOME_DEPARTAMENTO = 'O nome do departamento tem de 2 a 60 caracteres.';
+const nomeDepartamento = z
+  .string()
+  .transform(normalizarNomeDepartamento)
+  .pipe(z.string().min(2, MSG_NOME_DEPARTAMENTO).max(60, MSG_NOME_DEPARTAMENTO));
+
+export const criarDepartamentoSchema = z.object({ nome: nomeDepartamento });
+export type CriarDepartamento = z.output<typeof criarDepartamentoSchema>;
+
+export const atualizarDepartamentoSchema = z
+  .object({
+    nome: nomeDepartamento.optional(),
+    ativo: z.boolean().optional(),
+    /** Descontinuar departamento em uso exige `confirmar: true`. */
+    confirmar: z.boolean().default(false),
+  })
+  .refine((v) => v.nome !== undefined || v.ativo !== undefined, 'Informe o nome ou o ativo.');
+export type AtualizarDepartamento = z.output<typeof atualizarDepartamentoSchema>;
 
 export const filtrosSubunidadesSchema = z.object({
   tipo: z.enum(SUBUNIDADE_TIPOS).optional(),
@@ -86,6 +117,8 @@ export const filialRespostaSchema = z.object({
   nome: z.string(),
   cidade: z.string(),
   uf: z.string(),
+  /** Unidade no Prime (ex.: "X01 - SERVICOS"); a cidade vem do mapa de unidades. */
+  unidadePrime: z.string().nullable(),
   /** Veículos cadastrados na filial (todas as situações). */
   veiculos: z.number().int(),
   simulado: z.boolean(),
@@ -96,8 +129,12 @@ export type FilialResposta = z.output<typeof filialRespostaSchema>;
 
 export const departamentoRespostaSchema = z.object({
   id: z.uuid(),
-  codigo: z.enum(DEPARTAMENTOS),
+  codigo: departamentoCodigoSchema,
   nome: z.string(),
+  ativo: z.boolean(),
+  /** Pessoas ativas com este setor. */
+  pessoas: z.number().int(),
+  /** Veículos não inativos com este departamento. */
   veiculos: z.number().int(),
 });
 export type DepartamentoResposta = z.output<typeof departamentoRespostaSchema>;

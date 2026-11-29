@@ -23,6 +23,7 @@ export const usuarioSchema = z
 export type Usuario = z.output<typeof usuarioSchema>;
 
 const listaSchema = z.object({ itens: z.array(usuarioSchema), total: z.number() });
+const setoresSchema = z.array(z.object({ id: z.string(), nome: z.string(), ativo: z.boolean() }));
 export type ListaUsuarios = z.output<typeof listaSchema>;
 
 export interface NovoUsuarioDados {
@@ -93,6 +94,22 @@ export class UsuariosApi {
   async atualizar(id: string, dados: AlteracaoUsuarioDados): Promise<Usuario> {
     return usuarioSchema.parse(
       await this.chamar('PATCH', `/usuarios/${encodeURIComponent(id)}`, dados),
+    );
+  }
+
+  /** C4: setores que o gestor de filial acompanha (ids). */
+  async departamentos(id: string): Promise<string[]> {
+    const lista = setoresSchema.parse(
+      await this.chamar('GET', `/usuarios/${encodeURIComponent(id)}/departamentos`),
+    );
+    return lista.map((s) => s.id);
+  }
+
+  async definirDepartamentos(id: string, departamentoIds: string[]): Promise<void> {
+    setoresSchema.parse(
+      await this.chamar('PUT', `/usuarios/${encodeURIComponent(id)}/departamentos`, {
+        departamento_ids: departamentoIds,
+      }),
     );
   }
 

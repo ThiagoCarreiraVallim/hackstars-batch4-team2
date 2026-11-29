@@ -103,8 +103,29 @@
     {
       "idx": 14,
       "version": "7",
-      "when": 1795931514172,
-      "tag": "0014_chamados_evidencias_protocolo",
+      "when": 1795931380269,
+      "tag": "0014_importacao_pessoas_unidades",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795931872629,
+      "tag": "0015_cadastro_crlv_cota",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795932798826,
+      "tag": "0016_departamentos_editaveis",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795933806622,
+      "tag": "0017_chamados_evidencias_protocolo",
       "breakpoints": true
     }
   ]

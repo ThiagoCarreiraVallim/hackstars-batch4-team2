@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CODIGOS_UNIDADE_INEXISTENTE,
   chave,
+  codigoUnidade,
   normalizarCidade,
   normalizarContrato,
   normalizarDepartamento,
@@ -35,6 +37,20 @@ describe('normalização de textos da planilha', () => {
     expect(normalizarDepartamento('SEM DEPARTAMENTO FIXO')).toBeNull();
     expect(normalizarDepartamento('')).toBeNull();
     expect(normalizarDepartamento('Cozinha')).toBeUndefined();
+    expect(normalizarDepartamento('DIRETORIA')).toBe('administrativo');
+  });
+
+  it('código da unidade: primeiro bloco antes de espaço ou hífen, maiúsculo', () => {
+    expect(codigoUnidade('X01 - SERVICOS')).toBe('X01');
+    expect(codigoUnidade('x01  servicos')).toBe('X01');
+    expect(codigoUnidade('X01-SERV')).toBe('X01');
+    expect(codigoUnidade('  amaz08 ')).toBe('AMAZ08');
+    expect(codigoUnidade('')).toBe('');
+    expect(codigoUnidade(' - X02 oficina')).toBe('X02');
+    expect(CODIGOS_UNIDADE_INEXISTENTE.has('AMAZ07')).toBe(true);
+    expect(CODIGOS_UNIDADE_INEXISTENTE.has('AMAZ11')).toBe(true);
+    expect(CODIGOS_UNIDADE_INEXISTENTE.has('AMAZ06')).toBe(false);
+    expect(CODIGOS_UNIDADE_INEXISTENTE.has('AMAZ12')).toBe(false);
   });
 
   it('tipo de frota com as grafias da planilha', () => {

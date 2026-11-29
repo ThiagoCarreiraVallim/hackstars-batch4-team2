@@ -341,9 +341,10 @@ describe('ChamadosService', () => {
       expect((await servico.arquivoDaEvidencia(c.id, ev.id, CONDUTOR)).conteudo.toString()).toBe(
         'nota',
       );
+      // fora da área da sessão (C4) nem aparece
       await expect(
         servico.arquivoDaEvidencia(c.id, ev.id, { ...CONDUTOR, condutorId: null }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotFoundException);
       await expect(
         servico.arquivoDaEvidencia(c.id, 'b0000000-0000-4000-8000-000000000999', GESTOR),
       ).rejects.toBeInstanceOf(NotFoundException);
@@ -359,7 +360,79 @@ describe('ChamadosService', () => {
       expect(await lista({ etapa: 'novo', atrasado: 'true' }, depois)).toHaveLength(1);
       expect(await lista({ etapa: 'resolvido' }, depois)).toHaveLength(0);
       expect(await servico.categorias()).toHaveLength(11);
-      expect((await servico.detalhe(c.id, depois)).atrasado).toBe(true);
+      expect((await servico.detalhe(c.id, GESTOR, depois)).atrasado).toBe(true);
+    });
+  });
+
+  describe('escopo C4', () => {
+    const FILIAL = 'f0000000-0000-4000-8000-000000000001';
+    const OUTRA = 'f0000000-0000-4000-8000-000000000002';
+    const SETOR = 'd0000000-0000-4000-8000-000000000001';
+    const OUTRO_SETOR = 'd0000000-0000-4000-8000-000000000002';
+    const GESTOR_FILIAL: Autenticado = {
+      ...GESTOR,
+      logtoId: 'sub-gestor-filial',
+      papel: 'gestor_filial',
+      papeis: ['gestor_filial'],
+      filialId: FILIAL,
+      departamentoIds: [SETOR],
+    };
+
+    beforeEach(() => {
+      repo.areas.set(VEICULOS.polo, { filialId: FILIAL, departamentoId: SETOR });
+      repo.areas.set(VEICULOS.uno, { filialId: FILIAL, departamentoId: OUTRO_SETOR });
+      repo.areas.set(VEICULOS.hilux, { filialId: OUTRA, departamentoId: SETOR });
+    });
+
+    it('gestor de filial vê só a filial e os setores dele; fora deles é 404', async () => {
+      const noSetor = await abrir({ categoria: 'Freio', veiculoId: VEICULOS.polo });
+      const outroSetor = await abrir({ categoria: 'Freio', veiculoId: VEICULOS.uno });
+      const outraFilial = await abrir({ categoria: 'Freio', veiculoId: VEICULOS.hilux });
+      const lista = (q: Record<string, unknown> = {}) =>
+        servico.listar(filtrosChamadosSchema.parse(q), GESTOR_FILIAL, agora);
+
+      expect((await lista()).map((c) => c.id)).toEqual([noSetor.id]);
+      expect(await lista({ filialId: OUTRA })).toEqual([]);
+      expect((await servico.listar(filtrosChamadosSchema.parse({}), GESTOR, agora)).length).toBe(3);
+      expect((await servico.detalhe(noSetor.id, GESTOR_FILIAL)).id).toBe(noSetor.id);
+      for (const c of [outroSetor, outraFilial]) {
+        await expect(servico.detalhe(c.id, GESTOR_FILIAL)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        await expect(
+          servico.atualizar(
+            c.id,
+            atualizarChamadoSchema.parse({ responsavel: 'Borracharia' }),
+            GESTOR_FILIAL,
+          ),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      }
+    });
+
+    it('quem abriu sempre vê o próprio chamado; sem gerir não baixa evidência alheia', async () => {
+      const meu = await abrir({
+        categoria: 'Outro',
+        veiculoId: VEICULOS.hilux,
+        evidencias: [arquivo('nota', 'documento', 'application/pdf')],
+      });
+      const condutor = { ...CONDUTOR, filialId: FILIAL };
+      const lista = await servico.listar(
+        filtrosChamadosSchema.parse({ abertoPor: AUTOR }),
+        condutor,
+        agora,
+      );
+      expect(lista.map((c) => c.id)).toEqual([meu.id]);
+      expect((await servico.detalhe(meu.id, condutor)).id).toBe(meu.id);
+
+      const daFilial = await abrir({
+        categoria: 'Outro',
+        abertoPor: 'Outra pessoa',
+        veiculoId: VEICULOS.polo,
+        evidencias: [arquivo('outra', 'documento', 'application/pdf')],
+      });
+      await expect(
+        servico.arquivoDaEvidencia(daFilial.id, daFilial.evidencias[0]!.id, condutor),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });

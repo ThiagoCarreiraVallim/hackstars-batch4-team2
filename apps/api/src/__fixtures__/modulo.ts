@@ -37,6 +37,8 @@ async function verificarFalso(token: string): Promise<VerifiedToken> {
 export interface AppModulo {
   app: INestApplication;
   auditoria: { registrar: ReturnType<typeof vi.fn> };
+  /** `usuarios` em memória (JIT): pré-cadastre filial e setores (C4) de quem chama. */
+  usuarios: UsuariosRepositorioFalso;
   http: () => ReturnType<typeof request>;
   fechar: () => Promise<void>;
 }
@@ -46,6 +48,7 @@ export async function criarAppModulo(
   dubles: [token: unknown, valor: unknown][],
 ): Promise<AppModulo> {
   const auditoria = { registrar: vi.fn().mockResolvedValue(undefined) };
+  const usuarios = new UsuariosRepositorioFalso();
   const conexao = { db: {}, sql: { end: async () => {} } } as unknown as Conexao;
   const config = configTeste({ NODE_ENV: 'test' });
   let construtor = Test.createTestingModule({
@@ -53,7 +56,7 @@ export async function criarAppModulo(
     providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],
   })
     .overrideProvider(UsuariosRepositorio)
-    .useValue(new UsuariosRepositorioFalso())
+    .useValue(usuarios)
     .overrideProvider(AuditoriaService)
     .useValue(auditoria)
     .overrideProvider(VERIFICADOR)
@@ -70,6 +73,7 @@ export async function criarAppModulo(
   return {
     app,
     auditoria,
+    usuarios,
     http: () => request(app.getHttpServer()),
     fechar: () => app.close(),
   };

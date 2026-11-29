@@ -1,5 +1,7 @@
+import { restringir } from '@frota/auth';
 import { calcularConsumo, escolherRegraAbastecimento, faixaKmL } from '@frota/domain';
 import { Injectable } from '@nestjs/common';
+import type { Escopo } from '../auth/escopo';
 import { AbastecimentosRepositorio, type LinhaConsumo } from './abastecimentos.repositorio';
 import type {
   AbastecimentoResposta,
@@ -12,14 +14,22 @@ import type {
 export class AbastecimentosService {
   constructor(private readonly repo: AbastecimentosRepositorio) {}
 
-  listar(filtros: FiltrosAbastecimentos): Promise<AbastecimentoResposta[]> {
-    return this.repo.listar(filtros);
+  /** `escopo` = área da sessão (C4), aplicada pelo veículo; fora dela, lista vazia. */
+  async listar(
+    filtros: FiltrosAbastecimentos,
+    escopo: Escopo = {},
+  ): Promise<AbastecimentoResposta[]> {
+    const area = restringir(filtros, escopo);
+    if (area.vazio) return [];
+    return this.repo.listar(filtros, area);
   }
 
   /** Consumo km/l por veículo no período, com a faixa da regra que vale para ele (F14). */
-  async consumo(filtros: FiltrosConsumo): Promise<ConsumoResposta[]> {
+  async consumo(filtros: FiltrosConsumo, escopo: Escopo = {}): Promise<ConsumoResposta[]> {
+    const area = restringir(filtros, escopo);
+    if (area.vazio) return [];
     const [linhas, regras] = await Promise.all([
-      this.repo.paraConsumo(filtros),
+      this.repo.paraConsumo(filtros, area),
       this.repo.regrasAtivas(),
     ]);
     const porVeiculo = new Map<string, LinhaConsumo[]>();

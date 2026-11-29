@@ -15,7 +15,11 @@ export const VEICULO_SITUACOES = [
   'inativo',
   'sinistrado',
 ] as const;
-/** Departamento dentro da filial (a planilha traz Cidade - Departamento). */
+/**
+ * Códigos de departamento conhecidos das planilhas (Cidade - Departamento) e do Prime, usados
+ * pelos importadores. A tabela `departamentos` é editável (C4): o cliente cria e renomeia
+ * setores, então um código no banco não precisa estar nesta lista.
+ */
 export const DEPARTAMENTOS = [
   'servicos',
   'comercial',
@@ -164,6 +168,8 @@ export const IMPORTACAO_FONTES = [
   'outro',
   'planilha_frota',
   'planilha_orcamento',
+  'planilha_pessoas',
+  'planilha_unidades',
 ] as const;
 export const IMPORTACAO_SITUACOES = ['recebida', 'validada', 'importada', 'falhou'] as const;
 export const FECHAMENTO_SITUACOES = [
@@ -185,6 +191,8 @@ export const ORCAMENTO_CATEGORIAS = [
   'locacao_caminhao',
   'locacao_manutencao_multa',
   'rastreador',
+  /** Manutenção da frota própria (planilha de custo operacional). */
+  'manutencao_frota',
 ] as const;
 /** Quem lança o valor: cartão Prime (gestão de frota), financeiro local ou locadora. */
 export const ORCAMENTO_ORIGENS = ['cartao_prime', 'financeiro_local', 'locadora'] as const;
@@ -233,10 +241,14 @@ export const filialSchema = z.object({
   uf: z.string().length(2),
 });
 
+/** Slug estável do departamento: minúsculas, dígitos e `_`, até 50 caracteres. */
+export const departamentoCodigoSchema = z.string().regex(/^[a-z0-9_]{1,50}$/);
+
 export const departamentoSchema = z.object({
   id,
-  codigo: z.enum(DEPARTAMENTOS),
+  codigo: departamentoCodigoSchema,
   nome: z.string().min(1),
+  ativo: z.boolean(),
 });
 
 export const condutorSchema = z.object({

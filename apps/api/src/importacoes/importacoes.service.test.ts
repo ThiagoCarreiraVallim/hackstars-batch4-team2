@@ -1,10 +1,23 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { criarAnonimizador, type LinhaPessoa } from '@frota/integrations';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditoriaService } from '../core/auditoria.service';
 import type { ImportacoesRepositorio } from './importacoes.repositorio';
 import { enviarImportacaoSchema } from './importacoes.schema';
-import { ImportacoesService, PLANILHA_FROTA_COM_PRIME } from './importacoes.service';
+import {
+  ImportacoesService,
+  PESSOAS_SEM_CHAVE,
+  PLANILHA_FROTA_COM_PRIME,
+  mascararTelefone,
+} from './importacoes.service';
+import type { PessoasRepositorio } from './pessoas.repositorio';
+import type { UnidadesRepositorio } from './unidades.repositorio';
 
 /** .xlsx sintético (dados inventados). */
 export async function planilha(abas: Record<string, unknown[][]>): Promise<Buffer> {
@@ -29,11 +42,57 @@ const arquivo = (buffer: Buffer) => ({
   mimetype: 'x',
 });
 const IMP = { id: 'i1' };
+const CHAVE = 'chave-de-teste-com-32-caracteres-ok!';
+const EMPRESA = '7e000000-0000-4000-8000-000000000001';
+
+/** Base de pessoas inventada (SIMULADO): nenhum destes valores pode sair do importador. */
+export const PESSOAS = {
+  Pessoas: [
+    ['NOME', 'UNIDADE', 'SETOR', 'CARGO', 'CPF', 'CELULAR', 'CNH', 'CATEGORIA CNH', 'SITUAÇÃO'],
+    [
+      'Fulana Inventada Teste',
+      'X01 - SERVICOS',
+      'Serviços',
+      'Técnica',
+      '000.000.001-91',
+      '(66) 90000-0001',
+      '00000000019',
+      'AB',
+      'Ativo',
+    ],
+    [
+      'Beltrano Ficticio Simulado',
+      'X02 PECAS',
+      'Peças',
+      'Vendedor',
+      '000.000.002-72',
+      '(66) 90000-0002',
+      '00000000027',
+      'B',
+      'Desligado',
+    ],
+  ],
+};
+const ENTRADAS_PESSOAIS = [
+  'Fulana',
+  'Inventada',
+  'Beltrano',
+  'Ficticio',
+  '00000000191',
+  '000.000.001-91',
+  '00000000272',
+  '90000-0001',
+  '6690000000',
+  '00000000019',
+  '00000000027',
+];
 
 describe('ImportacoesService', () => {
   let repo: Record<string, ReturnType<typeof vi.fn>>;
   let registrar: ReturnType<typeof vi.fn>;
   let servico: ImportacoesService;
+  let pessoas: Record<string, ReturnType<typeof vi.fn>>;
+  let unidades: Record<string, ReturnType<typeof vi.fn>>;
 
   beforeEach(() => {
     repo = {
@@ -47,10 +106,123 @@ describe('ImportacoesService', () => {
       aplicarOrcamento: vi.fn().mockResolvedValue({ criados: 2, atualizados: 0, avisos: [] }),
     };
     registrar = vi.fn().mockResolvedValue(undefined);
-    servico = new ImportacoesService(
+    pessoas = {
+      codigoEmpresa: vi.fn(async (id: string) => (id === EMPRESA ? 'amazonia' : null)),
+      aplicarBasePessoas: vi.fn().mockResolvedValue({ criados: 1, atualizados: 0, avisos: [] }),
+    };
+    unidades = {
+      aplicarUnidades: vi.fn().mockResolvedValue({
+        criados: 0,
+        atualizados: 1,
+        avisos: [],
+        alteradas: [
+          {
+            filialId: 'f1',
+            de: { cidade: 'Não informada', uf: 'MT' },
+            para: { cidade: 'Cidade Simulada', uf: 'MT' },
+          },
+        ],
+      }),
+    };
+    servico = novoServico(CHAVE);
+  });
+
+  const novoServico = (chave: string | undefined) =>
+    new ImportacoesService(
       repo as unknown as ImportacoesRepositorio,
+      pessoas as unknown as PessoasRepositorio,
+      unidades as unknown as UnidadesRepositorio,
       { registrar } as unknown as AuditoriaService,
+      { PRIME_ANONIMIZACAO_CHAVE: chave },
     );
+
+  it('base de pessoas: sem a chave (ou curta) responde 503 sem ler o arquivo', async () => {
+    const dados = enviarImportacaoSchema.parse({ fonte: 'planilha_pessoas', empresaId: EMPRESA });
+    for (const chave of [undefined, 'curta']) {
+      const erro = await novoServico(chave)
+        .enviar(arquivo(Buffer.from('nem é xlsx')), dados, 's')
+        .catch((e: unknown) => e);
+      expect(erro).toBeInstanceOf(ServiceUnavailableException);
+      expect((erro as Error).message).toBe(PESSOAS_SEM_CHAVE);
+    }
+    expect(pessoas.codigoEmpresa).not.toHaveBeenCalled();
+    expect(repo.registrar).not.toHaveBeenCalled();
+    expect(enviarImportacaoSchema.safeParse({ fonte: 'planilha_pessoas' }).success).toBe(false);
+  });
+
+  it('base de pessoas: nenhum dado pessoal de entrada sai na resposta, no repositório ou na auditoria', async () => {
+    const r = await servico.enviar(
+      { ...arquivo(await planilha(PESSOAS)), originalname: 'pessoas.xlsx' },
+      enviarImportacaoSchema.parse({
+        fonte: 'planilha_pessoas',
+        empresaId: EMPRESA,
+        aplicar: 'true',
+      }),
+      's',
+    );
+    expect(r.aplicada).toBe(true);
+    expect(r.previa).toHaveLength(2);
+    const p0 = r.previa[0] as Record<string, unknown>;
+    expect(p0).not.toHaveProperty('chaveAnonima');
+    expect(p0.telefone).toMatch(/^\+999 \d{2} \*{5}-\d{4}$/);
+    expect(p0.cnh).toMatch(/^\*{7}\d{4}$/);
+    expect(p0).toMatchObject({ unidade: 'X01 - SERVICOS', departamento: 'servicos', ativo: true });
+    const linhas = pessoas.aplicarBasePessoas.mock.calls[0]![0] as LinhaPessoa[];
+    expect(linhas[0]!.chaveAnonima).toBe(
+      criarAnonimizador(CHAVE).identificador('pessoa', 'cpf:00000000191'),
+    );
+    const tudo = JSON.stringify([r, pessoas.aplicarBasePessoas.mock.calls, registrar.mock.calls]);
+    for (const valor of ENTRADAS_PESSOAIS) expect(tudo).not.toContain(valor);
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ acao: 'importacao.planilha_pessoas' }),
+    );
+    // empresa inexistente
+    await expect(
+      servico.enviar(
+        arquivo(await planilha(PESSOAS)),
+        enviarImportacaoSchema.parse({
+          fonte: 'planilha_pessoas',
+          empresaId: '7e000000-0000-4000-8000-000000000999',
+        }),
+        's',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('mapa de unidades: .csv aceito, audita cada cidade alterada; .csv recusado nas outras fontes', async () => {
+    const csv = Buffer.from(
+      '\uFEFFunidade;cidade;uf\nX01 - SERVICOS;Cidade Simulada;MT\nX02;Outra;XX\n',
+    );
+    const r = await servico.enviar(
+      { ...arquivo(csv), originalname: 'unidades.csv', mimetype: 'text/csv' },
+      enviarImportacaoSchema.parse({ fonte: 'planilha_unidades', aplicar: 'true' }),
+      's',
+    );
+    expect(r.erros).toHaveLength(1);
+    expect(r.previa).toEqual([
+      expect.objectContaining({ codigo: 'X01', cidade: 'Cidade Simulada', uf: 'MT' }),
+    ]);
+    expect(r.aplicacao).toEqual({ criados: 0, atualizados: 1, avisos: [] });
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acao: 'filial.cidade_alterada',
+        entidadeId: 'f1',
+        dados: expect.objectContaining({ de: { cidade: 'Não informada', uf: 'MT' } }),
+      }),
+    );
+    await expect(
+      servico.enviar(
+        { ...arquivo(csv), originalname: 'relacao.csv' },
+        enviarImportacaoSchema.parse({ fonte: 'planilha_frota' }),
+        's',
+      ),
+    ).rejects.toThrow('.csv só é aceito no mapa de unidades');
+  });
+
+  it('modelo sintético por fonte', async () => {
+    const m = await servico.modelo('planilha_unidades');
+    expect(m.nomeArquivo).toMatch(/\.csv$/);
+    expect((await servico.modelo('planilha_pessoas')).nomeArquivo).toMatch(/\.xlsx$/);
   });
 
   it('prévia: valida, guarda erros por linha, mascara CNH e não grava', async () => {
@@ -180,6 +352,63 @@ describe('ImportacoesService', () => {
       's',
     );
     expect(r.aplicada).toBe(false);
+  });
+
+  it('orçamento com P R D passa previsto e realizado; sem P R D, o campo valores decide', async () => {
+    const filialId = '7a000000-0000-4000-8000-000000000001';
+    const comPrd = await planilha({
+      Frota: [
+        ['JANEIRO'],
+        [null, 'Peças', null, null, 'Serviços', null, null],
+        [null, 'P', 'R', 'D', 'P', 'R', 'D'],
+        ['MANUTENÇÃO'],
+        ['Manutenção de veículos', null, null, null, 100, 80, 20],
+        ['Manutenção predial', 5, 5, 0, 5, 5, 0],
+      ],
+    });
+    const r = await servico.enviar(
+      arquivo(comPrd),
+      enviarImportacaoSchema.parse({
+        fonte: 'planilha_orcamento',
+        ano: '2026',
+        filialId,
+        aplicar: 'true',
+      }),
+      's',
+    );
+    expect(repo.aplicarOrcamento.mock.calls[0]![0]).toEqual([
+      expect.objectContaining({
+        area: 'servicos',
+        categoria: 'manutencao_frota',
+        origem: 'financeiro_local',
+        previsto: 100,
+        realizado: 80,
+      }),
+    ]);
+    expect(r.importacao).toMatchObject({ competencia: new Date(Date.UTC(2026, 0, 1)) });
+    const semPrd = await planilha({
+      Frota: [['FEVEREIRO'], [null, 'ADM', 'Serviços'], ['CARTÃO'], ['Diesel', 100, 200]],
+    });
+    await servico.enviar(
+      arquivo(semPrd),
+      enviarImportacaoSchema.parse({
+        fonte: 'planilha_orcamento',
+        ano: '2026',
+        filialId,
+        valores: 'realizado',
+        aplicar: 'true',
+      }),
+      's',
+    );
+    expect(repo.aplicarOrcamento.mock.calls[1]![0]).toEqual([
+      expect.objectContaining({ area: 'adm', previsto: null, realizado: 100 }),
+      expect.objectContaining({ area: 'servicos', previsto: null, realizado: 200 }),
+    ]);
+  });
+
+  it('máscara do telefone fictício', () => {
+    expect(mascararTelefone('99966912345678')).toBe('+999 66 *****-5678');
+    expect(mascararTelefone(null)).toBeNull();
   });
 
   it('lista e detalhe com 404', async () => {

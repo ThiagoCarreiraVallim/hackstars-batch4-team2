@@ -18,6 +18,8 @@ export interface Autenticado {
   escopos: string[];
   condutorId: string | null;
   filialId: string | null;
+  /** Setores que o gestor de filial acompanha (C4, `usuario_departamentos`). */
+  departamentoIds: string[];
 }
 
 export const SERVICO: Autenticado = Object.freeze({
@@ -32,6 +34,7 @@ export const SERVICO: Autenticado = Object.freeze({
   escopos: [],
   condutorId: null,
   filialId: null,
+  departamentoIds: [],
 }) as Autenticado;
 
 /** Valor de `atorId` no audit_log. */
@@ -63,9 +66,11 @@ export const PermiteSenhaTemporaria = () => SetMetadata(PERMITE_SENHA_TEMPORARIA
 export const ESCOPO = 'frota:escopo';
 /**
  * Exige um escopo de @frota/auth na rota ou no controller (checado no AuthGuard com `can()`).
+ * Com mais de um, basta ter qualquer um deles (ex.: `veiculos:editar` ou `integracoes:gerir`).
  * Rota sem @ExigeEscopo continua só "está autenticado" (RBAC geral ainda é TODO).
  */
-export const ExigeEscopo = (escopo: Scope) => SetMetadata(ESCOPO, escopo);
+export const ExigeEscopo = (escopo: Scope, ...outros: Scope[]) =>
+  SetMetadata(ESCOPO, outros.length > 0 ? [escopo, ...outros] : escopo);
 
 /**
  * Quem chama sem token quando AUTH_DISABLED=1 (só fora de produção): sessão simulada do web.
@@ -83,4 +88,5 @@ export const DESENVOLVIMENTO: Autenticado = Object.freeze({
   escopos: [...SCOPE_NAMES],
   condutorId: null,
   filialId: null,
+  departamentoIds: [],
 }) as Autenticado;

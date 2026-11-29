@@ -7,6 +7,8 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
   readonly linhas: Usuario[] = [];
   readonly condutores: { id: string; filialId: string; email?: string; telefone?: string }[] = [];
   acessos = 0;
+  /** C4: usuarioId → setores. */
+  readonly setores = new Map<string, string[]>();
 
   async porLogtoId(logtoId: string) {
     return this.linhas.find((u) => u.logtoId === logtoId) ?? null;
@@ -65,5 +67,9 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
         (telefone && x.telefone === telefone),
     );
     return c ? { id: c.id, filialId: c.filialId } : null;
+  }
+
+  async departamentosDoUsuario(usuarioId: string) {
+    return this.setores.get(usuarioId) ?? [];
   }
 }
