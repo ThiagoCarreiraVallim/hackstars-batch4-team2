@@ -6,10 +6,13 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
 import respx
 
 from agent.backend import HttpBackend, criar_backend
+from agent.backend.base import JaAprovado
 from agent.backend.modelos import (
+    AprovacaoChecklist,
     AtualizacaoAtendimento,
     Foto,
     NovaUtilizacao,
@@ -68,6 +71,48 @@ async def test_consultas_no_formato_da_api():
     assert ch.tem_foto and ch.canal == "whatsapp"
     [multa] = await b.multas(condutor_id=P)
     assert multa.valor == 130.16 and multa.prazo_recurso == date(2026, 12, 20)
+    await b.aclose()
+
+
+@respx.mock
+async def test_cota_postos_e_regra_no_formato_da_api():
+    cota = respx.get(f"{BASE}/pessoas/{P}/cota-combustivel", params={"mes": "2026-11"}).respond(
+        json=API["cota_pessoa"]
+    )
+    postos = respx.get(
+        f"{BASE}/postos", params={"produto": "diesel_s10", "cidade": "Sinop", "limite": "10"}
+    ).respond(json=API["postos"])
+    regra = respx.get(f"{BASE}/regras-abastecimento/vigente", params={"veiculo_id": V}).respond(
+        json=API["regra_vigente"]
+    )
+    respx.get(f"{BASE}/veiculos", params={"condutor_id": P}).respond(json=[API["veiculo"]])
+    b = HttpBackend(BASE, token="token-de-servico")
+
+    veiculo = await b.veiculo_do_condutor(P)
+    assert veiculo.prime.saldo_contratado == 1200 and veiculo.prime.saldo_restante == 430
+    assert veiculo.prime.atualizado_em.isoformat() == "2026-11-27T12:10:00+00:00"
+
+    c = await b.cota_pessoa(P, "2026-11")
+    assert c.cota_litros_mes == 120 and c.restante_litros == 34.6 and c.situacao == "ok"
+    assert "nome" not in API["cota_pessoa"] and "telefone" not in API["cota_pessoa"]
+
+    [p1, p2] = await b.postos(produto="diesel_s10", cidade="Sinop", limite=10)
+    assert p1.preco("diesel_s10").preco == 6.09 and p1.latitude == -11.86
+    assert p2.endereco is None and p2.preco("gasolina") is None
+
+    r = await b.regra_abastecimento_vigente(V)
+    assert r.hora_inicio == "05:00" and r.intervalo_minimo_min == 120 and r.max_por_dia == 3
+    assert r.faixas_km_l["diesel"].min == 5
+    for rota in (cota, postos, regra):
+        assert rota.called
+
+    # 404 = sem dado
+    respx.get(f"{BASE}/pessoas/x/cota-combustivel").respond(404)
+    respx.get(f"{BASE}/regras-abastecimento/vigente", params={"veiculo_id": "x"}).respond(404)
+    respx.get(f"{BASE}/postos", params={"cidade": "Nada"}).respond(404)
+    assert await b.cota_pessoa("x", "2026-11") is None
+    assert await b.regra_abastecimento_vigente("x") is None
+    assert await b.postos(produto="etanol", cidade="Nada") == []
     await b.aclose()
 
 
@@ -153,3 +198,57 @@ def test_criar_backend_api_com_token():
     assert b._client.headers["Authorization"] == "Bearer tk"
     sem_token = criar_backend(Settings(backend_modo="http", backend_url=BASE, backend_token=""))
     assert "Authorization" not in sem_token._client.headers
+
+
+@respx.mock
+async def test_checklist_semanal_c2_no_formato_da_api():
+    semana = respx.get(
+        f"{BASE}/checklists/semana", params={"filial_id": "f1", "departamento": "d1"}
+    ).respond(json=API["checklists_semana"])
+    ck_id = API["checklist_aprovado"]["id"]
+    aprovar = respx.post(f"{BASE}/checklists/{ck_id}/aprovar").respond(
+        json=API["checklist_aprovado"]
+    )
+    respx.post(f"{BASE}/checklists/outro/aprovar").respond(
+        409, json={"message": "Checklist não está em aprovação."}
+    )
+    b = HttpBackend(BASE, token="token-de-servico")
+
+    polo, uno = await b.checklists_semana(filial_id="f1", departamento="d1")
+    assert semana.called
+    assert polo.status == "em_aprovacao" and polo.aprovacao_ate.isoformat().startswith(
+        "2026-11-28T16:05"
+    )
+    assert polo.usuarios[0].nome == "Thiago Vallim" and polo.checklist_id == ck_id
+    assert uno.status == "bloqueado" and uno.checklist_id is None
+    assert uno.fotos_refazer == ["traseira", "painel"]
+
+    feito = await b.aprovar_checklist(
+        ck_id, AprovacaoChecklist(pessoa_id=P, origem="whatsapp", id_mensagem="wamid.9:0")
+    )
+    assert feito.prazo_situacao == "aprovado_gestor" and feito.placa == "RQP3E45"
+    pedido = aprovar.calls.last.request
+    assert json.loads(pedido.content) == {
+        "pessoa_id": P,
+        "origem": "whatsapp",
+        "id_mensagem": "wamid.9:0",
+    }
+    assert pedido.headers["Idempotency-Key"] == "wamid.9:0"
+    with pytest.raises(JaAprovado):
+        await b.aprovar_checklist("outro", AprovacaoChecklist(pessoa_id=P, id_mensagem="wamid.9:1"))
+    await b.aclose()
+
+
+@respx.mock
+async def test_gastos_c3_soma_por_categoria_e_404_vira_none():
+    rota = respx.get(
+        f"{BASE}/indicadores/gastos",
+        params={"de": "2026-11", "ate": "2026-11", "filial_id": "f1", "agrupar": "categoria"},
+    ).respond(json=API["gastos"])
+    b = HttpBackend(BASE)
+    gastos = {g.categoria: g.valor for g in await b.gastos_mes(mes="2026-11", filial_id="f1")}
+    assert gastos == {"combustivel": 1600.0, "manutencao": 830.0, "locacao": 6300.0}
+    assert rota.called
+    respx.get(f"{BASE}/indicadores/gastos").respond(404)
+    assert await b.gastos_mes(mes="2026-11", filial_id=None) is None
+    await b.aclose()

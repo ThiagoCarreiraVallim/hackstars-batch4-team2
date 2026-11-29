@@ -12,7 +12,7 @@ Regras aplicadas aqui (não só no prompt):
 """
 
 import unicodedata
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Literal
 
 from langchain_core.runnables import RunnableConfig
@@ -23,7 +23,6 @@ from agent.backend.base import BackendFrota
 from agent.backend.modelos import (
     Abastecimento,
     AtualizacaoAtendimento,
-    Checklist,
     Foto,
     NovaUtilizacao,
     NovoChamado,
@@ -34,6 +33,7 @@ from agent.backend.modelos import (
     Veiculo,
     placa_valida,
 )
+from agent.core.checklist_semanal import hora_mt, texto_situacao
 from agent.core.contexto import FUSO_MT, Contexto, Pendente, e_imagem, rotulo_midia
 from agent.core.formato import data_br, km_br, mascarar_cnh, reais
 from agent.core.regras import (
@@ -51,8 +51,9 @@ from agent.core.regras import (
     hora_local_fmt,
     ultimo,
 )
+from agent.core.tools_abastecimento import criar_tools_abastecimento
+from agent.core.tools_gestor import confirmar_aprovacao, criar_tools_gestor
 
-PRAZO_CHECKLIST = timedelta(days=7)
 SALTO_KM_MAXIMO = 5_000
 FOTOS_CHECKLIST = 5  # frente, lateral direita, lateral esquerda, traseira e painel
 COMBUSTIVEIS_REGRA = {"gasolina", "etanol", "diesel"}
@@ -90,15 +91,6 @@ def pode_ver(pessoa: Pessoa, veiculo: Veiculo) -> bool:
     if pessoa.papel == "gestor_filial":
         return veiculo.filial_id == pessoa.filial_id
     return veiculo.condutor_id == pessoa.id
-
-
-def situacao_checklist(ultimo: Checklist | None, hoje: date) -> tuple[bool, str]:
-    if ultimo is None:
-        return False, "nenhum checklist registrado"
-    vence = ultimo.realizado_em.date() + PRAZO_CHECKLIST
-    if vence >= hoje:
-        return True, f"em dia (feito em {data_br(ultimo.realizado_em)}, vence {data_br(vence)})"
-    return False, f"VENCIDO (último em {data_br(ultimo.realizado_em)})"
 
 
 def _sem_acento(texto: str) -> str:
@@ -284,8 +276,13 @@ def criar_tools(
         ano = f" {v.ano}" if v.ano else ""
         return f"{v.marca} {v.modelo}{ano} · placa {v.placa} · {contrato}"
 
+    async def checklist_da_semana(v: Veiculo) -> str:
+        # status do C2 (prazo sexta 17h), calculado pela API
+        linhas = await backend.checklists_semana(veiculo_id=v.id)
+        return texto_situacao(linhas[0]) if linhas else "sem informação no momento"
+
     async def descrever_situacao(v: Veiculo, ctx: Contexto) -> str:
-        ok, texto_ck = situacao_checklist(await backend.ultimo_checklist(v.id), ctx.hoje)
+        texto_ck = await checklist_da_semana(v)
         linhas = [cabecalho(v), f"Km atual: {km_br(v.km_atual)}", f"Situação: {v.situacao}"]
         tanque = parametros.tanque(v.modelo, v.capacidade_tanque_l)
         if tanque:
@@ -300,8 +297,6 @@ def criar_tools(
         else:
             linhas.append("Cartão Prime: sem cartão vinculado")
         linhas.append(f"Checklist semanal: {texto_ck}")
-        if not ok:
-            linhas.append("Obs.: checklist vencido pode bloquear o cartão de combustível.")
         return "\n".join(linhas)
 
     # ----- consulta -----
@@ -309,7 +304,7 @@ def criar_tools(
     @tool("meu_veiculo", args_schema=ArgPlaca)
     async def meu_veiculo(config: RunnableConfig, placa: str | None = None) -> str:
         """Situação do veículo: modelo, km, locadora, cartão Prime bloqueado/liberado e
-        checklist semanal em dia/vencido. Sem placa = veículo da própria pessoa."""
+        status do checklist semanal (prazo sexta 17h). Sem placa = veículo da própria pessoa."""
         ctx = contexto_de(config)
         v = await veiculo_alvo(ctx, placa)
         return v if isinstance(v, str) else await descrever_situacao(v, ctx)
@@ -344,13 +339,7 @@ def criar_tools(
                     faltam = max(0, r.km_previsto - v.km_atual)
                     linha += f" ou {km_br(r.km_previsto)} (faltam {km_br(faltam)})"
                 linhas.append(linha)
-            ultimo = await backend.ultimo_checklist(v.id)
-            if ultimo is None:
-                linhas.append("- Checklist semanal: nenhum registrado, fazer agora")
-            else:
-                vence = ultimo.realizado_em.date() + PRAZO_CHECKLIST
-                marca = "VENCIDO · " if vence < ctx.hoje else ""
-                linhas.append(f"- {marca}Checklist semanal: vence {data_br(vence)}")
+            linhas.append(f"- Checklist semanal: {await checklist_da_semana(v)}")
         p = ctx.pessoa
         if p.cnh_validade:
             dias = (p.cnh_validade - ctx.hoje).days
@@ -468,14 +457,16 @@ def criar_tools(
         if filial is None:
             return "Filial não encontrada."
         veiculos = await backend.veiculos_da_filial(filial.id)
+        semana = {
+            c.veiculo_id: c.status for c in await backend.checklists_semana(filial_id=filial.id)
+        }
         bloqueados, ck_vencidos, rev_atrasadas, abertos = [], [], [], 0
         por_situacao: dict[str, int] = {}
         for v in veiculos:
             por_situacao[v.situacao] = por_situacao.get(v.situacao, 0) + 1
             if v.cartao and v.cartao.status == "bloqueado":
                 bloqueados.append(v.placa)
-            ok, _ = situacao_checklist(await backend.ultimo_checklist(v.id), ctx.hoje)
-            if not ok and v.condutor_id:
+            if semana.get(v.id) == "bloqueado":
                 ck_vencidos.append(v.placa)
             for r in await backend.revisoes(v.id):
                 if not r.realizada and (
@@ -492,7 +483,7 @@ def criar_tools(
                 f"{filial.nome} ({filial.cidade}/{filial.uf})",
                 f"Veículos: {len(veiculos)} ({situacoes or 'nenhum'})",
                 f"Cartões bloqueados: {', '.join(bloqueados) or 'nenhum'}",
-                f"Checklists vencidos: {', '.join(ck_vencidos) or 'nenhum'}",
+                f"Checklists bloqueados: {', '.join(ck_vencidos) or 'nenhum'}",
                 f"Revisões atrasadas: {', '.join(sorted(set(rev_atrasadas))) or 'nenhuma'}",
                 f"Chamados em aberto: {abertos}",
             ]
@@ -1023,19 +1014,28 @@ def criar_tools(
                     "As fotos do checklist se perderam (o sistema reiniciou). Peça desculpas e "
                     "peça as 5 fotos de novo."
                 )
-            await backend.registrar_checklist(NovoChecklist(**dados, fotos=fotos, **comum))
+            ck = await backend.registrar_checklist(NovoChecklist(**dados, fotos=fotos, **comum))
             ctx.sessao.fotos = []
             # as fotos do checklist já foram usadas: chamado de item com problema pede foto nova
             ctx.sessao.ultima_foto = None
-            feito = (
-                "Checklist semanal registrado e liberado na hora (se o cartão estava travado "
-                "por checklist vencido, já foi liberado)."
-            )
+            if ck.prazo_situacao == "em_aprovacao" and ck.aprovacao_ate:
+                feito = (
+                    "Checklist recebido fora do prazo: fica em aprovação e o veículo é liberado "
+                    f"automaticamente até {hora_mt(ck.aprovacao_ate)}, ou antes, se o gestor "
+                    "aprovar."
+                )
+            else:
+                feito = (
+                    "Checklist semanal registrado e liberado na hora (se o cartão estava "
+                    "travado por checklist vencido, já foi liberado)."
+                )
             if dados.get("itens_nok"):
                 feito += (
                     " Itens com problema: ofereça abrir chamado para cada um; o chamado exige "
                     "uma foto do item com problema."
                 )
+        elif pend.tipo == "aprovacao_checklist":
+            feito = await confirmar_aprovacao(backend, ctx, pend.dados)
         elif pend.tipo == "utilizacao":
             await backend.registrar_utilizacao(NovaUtilizacao(**pend.dados, **comum))
             feito = (
@@ -1075,4 +1075,6 @@ def criar_tools(
         registrar_utilizacao,
         confirmar_registro,
         cancelar_registro,
+        *criar_tools_gestor(backend),
+        *criar_tools_abastecimento(backend, parametros),
     ]

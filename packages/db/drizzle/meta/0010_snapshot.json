@@ -1,5 +1,5 @@
 {
-  "id": "876a82b2-23d7-436b-9c87-a7896ae8c836",
+  "id": "aae3e517-9120-4c61-a048-b49424f1d60d",
   "prevId": "b2923f39-c904-456a-af0d-101d721f9a93",
   "version": "7",
   "dialect": "postgresql",
@@ -2122,6 +2122,12 @@
           "notNull": true,
           "default": false
         },
+        "cota_litros_mes": {
+          "name": "cota_litros_mes",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "cadastro_bloqueado": {
           "name": "cadastro_bloqueado",
           "type": "boolean",
@@ -2276,7 +2282,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "condutores_cota_litros_mes_ck": {
+          "name": "condutores_cota_litros_mes_ck",
+          "value": "\"condutores\".\"cota_litros_mes\" IS NULL OR \"condutores\".\"cota_litros_mes\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.contratos": {
@@ -5721,25 +5732,6 @@
         },
         "sincronizado_em": {
           "name": "sincronizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trocar_senha": {
-          "name": "trocar_senha",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "senha_trocada_em": {
-          "name": "senha_trocada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bloqueado_ate": {
-          "name": "bloqueado_ate",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

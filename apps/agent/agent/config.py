@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     webhook_token: str = ""
     # segredo do POST /lembretes/checklist (header x-lembrete-token); vazio = endpoint desligado
     lembrete_token: str = ""
+    # segredo do POST /notificacoes (header x-notificacao-token, C1); vazio = endpoint desligado
+    notificacao_token: str = ""
     numeros_permitidos: str = ""
     # teste: só responde aos números de teste (lista abaixo); producao: responde a todos, ou
     # só a NUMEROS_PERMITIDOS se preenchida (o backend decide quem é cadastrado)

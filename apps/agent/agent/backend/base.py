@@ -5,12 +5,17 @@ from typing import Protocol
 
 from agent.backend.modelos import (
     Abastecimento,
+    AprovacaoChecklist,
     Atendimento,
     AtualizacaoAtendimento,
     Chamado,
     Checklist,
+    ChecklistAprovado,
+    ChecklistSemana,
     Comprovante,
+    CotaPessoa,
     Filial,
+    GastoCategoria,
     Multa,
     NovaUtilizacao,
     NovoAtendimento,
@@ -19,7 +24,9 @@ from agent.backend.modelos import (
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
+    Posto,
     RegistroKm,
+    RegraAbastecimento,
     Revisao,
     Utilizacao,
     Veiculo,
@@ -56,3 +63,26 @@ class BackendFrota(Protocol):
     async def atualizar_atendimento(
         self, atendimento_id: str, mudanca: AtualizacaoAtendimento
     ) -> Atendimento: ...
+
+    # --- cota, postos e regra vigente (404 = None / lista vazia) ---
+    async def cota_pessoa(self, pessoa_id: str, mes: str) -> CotaPessoa | None: ...
+    async def postos(self, *, produto: str, cidade: str, limite: int = 10) -> list[Posto]: ...
+    async def regra_abastecimento_vigente(self, veiculo_id: str) -> RegraAbastecimento | None: ...
+    # --- C2: checklist semanal (prazo sexta 17h) e C3: gastos do mês ---
+    async def checklists_semana(
+        self,
+        *,
+        filial_id: str | None = None,
+        departamento: str | None = None,
+        veiculo_id: str | None = None,
+    ) -> list[ChecklistSemana]: ...
+    async def aprovar_checklist(
+        self, checklist_id: str, aprovacao: AprovacaoChecklist
+    ) -> ChecklistAprovado: ...  # 409 da API = JaAprovado
+    async def gastos_mes(
+        self, *, mes: str, filial_id: str | None, departamento: str | None = None
+    ) -> list[GastoCategoria] | None: ...  # None = C3 indisponível
+
+
+class JaAprovado(Exception):
+    """O checklist não está mais em aprovação (aprovado por outro gestor ou automático)."""

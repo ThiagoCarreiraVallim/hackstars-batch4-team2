@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1795925884841,
-      "tag": "0010_usuarios_troca_senha",
+      "when": 1795926207169,
+      "tag": "0010_concerned_quasimodo",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795926988371,
+      "tag": "0011_usuarios_troca_senha",
       "breakpoints": true
     }
   ]

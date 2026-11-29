@@ -7,7 +7,7 @@ import re
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
 Papel = Literal[
     "condutor",
@@ -20,7 +20,9 @@ Papel = Literal[
 ]
 ContratoTipo = Literal["proprio", "localiza", "transamerica", "locacao_americas"]
 VeiculoSituacao = Literal["ativo", "manutencao", "bloqueado", "inativo", "sinistrado"]
-ChamadoStatus = Literal["aberto", "em_andamento", "aguardando", "resolvido", "cancelado"]
+ChamadoStatus = Literal[
+    "aberto", "em_andamento", "aguardando", "resolvido", "cancelado", "novo", "em_tratamento"
+]
 Prioridade = Literal["baixa", "media", "alta", "critica"]
 MultaStatus = Literal["recebida", "condutor_identificado", "em_recurso", "paga", "cancelada"]
 CartaoStatus = Literal["liberado", "bloqueado"]
@@ -62,10 +64,16 @@ class Pessoa(BaseModel):
     cnh_validade: date | None = None
     ativo: bool = True
     simulado: bool = False
+    departamento_ids: list[str] | None = None  # C4; None = sem restrição
 
     @property
     def gestor(self) -> bool:
         return self.papel in ("gestor_filial", "gestao_frota")
+
+    @property
+    def modo_gestor(self) -> bool:
+        """Modo gestor no WhatsApp (#40); a diretoria vê, mas não aprova."""
+        return self.papel in ("gestor_filial", "gestao_frota", "diretoria")
 
 
 class CartaoPrime(BaseModel):
@@ -89,6 +97,9 @@ class Veiculo(BaseModel):
     combustivel: str | None = None  # gasolina, etanol, diesel ou flex
     cartao: CartaoPrime | None = None
     simulado: bool = False
+    # saldo do cartão no Prime (definido no fim do arquivo)
+    prime: "PrimeVeiculo | None" = None
+    departamento_id: str | None = None
 
     @field_validator("placa")
     @classmethod
@@ -106,6 +117,8 @@ class Checklist(BaseModel):
     realizado_em: datetime
     km: int = Field(ge=0)
     itens_nok: list[str] = []
+    prazo_situacao: str | None = None  # C2: no_prazo, em_aprovacao, aprovado_gestor...
+    aprovacao_ate: datetime | None = None
 
 
 class Abastecimento(BaseModel):
@@ -139,6 +152,8 @@ class Chamado(BaseModel):
     responsavel: str | None = None
     id_mensagem: str | None = None
     tem_foto: bool = False
+    sla_horas: int | None = None
+    prazo_em: datetime | None = None
 
 
 class Multa(BaseModel):
@@ -290,3 +305,115 @@ class NovoComprovante(BaseModel):
 class Comprovante(NovoComprovante):
     id: str
     registrado_em: datetime
+
+
+# --- cota de combustível, postos da rede do Prime e regra de abastecimento vigente ---
+
+
+class PrimeVeiculo(BaseModel):
+    """Bloco `prime` de GET /veiculos: saldo do cartão em R$ (contratado 0 = sem limite)."""
+
+    saldo_contratado: float | None = None
+    saldo_restante: float | None = None
+    atualizado_em: datetime | None = None
+
+
+Veiculo.model_rebuild()
+
+
+class CotaPessoa(BaseModel):
+    """GET /pessoas/{id}/cota-combustivel: cota pessoal (litros/mês, Cuiabá)."""
+
+    pessoa_id: str
+    mes: str
+    cota_litros_mes: float | None = None
+    consumido_litros: float = 0
+    restante_litros: float | None = None
+    percentual_usado: float | None = None
+    situacao: Literal["sem_cota", "ok", "atencao", "esgotada"]
+    abastecimentos: int = 0
+
+
+ProdutoPosto = Literal["gasolina", "etanol", "diesel", "diesel_s10"]
+
+
+class PrecoPosto(BaseModel):
+    produto: ProdutoPosto
+    preco: float = Field(gt=0)
+    atualizado_em: datetime
+
+
+class Posto(BaseModel):
+    """Posto da rede do Prime (empresa: endereço sai como veio) com o último preço."""
+
+    id: str
+    nome: str
+    endereco: str | None = None
+    bairro: str | None = None
+    cidade: str | None = None
+    uf: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    horario_funcionamento: str | None = None
+    precos: list[PrecoPosto] = []
+
+    def preco(self, produto: str) -> PrecoPosto | None:
+        return next((p for p in self.precos if p.produto == produto), None)
+
+
+class FaixaKmL(BaseModel):
+    min: float
+    max: float
+
+
+class RegraAbastecimento(BaseModel):
+    """GET /regras-abastecimento/vigente?veiculo_id= (F14)."""
+
+    hora_inicio: str
+    hora_fim: str
+    intervalo_minimo_min: int = Field(ge=0)
+    max_por_dia: int = Field(ge=1)
+    faixas_km_l: dict[str, FaixaKmL] = {}
+
+
+# --- C2: checklist semanal; C3: gastos do mês ---
+
+
+class UsuarioVeiculo(BaseModel):
+    pessoa_id: str
+    nome: str
+
+
+class ChecklistSemana(BaseModel):
+    """Linha do GET /checklists/semana: o status do C2 vem calculado pela API."""
+
+    veiculo_id: str
+    placa: str
+    modelo: str
+    departamento: str | None = None
+    usuarios: list[UsuarioVeiculo] = []
+    status: Literal["entregue", "pendente", "vence_24h", "em_aprovacao", "bloqueado"]
+    prazo: AwareDatetime
+    ultimo_checklist_em: AwareDatetime | None = None
+    aprovacao_ate: AwareDatetime | None = None
+    checklist_id: str | None = None
+    fotos_refazer: list[str] = []
+
+
+class AprovacaoChecklist(BaseModel):
+    pessoa_id: str
+    origem: Origem = "whatsapp"
+    id_mensagem: str
+
+
+class ChecklistAprovado(BaseModel):
+    id: str
+    veiculo_id: str
+    placa: str
+    prazo_situacao: str
+    aprovado_em: datetime | None = None
+
+
+class GastoCategoria(BaseModel):
+    categoria: str
+    valor: float

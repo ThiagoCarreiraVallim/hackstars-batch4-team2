@@ -73,6 +73,7 @@ Use um chip de teste: a Evolution usa o WhatsApp Web (Baileys), não a API ofici
 | `EVOLUTION_INSTANCE`                                     | nome da instância (padrão `frota`)                                 |
 | `WEBHOOK_TOKEN`                                          | se definido, o webhook exige `x-webhook-token` ou `?token=`        |
 | `LEMBRETE_TOKEN`                                         | segredo do `POST /lembretes/checklist`; vazio = endpoint desligado |
+| `NOTIFICACAO_TOKEN`                                      | segredo do `POST /notificacoes` (C1); vazio = endpoint desligado   |
 | `AGENTE_AMBIENTE`                                        | `teste` (padrão): só responde aos números de teste; `producao`     |
 | `NUMEROS_PERMITIDOS`                                     | números de teste extras; em `producao`, allowlist opcional         |
 | `MOCK_TELEFONES`                                         | `telefone=pessoa_id`: seu número real fala como pessoa do mock     |
@@ -167,11 +168,29 @@ que é o atendimento automático. Prompt em `agent/core/prompt.py`.
   número que travou, o que fazer, quando libera sozinho e quantos litros passam na média.
 - **Antes de abastecer:** `checar_antes_de_abastecer` confere horário, intervalo de 2 h,
   3 por dia, tanque, km e média.
+- **Cota, postos e regras** (`agent/core/tools_abastecimento.py`): `minha_cota` traz o saldo
+  do cartão do veículo no Prime (campo `prime` de `GET /veiculos/placa/{placa}`) e a cota
+  pessoal de litros de quem fala (`GET /pessoas/{id}/cota-combustivel?mes=AAAA-MM`; nunca a
+  de outra pessoa). `postos_recomendados` busca `GET /postos?produto=&cidade=&limite=10` e
+  manda os 3 mais baratos com rota do Google Maps (diesel compara S10 e comum; flex escolhe
+  etanol até 70 % da gasolina; cidade = argumento, filial ou último abastecimento em 60 dias).
+  `regras_abastecimento` lê `GET /regras-abastecimento/vigente?veiculo_id=` e, sem regra
+  (404), usa os `Parametros` do agente.
 - **Só o setor resolve:** `encaminhar_setor_frota` marca a OS como encaminhada (prioridade
   alta) com placa, posto e mensagem, e diz se o setor está no horário.
 - **Checklist semanal (Parte A):** pede 5 fotos uma a uma (frente, laterais, traseira,
-  painel), confere cada uma, anota só os itens com problema e grava com confirmação. Libera
-  na hora.
+  painel), confere cada uma, anota só os itens com problema e grava com confirmação. No prazo
+  (sexta 17h, Cuiabá) libera na hora; fora do prazo fica em aprovação e libera sozinho em até
+  10 min. O status vem do C2 (`GET /checklists/semana`); no mock, de
+  `agent/core/checklist_semanal.py` (cópia da regra do `packages/domain`).
+- **Modo gestor (gestor de filial, gestão de frota e diretoria):** `resumo_gestao` (entregues
+  X de N, vencendo, bloqueados, em aprovação, chamados atrasados e gasto do mês),
+  `checklists_bloqueados`, `chamados_atrasados` e `aprovar_checklists` (prévia + "sim"; a
+  diretoria não aprova). Escopo na tool: gestor de filial vê a filial e, se tiver
+  departamentos, só os deles. Rotas novas assumidas (ver `agent/backend/http.py`):
+  `GET /checklists/semana`, `POST /checklists/{id}/aprovar` (com `pessoa_id`, `origem` e
+  `Idempotency-Key`; `409` = já aprovado) e `GET /indicadores/gastos?agrupar=categoria`
+  (C3; `404` ou erro = "Gasto do mês: indisponível no momento.").
 - **Peguei/devolvi (Parte B):** `registrar_utilizacao` com km, nível do tanque, itinerário,
   finalidade e passageiros.
 - **Chamado (dano, defeito, manutenção):** a foto é obrigatória. O agente pede a foto logo no
@@ -218,6 +237,41 @@ precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Dock
   (sem tools; texto fixo se ela falhar), o texto vai pelo WhatsApp e entra no histórico do
   número, para o agente saber do que se trata quando a pessoa responder. Ignora número fora
   da allowlist e número que já recebeu lembrete no dia (dedupe em memória: some no restart).
+
+- `POST /notificacoes` (`agent/notificacoes.py`, contrato C1): avisos ativos que a API manda
+  (checklist semanal, chamado, empréstimo, foto do checklist reprovada). Exige o header
+  `x-notificacao-token` igual a `NOTIFICACAO_TOKEN` (`503` sem a variável, `401` com token
+  errado, `422` com corpo inválido).
+
+  ```json
+  {
+    "itens": [
+      {
+        "id_evento": "checklist_bloqueio:<veiculo>:<prazo>:<pessoa>",
+        "tipo": "checklist_bloqueio",
+        "pessoa_id": "<uuid>",
+        "telefone": "+5566999990001",
+        "dados": { "placa": "RQX1A23", "prazo": "2025-12-05T21:00:00.000Z" }
+      }
+    ]
+  }
+  ```
+
+  | `tipo`                                                                                     | `dados`                                                |
+  | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+  | `checklist_lembrete`, `checklist_bloqueio`, `checklist_em_aprovacao`, `checklist_liberado` | `placa`, `prazo` (ISO com fuso), `aprovacao_ate?`      |
+  | `chamado_atualizado`                                                                       | `protocolo`, `status`, `responsavel?`                  |
+  | `emprestimo_atualizado`                                                                    | `codigo`, `situacao`, `placa`                          |
+  | `checklist_foto_reprovada`                                                                 | `placa`, `checklist_id`, `posicoes` (1 a 7), `motivo?` |
+
+  Responde `200 {"aceitos": n, "ignorados": m}` e envia em background, com texto fixo por
+  tipo (`agent/notificacoes_texto.py`, sem LLM; variante de condutor e de gestor). Ignora
+  número fora da allowlist e `id_evento` repetido (no lote ou já enviado: tabela
+  `notificacoes_enviadas` no Postgres do `CHECKPOINT_DB_URL`, só id, tipo e datas). No
+  background, não envia se o telefone não for da `pessoa_id`, se o veículo não existir ou se
+  a gestora de filial não cuidar do departamento do veículo; a foto reprovada não vai a
+  gestor. Falha da Evolution libera o `id_evento` para a API reenviar. O aviso entra no
+  histórico do número, para o agente entender a resposta ("aprovar", "checklist").
 
 ## Regras do webhook
 

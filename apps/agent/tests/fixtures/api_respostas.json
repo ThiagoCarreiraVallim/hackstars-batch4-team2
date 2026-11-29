@@ -34,11 +34,26 @@
     "renavam": null,
     "chassi": null,
     "contrato": "locacao_americas",
-    "cartao": { "final": "5093", "status": "liberado", "motivo": null },
+    "cartao": {
+      "final": "5093",
+      "status": "liberado",
+      "motivo": null
+    },
     "exigir_documentacao": false,
     "simulado": true,
     "criado_em": "2026-11-01T16:00:00.000Z",
-    "atualizado_em": "2026-11-28T12:00:00.000Z"
+    "atualizado_em": "2026-11-28T12:00:00.000Z",
+    "prime": {
+      "codigo": null,
+      "unidade": "SIN01",
+      "subunidade": "SIN01 - SERVICOS",
+      "vinculo": "locado",
+      "tipo": "PASSEIO",
+      "prefixo": null,
+      "saldo_contratado": 1200,
+      "saldo_restante": 430,
+      "atualizado_em": "2026-11-27T12:10:00.000Z"
+    }
   },
   "veiculo_sem_contrato": {
     "id": "c1000000-0000-4000-8000-000000000099",
@@ -225,5 +240,170 @@
     "atualizado_em": "2026-11-28T12:20:00.000Z",
     "encerrado_em": null,
     "simulado": false
+  },
+  "checklists_semana": [
+    {
+      "veiculo_id": "c1000000-0000-4000-8000-000000000005",
+      "placa": "RQP3E45",
+      "modelo": "Polo",
+      "departamento": "Comercial",
+      "usuarios": [
+        {
+          "pessoa_id": "c0000000-0000-4000-8000-000000000006",
+          "nome": "Thiago Vallim"
+        }
+      ],
+      "status": "em_aprovacao",
+      "prazo": "2026-11-27T21:00:00.000Z",
+      "ultimo_checklist_em": "2026-11-28T15:55:00.000Z",
+      "aprovacao_ate": "2026-11-28T16:05:00.000Z",
+      "checklist_id": "c3000000-0000-4000-8000-000000000009",
+      "fotos_refazer": []
+    },
+    {
+      "veiculo_id": "c1000000-0000-4000-8000-000000000007",
+      "placa": "SBU5F67",
+      "modelo": "Uno",
+      "departamento": null,
+      "usuarios": [],
+      "status": "bloqueado",
+      "prazo": "2026-11-27T21:00:00.000Z",
+      "ultimo_checklist_em": null,
+      "aprovacao_ate": null,
+      "checklist_id": null,
+      "fotos_refazer": ["traseira", "painel"]
+    }
+  ],
+  "checklist_aprovado": {
+    "id": "c3000000-0000-4000-8000-000000000009",
+    "veiculo_id": "c1000000-0000-4000-8000-000000000005",
+    "placa": "RQP3E45",
+    "prazo_situacao": "aprovado_gestor",
+    "aprovado_em": "2026-11-28T16:01:00.000Z",
+    "aprovado_por": "c0000000-0000-4000-8000-000000000010",
+    "liberacao": null
+  },
+  "gastos": {
+    "linhas": [
+      {
+        "categoria": "combustivel",
+        "valor": 1520.4,
+        "litros": 251.3
+      },
+      {
+        "categoria": "manutencao",
+        "valor": 830.0,
+        "litros": null
+      },
+      {
+        "categoria": "locacao",
+        "valor": 6300.0,
+        "litros": null
+      },
+      {
+        "categoria": "combustivel",
+        "valor": 79.6,
+        "litros": 13.1
+      }
+    ],
+    "origem": {
+      "combustivel": "prime",
+      "manutencao": "simulado",
+      "locacao": "simulado"
+    }
+  },
+  "postos": [
+    {
+      "id": "d1000000-0000-4000-8000-000000000001",
+      "cnpj": "99000000000101",
+      "nome": "Posto Simulado 1",
+      "razao_social": "Posto Simulado 1 Ltda",
+      "endereco": "Av. Simulada, 100",
+      "bairro": "Centro",
+      "cidade": "Sinop",
+      "uf": "MT",
+      "telefone": null,
+      "latitude": -11.86,
+      "longitude": -55.505,
+      "horario_funcionamento": "06:00-22:00",
+      "situacao_rede": "ATIVO",
+      "precos": [
+        {
+          "produto": "diesel_s10",
+          "preco": 6.09,
+          "atualizado_em": "2026-11-27T11:30:00.000Z"
+        },
+        {
+          "produto": "gasolina",
+          "preco": 6.29,
+          "atualizado_em": "2026-11-27T11:30:00.000Z"
+        }
+      ],
+      "abastecimentos": 12,
+      "origem_dado": "simulado",
+      "simulado": true
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000002",
+      "cnpj": "99000000000202",
+      "nome": "Posto Simulado 2",
+      "razao_social": null,
+      "endereco": null,
+      "bairro": null,
+      "cidade": "Sinop",
+      "uf": "MT",
+      "telefone": null,
+      "latitude": null,
+      "longitude": null,
+      "horario_funcionamento": null,
+      "situacao_rede": null,
+      "precos": [
+        {
+          "produto": "diesel_s10",
+          "preco": 6.19,
+          "atualizado_em": "2026-11-26T11:30:00.000Z"
+        }
+      ],
+      "abastecimentos": 0,
+      "origem_dado": "simulado",
+      "simulado": true
+    }
+  ],
+  "cota_pessoa": {
+    "pessoa_id": "c0000000-0000-4000-8000-000000000006",
+    "mes": "2026-11",
+    "cota_litros_mes": 120,
+    "consumido_litros": 85.4,
+    "restante_litros": 34.6,
+    "percentual_usado": 71.2,
+    "situacao": "ok",
+    "abastecimentos": 4
+  },
+  "regra_vigente": {
+    "id": "e1000000-0000-4000-8000-000000000001",
+    "escopo": "geral",
+    "filial_id": null,
+    "veiculo_id": null,
+    "hora_inicio": "05:00",
+    "hora_fim": "21:00",
+    "fuso_horario": "America/Cuiaba",
+    "intervalo_minimo_min": 120,
+    "max_por_dia": 3,
+    "faixas_km_l": {
+      "gasolina": {
+        "min": 9,
+        "max": 13
+      },
+      "diesel": {
+        "min": 5,
+        "max": 13
+      }
+    },
+    "ativo": true,
+    "versao": 1,
+    "atualizado_por": null,
+    "simulado": true,
+    "criado_em": "2026-11-01T12:00:00.000Z",
+    "atualizado_em": "2026-11-01T12:00:00.000Z"
   }
 }
