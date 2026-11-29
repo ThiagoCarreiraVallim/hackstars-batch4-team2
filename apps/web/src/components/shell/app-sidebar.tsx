@@ -20,6 +20,7 @@ import {
 } from '@frota/ui';
 import {
   ArrowLeftRightIcon,
+  ClipboardListIcon,
   Columns2Icon,
   FileBarChartIcon,
   FuelIcon,
@@ -43,6 +44,7 @@ import { NavUser, type UsuarioNav } from './nav-user';
 export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   painel: LayoutDashboardIcon,
   veiculos: TruckIcon,
+  cadastro: ClipboardListIcon,
   usuarios: UsersIcon,
   integracoes: ArrowLeftRightIcon,
   'precos-rede': FuelIcon,

@@ -1,6 +1,6 @@
 // Menus da gestão (desktop) e do /campo. Itens filtrados por permissão; a página ainda
 // checa no servidor (esconder link não é autorização).
-import { can, type Scope } from '@frota/auth';
+import { can, type Role, type Scope } from '@frota/auth';
 import type { NavItem } from '@frota/ui';
 import { podeGerirWhatsapp, type Sessao } from './sessao';
 
@@ -8,6 +8,7 @@ import { podeGerirWhatsapp, type Sessao } from './sessao';
 export type IconeMenu =
   | 'painel'
   | 'veiculos'
+  | 'cadastro'
   | 'usuarios'
   | 'integracoes'
   | 'precos-rede'
@@ -29,6 +30,8 @@ export interface ItemMenuGestao extends NavItem {
 
 interface ItemMenu extends ItemMenuGestao {
   escopo?: Scope;
+  /** Papéis que veem o item mesmo sem o escopo. */
+  papeis?: Role[];
   whatsapp?: boolean;
 }
 
@@ -74,6 +77,14 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'usuarios',
     secao: 'Operação',
     escopo: 'acessos:resetar',
+  },
+  {
+    href: '/cadastro',
+    rotulo: 'Cadastro',
+    icone: 'cadastro',
+    secao: 'Operação',
+    escopo: 'veiculos:editar',
+    papeis: ['gestor_filial'],
   },
   {
     href: '/conciliacao',
@@ -134,7 +145,11 @@ export function hrefConfiguracoes(sessao: Sessao | null): string | null {
 
 export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
-  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : !i.escopo || can(sessao, i.escopo))).map(
+  const visivel = (i: ItemMenu) =>
+    !i.escopo ||
+    can(sessao, i.escopo) ||
+    (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false);
+  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : visivel(i))).map(
     ({ href, rotulo, icone, secao, whatsapp }) => ({
       href: whatsapp ? config! : href,
       rotulo,
