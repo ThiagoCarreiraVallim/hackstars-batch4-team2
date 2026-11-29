@@ -28,6 +28,8 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   tabela). O `AuthGuard` aceita esse token em qualquer rota (`usuario.delegado = true`).
   `POST /mcp` é o catálogo de ferramentas analíticas só de leitura com artefatos tipados
   (`@frota/domain` › `artefatos.ts`); como acrescentar uma: `src/mcp/README.md`.
+  `gerar_relatorio` (XLSX/PDF) e `gerar_grafico` (PNG) geram arquivo no storage em
+  `relatorios/` com link de 15 min (#102, mesma página do README).
 - **Auditoria (R4):** alteração relevante chama `AuditoriaService.registrar` com
   `atorId(usuario)` e `acao` no formato `entidade.verbo`, sem CPF/CNH em claro.
 - **LGPD:** resposta com pessoa passa por `mascararDadosPessoais` (`src/comum/lgpd.ts`).

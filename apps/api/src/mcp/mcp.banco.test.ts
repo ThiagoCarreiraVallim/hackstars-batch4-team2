@@ -2,14 +2,19 @@
 // Cada ferramenta roda sobre os services de verdade, com o token delegado de verdade, e o
 // artefato tem de passar no schema de @frota/domain. O gestor de filial não pode receber
 // nada de fora da área dele em nenhuma ferramenta (#99).
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { filiais, veiculos } from '@frota/db';
 import { artefatoSchema } from '@frota/domain';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ne } from 'drizzle-orm';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco, sufixo } from '../__fixtures__/banco';
 import { configTeste } from '../__fixtures__/config';
 import { ArmazenamentoModule } from '../armazenamento/armazenamento.module';
+import { ArquivosTemporariosService } from '../armazenamento/arquivos-temporarios';
 import { AssinadorDelegado } from '../auth/token-delegado';
 import { TokenDelegadoService } from '../auth/token-delegado.service';
 import { SERVICO, type Autenticado } from '../auth/usuario-atual';
@@ -34,11 +39,29 @@ const ARGUMENTOS: Record<string, Record<string, unknown>> = {
   conciliacao_km: { mes: '2026-11', somente_divergentes: false },
   fechamento_mes: { mes: '2026-10' },
   opcoes_filtro: {},
+  gerar_relatorio: { tipo: 'gastos', formato: 'xlsx', filtros: { de: '2026-01', ate: '2026-11' } },
+  gerar_grafico: {
+    ferramenta: 'gastos_por_periodo',
+    argumentos: { de: '2026-01', ate: '2026-11', agrupar: 'filial' },
+  },
 };
+
+/** Textos das células de todas as abas de um XLSX. */
+async function textosXlsx(conteudo: Buffer): Promise<string> {
+  const livro = new ExcelJS.Workbook();
+  await livro.xlsx.load(conteudo as unknown as ArrayBuffer);
+  const textos: string[] = [];
+  for (const aba of livro.worksheets) {
+    aba.eachRow((l) => l.eachCell((c) => void textos.push(String(c.value))));
+  }
+  return textos.join('\n');
+}
 
 describeComBanco('McpService (Postgres real)', () => {
   const conexao = conectarTeste();
-  const config = configTeste({ NODE_ENV: 'test' });
+  // relatórios do #102 vão para uma pasta temporária (driver local), apagada no fim
+  const pasta = mkdtempSync(join(tmpdir(), 'frota-mcp-'));
+  const config = configTeste({ NODE_ENV: 'test', STORAGE_DIR: pasta });
   let modulo: TestingModule;
   let mcp: McpService;
   let frota: Autenticado;
@@ -94,6 +117,7 @@ describeComBanco('McpService (Postgres real)', () => {
   });
   afterAll(async () => {
     await modulo.close();
+    rmSync(pasta, { recursive: true, force: true });
   });
 
   const chamar = async (nome: string, args: Record<string, unknown>, u: Autenticado) => {
@@ -110,8 +134,8 @@ describeComBanco('McpService (Postgres real)', () => {
     return a.data!;
   };
 
-  it('tools/list: gestão de frota vê as 15; gestor de filial não vê ranking nem fechamento', () => {
-    expect(mcp.listar(frota).tools).toHaveLength(15);
+  it('tools/list: gestão de frota vê as 17; gestor de filial não vê ranking nem fechamento', () => {
+    expect(mcp.listar(frota).tools).toHaveLength(17);
     const doGestor = mcp.listar(gestor).tools.map((t) => t.name);
     expect(doGestor).not.toContain('ranking_filiais');
     expect(doGestor).not.toContain('fechamento_mes');
@@ -165,6 +189,49 @@ describeComBanco('McpService (Postgres real)', () => {
     expect(valido('gastos_por_periodo', gastos)).toMatchObject({ bars: [] });
     const busca = await chamar('buscar_veiculo', { filial_id: filialFora }, gestor);
     expect(valido('buscar_veiculo', busca)).toMatchObject({ items: [], total: 0 });
+  });
+
+  it('relatórios (#102): o arquivo do gestor de filial não traz linha de outra filial', async () => {
+    const arquivos = modulo.get(ArquivosTemporariosService);
+    const pedidos = [
+      { tipo: 'veiculos', formato: 'xlsx' },
+      { tipo: 'abastecimentos', formato: 'xlsx', filtros: { de: '2026-01', ate: '2026-11' } },
+      {
+        tipo: 'gastos',
+        formato: 'xlsx',
+        filtros: { de: '2026-01', ate: '2026-11', agrupar: 'filial' },
+      },
+      {
+        tipo: 'bloqueios',
+        formato: 'xlsx',
+        filtros: { de: '2026-01', ate: '2026-11', agrupar: 'veiculo' },
+      },
+    ];
+    for (const args of pedidos) {
+      const r = await chamar('gerar_relatorio', args, gestor);
+      const a = valido(`gerar_relatorio ${args.tipo}`, r);
+      expect(a.kind).toBe('file');
+      const chave = new URL((a as { url: string }).url).searchParams.get('chave')!;
+      expect(chave.startsWith(`relatorios/${gestor.usuarioId}/`)).toBe(true);
+      const texto = await textosXlsx((await arquivos.ler(chave))!);
+      for (const p of foraPlacas) expect(texto, `${args.tipo} vazou ${p}`).not.toContain(p);
+      for (const n of foraNomes) expect(texto, `${args.tipo} vazou ${n}`).not.toContain(n);
+    }
+    const veiculosDoGestor = await textosXlsx(
+      (await arquivos.ler(
+        new URL(
+          (
+            (await chamar('gerar_relatorio', { tipo: 'veiculos' }, gestor)).structuredContent as {
+              url: string;
+            }
+          ).url,
+        ).searchParams.get('chave')!,
+      ))!,
+    );
+    expect(veiculosDoGestor).toContain(placaDentro);
+    const [auditado] = await conexao.sql<{ dados: Record<string, unknown> }[]>`
+      select dados from audit_log where acao = 'relatorio.gerado' order by id desc limit 1`;
+    expect(auditado!.dados).toMatchObject({ tipo: 'veiculos', formato: 'xlsx', delegado: true });
   });
 
   it('gastos do gestor = gastos da gestão de frota filtrados pela filial dele', async () => {
