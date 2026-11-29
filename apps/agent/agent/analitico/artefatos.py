@@ -26,6 +26,116 @@ CAMPO_OBRIGATORIO = {
 
 UNIDADES_MOEDA = {"centavos", "centavos_por_litro"}
 
+# --- tipo de gráfico (#134) -------------------------------------------------------------------
+# Espelho mínimo de `packages/domain/src/artefatos.ts` (`VISUAIS_GRAFICO`) e de
+# `regras/visual-grafico.ts`. `tests/test_analitico_graficos.py` lê o TypeScript e confere.
+
+VISUAIS_GRAFICO = (
+    "barras",
+    "barras_horizontais",
+    "barras_empilhadas",
+    "linha",
+    "area",
+    "area_empilhada",
+    "pizza",
+    "donut",
+    "radar",
+    "radial",
+)
+# eixo de tempo (`series`): só os tipos de evolução
+VISUAIS_SERIES = ("barras", "barras_empilhadas", "linha", "area", "area_empilhada")
+CIRCULARES = ("pizza", "donut", "radial")
+MAX_FATIAS = 8
+MIN_RADAR = 3
+MAX_RADAR = 12
+MAX_BARRAS_EM_PE = 6
+MAX_ROTULO_EM_PE = 12
+# a soma das partes é um todo de verdade (pizza = partes de um todo)
+UNIDADES_SOMAVEIS = {"centavos", "litros", "km", "quantidade", "dias"}
+ROTULO_VISUAL = {
+    "barras": "barras",
+    "barras_horizontais": "barras horizontais",
+    "barras_empilhadas": "barras empilhadas",
+    "linha": "linha",
+    "area": "área",
+    "area_empilhada": "área empilhada",
+    "pizza": "pizza",
+    "donut": "donut",
+    "radar": "radar",
+    "radial": "radial",
+}
+
+
+def _itens_grafico(a: dict[str, Any]) -> list[tuple[str, float | None, str | None]]:
+    """(categoria, valor, série) de um `bars` ou `series`."""
+    chave, rotulo = ("bars", "label") if a.get("kind") == "bars" else ("points", "x")
+    saida = []
+    for i in a.get(chave) or []:
+        if isinstance(i, dict):
+            serie = i.get("series") if isinstance(i.get("series"), str) else None
+            saida.append((str(i.get(rotulo) or ""), _numero(i.get("value")), serie))
+    return saida
+
+
+def quantas_series(a: dict[str, Any]) -> int:
+    itens = _itens_grafico(a)
+    nomes = [s for s in a.get("series") or [] if isinstance(s, str)]
+    if not nomes and not any(s for _, _, s in itens):
+        return 1
+    return len({*nomes, *(s or str(a.get("title") or "") for _, _, s in itens)})
+
+
+def categorias_do_grafico(a: dict[str, Any]) -> list[str]:
+    return list(dict.fromkeys(c for c, _, _ in _itens_grafico(a)))
+
+
+def soma_faz_sentido(unidade: Any, valores: list[float]) -> bool:
+    if unidade in UNIDADES_SOMAVEIS:
+        return True
+    return unidade == "percentual" and abs(sum(valores) - 100) <= 1
+
+
+def visual_padrao(a: dict[str, Any]) -> str:
+    if a.get("kind") == "series":
+        return "linha"
+    cats = categorias_do_grafico(a)
+    deitadas = len(cats) > MAX_BARRAS_EM_PE or any(len(c) > MAX_ROTULO_EM_PE for c in cats)
+    return "barras_horizontais" if deitadas else "barras"
+
+
+def visuais_permitidos(a: dict[str, Any]) -> list[str]:
+    """Os tipos que cabem nos dados (mesmas regras de `visuaisPermitidos` do domain)."""
+    if a.get("kind") not in ("bars", "series"):
+        return []
+    base = VISUAIS_GRAFICO if a.get("kind") == "bars" else VISUAIS_SERIES
+    padrao = visual_padrao(a)
+    series = quantas_series(a)
+    n = len(categorias_do_grafico(a))
+    valores = [v for _, v, _ in _itens_grafico(a) if v is not None]
+    positivos = bool(valores) and all(v >= 0 for v in valores) and any(v > 0 for v in valores)
+
+    def cabe(v: str) -> bool:
+        if v == padrao:
+            return True
+        if n == 0:
+            return False
+        if v in ("barras_empilhadas", "area_empilhada"):
+            return series >= 2
+        if v in ("pizza", "donut"):
+            return series == 1 and positivos and soma_faz_sentido(a.get("unit"), valores)
+        if v == "radial":
+            return series == 1 and positivos and n <= MAX_FATIAS
+        if v == "radar":
+            return MIN_RADAR <= n <= MAX_RADAR
+        return True
+
+    return [v for v in base if cabe(v)]
+
+
+def visual_efetivo(a: dict[str, Any], pedido: str | None = None) -> str:
+    pedido = pedido if pedido is not None else a.get("visual")
+    return pedido if pedido in visuais_permitidos(a) else visual_padrao(a)
+
 
 def normalizar(estruturado: Any) -> dict[str, Any] | None:
     """O artefato, ou None quando a carga não é um dos formatos."""

@@ -22,6 +22,7 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from pydantic import ValidationError
 
 from agent.analitico.api import ApiDelegada, PerfilDelegado, ResultadoMcp
+from agent.analitico.artefatos import VISUAIS_GRAFICO
 from agent.backend.modelos import ChecklistSemana, normalizar_placa
 
 PAPEIS_QUE_APROVAM = {"gestor_filial", "gestao_frota"}
@@ -156,6 +157,8 @@ APROVAR_CHECKLISTS = Escrita(
 
 # geram arquivo ou só trocam nome por id: não viram widget (FERRAMENTAS_FORA_DO_DASHBOARD)
 FORA_DO_DASHBOARD = {"gerar_relatorio", "gerar_grafico", "opcoes_filtro"}
+# ferramenta local que redesenha um cartão (#134): vale a consulta da fonte
+MONTAR_GRAFICO = "montar_grafico"
 KINDS_WIDGET = {"metric", "bars", "series", "report", "comparison", "list", "timeline"}
 MAX_TITULO = 80
 MAX_WIDGETS = 12
@@ -170,7 +173,9 @@ def _cortar(texto: Any, maximo: int = MAX_TITULO) -> str | None:
 
 def cartoes_da_conversa(mensagens: Sequence[BaseMessage]) -> list[dict[str, Any]]:
     """Cartões que podem ir para o painel, na ordem: a consulta (ferramenta + argumentos) e o
-    título de cada artefato. O `gerar_grafico` vale pela consulta que ele desenhou."""
+    título de cada artefato. O `gerar_grafico` vale pela consulta que ele desenhou; o
+    `montar_grafico` (#134), pela consulta da `fonte`, com o tipo de gráfico (`visual`), quando
+    o formato é o mesmo (tabela que virou barras não vira widget de barras)."""
     pedidas: dict[str, tuple[str, dict[str, Any]]] = {}
     for m in mensagens:
         if isinstance(m, AIMessage):
@@ -178,6 +183,7 @@ def cartoes_da_conversa(mensagens: Sequence[BaseMessage]) -> list[dict[str, Any]
                 if c.get("id"):
                     pedidas[c["id"]] = (c["name"], dict(c.get("args") or {}))
     cartoes: list[dict[str, Any]] = []
+    por_id: dict[str, tuple[dict[str, Any], Any]] = {}
     for m in mensagens:
         if not isinstance(m, ToolMessage) or not isinstance(m.artifact, dict):
             continue
@@ -185,16 +191,31 @@ def cartoes_da_conversa(mensagens: Sequence[BaseMessage]) -> list[dict[str, Any]
             continue
         nome, args = pedidas[m.tool_call_id]
         titulo = _cortar(m.artifact.get("title"))
+        kind = m.artifact.get("kind")
+        if nome == MONTAR_GRAFICO:
+            origem = por_id.get(str(args.get("fonte") or ""))
+            if origem is None or origem[1] != kind:
+                continue
+            cartao = {**origem[0], "tool_call_id": m.tool_call_id}
+            cartao.pop("titulo", None)
+            if titulo:
+                cartao["titulo"] = titulo
+            if m.artifact.get("visual"):
+                cartao["visual"] = m.artifact["visual"]
+            cartoes.append(cartao)
+            por_id[m.tool_call_id] = (cartao, kind)
+            continue
         if nome == "gerar_grafico" and isinstance(args.get("argumentos"), dict):
             nome, titulo = str(args.get("ferramenta") or ""), _cortar(args.get("titulo")) or titulo
             args = dict(args["argumentos"])
-        elif nome in FORA_DO_DASHBOARD or m.artifact.get("kind") not in KINDS_WIDGET:
+        elif nome in FORA_DO_DASHBOARD or kind not in KINDS_WIDGET:
             continue
         if nome and nome not in FORA_DO_DASHBOARD:
-            cartoes.append(
-                {"tool_call_id": m.tool_call_id, "ferramenta": nome, "argumentos": args}
-                | ({"titulo": titulo} if titulo else {})
+            cartao = {"tool_call_id": m.tool_call_id, "ferramenta": nome, "argumentos": args} | (
+                {"titulo": titulo} if titulo else {}
             )
+            cartoes.append(cartao)
+            por_id[m.tool_call_id] = (cartao, kind)
     return cartoes
 
 
@@ -263,6 +284,8 @@ def _corpo_widget(w: dict[str, Any]) -> dict[str, Any]:
     titulo = _cortar(w.get("titulo"))
     if titulo:
         corpo["titulo"] = titulo
+    if w.get("visual") in VISUAIS_GRAFICO:
+        corpo["visual"] = w["visual"]
     return corpo
 
 

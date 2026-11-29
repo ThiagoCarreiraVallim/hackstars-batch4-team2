@@ -93,6 +93,7 @@ class ResponderAnalitico:
         hoje: Callable[[], date] = hoje_mt,
         planejar: bool = False,
         canal_resumo: Canal | None = None,
+        origem: str = "whatsapp",
     ) -> None:
         self.grafo = grafo
         self.delegador = delegador
@@ -100,6 +101,8 @@ class ResponderAnalitico:
         self.canal = canal
         self.hoje = hoje
         self.planejar = planejar
+        # canal no contexto do grafo (prompt e ferramentas locais); a avaliação (#134) usa "web"
+        self.origem = origem
         self.canal_resumo = canal_resumo or CanalWhatsApp(limite=LIMITE_RESUMO)
 
     def config(self, usuario_id: str) -> dict[str, Any]:
@@ -132,6 +135,7 @@ class ResponderAnalitico:
             hoje=self.hoje,
             planejar=self.planejar,
             limite=self.canal.limite,
+            origem=self.origem,
         )
         config = self.config(usuario_id)
         entrada = {"messages": [HumanMessage(msg.texto.strip() or "(mensagem vazia)")]}

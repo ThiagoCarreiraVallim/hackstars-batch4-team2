@@ -33,6 +33,12 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
   `fixar_no_painel` e `criar_dashboard` (#107), pelas rotas REST) para no `portao` (interrupt + sim/não). Roteamento por
   papel em `core/roteamento.py`: "modo gestor" / "modo condutor" para quem tem os dois.
   Testes com `tests/apoio_analitico.py` (MCP e delegador falsos).
+- Gráficos do chat web (#134): ferramenta local `montar_grafico` (`analitico/graficos.py`, tipo
+  `local` no catálogo, só com `origem = "web"`) copia os números de um cartão da conversa
+  (`fonte` = `tool_call_id`) e devolve `bars`/`series` com `visual`; nunca recebe número do
+  modelo. Regras do tipo espelhadas em `analitico/artefatos.py` (`visuais_permitidos`, paridade
+  com o TypeScript em `tests/test_analitico_graficos.py`). No WhatsApp o gráfico segue o PNG
+  do `gerar_grafico` (barras ou linha) e o canal ignora `visual`.
 - Resumos agendados (#104): `POST /resumos` (`agent/resumos.py`, token e registro do C1) →
   `ResponderAnalitico.resumir` (pergunta fixa de `analitico/resumos.py`, thread
   `analitico:resumo:<id_evento>` apagada no fim, `somente_leitura`). Comandos "assinar resumo
