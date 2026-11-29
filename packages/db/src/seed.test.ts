@@ -1,4 +1,4 @@
-import { placaValida, validarCpf } from '@frota/domain';
+import { CIDADES_UNIDADES, placaValida, validarCpf } from '@frota/domain';
 import { describe, expect, it } from 'vitest';
 import { FILIAIS_SEED, gerarSeed } from './seed';
 import { PLACAS_CENARIO } from './seed-cenario';
@@ -6,21 +6,10 @@ import { PLACAS_CENARIO } from './seed-cenario';
 describe('seed simulado', () => {
   const dados = gerarSeed();
 
-  it('gera 20 filiais em MT incluindo as 8 cidades reais', () => {
+  it('gera 20 filiais em MT incluindo as cidades das 9 unidades AMAZ', () => {
     expect(dados.filiais).toHaveLength(20);
     const cidades = dados.filiais.map((f) => f.cidade);
-    for (const cidade of [
-      'Sinop',
-      'Sorriso',
-      'Lucas do Rio Verde',
-      'Nova Mutum',
-      'Tapurah',
-      'Alta Floresta',
-      'Matupá',
-      'Porto dos Gaúchos',
-    ]) {
-      expect(cidades).toContain(cidade);
-    }
+    for (const { cidade } of Object.values(CIDADES_UNIDADES)) expect(cidades).toContain(cidade);
     expect(new Set(cidades).size).toBe(20);
     expect(dados.filiais.every((f) => f.uf === 'MT')).toBe(true);
   });
