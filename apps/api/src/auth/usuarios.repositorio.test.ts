@@ -28,6 +28,26 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
     expect((await repo.porLogtoId(logtoId))?.ultimoAcessoEm).toEqual(quando);
   });
 
+  it('atualiza só os papéis e lista quem está sem papel (#126)', async () => {
+    const logtoId = `teste-${sufixo()}`;
+    const criado = await repo.salvarDoLogto({ logtoId, nome: 'Sem papel', papeisLogto: [] });
+    expect((await repo.semPapeis()).map((u) => u.id)).toContain(criado.id);
+
+    const quando = new Date('2026-11-28T12:00:00Z');
+    await repo.atualizarPapeis(criado.id, {
+      papel: 'diretoria',
+      papeisLogto: ['diretoria'],
+      sincronizadoEm: quando,
+    });
+    expect(await repo.porId(criado.id)).toMatchObject({
+      nome: 'Sem papel',
+      papel: 'diretoria',
+      papeisLogto: ['diretoria'],
+      sincronizadoEm: quando,
+    });
+    expect((await repo.semPapeis()).map((u) => u.id)).not.toContain(criado.id);
+  });
+
   it('ativo só muda quando a sincronização informa', async () => {
     const logtoId = `teste-${sufixo()}`;
     await repo.salvarDoLogto({ logtoId, papeisLogto: [], ativo: false });

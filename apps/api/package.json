@@ -11,6 +11,7 @@
     "checklists:tick": "node --env-file-if-exists=.env --import tsx src/checklist-semanal.cli.ts",
     "lembretes:checklist": "pnpm checklists:tick",
     "resumos:tick": "node --env-file-if-exists=.env --import tsx src/resumos-agendados.cli.ts",
+    "usuarios:sincronizar-papeis": "node --env-file-if-exists=.env --import tsx src/usuarios-sincronizar-papeis.cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
