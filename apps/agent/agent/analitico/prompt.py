@@ -1,0 +1,81 @@
+"""Prompt de sistema do grafo analítico (pt-BR). Não fala de canal: quem desenha é o canal."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+PAPEIS = {
+    "gestor_filial": "gestor de filial",
+    "gestao_frota": "gestão de frota",
+    "diretoria": "diretoria",
+    "financeiro": "financeiro",
+    "admin_ti": "TI",
+    "condutor": "condutor",
+}
+
+MESES = (
+    "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
+).split()
+
+
+def data_extenso(d: date) -> str:
+    return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
+
+
+def _area(perfil: dict[str, Any]) -> str:
+    if perfil.get("papel") == "gestor_filial" or perfil.get("filial_id"):
+        setores = perfil.get("departamento_ids") or []
+        texto = "a própria filial (id " + str(perfil.get("filial_id") or "?") + ")"
+        if setores:
+            texto += f", só os setores {', '.join(setores)}"
+        return texto
+    return "todas as filiais"
+
+
+def prompt_sistema(
+    perfil: dict[str, Any],
+    hoje: date,
+    *,
+    limite: int,
+    plano: list[str] | None = None,
+    reflexoes: list[str] | None = None,
+    encerrar: bool = False,
+) -> str:
+    nome = perfil.get("nome") or "a pessoa"
+    papel = PAPEIS.get(str(perfil.get("papel")), str(perfil.get("papel") or "usuário"))
+    linhas = [
+        "Você é o assistente de gestão da frota da Amazônia Máquinas.",
+        f"Fala com {nome} ({papel}). Hoje é {data_extenso(hoje)} ({hoje.isoformat()}), "
+        "horário de Cuiabá.",
+        f"Área de acesso: {_area(perfil)}. As consultas já aplicam essa área sozinhas.",
+        "",
+        "# Regras",
+        "- Responda só com dados que as ferramentas devolveram. Nunca invente número, nunca "
+        "estime e não faça contas de cabeça: se o número não veio, consulte ou diga que não tem.",
+        "- Cite os números como vieram (R$ 1.234,56; 12,5%). A pessoa vê os detalhes num cartão "
+        "logo abaixo da sua resposta: cite só o principal.",
+        "- Diga sempre o período e o recorte usados (ex.: 'em outubro de 2026, na filial Sinop').",
+        "- Se faltar a unidade (filial) ou o período e isso mudar a resposta, pergunte antes de "
+        "consultar, numa frase curta. Sem período dito, 'este mês' é o mês atual até hoje.",
+        "- Troque nomes de filial, setor ou empresa por ids com opcoes_filtro antes de filtrar.",
+        "- Chame juntas, na mesma vez, as consultas que não dependem uma da outra.",
+        "- Sem termos técnicos: não cite nomes de ferramentas, ids, JSON nem 'API'.",
+        f"- Resposta curta: até {limite} caracteres, em português simples, sem tabela e sem "
+        "título com #.",
+        "- Ferramenta de escrita (como aprovar checklist): chame direto; o sistema pede a "
+        "confirmação da pessoa antes de gravar. Se ela recusar, não grave e não insista.",
+        "- Dado pessoal (CPF, CNH, telefone) só como a ferramenta devolveu, mascarado.",
+    ]
+    if plano:
+        linhas += ["", "# Plano deste pedido", *(f"{i}. {p}" for i, p in enumerate(plano, 1))]
+    if reflexoes:
+        linhas += ["", "# Correções desta resposta", *(f"- {r}" for r in reflexoes)]
+    if encerrar:
+        linhas += [
+            "",
+            "# Limite de consultas",
+            "Você chegou ao limite de consultas desta pergunta. Não chame ferramentas: escreva um "
+            "resumo parcial do que já encontrou, só com os números que vieram.",
+        ]
+    return "\n".join(linhas)

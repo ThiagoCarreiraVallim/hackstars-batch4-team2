@@ -3,7 +3,8 @@ WhatsApp (#100): identidade pela API, consentimento LGPD (SIM / SAIR), limite de
 por hora e auditoria `agente.pergunta` (tamanho e ferramentas, nunca o texto).
 
 O condutor não passa por aqui: o agente o reconhece antes, por `pessoa_por_telefone`. Quem
-responde às perguntas do gestor é o `ResponderUsuario` (o grafo analítico entra na #101).
+responde às perguntas do gestor é o `ResponderUsuario`: o grafo analítico (#101,
+`agent/analitico/`) com a API real, ou o aviso `responder_em_breve` no mock.
 """
 
 from __future__ import annotations
@@ -157,7 +158,7 @@ class AtendimentoGestor:
                 log.info("consentimento dado id=%s", msg.id_mensagem)
                 return MSG_ATIVADO
             return msg_consentimento(ident.nome_curto)
-        if cmd == "sim":
+        if cmd == "sim" and not await self._aguardando(ident):
             return MSG_ATIVADO
         if not self.limite.permitir(usuario_id):
             log.info("limite por hora id=%s", msg.id_mensagem)
@@ -165,6 +166,17 @@ class AtendimentoGestor:
         resposta = await self.responder_usuario(ident, msg)
         await self._auditar(ident, msg, resposta)
         return resposta.texto
+
+    async def _aguardando(self, ident: IdentidadeAgente) -> bool:
+        """O responder espera um sim/não (escrita no portão do grafo analítico)?"""
+        aguardando = getattr(self.responder_usuario, "aguardando", None)
+        if aguardando is None:
+            return False
+        try:
+            return bool(await aguardando(ident))
+        except Exception as exc:  # sem checkpoint legível, o SIM vale como consentimento
+            log.warning("pendente ilegivel erro=%s", type(exc).__name__)
+            return False
 
     async def _auditar(
         self, ident: IdentidadeAgente, msg: MensagemRecebida, resposta: RespostaUsuario
