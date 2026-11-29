@@ -11,17 +11,42 @@ describe('carregarConfig', () => {
     expect(config.LOGTO_M2M_APP_ID).toBeUndefined();
   });
 
-  it('agente do lembrete: padrão local, sem barra final e token vazio = ausente', () => {
+  it('agente dos avisos (C1): padrão local, sem barra final e token vazio = ausente', () => {
     const padrao = carregarConfig(ENV_TESTE);
     expect(padrao.AGENTE_URL).toBe('http://localhost:8000');
-    expect(padrao.AGENTE_LEMBRETE_TOKEN).toBeUndefined();
+    expect(padrao.AGENTE_NOTIFICACAO_TOKEN).toBeUndefined();
     const lido = carregarConfig({
       ...ENV_TESTE,
       AGENTE_URL: 'http://agente:8000/',
-      AGENTE_LEMBRETE_TOKEN: '',
+      AGENTE_NOTIFICACAO_TOKEN: '',
     });
     expect(lido.AGENTE_URL).toBe('http://agente:8000');
-    expect(lido.AGENTE_LEMBRETE_TOKEN).toBeUndefined();
+    expect(lido.AGENTE_NOTIFICACAO_TOKEN).toBeUndefined();
+  });
+
+  it('checklist semanal: tick desligado por padrão e início da política em Cuiabá', () => {
+    const padrao = carregarConfig(ENV_TESTE);
+    expect(padrao.CHECKLIST_TICK_INTERVALO_S).toBe(0);
+    expect(padrao.CHECKLIST_POLITICA_INICIO).toBeUndefined();
+    const lido = carregarConfig({
+      ...ENV_TESTE,
+      CHECKLIST_TICK_INTERVALO_S: '60',
+      CHECKLIST_POLITICA_INICIO: '2026-12-07',
+    });
+    expect(lido.CHECKLIST_TICK_INTERVALO_S).toBe(60);
+    expect(lido.CHECKLIST_POLITICA_INICIO?.toISOString()).toBe('2026-12-07T04:00:00.000Z');
+    expect(
+      carregarConfig({ ...ENV_TESTE, CHECKLIST_TICK_INTERVALO_S: '' }).CHECKLIST_TICK_INTERVALO_S,
+    ).toBe(0);
+    expect(() => carregarConfig({ ...ENV_TESTE, CHECKLIST_POLITICA_INICIO: '07/12/2026' })).toThrow(
+      /CHECKLIST_POLITICA_INICIO/,
+    );
+    expect(() => carregarConfig({ ...ENV_TESTE, CHECKLIST_POLITICA_INICIO: '2026-13-45' })).toThrow(
+      /CHECKLIST_POLITICA_INICIO/,
+    );
+    expect(() => carregarConfig({ ...ENV_TESTE, CHECKLIST_TICK_INTERVALO_S: '-1' })).toThrow(
+      /CHECKLIST_TICK_INTERVALO_S/,
+    );
   });
 
   it('validação das fotos por IA: desligada por padrão, us-east-1 e 5 s', () => {

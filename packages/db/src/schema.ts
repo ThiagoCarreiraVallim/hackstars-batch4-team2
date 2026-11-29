@@ -138,6 +138,12 @@ export const validacaoIaSituacao = pgEnum('validacao_ia_situacao', [
   'recusada',
 ]);
 export const revisaoSituacao = pgEnum('revisao_situacao', ['pendente', 'aprovado', 'recusado']);
+export const checklistPrazoSituacao = pgEnum('checklist_prazo_situacao', [
+  'no_prazo',
+  'em_aprovacao',
+  'aprovado_automatico',
+  'aprovado_gestor',
+]);
 export const subunidadeTipo = pgEnum('subunidade_tipo', [
   'regional',
   'filial',
@@ -788,10 +794,24 @@ export const checklists = pgTable(
     longitude: doublePrecision(),
     ...doAgente(),
     ...revisao(),
+    /**
+     * F04/C2: entrega em relação ao prazo semanal (sexta 17h). Independe da revisão R10:
+     * fora do prazo entra `em_aprovacao` e vira `aprovado_automatico` em `aprovacaoAte`.
+     */
+    prazoSituacao: checklistPrazoSituacao().notNull().default('no_prazo'),
+    aprovacaoAte: timestamp({ withTimezone: true }),
+    aprovadoEm: timestamp({ withTimezone: true }),
+    /** `sub` do Logto, `pessoa:<id>` (aprovação pelo agente) ou `sistema` (automática). */
+    aprovadoPor: text(),
     simulado,
     criadoEm: timestamps.criadoEm,
   },
-  (t) => [index('checklists_veiculo_realizado_idx').on(t.veiculoId, t.realizadoEm)],
+  (t) => [
+    index('checklists_veiculo_realizado_idx').on(t.veiculoId, t.realizadoEm),
+    index('checklists_aprovacao_ate_idx')
+      .on(t.aprovacaoAte)
+      .where(sql`${t.prazoSituacao} = 'em_aprovacao'`),
+  ],
 );
 
 /** Foto do checklist. R5: chave no storage + SHA-256 + data + GPS; nunca o arquivo. */
@@ -1118,6 +1138,19 @@ export const eventosCartao = pgTable(
   },
   (t) => [index('eventos_cartao_veiculo_idx').on(t.veiculoId, t.executadoEm)],
 );
+
+/**
+ * Avisos do checklist semanal já mandados ao agente (C1): `idEvento` determinístico evita
+ * repetir o aviso. Não guarda telefone nem nome (LGPD).
+ */
+export const checklistAvisos = pgTable('checklist_avisos', {
+  idEvento: text().primaryKey(),
+  tipo: text().notNull(),
+  veiculoId: uuid()
+    .notNull()
+    .references(() => veiculos.id),
+  criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
 
 // --- manutenção, multas, documentos -----------------------------------------------------
 

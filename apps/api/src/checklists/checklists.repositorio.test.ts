@@ -45,6 +45,8 @@ describeComBanco('ChecklistsRepositorioDrizzle (Postgres real)', () => {
         kmInformado: true,
         modelo,
         realizadoEm: new Date(),
+        prazoSituacao: 'no_prazo',
+        aprovacaoAte: null,
         fotos: [
           {
             chave: `checklists/${id}/x.jpg`,
@@ -103,8 +105,75 @@ describeComBanco('ChecklistsRepositorioDrizzle (Postgres real)', () => {
       await repo.revisar(randomUUID(), { situacao: 'aprovado', danos: [] }, 'x', new Date()),
     ).toBeNull();
 
-    await repo.liberarCartao(
-      { veiculoId: VEICULOS.polo, motivo: 'Checklist em dia.', sucesso: true, respostaPrime: null },
+    // em aprovação → entra no histórico como pendente; aprovar só uma vez
+    const tarde = randomUUID();
+    const agora = new Date();
+    const aprovacaoAte = new Date(agora.getTime() + 10 * 60_000);
+    await repo.criar(
+      {
+        ...dados,
+        idMensagem: `teste-${sufixo()}`,
+        id: tarde,
+        km: veiculo.kmAtual + 1,
+        kmInformado: false,
+        modelo,
+        realizadoEm: agora,
+        prazoSituacao: 'em_aprovacao',
+        aprovacaoAte,
+        fotos: [],
+      },
+      agora,
+    );
+    const historico = await repo.historicoSemanal(
+      VEICULOS.polo,
+      new Date(agora.getTime() - 60_000),
+    );
+    expect(historico.pendente).toMatchObject({ checklistId: tarde, aprovacaoAte });
+    expect(historico.entreguesEm.length).toBeGreaterThan(0); // o `id` acima, no prazo
+    expect(
+      await repo.aprovar(tarde, { prazoSituacao: 'aprovado_gestor', aprovadoPor: 'sub-g', agora }),
+    ).toBe(true);
+    expect(
+      await repo.aprovar(tarde, {
+        prazoSituacao: 'aprovado_automatico',
+        aprovadoPor: 'sistema',
+        agora,
+      }),
+    ).toBe(false);
+    expect(await repo.porId(tarde)).toMatchObject({
+      prazoSituacao: 'aprovado_gestor',
+      aprovadoPor: 'sub-g',
+      aprovacaoAte,
+    });
+
+    await repo.registrarEventoCartao(
+      {
+        veiculoId: VEICULOS.polo,
+        acao: 'bloquear',
+        motivo: '[checklist] teste',
+        sucesso: true,
+        respostaPrime: null,
+        executadoPor: 'sistema',
+      },
+      new Date(),
+    );
+    const [bloqueado] = await conexao.db
+      .select()
+      .from(veiculos)
+      .where(eq(veiculos.id, VEICULOS.polo));
+    expect(bloqueado).toMatchObject({
+      cartaoStatus: 'bloqueado',
+      cartaoMotivo: '[checklist] teste',
+    });
+    await repo.registrarEventoCartao(
+      {
+        veiculoId: VEICULOS.polo,
+        acao: 'liberar',
+        motivo: 'Checklist em dia.',
+        sucesso: true,
+        respostaPrime: null,
+        executadoPor: 'sub-teste',
+      },
       new Date(),
     );
     const [evento] = await conexao.db
@@ -113,7 +182,7 @@ describeComBanco('ChecklistsRepositorioDrizzle (Postgres real)', () => {
       .where(eq(eventosCartao.veiculoId, VEICULOS.polo))
       .orderBy(desc(eventosCartao.executadoEm))
       .limit(1);
-    expect(evento).toMatchObject({ acao: 'liberar', sucesso: true, executadoPor: 'checklist' });
+    expect(evento).toMatchObject({ acao: 'liberar', sucesso: true, executadoPor: 'sub-teste' });
     const [polo] = await conexao.db.select().from(veiculos).where(eq(veiculos.id, VEICULOS.polo));
     expect(polo!.cartaoStatus).toBe('liberado');
   });

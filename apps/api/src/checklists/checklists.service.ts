@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { decidirBloqueioAbastecimento, estadoBloqueioCartao } from '@frota/domain';
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { decidirRecebimento } from '@frota/domain';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { EvidenciasService } from '../armazenamento/evidencias.service';
 import { repetido, type Repetido } from '../comum/idempotencia.interceptor';
 import { AuditoriaService } from '../core/auditoria.service';
@@ -8,7 +8,6 @@ import {
   ChecklistsRepositorio,
   type FotoNova,
   type ModeloChecklist,
-  type VeiculoChecklist,
 } from './checklists.repositorio';
 import type {
   ChecklistResposta,
@@ -20,7 +19,7 @@ import type {
   Liberacao,
   RevisarChecklist,
 } from './checklists.schema';
-import { PRIME, type PrimeOpcional } from './prime';
+import { ChecklistSemanalService, JANELA_ENTREGAS_MS } from './semanal/checklist-semanal.service';
 
 export interface ArquivoEnviado {
   buffer: Buffer;
@@ -45,7 +44,7 @@ export class ChecklistsService {
     private readonly repo: ChecklistsRepositorio,
     private readonly evidencias: EvidenciasService,
     private readonly auditoria: AuditoriaService,
-    @Inject(PRIME) private readonly prime: PrimeOpcional,
+    private readonly semanal: ChecklistSemanalService,
   ) {}
 
   listar(filtros: FiltrosChecklists): Promise<ChecklistResposta[]> {
@@ -65,8 +64,11 @@ export class ChecklistsService {
   }
 
   /**
-   * Registra o checklist, guarda as fotos (SHA-256 conferido) e libera o veículo na hora:
-   * entra `pendente` de revisão (R10) e a validação por IA das fotos fica `pendente`.
+   * Registra o checklist e guarda as fotos (SHA-256 conferido). F04/C2: no prazo, libera o
+   * cartão travado por checklist na hora; com o veículo já bloqueado, entra `em_aprovacao`
+   * (aprovação automática em 10 min) sem liberar. A revisão R10 e a validação por IA das
+   * fotos ficam `pendente`. O prazo usa a hora do servidor, nunca o `realizadoEm` do PWA.
+   * Conta para o VEÍCULO: qualquer pessoa que o usa pode entregar.
    */
   async registrar(
     { fotos, km, modeloId, realizadoEm, ...dados }: CriarChecklist,
@@ -82,6 +84,18 @@ export class ChecklistsService {
     const modelo = await this.repo.modelo(modeloId);
     if (modeloId && !modelo) throw new NotFoundException('Modelo de checklist não encontrado.');
 
+    const historico = await this.repo.historicoSemanal(
+      veiculo.id,
+      new Date(agora.getTime() - JANELA_ENTREGAS_MS),
+    );
+    const decisao = decidirRecebimento({
+      entreguesEm: historico.entreguesEm,
+      pendente: historico.pendente,
+      agora,
+      politicaInicio: this.semanal.politicaInicio,
+    });
+    const aprovacaoAte = decisao.prazoSituacao === 'em_aprovacao' ? decisao.aprovacaoAte : null;
+
     const id = randomUUID();
     const gravadas: FotoNova[] = [];
     for (const [i, foto] of fotos.entries())
@@ -96,6 +110,8 @@ export class ChecklistsService {
         modelo,
         realizadoEm: realizadoEm ?? agora,
         fotos: gravadas,
+        prazoSituacao: decisao.prazoSituacao,
+        aprovacaoAte,
       },
       agora,
     );
@@ -110,10 +126,28 @@ export class ChecklistsService {
         fotos: gravadas.map((f) => ({ posicao: f.posicao, sha256: f.sha256 })),
         itensNok: checklist.itensNok.length,
         revisao: 'pendente',
+        prazoSituacao: decisao.prazoSituacao,
         atendimentoId: checklist.atendimentoId,
       },
     });
-    const liberacao = await this.liberar(veiculo, ator, agora);
+    if (decisao.prazoSituacao === 'no_prazo') {
+      const liberacao = await this.semanal.liberarSeTravado(
+        veiculo,
+        'Checklist em dia.',
+        ator,
+        agora,
+      );
+      return { ...checklist, liberacao };
+    }
+    await this.auditoria.registrar({
+      atorId: ator,
+      acao: 'checklist.em_aprovacao',
+      entidade: 'checklist',
+      entidadeId: id,
+      dados: { veiculoId: veiculo.id, aprovacaoAte: decisao.aprovacaoAte.toISOString() },
+    });
+    await this.semanal.avisarEmAprovacao(id, veiculo.id, agora);
+    const liberacao: Liberacao = { cartao: 'mantido', motivo: decisao.motivo, prime: false };
     return { ...checklist, liberacao };
   }
 
@@ -132,42 +166,6 @@ export class ChecklistsService {
       latitude: foto.latitude ?? null,
       longitude: foto.longitude ?? null,
     };
-  }
-
-  /** F04: checklist em dia solta o cartão travado POR CHECKLIST (bloqueio manual fica). */
-  private async liberar(v: VeiculoChecklist, ator: string, agora: Date): Promise<Liberacao | null> {
-    const estado = estadoBloqueioCartao({ status: v.cartaoStatus, motivo: v.cartaoMotivo });
-    const decisao = decidirBloqueioAbastecimento({ ultimoChecklistEm: agora, agora, estado });
-    if (estado === 'bloqueado_outro_motivo') {
-      return { cartao: 'mantido', motivo: decisao.motivo, prime: false };
-    }
-    if (decisao.acao !== 'liberar') return null;
-
-    let sucesso = true;
-    let respostaPrime: unknown = { prime: 'nao_configurado' };
-    if (this.prime) {
-      try {
-        respostaPrime = await this.prime.liberarAbastecimento(v.placa);
-      } catch (erro) {
-        sucesso = false;
-        respostaPrime = { erro: (erro as Error).message };
-      }
-    }
-    await this.repo.liberarCartao(
-      { veiculoId: v.id, motivo: decisao.motivo, sucesso, respostaPrime },
-      agora,
-    );
-    await this.auditoria.registrar({
-      atorId: ator,
-      acao: sucesso ? 'cartao.liberado' : 'cartao.liberacao_falhou',
-      entidade: 'veiculo',
-      entidadeId: v.id,
-      origem: 'sistema',
-      dados: { motivo: decisao.motivo, prime: Boolean(this.prime) },
-    });
-    return sucesso
-      ? { cartao: 'liberado', motivo: decisao.motivo, prime: Boolean(this.prime) }
-      : { cartao: 'mantido', motivo: 'Prime não respondeu; tente de novo.', prime: true };
   }
 
   /** Upload multipart de uma foto (PWA/web). Mesmo arquivo de novo = mesma foto (200). */

@@ -117,6 +117,25 @@ export const CHECKLIST_ITEM_TIPOS = [
 export const VALIDACAO_IA_SITUACOES = ['pendente', 'aprovada', 'alerta', 'recusada'] as const;
 /** R10/F15: nada vira registro oficial sem a revisão de uma pessoa. */
 export const REVISAO_SITUACOES = ['pendente', 'aprovado', 'recusado'] as const;
+/**
+ * F04/C2: como o checklist semanal entrou em relação ao prazo (sexta 17h). Fora do prazo fica
+ * `em_aprovacao` e vira `aprovado_automatico` em 10 min (ou `aprovado_gestor` antes disso).
+ * Independe da revisão R10 (`REVISAO_SITUACOES`).
+ */
+export const CHECKLIST_PRAZO_SITUACOES = [
+  'no_prazo',
+  'em_aprovacao',
+  'aprovado_automatico',
+  'aprovado_gestor',
+] as const;
+/** F04/C2: status do checklist semanal de um veículo, calculado na hora da leitura. */
+export const CHECKLIST_SEMANA_STATUS = [
+  'entregue',
+  'pendente',
+  'vence_24h',
+  'em_aprovacao',
+  'bloqueado',
+] as const;
 export const SUBUNIDADE_TIPOS = [
   'regional',
   'filial',
@@ -376,6 +395,8 @@ export type EmpresaCodigo = (typeof EMPRESAS)[number];
 export type VeiculoUso = (typeof VEICULO_USOS)[number];
 export type VeiculoTipo = (typeof VEICULO_TIPOS)[number];
 export type OrcamentoCategoria = (typeof ORCAMENTO_CATEGORIAS)[number];
+export type ChecklistPrazoSituacao = (typeof CHECKLIST_PRAZO_SITUACOES)[number];
+export type ChecklistSemanaStatus = (typeof CHECKLIST_SEMANA_STATUS)[number];
 export type Filial = z.infer<typeof filialSchema>;
 export type Departamento = z.infer<typeof departamentoSchema>;
 export type Condutor = z.infer<typeof condutorSchema>;

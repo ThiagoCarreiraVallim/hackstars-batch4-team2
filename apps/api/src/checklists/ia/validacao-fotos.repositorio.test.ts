@@ -82,6 +82,8 @@ describeComBanco('ValidacaoFotosRepositorioDrizzle (Postgres real)', () => {
         modelo: null,
         realizadoEm: criadoEm,
         fotos: gravadas,
+        prazoSituacao: 'no_prazo',
+        aprovacaoAte: null,
       },
       criadoEm,
     );
