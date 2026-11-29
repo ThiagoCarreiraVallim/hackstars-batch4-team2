@@ -20,6 +20,8 @@ export interface Autenticado {
   filialId: string | null;
   /** Setores que o gestor de filial acompanha (C4, `usuario_departamentos`). */
   departamentoIds: string[];
+  /** true = token delegado: o agente de IA falando pela pessoa (#99). */
+  delegado?: boolean;
 }
 
 export const SERVICO: Autenticado = Object.freeze({

@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ZodPipe, esquemaOpenApi } from './zod';
+import { ZodPipe, esquemaOpenApi, propriedadesParaSnake } from './zod';
 
 const schema = z.object({
   filialId: z.uuid(),
@@ -38,5 +38,21 @@ describe('esquemaOpenApi', () => {
     expect(json.$schema).toBeUndefined();
     expect(Object.keys(json.properties ?? {})).toEqual(['filial_id', 'km_atual', 'nome']);
     expect(json.required).toEqual(['filial_id']);
+  });
+});
+
+describe('propriedadesParaSnake', () => {
+  it('troca properties e required, em profundidade', () => {
+    expect(
+      propriedadesParaSnake({
+        properties: { filialId: { type: 'object', properties: { kmAtual: {} } } },
+        required: ['filialId'],
+        anyOf: [{ properties: { departamentoId: {} } }],
+      }),
+    ).toEqual({
+      properties: { filial_id: { type: 'object', properties: { km_atual: {} } } },
+      required: ['filial_id'],
+      anyOf: [{ properties: { departamento_id: {} } }],
+    });
   });
 });

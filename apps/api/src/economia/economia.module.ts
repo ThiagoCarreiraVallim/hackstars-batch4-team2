@@ -9,5 +9,6 @@ import { EconomiaService } from './economia.service';
     { provide: EconomiaRepositorio, useClass: EconomiaRepositorioDrizzle },
     EconomiaService,
   ],
+  exports: [EconomiaService],
 })
 export class EconomiaModule {}

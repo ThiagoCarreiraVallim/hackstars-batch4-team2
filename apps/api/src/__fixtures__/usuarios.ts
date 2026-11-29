@@ -14,6 +14,10 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
     return this.linhas.find((u) => u.logtoId === logtoId) ?? null;
   }
 
+  async porId(id: string) {
+    return this.linhas.find((u) => u.id === id) ?? null;
+  }
+
   async salvarDoLogto(dados: DadosUsuario, acessoEm?: Date) {
     const existente = this.linhas.find((u) => u.logtoId === dados.logtoId);
     const agora = new Date();

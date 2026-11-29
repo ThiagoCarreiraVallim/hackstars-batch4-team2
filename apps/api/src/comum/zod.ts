@@ -34,7 +34,8 @@ export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.ou
 
 type JsonSchema = Record<string, unknown> & { properties?: Record<string, JsonSchema> };
 
-function propriedadesParaSnake(schema: unknown): unknown {
+/** Troca os nomes de `properties` e `required` (recursivo) para snake_case. */
+export function propriedadesParaSnake(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(propriedadesParaSnake);
   if (!schema || typeof schema !== 'object') return schema;
   const saida: Record<string, unknown> = {};

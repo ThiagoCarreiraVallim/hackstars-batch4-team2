@@ -8,5 +8,6 @@ import { DiretoriaService } from './diretoria.service';
   imports: [MetasModule, NotaFrotaModule],
   controllers: [DiretoriaController],
   providers: [DiretoriaService],
+  exports: [DiretoriaService],
 })
 export class DiretoriaModule {}

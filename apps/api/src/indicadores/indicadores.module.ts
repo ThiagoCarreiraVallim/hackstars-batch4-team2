@@ -11,5 +11,6 @@ import { ESCOPO_INDICADORES, IndicadoresService } from './indicadores.service';
     { provide: ESCOPO_INDICADORES, useValue: escopoDaSessao },
     IndicadoresService,
   ],
+  exports: [IndicadoresService],
 })
 export class IndicadoresModule {}

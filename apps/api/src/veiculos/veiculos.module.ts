@@ -20,6 +20,6 @@ import { VeiculosService } from './veiculos.service';
     FichaVeiculoService,
     CrlvService,
   ],
-  exports: [VeiculosService],
+  exports: [VeiculosService, FichaVeiculoService],
 })
 export class VeiculosModule {}

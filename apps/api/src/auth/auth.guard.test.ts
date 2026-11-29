@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { configTeste, ENV_TESTE } from '../__fixtures__/config';
 import { AuthGuard, mesmoToken } from './auth.guard';
+import { AssinadorDelegado } from './token-delegado';
 import {
   DESENVOLVIMENTO,
   ExigeEscopo,
@@ -173,5 +174,46 @@ describe('AuthGuard com AUTH_DISABLED', () => {
         ctx(Rotas.prototype.fechada).c,
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+describe('AuthGuard com token delegado (#99)', () => {
+  const delegacao = {
+    usuarioId: '00000000-0000-4000-8000-000000000001',
+    logtoId: 'sub-gestor',
+    nome: 'Gestor',
+    papel: 'gestor_filial' as const,
+    papeis: ['gestor_filial'],
+    escopos: ['painel:ler'],
+    filialId: '7a000000-0000-4000-8000-000000000001',
+    departamentoIds: [],
+    condutorId: null,
+  };
+
+  it('aceita o token assinado pela API sem passar pelo Logto nem pelo JIT', async () => {
+    const { guard, garantir, verificar } = montar();
+    const { token } = await new AssinadorDelegado(ENV_TESTE.API_SERVICE_TOKEN).assinar(delegacao);
+    const { c, req } = ctx(Rotas.prototype.fechada, `Bearer ${token}`);
+    expect(await guard.canActivate(c)).toBe(true);
+    expect(req.usuario).toMatchObject({ tipo: 'pessoa', logtoId: 'sub-gestor', delegado: true });
+    expect(verificar).not.toHaveBeenCalled();
+    expect(garantir).not.toHaveBeenCalled();
+  });
+
+  it('expirado ou de outra chave = 401', async () => {
+    const { guard } = montar();
+    const antigo = new Date(Date.now() - 16 * 60_000);
+    const vencido = await new AssinadorDelegado(ENV_TESTE.API_SERVICE_TOKEN).assinar(
+      delegacao,
+      antigo,
+    );
+    const outro = await new AssinadorDelegado('outra-chave-de-servico-com-32-chars!').assinar(
+      delegacao,
+    );
+    for (const t of [vencido.token, outro.token]) {
+      await expect(
+        guard.canActivate(ctx(Rotas.prototype.fechada, `Bearer ${t}`).c),
+      ).rejects.toThrow('Token delegado inválido ou expirado.');
+    }
   });
 });
