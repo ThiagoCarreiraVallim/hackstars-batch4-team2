@@ -1,4 +1,4 @@
-import { DEPARTAMENTOS, VEICULO_SITUACOES } from '@frota/domain';
+import { VEICULO_SITUACOES } from '@frota/domain';
 import {
   AvisoSimulado,
   Button,
@@ -24,22 +24,12 @@ import {
   listarVeiculos,
   type VeiculoResumo,
 } from '@/lib/dados';
+import { opcoesDepartamento } from '@/lib/departamentos/cliente';
 import { formatarAno, formatarKm, formatarPlaca } from '@/lib/formatar';
 import { exigirEscopo } from '@/lib/permissao';
 
 export const metadata: Metadata = { title: 'Veículos' };
 export const dynamic = 'force-dynamic';
-
-const DEPTO_ROTULOS: Record<string, string> = {
-  servicos: 'Serviços',
-  comercial: 'Comercial',
-  pecas: 'Peças',
-  administrativo: 'Administrativo',
-  oficina: 'Oficina',
-  corporativo: 'Corporativo',
-  estoque: 'Estoque',
-  consorcio: 'Consórcio',
-};
 
 export default async function VeiculosPage({
   searchParams,
@@ -51,7 +41,11 @@ export default async function VeiculosPage({
     return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê veículos." />;
 
   const filtro = await searchParams;
-  const [filiais, veiculos] = await Promise.all([listarFiliais(), listarVeiculos(filtro)]);
+  const [filiais, veiculos, departamentos] = await Promise.all([
+    listarFiliais(),
+    listarVeiculos(filtro),
+    opcoesDepartamento(),
+  ]);
   const todas = { valor: '', rotulo: 'Todas' };
 
   return (
@@ -94,7 +88,7 @@ export default async function VeiculosPage({
             name="departamento"
             rotulo="Departamento"
             defaultValue={filtro.departamento ?? ''}
-            opcoes={[todas, ...DEPARTAMENTOS.map((d) => ({ valor: d, rotulo: DEPTO_ROTULOS[d]! }))]}
+            opcoes={[todas, ...departamentos]}
           />
           <SelectField
             id="situacao"
