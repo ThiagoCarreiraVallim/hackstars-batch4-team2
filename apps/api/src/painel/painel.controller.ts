@@ -4,12 +4,7 @@ import { escopoDaSessao } from '../auth/escopo';
 import { UsuarioAtual, type Autenticado } from '../auth/usuario-atual';
 import { ApiConsultaZod, ZodPipe } from '../comum/zod';
 import { PainelService } from './painel.service';
-import {
-  filtrosNotaSchema,
-  filtrosPainelSchema,
-  type FiltrosNota,
-  type FiltrosPainel,
-} from './painel.schema';
+import { filtrosPainelSchema, type FiltrosPainel } from './painel.schema';
 
 @ApiTags('painel')
 @ApiBearerAuth()
@@ -28,17 +23,5 @@ export class PainelController {
     @UsuarioAtual() usuario: Autenticado,
   ) {
     return this.painel.painel(filtros, escopoDaSessao(usuario));
-  }
-
-  @Get('nota-frota')
-  @ApiOperation({
-    summary: 'Nota da Frota (0 a 100) por filial e seus quatro componentes, pesos configuráveis',
-  })
-  @ApiConsultaZod(filtrosNotaSchema)
-  notaFrota(
-    @Query(new ZodPipe(filtrosNotaSchema)) filtros: FiltrosNota,
-    @UsuarioAtual() usuario: Autenticado,
-  ) {
-    return this.painel.notaFrota(filtros, escopoDaSessao(usuario));
   }
 }

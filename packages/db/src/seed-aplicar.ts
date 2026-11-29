@@ -34,6 +34,7 @@ import { aplicarSeedChecklistSemanal } from './seed-checklist-semanal';
 import { aplicarSeedCotas } from './seed-cotas';
 import { aplicarSeedEscopo } from './seed-escopo';
 import { aplicarSeedVeiculosFicha } from './seed-veiculos-ficha';
+import { aplicarSeedMetas } from './seed-metas';
 
 const excluded = (coluna: string) => sqlTag.raw(`excluded."${coluna}"`);
 
@@ -139,6 +140,7 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
     await aplicarSeedCotas(tx);
     await aplicarSeedEscopo(tx);
     await aplicarSeedVeiculosFicha(tx);
+    await aplicarSeedMetas(tx);
     await tx.insert(auditLog).values({
       atorId: 'seed',
       acao: 'seed.executado',

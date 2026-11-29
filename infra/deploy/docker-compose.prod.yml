@@ -127,7 +127,7 @@ services:
       API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:?}
       CORS_ORIGIN: https://app.${DOMAIN}
       # fotos do checklist chegam em base64 pelo agente
-      LIMITE_CORPO_JSON: ${LIMITE_CORPO_JSON:-25mb}
+      LIMITE_CORPO_JSON: ${LIMITE_CORPO_JSON:-70mb}
       # Prime: mock interno por padrão; Prime real com prime-api-url e prime-api-token no SSM
       PRIME_API_URL: ${PRIME_API_URL:-http://prime-mock:4010}
       PRIME_API_TOKEN: ${PRIME_API_TOKEN:-dev-token}

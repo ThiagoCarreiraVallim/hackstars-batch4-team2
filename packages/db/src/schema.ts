@@ -51,6 +51,7 @@ export const chamadoStatus = pgEnum('chamado_status', [
   'cancelado',
 ]);
 export const prioridade = pgEnum('prioridade', ['baixa', 'media', 'alta', 'critica']);
+export const evidenciaTipo = pgEnum('evidencia_tipo', ['foto', 'video', 'documento']);
 export const manutencaoTipo = pgEnum('manutencao_tipo', [
   'preventiva',
   'corretiva',
@@ -694,31 +695,94 @@ export const atendimentos = pgTable(
   (t) => [index('atendimentos_pessoa_idx').on(t.pessoaId, t.abertoEm)],
 );
 
+/**
+ * Categorias de chamado do C5, com prazo e prioridade fixos. É configuração (não é dado
+ * simulado): a migração insere as 11 linhas.
+ */
+export const categoriasChamado = pgTable('categorias_chamado', {
+  id: uuid().primaryKey().defaultRandom(),
+  nome: text().notNull().unique(),
+  prazoDias: integer().notNull(),
+  prioridade: prioridade().notNull(),
+  /** Abertura pelo app/web exige ao menos uma evidência (no WhatsApp, sempre foto). */
+  evidenciaObrigatoria: boolean().notNull().default(false),
+  ordem: integer().notNull().default(0),
+  ativo: boolean().notNull().default(true),
+});
+
 export const chamados = pgTable(
   'chamados',
   {
     id: uuid().primaryKey().defaultRandom(),
+    /** OS-AAAAMMDD-NNNN no dia de Cuiabá; a sequência do dia é a mesma das OS. */
+    protocolo: text().notNull().unique(),
     veiculoId: uuid().references(() => veiculos.id),
     /** Id do cadastro (condutores.id) ou nome de quem abriu. */
     abertoPor: text().notNull(),
     /** 'whatsapp' | 'formulario' | 'web' (validado com zod). */
     canal: text().notNull(),
+    /** Texto como chegou (agente, app ou web); a categoria do C5 fica em `categoriaId`. */
     categoria: text().notNull(),
+    categoriaId: uuid().references(() => categoriasChamado.id),
     prioridade: prioridade().notNull().default('media'),
     status: chamadoStatus().notNull().default('aberto'),
     slaHoras: integer().notNull().default(24),
     responsavel: text(),
     descricao: text().notNull(),
     abertoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** `abertoEm` + `prazoDias` da categoria. */
+    prazoEm: timestamp({ withTimezone: true }),
+    emTratamentoEm: timestamp({ withTimezone: true }),
     resolvidoEm: timestamp({ withTimezone: true }),
     idMensagem: text().unique(),
     atendimentoId: uuid().references(() => atendimentos.id),
+    /** @deprecated compatibilidade: as evidências ficam em `chamado_evidencias`. */
     fotoChave: text(),
     fotoSha256: char({ length: 64 }),
     simulado,
     ...timestamps,
   },
   (t) => [index('chamados_veiculo_idx').on(t.veiculoId), index('chamados_status_idx').on(t.status)],
+);
+
+/** Arquivos do chamado (C5), no storage endereçado pelo SHA-256 (R5). */
+export const chamadoEvidencias = pgTable(
+  'chamado_evidencias',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    chamadoId: uuid()
+      .notNull()
+      .references(() => chamados.id, { onDelete: 'cascade' }),
+    tipo: evidenciaTipo().notNull(),
+    nome: text().notNull(),
+    chave: text().notNull(),
+    sha256: char({ length: 64 }).notNull(),
+    mimetype: text().notNull(),
+    tamanhoBytes: integer().notNull(),
+    /** `atorId` de quem enviou (sub do Logto, 'servico' ou condutores.id). */
+    enviadoPor: text(),
+    criadoEm: timestamps.criadoEm,
+  },
+  (t) => [index('chamado_evidencias_chamado_idx').on(t.chamadoId)],
+);
+
+/** Linha do tempo do chamado (abertura, mudança de etapa e de responsável). Sem telefone. */
+export const chamadoHistorico = pgTable(
+  'chamado_historico',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    chamadoId: uuid()
+      .notNull()
+      .references(() => chamados.id, { onDelete: 'cascade' }),
+    em: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    atorId: text(),
+    atorNome: text(),
+    deStatus: chamadoStatus(),
+    paraStatus: chamadoStatus(),
+    responsavel: text(),
+    texto: text().notNull(),
+  },
+  (t) => [index('chamado_historico_chamado_idx').on(t.chamadoId, t.em)],
 );
 
 /** Ordem de serviço cadastrada à mão (manutenção, serviço ao cliente, vistoria). */
@@ -1478,6 +1542,36 @@ export const orcamentos = pgTable(
       t.origem,
       t.competencia,
     ),
+  ],
+);
+
+/**
+ * F13: metas mensais por filial × departamento, cadastradas no sistema. `filialId` null = todas
+ * as filiais; `departamentoId` null = padrão para departamento sem meta própria. Vale a mais
+ * específica vigente (`resolverMeta` em @frota/domain).
+ */
+export const metas = pgTable(
+  'metas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    filialId: uuid().references(() => filiais.id),
+    departamentoId: uuid().references(() => departamentos.id),
+    /** 1º dia do mês a partir do qual vale. */
+    competenciaInicio: date({ mode: 'date' }).notNull(),
+    combustivelLitrosMes: numeric({ precision: 10, scale: 2, mode: 'number' }).notNull(),
+    manutencaoReaisMes: numeric({ precision: 12, scale: 2, mode: 'number' }).notNull(),
+    custoKmReais: numeric({ precision: 8, scale: 2, mode: 'number' }).notNull(),
+    checklistEmDiaPct: integer().notNull().default(90),
+    ativo: boolean().notNull().default(true),
+    atualizadoPor: text(),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [
+    unique('metas_chave_uq')
+      .on(t.filialId, t.departamentoId, t.competenciaInicio)
+      .nullsNotDistinct(),
+    index('metas_departamento_filial_idx').on(t.departamentoId, t.filialId),
   ],
 );
 

@@ -3,6 +3,7 @@
 // Este arquivo também entra no bundle do navegador (o formulário valida antes de enviar):
 // só `import type` de ./api e ./contexto, que leem Logto e cookies no servidor.
 import { can, type AuthUser } from '@frota/auth';
+import { CATEGORIAS_CHAMADO_C5, type CategoriaChamado as CategoriaC5 } from '@frota/domain';
 import { z } from 'zod';
 import { ApiError } from '../usuarios/api';
 import { formatarDataHora } from '../formatar';
@@ -10,39 +11,24 @@ import type { CampoApi, ChamadoCampo, STATUS_CHAMADO_API } from './api';
 import type { ContextoCampo } from './contexto';
 import { travaApp } from './situacao';
 
-export type PrioridadeChamado = 'alta' | 'media' | 'baixa';
+export type CategoriaChamado = CategoriaC5;
+export type PrioridadeChamado = CategoriaChamado['prioridade'];
 
-/** TODO(C5): até a tabela `categorias_chamado` entrar, a lista do contrato fica aqui. */
-export const CATEGORIAS_CHAMADO = [
-  { nome: 'Freio', prazoDias: 1, prioridade: 'alta' },
-  { nome: 'Luz de alerta', prazoDias: 1, prioridade: 'alta' },
-  { nome: 'Pneu', prazoDias: 3, prioridade: 'media' },
-  { nome: 'Óleo', prazoDias: 5, prioridade: 'baixa' },
-  { nome: 'Motor', prazoDias: 2, prioridade: 'alta' },
-  { nome: 'Elétrica', prazoDias: 3, prioridade: 'media' },
-  { nome: 'Lataria', prazoDias: 7, prioridade: 'baixa' },
-  { nome: 'Outro', prazoDias: 3, prioridade: 'media' },
-  { nome: 'Vidro', prazoDias: 4, prioridade: 'baixa' },
-  { nome: 'Ar-condicionado', prazoDias: 5, prioridade: 'baixa' },
-  { nome: 'Bateria', prazoDias: 2, prioridade: 'media' },
-] as const satisfies readonly {
-  nome: string;
-  prazoDias: number;
-  prioridade: PrioridadeChamado;
-}[];
+/**
+ * Categorias do C5 (`@frota/domain`, a mesma tabela que a migração grava em
+ * `categorias_chamado`). A API recalcula prazo e prioridade pela categoria ao abrir.
+ */
+export const CATEGORIAS_CHAMADO: readonly CategoriaChamado[] = CATEGORIAS_CHAMADO_C5;
 
-export type CategoriaChamado = (typeof CATEGORIAS_CHAMADO)[number];
-export type NomeCategoria = CategoriaChamado['nome'];
-
-const NOMES_CATEGORIAS = CATEGORIAS_CHAMADO.map((c) => c.nome) as [
-  NomeCategoria,
-  ...NomeCategoria[],
-];
+const NOMES_CATEGORIAS = CATEGORIAS_CHAMADO.map((c) => c.nome) as [string, ...string[]];
 
 /** No app, estas categorias só abrem com pelo menos uma evidência (C5). */
-export const CATEGORIAS_COM_EVIDENCIA: readonly NomeCategoria[] = ['Pneu', 'Lataria', 'Vidro'];
+export const CATEGORIAS_COM_EVIDENCIA: readonly string[] = CATEGORIAS_CHAMADO.filter(
+  (c) => c.evidenciaObrigatoria,
+).map((c) => c.nome);
 
 export const ROTULO_PRIORIDADE: Record<PrioridadeChamado, string> = {
+  critica: 'crítica',
   alta: 'alta',
   media: 'média',
   baixa: 'baixa',
@@ -82,24 +68,27 @@ export const MENSAGENS_EVIDENCIA = {
 
 export type TipoEvidencia = 'foto' | 'video' | 'documento';
 
-/** Tipo da evidência pelo mimetype do arquivo; null = não aceito. */
-export function tipoEvidencia(mimetype: string): TipoEvidencia | null {
-  const m = mimetype.toLowerCase();
-  if (m.startsWith('image/')) return 'foto';
-  if (m.startsWith('video/')) return 'video';
-  if (m === 'application/pdf') return 'documento';
-  return null;
-}
-
-/** Mimetypes que a API aceita hoje em `foto` (MIMETYPES_EVIDENCIA de apps/api). */
-export const MIMETYPES_FOTO_API = [
+/** Mimetypes que a API aceita na evidência do chamado (MIMETYPES_EVIDENCIA_CHAMADO). */
+export const MIMETYPES_EVIDENCIA_API = [
   'image/jpeg',
   'image/png',
   'image/webp',
   'image/heic',
   'image/heif',
   'application/pdf',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
 ] as const;
+
+/** Tipo da evidência pelo mimetype do arquivo; null = a API não aceita. */
+export function tipoEvidencia(mimetype: string): TipoEvidencia | null {
+  const m = mimetype.toLowerCase();
+  if (!(MIMETYPES_EVIDENCIA_API as readonly string[]).includes(m)) return null;
+  if (m.startsWith('image/')) return 'foto';
+  if (m.startsWith('video/')) return 'video';
+  return 'documento';
+}
 
 type ArquivoMedido = { size: number; type: string };
 
@@ -177,15 +166,20 @@ export const STATUS_CHAMADO_CAMPO: Record<StatusChamado, { rotulo: string; tom: 
   cancelado: { rotulo: 'Cancelado', tom: 'neutro' },
 };
 
-/** sla_horas em dias, arredondado para cima (mínimo 1). */
-export const prazoEmDias = (slaHoras: number) => Math.max(1, Math.ceil(slaHoras / 24));
+/** Prazo da categoria do C5 que a API devolve; sem ele, sla_horas em dias (para cima, mínimo 1). */
+export const prazoEmDias = (c: Pick<ChamadoCampo, 'prazoDias' | 'slaHoras'>) =>
+  c.prazoDias ?? Math.max(1, Math.ceil(c.slaHoras / 24));
+
+/** Fim do prazo: `prazo_em` da API (aberto + prazo da categoria) ou aberto + sla_horas. */
+export const fimDoPrazo = (c: Pick<ChamadoCampo, 'prazoEm' | 'abertoEm' | 'slaHoras'>) =>
+  c.prazoEm ?? new Date(c.abertoEm.getTime() + c.slaHoras * 3_600_000);
 
 export function estaAtrasado(
-  c: Pick<ChamadoCampo, 'status' | 'abertoEm' | 'slaHoras'>,
+  c: Pick<ChamadoCampo, 'status' | 'abertoEm' | 'slaHoras' | 'prazoEm'>,
   agora: Date,
 ): boolean {
   if (c.status === 'resolvido' || c.status === 'cancelado') return false;
-  return c.abertoEm.getTime() + c.slaHoras * 3_600_000 < agora.getTime();
+  return fimDoPrazo(c).getTime() < agora.getTime();
 }
 
 /** Do mais novo para o mais antigo (sem mudar a lista recebida). */
@@ -377,15 +371,7 @@ export async function enviarChamado({
       nome: arquivo.name,
     });
   }
-  // TODO(C5): a API de hoje só lê `foto`; vai a primeira evidência que ela aceita. A cópia
-  // só vai se o corpo continuar dentro de 18 MB de arquivo (LIMITE_CORPO_JSON da API).
-  const total = r.data.evidencias.reduce((t, e) => t + e.arquivo.size, 0);
-  const candidata = r.data.evidencias.find((e) =>
-    (MIMETYPES_FOTO_API as readonly string[]).includes(e.arquivo.type),
-  );
-  const cabeFoto = !!candidata && total + candidata.arquivo.size <= MAX_BYTES_TOTAL;
-  const foto = cabeFoto ? evidencias.find((e) => e.sha256 === candidata.sha256) : undefined;
-
+  // C5: a API grava todas as `evidencias` e tira prazo e prioridade da categoria.
   const corpo = {
     veiculo_id: veiculo.id,
     aberto_por: ctx.condutorId,
@@ -394,9 +380,6 @@ export async function enviarChamado({
     descricao,
     origem: 'web' as const,
     evidencias,
-    ...(foto
-      ? { foto: { base64: foto.base64, mimetype: foto.mimetype, sha256: foto.sha256 } }
-      : {}),
   };
 
   try {
@@ -405,7 +388,11 @@ export async function enviarChamado({
       status: 201,
       corpo: {
         ok: true,
-        mensagem: mensagemSucesso(protocoloDoChamado(chamado), evidencias.length, cat.prazoDias),
+        mensagem: mensagemSucesso(
+          protocoloDoChamado(chamado),
+          evidencias.length,
+          chamado.prazoDias ?? cat.prazoDias,
+        ),
       },
     };
   } catch (e) {

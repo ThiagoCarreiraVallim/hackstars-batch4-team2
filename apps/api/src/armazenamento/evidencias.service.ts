@@ -14,6 +14,9 @@ const EXTENSOES: Record<string, string> = {
   'image/heic': 'heic',
   'image/heif': 'heif',
   'application/pdf': 'pdf',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
 };
 
 export const sha256Hex = (conteudo: Buffer) => createHash('sha256').update(conteudo).digest('hex');

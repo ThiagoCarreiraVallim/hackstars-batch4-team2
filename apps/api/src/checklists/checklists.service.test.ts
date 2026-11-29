@@ -216,7 +216,10 @@ describe('ChecklistsService: chamados das respostas Sim/Não', () => {
     const evidencias = new EvidenciasService(mem);
     const auditoria = { registrar } as unknown as AuditoriaService;
     const chamadosRepo = new ChamadosRepositorioFalso();
-    const chamados = new ChamadosService(chamadosRepo, evidencias, auditoria);
+    const chamados = new ChamadosService(chamadosRepo, evidencias, auditoria, {
+      configurado: false,
+      enviarNotificacoes: vi.fn(),
+    });
     const servico = new ChecklistsService(
       repo,
       evidencias,
@@ -246,8 +249,8 @@ describe('ChecklistsService: chamados das respostas Sim/Não', () => {
       AGORA,
     )) as { chamadosAbertos: { categoria: string; protocolo: string | null }[] };
     expect(ck.chamadosAbertos.map((c) => [c.categoria, c.protocolo])).toEqual([
-      ['Luz de alerta', null],
-      ['Pneu', null],
+      ['Luz de alerta', expect.stringMatching(/^OS-\d{8}-0001$/)],
+      ['Pneu', expect.stringMatching(/^OS-\d{8}-0002$/)],
     ]);
     expect(chamadosRepo.linhas.map((c) => [c.categoria, c.fotoSha256, c.abertoPor])).toEqual([
       ['Luz de alerta', fotos[4]!.sha256, PESSOAS.thiago],
