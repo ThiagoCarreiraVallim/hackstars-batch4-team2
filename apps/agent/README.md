@@ -167,6 +167,14 @@ que é o atendimento automático. Prompt em `agent/core/prompt.py`.
   número que travou, o que fazer, quando libera sozinho e quantos litros passam na média.
 - **Antes de abastecer:** `checar_antes_de_abastecer` confere horário, intervalo de 2 h,
   3 por dia, tanque, km e média.
+- **Cota, postos e regras** (`agent/core/tools_abastecimento.py`): `minha_cota` traz o saldo
+  do cartão do veículo no Prime (campo `prime` de `GET /veiculos/placa/{placa}`) e a cota
+  pessoal de litros de quem fala (`GET /pessoas/{id}/cota-combustivel?mes=AAAA-MM`; nunca a
+  de outra pessoa). `postos_recomendados` busca `GET /postos?produto=&cidade=&limite=10` e
+  manda os 3 mais baratos com rota do Google Maps (diesel compara S10 e comum; flex escolhe
+  etanol até 70 % da gasolina; cidade = argumento, filial ou último abastecimento em 60 dias).
+  `regras_abastecimento` lê `GET /regras-abastecimento/vigente?veiculo_id=` e, sem regra
+  (404), usa os `Parametros` do agente.
 - **Só o setor resolve:** `encaminhar_setor_frota` marca a OS como encaminhada (prioridade
   alta) com placa, posto e mensagem, e diz se o setor está no horário.
 - **Checklist semanal (Parte A):** pede 5 fotos uma a uma (frente, laterais, traseira,

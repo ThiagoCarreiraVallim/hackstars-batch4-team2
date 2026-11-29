@@ -89,6 +89,8 @@ class Veiculo(BaseModel):
     combustivel: str | None = None  # gasolina, etanol, diesel ou flex
     cartao: CartaoPrime | None = None
     simulado: bool = False
+    # saldo do cartão no Prime (definido no fim do arquivo)
+    prime: "PrimeVeiculo | None" = None
 
     @field_validator("placa")
     @classmethod
@@ -290,3 +292,72 @@ class NovoComprovante(BaseModel):
 class Comprovante(NovoComprovante):
     id: str
     registrado_em: datetime
+
+
+# --- cota de combustível, postos da rede do Prime e regra de abastecimento vigente ---
+
+
+class PrimeVeiculo(BaseModel):
+    """Bloco `prime` de GET /veiculos: saldo do cartão em R$ (contratado 0 = sem limite)."""
+
+    saldo_contratado: float | None = None
+    saldo_restante: float | None = None
+    atualizado_em: datetime | None = None
+
+
+Veiculo.model_rebuild()
+
+
+class CotaPessoa(BaseModel):
+    """GET /pessoas/{id}/cota-combustivel: cota pessoal (litros/mês, Cuiabá)."""
+
+    pessoa_id: str
+    mes: str
+    cota_litros_mes: float | None = None
+    consumido_litros: float = 0
+    restante_litros: float | None = None
+    percentual_usado: float | None = None
+    situacao: Literal["sem_cota", "ok", "atencao", "esgotada"]
+    abastecimentos: int = 0
+
+
+ProdutoPosto = Literal["gasolina", "etanol", "diesel", "diesel_s10"]
+
+
+class PrecoPosto(BaseModel):
+    produto: ProdutoPosto
+    preco: float = Field(gt=0)
+    atualizado_em: datetime
+
+
+class Posto(BaseModel):
+    """Posto da rede do Prime (empresa: endereço sai como veio) com o último preço."""
+
+    id: str
+    nome: str
+    endereco: str | None = None
+    bairro: str | None = None
+    cidade: str | None = None
+    uf: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    horario_funcionamento: str | None = None
+    precos: list[PrecoPosto] = []
+
+    def preco(self, produto: str) -> PrecoPosto | None:
+        return next((p for p in self.precos if p.produto == produto), None)
+
+
+class FaixaKmL(BaseModel):
+    min: float
+    max: float
+
+
+class RegraAbastecimento(BaseModel):
+    """GET /regras-abastecimento/vigente?veiculo_id= (F14)."""
+
+    hora_inicio: str
+    hora_fim: str
+    intervalo_minimo_min: int = Field(ge=0)
+    max_por_dia: int = Field(ge=1)
+    faixas_km_l: dict[str, FaixaKmL] = {}

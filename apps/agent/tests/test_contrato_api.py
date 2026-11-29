@@ -72,6 +72,48 @@ async def test_consultas_no_formato_da_api():
 
 
 @respx.mock
+async def test_cota_postos_e_regra_no_formato_da_api():
+    cota = respx.get(f"{BASE}/pessoas/{P}/cota-combustivel", params={"mes": "2026-11"}).respond(
+        json=API["cota_pessoa"]
+    )
+    postos = respx.get(
+        f"{BASE}/postos", params={"produto": "diesel_s10", "cidade": "Sinop", "limite": "10"}
+    ).respond(json=API["postos"])
+    regra = respx.get(f"{BASE}/regras-abastecimento/vigente", params={"veiculo_id": V}).respond(
+        json=API["regra_vigente"]
+    )
+    respx.get(f"{BASE}/veiculos", params={"condutor_id": P}).respond(json=[API["veiculo"]])
+    b = HttpBackend(BASE, token="token-de-servico")
+
+    veiculo = await b.veiculo_do_condutor(P)
+    assert veiculo.prime.saldo_contratado == 1200 and veiculo.prime.saldo_restante == 430
+    assert veiculo.prime.atualizado_em.isoformat() == "2026-11-27T12:10:00+00:00"
+
+    c = await b.cota_pessoa(P, "2026-11")
+    assert c.cota_litros_mes == 120 and c.restante_litros == 34.6 and c.situacao == "ok"
+    assert "nome" not in API["cota_pessoa"] and "telefone" not in API["cota_pessoa"]
+
+    [p1, p2] = await b.postos(produto="diesel_s10", cidade="Sinop", limite=10)
+    assert p1.preco("diesel_s10").preco == 6.09 and p1.latitude == -11.86
+    assert p2.endereco is None and p2.preco("gasolina") is None
+
+    r = await b.regra_abastecimento_vigente(V)
+    assert r.hora_inicio == "05:00" and r.intervalo_minimo_min == 120 and r.max_por_dia == 3
+    assert r.faixas_km_l["diesel"].min == 5
+    for rota in (cota, postos, regra):
+        assert rota.called
+
+    # 404 = sem dado
+    respx.get(f"{BASE}/pessoas/x/cota-combustivel").respond(404)
+    respx.get(f"{BASE}/regras-abastecimento/vigente", params={"veiculo_id": "x"}).respond(404)
+    respx.get(f"{BASE}/postos", params={"cidade": "Nada"}).respond(404)
+    assert await b.cota_pessoa("x", "2026-11") is None
+    assert await b.regra_abastecimento_vigente("x") is None
+    assert await b.postos(produto="etanol", cidade="Nada") == []
+    await b.aclose()
+
+
+@respx.mock
 async def test_gravacoes_no_formato_da_api():
     rotas = {
         "atendimentos": respx.post(f"{BASE}/atendimentos").respond(201, json=API["atendimento"]),

@@ -51,6 +51,7 @@ from agent.core.regras import (
     hora_local_fmt,
     ultimo,
 )
+from agent.core.tools_abastecimento import criar_tools_abastecimento
 
 PRAZO_CHECKLIST = timedelta(days=7)
 SALTO_KM_MAXIMO = 5_000
@@ -1075,4 +1076,5 @@ def criar_tools(
         registrar_utilizacao,
         confirmar_registro,
         cancelar_registro,
+        *criar_tools_abastecimento(backend, parametros),
     ]

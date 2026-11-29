@@ -1,8 +1,9 @@
 """Backend em memória com dados SIMULADOS (dados_simulados.json, simulado = true)."""
 
 import json
+import unicodedata
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from agent.backend.modelos import (
     Chamado,
     Checklist,
     Comprovante,
+    CotaPessoa,
     Filial,
     Multa,
     NovaUtilizacao,
@@ -22,7 +24,9 @@ from agent.backend.modelos import (
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
+    Posto,
     RegistroKm,
+    RegraAbastecimento,
     Revisao,
     Utilizacao,
     Veiculo,
@@ -30,6 +34,7 @@ from agent.backend.modelos import (
 )
 
 ARQUIVO_PADRAO = Path(__file__).with_name("dados_simulados.json")
+FUSO_MT = timezone(timedelta(hours=-4))  # Cuiabá (igual a core.contexto; backend não importa core)
 
 
 def variantes_telefone(numero: str) -> set[str]:
@@ -63,6 +68,12 @@ class MockBackend:
         self.chamados_ = [Chamado(**c) for c in dados["chamados"]]
         self.multas_ = [Multa(**m) for m in dados["multas"]]
         self.revisoes_ = [Revisao(**r) for r in dados["revisoes"]]
+        # cota pessoal (litros/mês), postos da rede e regras F14: tudo SIMULADO
+        self.cotas_ = {p["id"]: p.get("cota_litros_mes") for p in dados["pessoas"]}
+        self.postos_ = [Posto(**p) for p in dados.get("postos", [])]
+        self.regras_ = {
+            k: RegraAbastecimento(**r) for k, r in dados.get("regras_abastecimento", {}).items()
+        }
         self.registros_km: list[RegistroKm] = []
         self.comprovantes: list[Comprovante] = []
         self.utilizacoes: list[Utilizacao] = []
@@ -228,6 +239,55 @@ class MockBackend:
                 self.atendimentos[i] = a.model_copy(update={**campos, "atualizado_em": _agora()})
                 return self.atendimentos[i]
         raise KeyError(atendimento_id)
+
+    # --- cota, postos e regra vigente (dados SIMULADOS) ---
+    async def cota_pessoa(self, pessoa_id: str, mes: str) -> CotaPessoa | None:
+        if pessoa_id not in self.cotas_:
+            return None
+        # o mock não guarda o condutor do abastecimento: usa o condutor do veículo
+        veiculos = {v.id for v in self.veiculos if v.condutor_id == pessoa_id}
+        do_mes = [
+            a
+            for a in self.abastecimentos_
+            if a.veiculo_id in veiculos
+            and a.status == "aprovado"
+            and a.data.astimezone(FUSO_MT).strftime("%Y-%m") == mes
+        ]
+        consumido = round(sum(a.litros for a in do_mes), 2)
+        cota = self.cotas_[pessoa_id]
+        if cota is None:
+            situacao, restante, percentual = "sem_cota", None, None
+        else:
+            restante = max(0.0, round(cota - consumido, 2))
+            percentual = round(consumido / cota * 100, 1)
+            situacao = "esgotada" if restante <= 0 else "atencao" if percentual >= 80 else "ok"
+        return CotaPessoa(
+            pessoa_id=pessoa_id,
+            mes=mes,
+            cota_litros_mes=cota,
+            consumido_litros=consumido,
+            restante_litros=restante,
+            percentual_usado=percentual,
+            situacao=situacao,
+            abastecimentos=len(do_mes),
+        )
+
+    async def postos(self, *, produto: str, cidade: str, limite: int = 10) -> list[Posto]:
+        alvo = _sem_acento(cidade)
+        com_preco = [
+            p
+            for p in self.postos_
+            if alvo in _sem_acento(p.cidade or "") and p.preco(produto) is not None
+        ]
+        return sorted(com_preco, key=lambda p: p.preco(produto).preco)[:limite]  # type: ignore[union-attr]
+
+    async def regra_abastecimento_vigente(self, veiculo_id: str) -> RegraAbastecimento | None:
+        return self.regras_.get(veiculo_id) or self.regras_.get("geral")
+
+
+def _sem_acento(texto: str) -> str:
+    sem = unicodedata.normalize("NFD", texto.casefold())
+    return "".join(c for c in sem if not unicodedata.combining(c))
 
 
 def _agora() -> datetime:
