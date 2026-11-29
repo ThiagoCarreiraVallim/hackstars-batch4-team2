@@ -112,6 +112,54 @@ describe('carregarConfig', () => {
     ).toThrow(/S3_SECRET_ACCESS_KEY/);
   });
 
+  it('credenciais e tokens sem \\r nem espaços nas pontas (.env salvo no Windows)', () => {
+    const config = carregarConfig({
+      ...ENV_TESTE,
+      API_SERVICE_TOKEN: `${ENV_TESTE.API_SERVICE_TOKEN}\r`,
+      LOGTO_API_RESOURCE: 'https://api.frota.local\r',
+      LOGTO_M2M_APP_ID: 'm2m-id\r',
+      LOGTO_M2M_APP_SECRET: ' m2m-secret \r',
+      LOGTO_WEBHOOK_SIGNING_KEY: 'assinatura\r',
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'frota-evidencias\r',
+      S3_REGION: 'sa-east-1\r',
+      S3_ACCESS_KEY_ID: 'AKIAEXEMPLO\r',
+      S3_SECRET_ACCESS_KEY: 'segredo/aws+exemplo \r\n',
+      REKOGNITION_REGION: 'us-east-1\r',
+      PRIME_API_URL: 'http://prime',
+      PRIME_API_TOKEN: 'prime-token\r',
+      PRIME_ANONIMIZACAO_CHAVE: 'k'.repeat(32) + '\r',
+      AGENTE_NOTIFICACAO_TOKEN: 'aviso\r',
+    });
+    expect(config).toMatchObject({
+      API_SERVICE_TOKEN: ENV_TESTE.API_SERVICE_TOKEN,
+      LOGTO_API_RESOURCE: 'https://api.frota.local',
+      LOGTO_M2M_APP_ID: 'm2m-id',
+      LOGTO_M2M_APP_SECRET: 'm2m-secret',
+      LOGTO_WEBHOOK_SIGNING_KEY: 'assinatura',
+      S3_BUCKET: 'frota-evidencias',
+      S3_REGION: 'sa-east-1',
+      S3_ACCESS_KEY_ID: 'AKIAEXEMPLO',
+      S3_SECRET_ACCESS_KEY: 'segredo/aws+exemplo',
+      REKOGNITION_REGION: 'us-east-1',
+      PRIME_API_TOKEN: 'prime-token',
+      PRIME_ANONIMIZACAO_CHAVE: 'k'.repeat(32),
+      AGENTE_NOTIFICACAO_TOKEN: 'aviso',
+    });
+    // só \r ou espaços = não informada (a role da instância vale, sem erro de "too small")
+    const vazio = carregarConfig({
+      ...ENV_TESTE,
+      S3_ACCESS_KEY_ID: '\r',
+      S3_SECRET_ACCESS_KEY: ' ',
+    });
+    expect(vazio.S3_ACCESS_KEY_ID).toBeUndefined();
+    expect(vazio.S3_SECRET_ACCESS_KEY).toBeUndefined();
+    // o mínimo de 32 caracteres conta depois do trim
+    expect(() =>
+      carregarConfig({ ...ENV_TESTE, API_SERVICE_TOKEN: `${'x'.repeat(31)}\r` }),
+    ).toThrow(/API_SERVICE_TOKEN/);
+  });
+
   it('Prime: URL e token juntos', () => {
     expect(() => carregarConfig({ ...ENV_TESTE, PRIME_API_URL: 'http://prime' })).toThrow(
       /PRIME_API_TOKEN/,
