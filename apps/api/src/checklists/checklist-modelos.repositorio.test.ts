@@ -27,8 +27,22 @@ describe('montarModeloVigente', () => {
         ],
       },
       [
-        { posicao: 'traseira', rotulo: 'Traseira', instrucao: 'x', obrigatoria: true, ordem: 2 },
-        { posicao: 'frente', rotulo: 'Frente', instrucao: 'y', obrigatoria: true, ordem: 1 },
+        {
+          id: 'f2',
+          posicao: 'traseira',
+          rotulo: 'Traseira',
+          instrucao: 'x',
+          obrigatoria: true,
+          ordem: 2,
+        },
+        {
+          id: 'f1',
+          posicao: 'frente',
+          rotulo: 'Frente',
+          instrucao: 'y',
+          obrigatoria: true,
+          ordem: 1,
+        },
       ],
       [
         { codigo: 'pneus_bom_estado', rotulo: 'Pneus em bom estado?', tipo: 'sim_nao', bloco: 'P' },
@@ -37,7 +51,10 @@ describe('montarModeloVigente', () => {
         { codigo: 'outros', rotulo: 'Outros', tipo: 'texto', bloco: 'Outros' },
       ],
     );
-    expect(m.fotos.map((f) => f.posicao)).toEqual(['frente', 'traseira']);
+    expect(m.fotos.map((f) => [f.id, f.posicao])).toEqual([
+      ['f1', 'frente'],
+      ['f2', 'traseira'],
+    ]);
     expect(m.perguntas).toEqual([
       {
         codigo: 'pneus_bom_estado',

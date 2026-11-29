@@ -4,6 +4,7 @@ import { AgenteClient } from '../lib/agente.client';
 import { ChecklistsModule } from './checklists.module';
 import { ChecklistsRepositorio, ChecklistsRepositorioDrizzle } from './checklists.repositorio';
 import { ChecklistsService } from './checklists.service';
+import { PreValidacaoService } from './ia/pre-validacao.service';
 import { PRIME } from './prime';
 import {
   ChecklistSemanalRepositorio,
@@ -24,6 +25,8 @@ describe('ChecklistsModule', () => {
       ChecklistSemanalRepositorioDrizzle,
     );
     expect(modulo.get(ChecklistsService)).toBeInstanceOf(ChecklistsService);
+    // #86: o envio final usa o token da pré-validação
+    expect(modulo.get(PreValidacaoService)).toBeInstanceOf(PreValidacaoService);
     expect(modulo.get(ChecklistSemanalService)).toBeInstanceOf(ChecklistSemanalService);
     expect(modulo.get(PRIME)).toBeNull();
     expect(modulo.get(AGENTE)).toBeInstanceOf(AgenteClient);

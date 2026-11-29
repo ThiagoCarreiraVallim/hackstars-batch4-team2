@@ -198,6 +198,66 @@ describe('ChecklistsService', () => {
     expect(await servico.listar({ revisao: 'aprovado', limite: 10, offset: 0 })).toHaveLength(1);
   });
 
+  it('#86: tokens da pré-validação vão para aplicarTokens; a contagem de reprovadas vai na auditoria', async () => {
+    const aplicarTokens = vi.fn().mockResolvedValue(1);
+    const servico = new ChecklistsService(
+      repo,
+      new EvidenciasService(mem),
+      { registrar } as unknown as AuditoriaService,
+      montarSemanal({ checklists: repo, registrar, politica: { politicaInicio: AGORA } }).servico,
+      undefined,
+      undefined,
+      { aplicarTokens } as never,
+    );
+    const [frente, traseira] = await Promise.all([fotoFalsa('frente'), fotoFalsa('traseira')]);
+    const ck = (await servico.registrar(
+      criarChecklistSchema.parse({
+        veiculoId: VEICULOS.polo,
+        condutorId: PESSOAS.thiago,
+        fotos: [
+          { ...frente, posicao: 'frente', validacaoToken: 'tok-frente' },
+          { ...traseira, posicao: 'traseira' },
+        ],
+        preValidacoesReprovadas: 2,
+      }),
+      'servico',
+      AGORA,
+    )) as { id: string; fotos: { id: string; posicao: string }[] };
+    const enviadas = aplicarTokens.mock.calls[0]![0] as { id: string; validacaoToken?: string }[];
+    expect(enviadas.map((f) => [f.id, f.validacaoToken])).toEqual([
+      [ck.fotos.find((f) => f.posicao === 'frente')!.id, 'tok-frente'],
+      [ck.fotos.find((f) => f.posicao === 'traseira')!.id, undefined],
+    ]);
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acao: 'checklist.registrado',
+        dados: expect.objectContaining({ preValidacoesReprovadas: 2, fotosPreValidadas: 1 }),
+      }),
+    );
+
+    // multipart com token; falha ao aplicar não derruba o envio
+    aplicarTokens.mockRejectedValueOnce(new Error('db'));
+    const foto = await servico.enviarFoto(
+      ck.id,
+      { buffer: Buffer.from('pneu'), mimetype: 'image/jpeg', size: 4 },
+      { posicao: 'pneus', validacaoToken: 'tok-pneu' },
+      'x',
+    );
+    expect(aplicarTokens.mock.calls[1]![0]).toEqual([
+      expect.objectContaining({ id: foto.id, checklistId: ck.id, validacaoToken: 'tok-pneu' }),
+    ]);
+
+    // sem token nenhum, nem chama
+    aplicarTokens.mockClear();
+    await servico.enviarFoto(
+      ck.id,
+      { buffer: Buffer.from('outra'), mimetype: 'image/jpeg', size: 5 },
+      { posicao: 'pneus' },
+      'x',
+    );
+    expect(aplicarTokens).not.toHaveBeenCalled();
+  });
+
   it('posicaoDaFoto: informada, do modelo ou extra', () => {
     expect(posicaoDaFoto({ posicao: 'traseira' }, 0, MODELO_FALSO).fotoExigidaId).toBe(
       MODELO_FALSO.fotosExigidas[3]!.id,

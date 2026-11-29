@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import type { EvidenciaGravada } from '../armazenamento/evidencias.schema';
 import { EvidenciasService } from '../armazenamento/evidencias.service';
 import { ChamadosService } from '../chamados/chamados.service';
 import { desembrulhar, repetido, type Repetido } from '../comum/idempotencia.interceptor';
@@ -29,6 +30,7 @@ import type {
   Liberacao,
   RevisarChecklist,
 } from './checklists.schema';
+import { PreValidacaoService } from './ia/pre-validacao.service';
 import { ChecklistSemanalService, JANELA_ENTREGAS_MS } from './semanal/checklist-semanal.service';
 
 export interface ArquivoEnviado {
@@ -59,6 +61,7 @@ export class ChecklistsService {
     private readonly semanal: ChecklistSemanalService,
     @Optional() private readonly chamados?: ChamadosService,
     @Optional() private readonly modelos?: ChecklistModelosRepositorio,
+    @Optional() private readonly preValidacao?: PreValidacaoService,
   ) {}
 
   listar(filtros: FiltrosChecklists): Promise<ChecklistResposta[]> {
@@ -85,7 +88,7 @@ export class ChecklistsService {
    * Conta para o VEÍCULO: qualquer pessoa que o usa pode entregar.
    */
   async registrar(
-    { fotos, km, modeloId, realizadoEm, ...dados }: CriarChecklist,
+    { fotos, km, modeloId, realizadoEm, preValidacoesReprovadas, ...dados }: CriarChecklist,
     ator: string,
     agora = new Date(),
   ): Promise<ChecklistResposta | Repetido<ChecklistResposta>> {
@@ -129,6 +132,11 @@ export class ChecklistsService {
       },
       agora,
     );
+    const preValidadas = await this.aplicarTokens(
+      checklist,
+      gravadas.map((g, i) => ({ ...g, validacaoToken: fotos[i]?.validacaoToken })),
+      agora,
+    );
     await this.auditoria.registrar({
       atorId: ator,
       acao: 'checklist.registrado',
@@ -142,6 +150,8 @@ export class ChecklistsService {
         revisao: 'pendente',
         prazoSituacao: decisao.prazoSituacao,
         atendimentoId: checklist.atendimentoId,
+        ...(preValidacoesReprovadas != null && { preValidacoesReprovadas }),
+        ...(preValidadas > 0 && { fotosPreValidadas: preValidadas }),
       },
     });
     const chamadosAbertos = await this.abrirChamadosDasRespostas(
@@ -221,7 +231,47 @@ export class ChecklistsService {
       entidadeId: checklistId,
       dados: { fotoId: foto.id, posicao: foto.posicao, sha256: foto.sha256 },
     });
+    await this.aplicarTokens(
+      { id: checklistId, fotos: [foto] },
+      [{ ...gravada, posicao: foto.posicao, validacaoToken: campos.validacaoToken }],
+      agora,
+    );
     return foto;
+  }
+
+  /**
+   * #86: fotos com token da pré-validação ganham a validação na hora (sem Rekognition). Sem
+   * token, ou com token inválido, ficam `pendente` para o worker. Nunca derruba o envio.
+   */
+  private async aplicarTokens(
+    checklist: Pick<ChecklistResposta, 'id' | 'fotos'>,
+    gravadas: (EvidenciaGravada & { posicao: string; validacaoToken?: string | null })[],
+    agora: Date,
+  ): Promise<number> {
+    if (!this.preValidacao || !gravadas.some((g) => g.validacaoToken)) return 0;
+    const fotos = gravadas.flatMap((g) => {
+      const salva = checklist.fotos.find((f) => f.sha256 === g.sha256 && f.posicao === g.posicao);
+      return salva
+        ? [
+            {
+              id: salva.id,
+              checklistId: checklist.id,
+              posicao: g.posicao,
+              chave: g.chave,
+              sha256: g.sha256,
+              mimetype: g.mimetype,
+              tamanhoBytes: g.tamanhoBytes,
+              validacaoToken: g.validacaoToken,
+            },
+          ]
+        : [];
+    });
+    try {
+      return await this.preValidacao.aplicarTokens(fotos, agora);
+    } catch (erro) {
+      this.log.warn(`checklist ${checklist.id}: tokens não aplicados (${(erro as Error).name})`);
+      return 0;
+    }
   }
 
   async arquivoDaFoto(fotoId: string) {

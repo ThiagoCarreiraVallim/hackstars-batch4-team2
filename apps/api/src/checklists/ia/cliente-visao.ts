@@ -27,7 +27,8 @@ export type ImagemAnalise = { bytes: Uint8Array } | { s3: { bucket: string; chav
 
 /** Porta do cliente de visão (token de DI). */
 export abstract class ClienteVisao {
-  abstract analisar(entrada: { imagem: ImagemAnalise }): Promise<AnaliseFoto>;
+  /** `timeoutMs`: limite desta chamada (sem ele, o padrão do cliente). */
+  abstract analisar(entrada: { imagem: ImagemAnalise; timeoutMs?: number }): Promise<AnaliseFoto>;
 }
 
 /** Falha do provedor (rede, throttling, 5xx, resposta inválida): o worker tenta de novo. */
@@ -99,7 +100,13 @@ export class RekognitionVisao extends ClienteVisao {
     super();
   }
 
-  async analisar({ imagem }: { imagem: ImagemAnalise }): Promise<AnaliseFoto> {
+  async analisar({
+    imagem,
+    timeoutMs = this.timeoutMs,
+  }: {
+    imagem: ImagemAnalise;
+    timeoutMs?: number;
+  }): Promise<AnaliseFoto> {
     const Image = imagemAws(imagem);
     let respostas: [unknown, unknown];
     try {
@@ -111,10 +118,10 @@ export class RekognitionVisao extends ClienteVisao {
             MaxLabels: 30,
             MinConfidence: 60,
           }),
-          { abortSignal: AbortSignal.timeout(this.timeoutMs) },
+          { abortSignal: AbortSignal.timeout(timeoutMs) },
         ),
         this.cliente.send(new DetectTextCommand({ Image }), {
-          abortSignal: AbortSignal.timeout(this.timeoutMs),
+          abortSignal: AbortSignal.timeout(timeoutMs),
         }),
       ]);
     } catch (erro) {

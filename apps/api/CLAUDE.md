@@ -59,3 +59,11 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   Limiares em `interpretar-analise.ts`. Testes nunca chamam a AWS (`__fixtures__/` do módulo).
   Foto reprovada: aviso C1 `checklist_foto_reprovada` (`AGENTE_NOTIFICACAO_TOKEN`) e
   `GET /checklists/:id/validacao`.
+- **Pré-validação na captura** (#86, `src/checklists/ia/pre-validacao*.ts`):
+  `POST /checklists/fotos/pre-validacao` (multipart `arquivo` + `foto_exigida_id` ou `posicao`,
+  opcional `veiculo_id`; escopo `checklists:criar`, 30/min por usuário) roda as mesmas regras
+  do worker sem gravar nada e devolve `aprovada|reprovada|indefinida` com `motivo`, `dicas` e
+  `validacao_token` (HMAC derivado do `API_SERVICE_TOKEN`, 30 min). No envio (`POST /checklists`
+  em `fotos[].validacao_token` ou `POST /checklists/:id/fotos`), token válido com o mesmo
+  sha256 grava a validação sem o Rekognition; sem token, segue o worker. Reprovada e usada
+  assim mesmo vira `alerta` (`usada_reprovada`).

@@ -13,6 +13,8 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import { DB } from '../core/tokens';
 
 export interface FotoDoModelo {
+  /** checklist_fotos_exigidas.id (foto_exigida_id da pré-validação, #86). */
+  id: string;
   posicao: string;
   rotulo: string;
   instrucao: string;
@@ -114,6 +116,7 @@ export class ChecklistModelosRepositorioDrizzle extends ChecklistModelosReposito
     const [fotos, itens] = await Promise.all([
       this.db
         .select({
+          id: checklistFotosExigidas.id,
           posicao: checklistFotosExigidas.posicao,
           rotulo: checklistFotosExigidas.rotulo,
           instrucao: checklistFotosExigidas.instrucao,

@@ -12,7 +12,14 @@ import {
 export type CodigoReprovacao =
   'sem_veiculo' | 'sem_painel' | 'ilegivel' | 'placa_diferente' | 'foto_repetida';
 export type CodigoAlerta =
-  'pouca_luz' | 'placa_nao_lida' | 'km_nao_lido' | 'km_menor' | 'km_divergente' | 'salto_km';
+  | 'pouca_luz'
+  | 'placa_nao_lida'
+  | 'km_nao_lido'
+  | 'km_menor'
+  | 'km_divergente'
+  | 'salto_km'
+  /** Pré-validação reprovada e o condutor usou a foto assim mesmo (#86). */
+  | 'usada_reprovada';
 
 export interface Motivo {
   codigo: CodigoReprovacao | CodigoAlerta;

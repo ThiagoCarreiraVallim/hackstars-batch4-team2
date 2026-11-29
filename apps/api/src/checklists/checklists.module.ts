@@ -13,6 +13,7 @@ import {
 import { ChecklistsController, ChecklistsVeiculoController } from './checklists.controller';
 import { ChecklistsRepositorio, ChecklistsRepositorioDrizzle } from './checklists.repositorio';
 import { ChecklistsService } from './checklists.service';
+import { ChecklistsIaModule } from './ia/checklists-ia.module';
 import { PRIME, criarPrime } from './prime';
 import {
   ChecklistSemanalRepositorio,
@@ -28,7 +29,7 @@ import {
 import { ESCOPO, ESCOPO_STUB } from './semanal/escopo.stub';
 
 @Module({
-  imports: [ChamadosModule],
+  imports: [ChamadosModule, ChecklistsIaModule],
   controllers: [
     ChecklistsController,
     ChecklistsVeiculoController,
