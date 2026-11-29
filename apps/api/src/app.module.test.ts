@@ -3,6 +3,7 @@ import { configTeste } from './__fixtures__/config';
 import { AppModule } from './app.module';
 import { AuthModule } from './auth/auth.module';
 import { DiretoriaModule } from './diretoria/diretoria.module';
+import { EmprestimosModule } from './emprestimos/emprestimos.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
 import { MetasModule } from './metas/metas.module';
@@ -20,7 +21,13 @@ describe('AppModule', () => {
     );
     expect(modulo.imports).toContain(GestaoUsuariosModule);
     expect(modulo.imports).toEqual(
-      expect.arrayContaining([MetasModule, NotaFrotaModule, DiretoriaModule, VisoesSalvasModule]),
+      expect.arrayContaining([
+        MetasModule,
+        NotaFrotaModule,
+        DiretoriaModule,
+        EmprestimosModule,
+        VisoesSalvasModule,
+      ]),
     );
     expect(modulo.controllers).toEqual([SaudeController]);
   });

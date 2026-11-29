@@ -9,6 +9,7 @@ import { CardManutencao, CardUltimosChecklists } from '@/components/campo/card-m
 import { CardVeiculo } from '@/components/campo/card-veiculo';
 import { EstadoContexto, SemVeiculo } from '@/components/campo/estado-contexto';
 import { CardCarregando, ErroCard } from '@/components/campo/estados';
+import { TarefasEmprestimo } from '@/components/campo/tarefas-emprestimo';
 import { obterCampoApi } from '@/lib/campo/api';
 import { carregar } from '@/lib/campo/carga';
 import { contextoDaPagina, type VeiculoDoContexto } from '@/lib/campo/contexto';
@@ -64,6 +65,7 @@ export default async function CampoPage() {
   return (
     <>
       <h1 className="sr-only">Início</h1>
+      <TarefasEmprestimo />
       {ctx.situacaoChecklist ? (
         <AvisoChecklist situacao={ctx.situacaoChecklist} veiculoId={veiculo.id} agora={agora} />
       ) : (

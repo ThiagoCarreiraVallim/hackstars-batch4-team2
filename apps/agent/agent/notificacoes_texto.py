@@ -12,6 +12,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+from agent.textos_emprestimo import texto_emprestimo_atualizado
+
 if TYPE_CHECKING:
     from agent.backend.modelos import Pessoa
 
@@ -24,15 +26,6 @@ STATUS_CHAMADO = {
     "em_andamento": "em tratamento",
     "aguardando": "aguardando peça ou serviço",
     "resolvido": "resolvido",
-    "cancelado": "cancelado",
-}
-
-SITUACAO_EMPRESTIMO = {
-    "solicitado": "solicitado, aguardando autorização",
-    "autorizado": "autorizado",
-    "recusado": "recusado",
-    "retirado": "retirado",
-    "devolvido": "devolvido",
     "cancelado": "cancelado",
 }
 
@@ -171,6 +164,5 @@ def texto_aviso(tipo: str, dados: dict, pessoa: Pessoa, agora: datetime | None =
         status = _legivel(STATUS_CHAMADO, dados["status"])
         return f"Seu chamado *{dados['protocolo']}* está {status}{com}."
     if tipo == "emprestimo_atualizado":
-        situacao = _legivel(SITUACAO_EMPRESTIMO, dados["situacao"])
-        return f"O empréstimo *{dados['codigo']}* do veículo *{dados['placa']}* está {situacao}."
+        return texto_emprestimo_atualizado(dados, dados.get("papel_destinatario"))
     raise ValueError(f"tipo de aviso desconhecido: {tipo}")
