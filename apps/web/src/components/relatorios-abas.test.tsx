@@ -1,27 +1,121 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { obterRelatorio } from '@/lib/dados';
 import { AbaBloqueios, AbaFiliais, AbaGastos, AbaMetas } from './relatorios-abas';
 
-describe('abas de relatórios', () => {
-  it('renderiza as quatro abas', async () => {
-    const r = await obterRelatorio('mes');
-    const gastos = renderToStaticMarkup(<AbaGastos r={r} />);
-    for (const t of ['Combustível', 'Manutenção', 'Locação', 'Gasto total'])
-      expect(gastos).toContain(t);
-    const filiais = renderToStaticMarkup(<AbaFiliais r={r} />);
-    expect(filiais).toContain(r.linhas[0]!.filial);
-    const metas = renderToStaticMarkup(<AbaMetas r={r} />);
-    for (const t of ['Gastos × meta', 'Custo por km', 'Checklist em dia'])
-      expect(metas).toContain(t);
-    const bloq = renderToStaticMarkup(<AbaBloqueios r={r} />);
-    expect(bloq).toContain('Bloqueios no período');
-  });
-  it('bloqueios vazios mostram mensagem', async () => {
-    const r = await obterRelatorio('semana');
+const ORIGEM = {
+  combustivel: 'prime' as const,
+  manutencao: 'planilha' as const,
+  locacao: 'simulado' as const,
+};
+
+describe('abas do relatório', () => {
+  it('gastos: KPIs por categoria e origem; vazio sem gasto', () => {
     const html = renderToStaticMarkup(
-      <AbaBloqueios r={{ ...r, bloqueios: [], motivosBloqueio: [] }} />,
+      <AbaGastos
+        rotuloPeriodo="nov/26"
+        dados={{
+          total: { combustivel: 1_000, manutencao: 500, locacao: 500, gasto: 2_000 },
+          serie: [
+            {
+              mes: '2026-11',
+              rotulo: 'nov/26',
+              combustivel: 1_000,
+              manutencao: 500,
+              locacao: 500,
+              gasto: 2_000,
+            },
+          ],
+          origem: ORIGEM,
+        }}
+      />,
     );
-    expect(html).toContain('Nenhum bloqueio neste período.');
+    for (const t of [
+      'Gasto total',
+      'Combustível',
+      '50% do total',
+      'Evolução do gasto',
+      'planilha do cliente',
+    ])
+      expect(html).toContain(t);
+    const vazio = renderToStaticMarkup(
+      <AbaGastos
+        rotuloPeriodo="nov/26"
+        dados={{
+          total: { combustivel: 0, manutencao: 0, locacao: 0, gasto: 0 },
+          serie: [],
+          origem: ORIGEM,
+        }}
+      />,
+    );
+    expect(vazio).toContain('Sem dados no período.');
+  });
+
+  it('filiais: tabela e vazio', () => {
+    const html = renderToStaticMarkup(
+      <AbaFiliais
+        linhas={[
+          {
+            filialId: 'f1',
+            filial: 'Sinop',
+            combustivel: 100,
+            manutencao: 0,
+            locacao: 0,
+            gasto: 100,
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain('Comparativo por filial');
+    expect(html).toContain('Sinop');
+    expect(renderToStaticMarkup(<AbaFiliais linhas={[]} />)).toContain('Sem dados no período.');
+  });
+
+  it('metas: % da meta por filial e vazio', () => {
+    const html = renderToStaticMarkup(
+      <AbaMetas
+        linhas={[
+          {
+            filialId: 'f1',
+            filial: 'AMZ Sinop',
+            empresa: 'Amazônia',
+            cidade: 'Sinop',
+            pct: {
+              combustivel: 98,
+              manutencao: 110,
+              custoKm: null,
+              checklists: 92,
+              metaChecklist: 90,
+              porTipo: {},
+            },
+          },
+        ]}
+      />,
+    );
+    for (const t of ['Metas e resultados por filial', 'Sinop', '98%', '110%', '—', '92%'])
+      expect(html).toContain(t);
+    expect(renderToStaticMarkup(<AbaMetas linhas={[]} />)).toContain('Sem dados no período.');
+  });
+
+  it('bloqueios: indicadores, por veículo e motivo; vazio', () => {
+    const html = renderToStaticMarkup(
+      <AbaBloqueios
+        rotuloPeriodo="nov/26"
+        dados={{
+          total: 8,
+          veiculos: 2,
+          porMotivo: [{ motivo: 'Cota estourada', total: 5 }],
+          porVeiculo: [{ placa: 'RAB2C34', filial: 'Sinop', total: 5 }],
+        }}
+      />,
+    );
+    for (const t of ['Tentativas recusadas', 'Cota estourada', 'RAB-2C34', 'Por motivo'])
+      expect(html).toContain(t);
+    const vazio = renderToStaticMarkup(
+      <AbaBloqueios
+        rotuloPeriodo="nov/26"
+        dados={{ total: 0, veiculos: 0, porMotivo: [], porVeiculo: [] }}
+      />,
+    );
+    expect(vazio).toContain('Nenhum bloqueio neste período.');
   });
 });

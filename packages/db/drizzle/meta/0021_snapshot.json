@@ -1,5 +1,5 @@
 {
-  "id": "d6854f5f-67c3-450a-9647-6b4f5bfa8e56",
+  "id": "bd0148ac-d8f4-4836-a834-dc76314d5f4c",
   "prevId": "27026efe-9e19-4dbf-9f70-d25f815926e4",
   "version": "7",
   "dialect": "postgresql",
@@ -2343,6 +2343,124 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.conciliacoes_km": {
+      "name": "conciliacoes_km",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "veiculo_id": {
+          "name": "veiculo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competencia": {
+          "name": "competencia",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "km_abastecido": {
+          "name": "km_abastecido",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "km_rastreado": {
+          "name": "km_rastreado",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "km_faturado": {
+          "name": "km_faturado",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "maior_desvio_pct": {
+          "name": "maior_desvio_pct",
+          "type": "numeric(7, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "justificativa": {
+          "name": "justificativa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aprovado_por": {
+          "name": "aprovado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aprovado_em": {
+          "name": "aprovado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "simulado": {
+          "name": "simulado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "conciliacoes_km_veiculo_id_veiculos_id_fk": {
+          "name": "conciliacoes_km_veiculo_id_veiculos_id_fk",
+          "tableFrom": "conciliacoes_km",
+          "tableTo": "veiculos",
+          "columnsFrom": [
+            "veiculo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "conciliacoes_km_veiculo_competencia_uq": {
+          "name": "conciliacoes_km_veiculo_competencia_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "veiculo_id",
+            "competencia"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.condutores": {
       "name": "condutores",
       "schema": "",
@@ -3278,596 +3396,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.emprestimos": {
-      "name": "emprestimos",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "numero": {
-          "name": "numero",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "emprestimos_numero_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "veiculo_id": {
-          "name": "veiculo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filial_id": {
-          "name": "filial_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "departamento_origem_id": {
-          "name": "departamento_origem_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filial_destino_id": {
-          "name": "filial_destino_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "departamento_destino_id": {
-          "name": "departamento_destino_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "solicitado_por": {
-          "name": "solicitado_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "condutor_id": {
-          "name": "condutor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dias": {
-          "name": "dias",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "motivo": {
-          "name": "motivo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "situacao": {
-          "name": "situacao",
-          "type": "emprestimo_situacao",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'solicitado'"
-        },
-        "autorizado_por": {
-          "name": "autorizado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "autorizado_em": {
-          "name": "autorizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "motivo_recusa": {
-          "name": "motivo_recusa",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saida_executor_id": {
-          "name": "saida_executor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saida_designado_por": {
-          "name": "saida_designado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saida_checklist_id": {
-          "name": "saida_checklist_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saida_km": {
-          "name": "saida_km",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saida_nivel_combustivel": {
-          "name": "saida_nivel_combustivel",
-          "type": "nivel_combustivel",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saida_problemas": {
-          "name": "saida_problemas",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "saida_em": {
-          "name": "saida_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "devolucao_prevista_em": {
-          "name": "devolucao_prevista_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "devolucao_executor_id": {
-          "name": "devolucao_executor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "devolucao_designado_por": {
-          "name": "devolucao_designado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "devolucao_checklist_id": {
-          "name": "devolucao_checklist_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "devolucao_km": {
-          "name": "devolucao_km",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "devolucao_nivel_combustivel": {
-          "name": "devolucao_nivel_combustivel",
-          "type": "nivel_combustivel",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "devolucao_problemas": {
-          "name": "devolucao_problemas",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "devolvido_em": {
-          "name": "devolvido_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "km_rodados": {
-          "name": "km_rodados",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "problemas_novos": {
-          "name": "problemas_novos",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "posse_id": {
-          "name": "posse_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "emprestimos_veiculo_ativo_uq": {
-          "name": "emprestimos_veiculo_ativo_uq",
-          "columns": [
-            {
-              "expression": "veiculo_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"emprestimos\".\"situacao\" IN ('solicitado', 'saida_pendente', 'emprestado', 'devolucao_pendente')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "emprestimos_situacao_idx": {
-          "name": "emprestimos_situacao_idx",
-          "columns": [
-            {
-              "expression": "situacao",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "emprestimos_origem_idx": {
-          "name": "emprestimos_origem_idx",
-          "columns": [
-            {
-              "expression": "filial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "departamento_origem_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "emprestimos_destino_idx": {
-          "name": "emprestimos_destino_idx",
-          "columns": [
-            {
-              "expression": "filial_destino_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "departamento_destino_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "emprestimos_veiculo_id_veiculos_id_fk": {
-          "name": "emprestimos_veiculo_id_veiculos_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "veiculos",
-          "columnsFrom": [
-            "veiculo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_filial_id_filiais_id_fk": {
-          "name": "emprestimos_filial_id_filiais_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "filiais",
-          "columnsFrom": [
-            "filial_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_departamento_origem_id_departamentos_id_fk": {
-          "name": "emprestimos_departamento_origem_id_departamentos_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_origem_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_filial_destino_id_filiais_id_fk": {
-          "name": "emprestimos_filial_destino_id_filiais_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "filiais",
-          "columnsFrom": [
-            "filial_destino_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_departamento_destino_id_departamentos_id_fk": {
-          "name": "emprestimos_departamento_destino_id_departamentos_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_destino_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_solicitado_por_usuarios_id_fk": {
-          "name": "emprestimos_solicitado_por_usuarios_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "usuarios",
-          "columnsFrom": [
-            "solicitado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_condutor_id_condutores_id_fk": {
-          "name": "emprestimos_condutor_id_condutores_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "condutores",
-          "columnsFrom": [
-            "condutor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_saida_executor_id_condutores_id_fk": {
-          "name": "emprestimos_saida_executor_id_condutores_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "condutores",
-          "columnsFrom": [
-            "saida_executor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_saida_checklist_id_checklists_id_fk": {
-          "name": "emprestimos_saida_checklist_id_checklists_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "checklists",
-          "columnsFrom": [
-            "saida_checklist_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_devolucao_executor_id_condutores_id_fk": {
-          "name": "emprestimos_devolucao_executor_id_condutores_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "condutores",
-          "columnsFrom": [
-            "devolucao_executor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_devolucao_checklist_id_checklists_id_fk": {
-          "name": "emprestimos_devolucao_checklist_id_checklists_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "checklists",
-          "columnsFrom": [
-            "devolucao_checklist_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "emprestimos_posse_id_posses_veiculo_id_fk": {
-          "name": "emprestimos_posse_id_posses_veiculo_id_fk",
-          "tableFrom": "emprestimos",
-          "tableTo": "posses_veiculo",
-          "columnsFrom": [
-            "posse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "emprestimos_numero_unique": {
-          "name": "emprestimos_numero_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "numero"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "emprestimos_dias_ck": {
-          "name": "emprestimos_dias_ck",
-          "value": "\"emprestimos\".\"dias\" BETWEEN 1 AND 365"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.emprestimos_historico": {
-      "name": "emprestimos_historico",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "emprestimo_id": {
-          "name": "emprestimo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ocorrido_em": {
-          "name": "ocorrido_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "ator_id": {
-          "name": "ator_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "situacao": {
-          "name": "situacao",
-          "type": "emprestimo_situacao",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "texto": {
-          "name": "texto",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "emprestimos_historico_emprestimo_idx": {
-          "name": "emprestimos_historico_emprestimo_idx",
-          "columns": [
-            {
-              "expression": "emprestimo_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "ocorrido_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "emprestimos_historico_emprestimo_id_emprestimos_id_fk": {
-          "name": "emprestimos_historico_emprestimo_id_emprestimos_id_fk",
-          "tableFrom": "emprestimos_historico",
-          "tableTo": "emprestimos",
-          "columnsFrom": [
-            "emprestimo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -8181,19 +7709,6 @@
         "amazonia",
         "araguaia",
         "tratormaq"
-      ]
-    },
-    "public.emprestimo_situacao": {
-      "name": "emprestimo_situacao",
-      "schema": "public",
-      "values": [
-        "solicitado",
-        "recusado",
-        "saida_pendente",
-        "emprestado",
-        "devolucao_pendente",
-        "devolvido",
-        "cancelado"
       ]
     },
     "public.evidencia_tipo": {

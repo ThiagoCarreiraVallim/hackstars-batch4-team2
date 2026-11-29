@@ -9,6 +9,8 @@ export const AGRUPAMENTOS = ['area', 'categoria', 'area_categoria', 'mes', 'orig
 export const filtrosOrcamentoSchema = z.object({
   /** Ano (padrão: o do mês atual). */
   ano: z.coerce.number().int().min(2020).max(2100).optional(),
+  /** Só a partir deste mês (AAAA-MM). Com `ateMes` igual, um mês só. */
+  deMes: mesSchema.optional(),
   /** Só até este mês (AAAA-MM), para o acumulado do ano. */
   ateMes: mesSchema.optional(),
   empresaId: z.uuid().optional(),
