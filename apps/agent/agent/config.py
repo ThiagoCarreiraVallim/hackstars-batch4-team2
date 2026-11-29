@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     atendimento_inatividade_h: float = 6
     # agente de gestores (#100): perguntas por hora por usuário; acima disso, aviso em pt-BR
     agente_limite_perguntas_hora: int = 30
+    # grafo analítico (#101): planejador de 2 a 5 passos antes de consultar (1 chamada a mais)
+    agente_planejador: bool = False
 
     @property
     def mapa_mock_telefones(self) -> dict[str, str]:

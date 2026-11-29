@@ -21,4 +21,12 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
 - Gestores (#100): quem não é condutor (`pessoa_por_telefone` = None) passa por
   `core/gestores.py` (`GET /agente/identidade`): termo LGPD no 1º contato, SIM ativa e SAIR
   revoga, `AGENTE_LIMITE_PERGUNTAS_HORA` (30) por usuário e `agente.pergunta` na auditoria.
-  As respostas vêm do `ResponderUsuario` (o grafo analítico é da #101). O condutor não muda.
+  As respostas vêm do `ResponderUsuario`. O condutor não muda.
+- Grafo analítico (#101, `analitico/`): responde aos gestores com consentimento, pelo `/mcp`
+  da API com o token delegado da pessoa (só com `BACKEND_MODO=api`; no mock fica o aviso "em
+  breve"). O token fica no runtime context (`ContextoAnalitico`), nunca no estado nem no
+  checkpoint. Artefatos (`structuredContent`) ficam no estado, fora do contexto do modelo; o
+  canal desenha (`analitico/whatsapp.py`). Escrita (CONFIRMABLE, hoje só
+  `aprovar_checklists`, pela rota REST) para no `portao` (interrupt + sim/não). Roteamento por
+  papel em `core/roteamento.py`: "modo gestor" / "modo condutor" para quem tem os dois.
+  Testes com `tests/apoio_analitico.py` (MCP e delegador falsos).

@@ -33,7 +33,12 @@ from agent.core.contexto import (
     rotulo_midia,
 )
 from agent.core.formato import para_whatsapp
-from agent.core.gestores import AtendimentoGestor, LimitePorHora, ResponderUsuario
+from agent.core.gestores import (
+    AtendimentoGestor,
+    LimitePorHora,
+    ResponderUsuario,
+    msg_consentimento,
+)
 from agent.core.grafo import construir_grafo
 from agent.core.memoria import Fechar, criar_checkpointer
 from agent.core.prompt import (
@@ -43,6 +48,15 @@ from agent.core.prompt import (
     prompt_lembrete_checklist,
 )
 from agent.core.regras import PADRAO, Parametros, SetorFrota
+from agent.core.roteamento import (
+    MSG_MODO_CONDUTOR,
+    MSG_MODO_GESTOR,
+    MSG_SEM_MODO_GESTOR,
+    Modo,
+    comando_modo,
+    modo_padrao,
+    papel_analitico,
+)
 from agent.core.tools import criar_tools
 
 log = logging.getLogger(__name__)
@@ -154,7 +168,8 @@ class Agente:
         self.limite_passos = limite_passos
         self.inatividade = inatividade
         tools = criar_tools(backend, parametros, setor)
-        self.grafo = construir_grafo(modelo, tools, checkpointer or MemorySaver())
+        self.checkpointer = checkpointer or MemorySaver()
+        self.grafo = construir_grafo(modelo, tools, self.checkpointer)
         # usuários do sistema que não são condutores (#100): consentimento, limite e auditoria
         self.gestores = AtendimentoGestor(
             backend,
@@ -162,6 +177,8 @@ class Agente:
             limite=LimitePorHora(maximo=limite_perguntas_hora),
         )
         self.sessoes: dict[str, Sessao] = {}
+        # modo escolhido por quem é condutor e gestor ("modo gestor" / "modo condutor")
+        self.modos: dict[str, Modo] = {}
         self._respondidas: OrderedDict[str, str] = OrderedDict()
         self._fechar: Fechar | None = None
 
@@ -174,8 +191,13 @@ class Agente:
     @classmethod
     def de_settings(cls, settings: Settings) -> "Agente":
         """Versão síncrona, sempre com memória local (MemorySaver)."""
+        modelo, checkpointer = criar_modelo(settings), MemorySaver()
         return cls(
-            backend=criar_backend(settings), modelo=criar_modelo(settings), **_opcoes(settings)
+            backend=criar_backend(settings),
+            modelo=modelo,
+            checkpointer=checkpointer,
+            responder_usuario=_analitico(settings, modelo, checkpointer),
+            **_opcoes(settings),
         )
 
     @classmethod
@@ -187,6 +209,7 @@ class Agente:
             backend=criar_backend(settings),
             modelo=modelo,
             checkpointer=checkpointer,
+            responder_usuario=_analitico(settings, modelo, checkpointer),
             **_opcoes(settings),
         )
         agente._fechar = fechar
@@ -258,6 +281,9 @@ class Agente:
         if pessoa is None:
             # não é condutor: talvez um usuário do sistema (gestor, diretoria, TI...)
             return await self.gestores.responder(msg) or MSG_DESCONHECIDO
+        por_modo = await self._por_modo(pessoa, msg)
+        if por_modo is not None:
+            return por_modo
         sessao = await self._sessao(pessoa.id, pessoa.telefone)
         agora = self.agora()
         await self._garantir_atendimento(pessoa, sessao, msg, agora)
@@ -279,6 +305,24 @@ class Agente:
         }
         estado = await self.grafo.ainvoke({"messages": [mensagem_humana(msg, foto)]}, config=config)
         return para_whatsapp(texto_final(estado["messages"])) or MSG_ERRO
+
+    async def _por_modo(self, pessoa: Pessoa, msg: MensagemRecebida) -> str | None:
+        """Troca de modo e resposta do modo gestor; None = segue no grafo do condutor."""
+        pedido = comando_modo(msg.texto)
+        if pedido == "condutor":
+            self.modos[pessoa.telefone] = "condutor"
+            return MSG_MODO_CONDUTOR
+        if pedido == "gestor":
+            ident = await self.gestores.identificar(msg)
+            if ident is None or not papel_analitico(ident.papeis):
+                self.modos[pessoa.telefone] = "condutor"
+                return MSG_SEM_MODO_GESTOR
+            self.modos[pessoa.telefone] = "gestor"
+            return MSG_MODO_GESTOR if ident.consentimento else msg_consentimento(ident.nome_curto)
+        if (self.modos.get(pessoa.telefone) or modo_padrao(pessoa)) != "gestor":
+            return None
+        # modo gestor: a API não conhece a pessoa como usuário = grafo do condutor (#40)
+        return await self.gestores.responder(msg)
 
     async def cobrar_checklist(
         self, pessoa: Pessoa, placa: str, ultimo_checklist_em: datetime | None
@@ -319,6 +363,17 @@ class Agente:
             {"messages": [HumanMessage(MARCA_AVISO), AIMessage(texto)]},
             as_node="agente",
         )
+
+
+def _analitico(
+    settings: Settings, modelo: BaseChatModel, checkpointer: BaseCheckpointSaver
+) -> ResponderUsuario | None:
+    """Grafo analítico (#101) com a API real; no mock fica o aviso "em breve" da #100."""
+    from agent import analitico  # import tardio: o pacote usa core.gestores
+
+    if not analitico.disponivel(settings):
+        return None
+    return analitico.criar_responder(settings, modelo, checkpointer)
 
 
 def _opcoes(settings: Settings) -> dict:

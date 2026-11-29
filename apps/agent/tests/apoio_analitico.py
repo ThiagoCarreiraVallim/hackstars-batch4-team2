@@ -1,0 +1,133 @@
+"""Apoio aos testes do grafo analítico: MCP falso, delegador falso e o responder montado."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date
+from typing import Any
+
+import httpx
+from langgraph.checkpoint.memory import MemorySaver
+
+from agent.analitico import CanalWhatsApp, ResponderAnalitico, construir_grafo
+from agent.analitico.api import Delegacao, FerramentaMcp, PerfilDelegado, ResultadoMcp
+from agent.analitico.estado import ContextoAnalitico
+
+HOJE = date(2026, 11, 28)
+TOKEN = "token-delegado-secreto-123"
+GESTORA = PerfilDelegado(
+    id="u-ana", nome="Ana", papel="gestor_filial", filial_id="f-sinop", departamento_ids=[]
+)
+DIRETORIA = PerfilDelegado(id="u-diretoria", nome="Helena", papel="diretoria")
+
+GASTOS = {
+    "kind": "metric",
+    "title": "Gasto com diesel",
+    "period": {"from": "2026-10-01", "to": "2026-10-31"},
+    "value": 1234567,
+    "unit": "centavos",
+    "change": {"value": 12.5, "unit": "percentual", "label": "vs setembro"},
+}
+
+
+def ferramenta(nome: str, *, leitura: bool = True) -> FerramentaMcp:
+    return FerramentaMcp(
+        nome=nome,
+        titulo=nome.replace("_", " ").capitalize(),
+        descricao=f"Consulta {nome}",
+        esquema={"type": "object", "properties": {}},
+        somente_leitura=leitura,
+    )
+
+
+CATALOGO = [
+    ferramenta("gastos_por_periodo"),
+    ferramenta("opcoes_filtro"),
+    ferramenta("checklists_semana"),
+    ferramenta("apagar_tudo", leitura=False),  # RESTRICTED: nunca vai ao modelo
+]
+
+
+class ApiFalsa:
+    """MCP e REST falsos. `respostas[nome]` = lista de ResultadoMcp (um por chamada) ou
+    função dos argumentos."""
+
+    def __init__(
+        self,
+        respostas: dict[str, list[ResultadoMcp] | Callable[[dict], ResultadoMcp]] | None = None,
+        *,
+        catalogo: list[FerramentaMcp] | None = None,
+        semana: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self.respostas = respostas or {}
+        self.catalogo = CATALOGO if catalogo is None else catalogo
+        self.semana = semana or []
+        self.chamadas: list[tuple[str, dict]] = []
+        self.posts: list[tuple[str, dict]] = []
+        self.gets: list[str] = []
+        self.fechada = 0
+
+    async def listar_ferramentas(self) -> list[FerramentaMcp]:
+        return list(self.catalogo)
+
+    async def chamar_ferramenta(self, nome: str, argumentos: dict[str, Any]) -> ResultadoMcp:
+        self.chamadas.append((nome, argumentos))
+        resposta = self.respostas.get(nome)
+        if callable(resposta):
+            return resposta(argumentos)
+        if resposta:
+            return resposta.pop(0)
+        return ResultadoMcp(texto=f"{nome}: nada")
+
+    async def get(self, caminho: str, params: dict | None = None) -> Any:
+        self.gets.append(caminho)
+        return self.semana
+
+    async def post(self, caminho: str, corpo: dict[str, Any]) -> Any:
+        self.posts.append((caminho, corpo))
+        if "conflito" in caminho:
+            req = httpx.Request("POST", caminho)
+            raise httpx.HTTPStatusError(
+                "409", request=req, response=httpx.Response(409, request=req)
+            )
+        return {"ok": True}
+
+    async def aclose(self) -> None:
+        self.fechada += 1
+
+
+class DelegadorFalso:
+    def __init__(self, perfil: PerfilDelegado = GESTORA, falhar: bool = False) -> None:
+        self.perfil = perfil
+        self.falhar = falhar
+        self.pedidos: list[str] = []
+
+    async def emitir(self, usuario_id: str) -> Delegacao:
+        self.pedidos.append(usuario_id)
+        if self.falhar:
+            raise RuntimeError("api fora")
+        return Delegacao(token=TOKEN, perfil=self.perfil, expira=1e12)
+
+
+def contexto(api: ApiFalsa, perfil: PerfilDelegado = GESTORA, **kw: Any) -> ContextoAnalitico:
+    return ContextoAnalitico(api=api, perfil=perfil, id_mensagem="m1", hoje=lambda: HOJE, **kw)
+
+
+def responder(
+    modelo, api: ApiFalsa, perfil: PerfilDelegado = GESTORA, checkpointer=None, **kw: Any
+) -> tuple[ResponderAnalitico, list[str]]:
+    tokens: list[str] = []
+
+    def fabrica(token: str) -> ApiFalsa:
+        tokens.append(token)
+        return api
+
+    r = ResponderAnalitico(
+        construir_grafo(modelo, checkpointer or MemorySaver()),
+        DelegadorFalso(perfil),
+        fabrica,
+        CanalWhatsApp(),
+        hoje=lambda: HOJE,
+        **kw,
+    )
+    return r, tokens
