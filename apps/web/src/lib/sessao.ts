@@ -8,6 +8,8 @@ export const COOKIE_PAPEL_DEMO = 'frota_papel_demo';
 
 export interface Sessao extends AuthUser {
   nome: string;
+  /** `username` do Logto (ex.: `demo_gestao_frota`, `p_<id>`); ausente na sessão simulada. */
+  usuario?: string;
   papeis: Role[];
   papelRotulo: string;
   simulada: boolean;
@@ -59,6 +61,7 @@ export function sessaoDeClaims(claims: unknown): Sessao {
   const papeis = rolesFromClaims(claims).filter(isRole);
   return {
     nome: c.name ?? c.username ?? c.email ?? c.sub ?? 'Usuário',
+    ...(typeof c.username === 'string' ? { usuario: c.username } : {}),
     papeis,
     roles: papeis,
     papelRotulo: papeis.length

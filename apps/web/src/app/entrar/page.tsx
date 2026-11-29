@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { FormCelular } from '@/components/acesso/form-celular';
-import { LoginDividido } from '@/components/acesso/login-dividido';
+import { TelaEntrar } from '@/components/acesso/tela-entrar';
 import { destinoEntrar } from '@/lib/acesso/entrar';
+import { demoAcessoRapidoAtivo } from '@/lib/demo';
 import { logtoConfigOuNull } from '@/lib/logto';
 import { obterSessao, sessaoSimuladaAtiva } from '@/lib/sessao';
 
@@ -15,9 +15,5 @@ export default async function EntrarPage() {
   const logado = !simulada && logtoConfigurado && (await obterSessao()) !== null;
   const destino = destinoEntrar({ simulada, logtoConfigurado, logado });
   if (destino) redirect(destino);
-  return (
-    <LoginDividido>
-      <FormCelular />
-    </LoginDividido>
-  );
+  return <TelaEntrar contasTeste={demoAcessoRapidoAtivo()} />;
 }

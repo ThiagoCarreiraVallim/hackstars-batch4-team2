@@ -18,8 +18,7 @@ export function LoginDividido({ children }: { children: ReactNode }) {
             Gestão de frota com inteligência artificial.
           </h1>
           <p className="text-white/75">
-            Um sistema só, em quatro níveis: operação, gestor de filial, gestor de frota e
-            diretoria.
+            Inteligência que move negócios, reduz custos e acelera resultados.
           </p>
         </div>
         <span className="relative hidden text-sm text-white/50 lg:block">FrotAI</span>

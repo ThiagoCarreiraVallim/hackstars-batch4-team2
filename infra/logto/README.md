@@ -88,6 +88,12 @@ A conta no Logto é criada pelo **gestor** em **Pessoas e senhas** ("Gerar acess
 uma senha temporária de 6 dígitos uma vez. Usuários `demo_*` e de TI continuam entrando por
 usuário e senha direto no Logto (`/login`).
 
+Com `DEMO_ACESSO_RAPIDO=1` no web (#71), o `/entrar` mostra a caixa "Contas de teste" com um
+botão por perfil (`/login?hint=demo_<papel>`, que abre o Logto com o usuário preenchido) e o
+topo da gestão mostra "Trocar usuário (teste)" para `demo_*`. A troca grava a conta escolhida
+num cookie de 5 min, faz logout (volta à raiz, o único `postLogoutRedirectUri` registrado) e a
+raiz segue para o `/login` com essa conta. A senha de demonstração nunca chega ao web.
+
 ### Demo local
 
 1. `pnpm infra:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm logto:bootstrap` (com
