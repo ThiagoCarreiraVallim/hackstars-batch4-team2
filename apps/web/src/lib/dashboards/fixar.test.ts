@@ -5,6 +5,7 @@ import type { ChamadaFerramenta, MensagemTela } from '../assistente/estado';
 import {
   FERRAMENTA_MONTAR_GRAFICO,
   NOVO_DASHBOARD,
+  chamadaDeOrigem,
   consultaDoCartao,
   entradaDaFixacao,
   fontesDaConversa,
@@ -124,6 +125,9 @@ describe('tipo de gráfico no "Fixar no painel" (#134)', () => {
       mensagem([evento(REPORT, 'c1')], [{ id: 'c1', nome: 'ranking_filiais', args: {} }]),
     ]);
     expect(consultaDoCartao(cartao, montar('c1'), deTabela)).toBeNull();
+    // para o recorte e o "Abrir no painel", a origem vale em qualquer formato
+    expect(chamadaDeOrigem(montar('c1'), deTabela)?.nome).toBe('ranking_filiais');
+    expect(chamadaDeOrigem(montar('c1'), deTabela, 'bars')).toBeUndefined();
     const semChamada = new Map([['c1', { chamada: undefined, kind: 'bars' as const }]]);
     expect(consultaDoCartao(cartao, montar('c1'), semChamada)).toBeNull();
     // ciclo (fonte = ele mesmo) não trava

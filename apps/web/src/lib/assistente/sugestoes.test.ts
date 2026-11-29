@@ -22,5 +22,6 @@ describe('textoConsultando', () => {
     expect(textoConsultando('gastos_por_periodo')).toBe('Consultando os gastos do período…');
     expect(textoConsultando('nova')).toBe('Consultando os dados da frota…');
     expect(textoConsultando(undefined)).toBe('Consultando os dados da frota…');
+    expect(textoConsultando('montar_grafico')).toBe('Montando o gráfico…');
   });
 });

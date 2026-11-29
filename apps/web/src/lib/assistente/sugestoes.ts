@@ -51,5 +51,7 @@ const FERRAMENTAS: Record<string, string> = {
 
 /** "Consultando os gastos do período…" (ferramenta desconhecida: "os dados da frota"). */
 export function textoConsultando(nome: string | undefined): string {
+  // a ferramenta local do agente (#134) não consulta: redesenha um cartão da conversa
+  if (nome === 'montar_grafico') return 'Montando o gráfico…';
   return `Consultando ${(nome && FERRAMENTAS[nome]) || 'os dados da frota'}…`;
 }

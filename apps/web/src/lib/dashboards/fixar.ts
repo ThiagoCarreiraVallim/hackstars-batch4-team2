@@ -63,16 +63,19 @@ export function fontesDaConversa(mensagens: readonly MensagemTela[]): FontesDaCo
   return fontes;
 }
 
-/** A chamada que tem os números: a própria, ou a `fonte` do `montar_grafico` (até 3 níveis). */
-function chamadaDeOrigem(
-  kind: KindArtefato,
+/**
+ * A chamada que tem os números: a própria, ou a `fonte` do `montar_grafico` (até 3 níveis).
+ * Com `kind`, só vale origem do mesmo formato (o widget guarda o formato da consulta).
+ */
+export function chamadaDeOrigem(
   chamada: ChamadaFerramenta | undefined,
   fontes: FontesDaConversa,
+  kind?: KindArtefato,
 ): ChamadaFerramenta | undefined {
   let atual = chamada;
   for (let i = 0; i < 3 && atual?.nome === FERRAMENTA_MONTAR_GRAFICO; i++) {
     const origem = fontes.get(String(atual.args.fonte ?? ''));
-    if (!origem || origem.kind !== kind) return undefined;
+    if (!origem || (kind && origem.kind !== kind)) return undefined;
     atual = origem.chamada;
   }
   return atual?.nome === FERRAMENTA_MONTAR_GRAFICO ? undefined : atual;
@@ -84,7 +87,7 @@ export function consultaDoCartao(
   fontes: FontesDaConversa = new Map(),
   visual?: VisualGrafico,
 ): ConsultaWidget | null {
-  const origem = chamadaDeOrigem(artefato.kind, chamada, fontes);
+  const origem = chamadaDeOrigem(chamada, fontes, artefato.kind);
   if (!origem || !ferramentaViraWidget(origem.nome, artefato.kind)) return null;
   const t = titulo(artefato.title);
   const tipo = visual ?? ('visual' in artefato ? artefato.visual : undefined);

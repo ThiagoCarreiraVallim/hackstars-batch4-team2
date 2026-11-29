@@ -3,7 +3,7 @@ import { cn } from '@frota/ui';
 import { CircleAlertIcon, SparklesIcon } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { NomesRecorte } from '@/lib/assistente/destino';
-import { consultaDoCartao, type FontesDaConversa } from '@/lib/dashboards/fixar';
+import { chamadaDeOrigem, consultaDoCartao, type FontesDaConversa } from '@/lib/dashboards/fixar';
 import {
   textoDaMensagem,
   type ChamadaFerramenta,
@@ -112,10 +112,12 @@ function CartaoDoAssistente({
 }) {
   const [visual, setVisual] = useState<VisualGrafico | undefined>();
   const consulta = consultaDoCartao(artefato, chamada, fontes, visual);
+  // gráfico montado de outro cartão (#134): recorte e "Abrir no painel" vêm da consulta de origem
+  const origem = chamadaDeOrigem(chamada, fontes) ?? chamada;
   return (
     <Artefato
       artefato={artefato}
-      chamada={chamada}
+      chamada={origem}
       permitidos={permitidos}
       nomes={nomes}
       onVisual={setVisual}
