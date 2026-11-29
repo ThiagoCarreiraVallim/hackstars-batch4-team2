@@ -130,7 +130,7 @@ export interface CondutorPainel {
   filialId: string;
   nome: string;
   telefone: string | null;
-  cnhValidade: Date;
+  cnhValidade: Date | null;
 }
 
 export interface LiberacaoPainel {

@@ -34,7 +34,8 @@ describeComBanco('CondutoresRepositorioDrizzle (Postgres real)', () => {
       ['vencida', 'vencendo', 'alerta', 'em_dia'].map(contar),
     );
     expect(vencida + vencendo).toBe(alerta);
-    expect(alerta + emDia).toBe(todos.length);
+    // cadastro sem validade (o Prime às vezes não traz) não entra em nenhuma situação
+    expect(alerta + emDia).toBe(todos.filter((c) => c.cnhValidade).length);
   });
 
   it('detalhe, busca e filtro por filial', async () => {

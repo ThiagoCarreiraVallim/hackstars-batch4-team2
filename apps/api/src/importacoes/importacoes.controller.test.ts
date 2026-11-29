@@ -12,6 +12,7 @@ describe('ImportacoesController (HTTP)', () => {
     jaImportado: vi.fn().mockResolvedValue(null),
     registrar: vi.fn(async (d) => ({ id: 'i1', ...d })),
     filialExiste: vi.fn().mockResolvedValue(true),
+    temDadosPrime: vi.fn().mockResolvedValue(false),
     aplicarRelacaoVeiculos: vi.fn().mockResolvedValue({ criados: 2, atualizados: 0, avisos: [] }),
     aplicarOrcamento: vi.fn(),
   };
@@ -47,6 +48,18 @@ describe('ImportacoesController (HTTP)', () => {
       .attach('arquivo', xlsx, 'relacao.xlsx')
       .expect(201);
     expect(aplicada.body.aplicacao).toEqual({ criados: 2, atualizados: 0, avisos: [] });
+  });
+
+  it('banco com dado do Prime: planilha de frota vira 409 com a mensagem', async () => {
+    repo.temDadosPrime.mockResolvedValueOnce(true);
+    const r = await t
+      .http()
+      .post('/importacoes')
+      .set('Authorization', TOKEN_SERVICO)
+      .field('fonte', 'planilha_frota')
+      .attach('arquivo', await planilha(RELACAO), 'relacao.xlsx')
+      .expect(409);
+    expect(JSON.stringify(r.body)).toContain('importar:prime');
   });
 
   it('valida a fonte, exige arquivo e 404 do detalhe', async () => {

@@ -14,6 +14,12 @@ describeComBanco('AbastecimentosRepositorioDrizzle (Postgres real)', () => {
     const todos = await repo.listar(f());
     expect(todos.length).toBeGreaterThan(0);
     expect(todos[0]!.placa).toMatch(/^[A-Z]{3}/);
+    // seed no formato do Prime: transação ligada ao posto, com produto e preço/L
+    const comPosto = todos.find((a) => a.postoId);
+    expect(comPosto?.postoCnpj).toMatch(/^\d{14}$/);
+    expect(comPosto?.produtoPrime).toBeTruthy();
+    const doPosto = await repo.listar(f({ postoId: comPosto!.postoId }));
+    expect(doPosto.every((a) => a.postoId === comPosto!.postoId)).toBe(true);
     const recusados = await repo.listar(f({ status: 'recusado' }));
     expect(recusados.every((a) => a.status === 'recusado')).toBe(true);
     const codigo = recusados.find((a) => a.codigoBloqueio)?.codigoBloqueio;

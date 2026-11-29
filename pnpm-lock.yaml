@@ -237,6 +237,12 @@ importers:
 
   packages/db:
     dependencies:
+      '@frota/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@frota/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       drizzle-orm:
         specifier: ^0.45.0
         version: 0.45.4(postgres@3.4.9)
@@ -250,9 +256,6 @@ importers:
       '@frota/config':
         specifier: workspace:*
         version: link:../config
-      '@frota/domain':
-        specifier: workspace:*
-        version: link:../domain
       '@types/node':
         specifier: ^22.18.0
         version: 22.20.7

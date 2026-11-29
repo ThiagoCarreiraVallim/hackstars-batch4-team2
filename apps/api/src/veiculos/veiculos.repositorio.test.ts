@@ -1,8 +1,52 @@
 // Postgres real (DATABASE_URL_TESTE, banco migrado e com `pnpm db:seed`). Sem a variável: skipped.
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco } from '../__fixtures__/banco';
-import { VeiculosRepositorioDrizzle } from './veiculos.repositorio';
+import { VeiculosRepositorioDrizzle, paraResposta } from './veiculos.repositorio';
 import { filtrosVeiculosSchema } from './veiculos.schema';
+
+describe('paraResposta', () => {
+  const base = {
+    id: 'c1000000-0000-4000-8000-000000000005',
+    placa: 'RQP3E45',
+    codigoPrime: 5,
+    vinculoPrime: 'locado',
+    tipoPrime: 'PASSEIO',
+    prefixo: null,
+    saldoContratado: 800,
+    saldoRestante: 120,
+    primeAtualizadoEm: new Date('2026-11-01T12:00:00Z'),
+    cartaoFinal: null,
+    origemDado: 'prime_anonimizado',
+  } as unknown as Parameters<typeof paraResposta>[0]['v'];
+
+  it('monta o bloco do Prime com unidade e subunidade', () => {
+    const r = paraResposta({
+      v: base,
+      tanque: null,
+      contrato: null,
+      unidade: 'SIN01',
+      subunidade: 'SIN01 - SERVICOS',
+    });
+    expect(r.prime).toEqual({
+      codigo: 5,
+      unidade: 'SIN01',
+      subunidade: 'SIN01 - SERVICOS',
+      vinculo: 'locado',
+      tipo: 'PASSEIO',
+      prefixo: null,
+      saldoContratado: 800,
+      saldoRestante: 120,
+      atualizadoEm: new Date('2026-11-01T12:00:00Z'),
+    });
+    expect(r.origemDado).toBe('prime_anonimizado');
+  });
+
+  it('sem código do Prime, prime = null', () => {
+    expect(
+      paraResposta({ v: { ...base, codigoPrime: null }, tanque: null, contrato: null }).prime,
+    ).toBeNull();
+  });
+});
 
 describeComBanco('VeiculosRepositorioDrizzle (Postgres real)', () => {
   const conexao = conectarTeste();
@@ -16,6 +60,8 @@ describeComBanco('VeiculosRepositorioDrizzle (Postgres real)', () => {
       capacidadeTanqueL: 52,
       contrato: 'localiza',
       cartao: { final: '5093', status: 'liberado' },
+      prime: { unidade: 'SIN01', subunidade: 'SIN01 - SERVICOS', codigo: expect.any(Number) },
+      origemDado: 'simulado',
     });
   });
 
@@ -31,9 +77,9 @@ describeComBanco('VeiculosRepositorioDrizzle (Postgres real)', () => {
   });
 
   it('usa o tanque do modelo quando o veículo não tem', async () => {
-    const [strada] = await repo.listar(
-      filtrosVeiculosSchema.parse({ busca: 'Strada', limite: 50 }),
-    );
+    const strada = (
+      await repo.listar(filtrosVeiculosSchema.parse({ busca: 'Strada', limite: 500 }))
+    ).find((v) => v.origemDado === 'simulado');
     expect(strada?.capacidadeTanqueL).toBe(58);
   });
 

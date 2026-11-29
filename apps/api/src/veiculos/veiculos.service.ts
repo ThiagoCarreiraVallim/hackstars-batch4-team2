@@ -1,5 +1,7 @@
 import { normalizarPlaca, placaValida } from '@frota/domain';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Autenticado } from '../auth/usuario-atual';
+import { podeVerDadosPessoais } from '../comum/dados-pessoais';
 import { AuditoriaService } from '../core/auditoria.service';
 import { VeiculosRepositorio } from './veiculos.repositorio';
 import type {
@@ -9,6 +11,16 @@ import type {
   VeiculoResposta,
 } from './veiculos.schema';
 
+/**
+ * LGPD: o `cod_veiculo` do Prime liga o veículo pseudonimizado ao cadastro real no Prime (de
+ * lá se chega à placa). Sai só para quem tem o escopo `dados_pessoais:ler`; o resto recebe
+ * `prime.codigo = null`.
+ */
+export function paraUsuario(v: VeiculoResposta, usuario: Autenticado): VeiculoResposta {
+  if (!v.prime || v.prime.codigo === null || podeVerDadosPessoais(usuario)) return v;
+  return { ...v, prime: { ...v.prime, codigo: null } };
+}
+
 /** Regras de aplicação de veículos. Regra de negócio pura vai para @frota/domain. */
 @Injectable()
 export class VeiculosService {
@@ -17,21 +29,25 @@ export class VeiculosService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  listar(filtros: FiltrosVeiculos): Promise<VeiculoResposta[]> {
-    return this.repo.listar(filtros);
+  async listar(filtros: FiltrosVeiculos, usuario: Autenticado): Promise<VeiculoResposta[]> {
+    return (await this.repo.listar(filtros)).map((v) => paraUsuario(v, usuario));
   }
 
-  async detalhe(id: string): Promise<VeiculoResposta> {
+  async detalhe(id: string, usuario: Autenticado): Promise<VeiculoResposta> {
+    return paraUsuario(await this.buscar(id), usuario);
+  }
+
+  private async buscar(id: string): Promise<VeiculoResposta> {
     const veiculo = await this.repo.porId(id);
     if (!veiculo) throw new NotFoundException('Veículo não encontrado.');
     return veiculo;
   }
 
-  async porPlaca(placa: string): Promise<VeiculoResposta> {
+  async porPlaca(placa: string, usuario: Autenticado): Promise<VeiculoResposta> {
     if (!placaValida(placa)) throw new BadRequestException('Placa inválida.');
     const veiculo = await this.repo.porPlaca(normalizarPlaca(placa));
     if (!veiculo) throw new NotFoundException('Veículo não encontrado.');
-    return veiculo;
+    return paraUsuario(veiculo, usuario);
   }
 
   async criar(dados: CriarVeiculo, atorId: string, agora = new Date()): Promise<VeiculoResposta> {
@@ -52,7 +68,7 @@ export class VeiculosService {
     atorId: string,
     agora = new Date(),
   ): Promise<VeiculoResposta> {
-    const antes = await this.detalhe(id);
+    const antes = await this.buscar(id);
     const depois = await this.repo.atualizar(id, dados, agora);
     if (!depois) throw new NotFoundException('Veículo não encontrado.');
     await this.auditoria.registrar({

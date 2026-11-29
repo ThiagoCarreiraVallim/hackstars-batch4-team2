@@ -7,15 +7,16 @@ import {
   departamentoSchema,
   filialSchema,
   mascararCnh,
-  mascararCpf,
   veiculoSchema,
   type ContratoTipo,
   type DepartamentoCodigo,
   type VeiculoSituacao,
 } from '@frota/domain';
 import type { Origem, Tom } from '@frota/ui';
+import { exibirCpf } from '../formatar';
 import * as frota from './__fixtures__/frota';
 import { FICHA_DEMO } from './__fixtures__/ficha';
+import { cadastroPrime, transacoesPrime, type CadastroPrime, type TransacaoPrime } from './prime';
 
 let cache: ReturnType<typeof carregar> | undefined;
 
@@ -114,7 +115,8 @@ export interface VeiculoResumo {
   placa: string;
   marca: string;
   modelo: string;
-  ano: number;
+  /** null = o Prime não informa o ano. */
+  ano: number | null;
   filialId: string;
   filial: string;
   empresa: EmpresaGrupo;
@@ -127,6 +129,8 @@ export interface VeiculoResumo {
   situacao: VeiculoSituacao;
   kmAtual: number;
   condutor: string | null;
+  /** Cadastro no Prime (unidade, subunidade, vínculo, cartão, saldo). */
+  prime: CadastroPrime;
   simulado: true;
 }
 
@@ -178,6 +182,18 @@ function resumo(v: ReturnType<typeof base>['veiculos'][number]): VeiculoResumo {
     situacao: v.situacao,
     kmAtual: v.kmAtual,
     condutor: v.condutorId ? (b.condutorPorId.get(v.condutorId)?.nome ?? null) : null,
+    prime: cadastroPrime(
+      {
+        id: v.id,
+        placa: v.placa,
+        filial: filial.cidade,
+        departamento: depto.codigo,
+        contrato: b.contratoPorVeiculo.get(v.id)!.tipo,
+        kmAtual: v.kmAtual,
+        modelo: v.modelo,
+      },
+      b.veiculos.indexOf(v),
+    ),
     simulado: true,
   };
 }
@@ -258,6 +274,8 @@ export interface FichaVeiculo extends VeiculoResumo {
   periodos: PeriodoPosse[];
   eventos: EventoFicha[];
   manutencoes: ServicoManutencao[];
+  /** Últimas transações no Prime, com status e motivo de bloqueio. */
+  abastecimentos: TransacaoPrime[];
   regras: RegraContrato[];
   indicadores: {
     proximaRevisao: { km: number; faltam: number; quemPaga: string };
@@ -291,8 +309,8 @@ export async function obterFicha360(
   const condutor = v.condutorId ? b.condutorPorId.get(v.condutorId) : undefined;
   const condutorDocumento = condutor
     ? verDadosPessoais
-      ? { cpf: condutor.cpf, cnh: condutor.cnh }
-      : { cpf: mascararCpf(condutor.cpf), cnh: mascararCnh(condutor.cnh) }
+      ? { cpf: exibirCpf(condutor.cpf, true), cnh: condutor.cnh }
+      : { cpf: exibirCpf(condutor.cpf, false), cnh: mascararCnh(condutor.cnh) }
     : null;
 
   const demo = v.placa === 'QBX4F21' ? FICHA_DEMO : null;
@@ -309,6 +327,18 @@ export async function obterFicha360(
     periodos: demo?.periodos ?? [],
     eventos: demo?.eventos ?? eventosGenericos(r),
     manutencoes: demo?.manutencoes ?? [],
+    abastecimentos: transacoesPrime(
+      {
+        id: v.id,
+        placa: v.placa,
+        filial: r.filial,
+        departamento: r.departamento,
+        contrato: r.contrato,
+        kmAtual: v.kmAtual,
+        modelo: v.modelo,
+      },
+      v.combustivel ?? null,
+    ),
     regras:
       r.contrato === 'localiza' || r.contrato === 'transamerica'
         ? (demo?.regras ?? FICHA_DEMO.regras)

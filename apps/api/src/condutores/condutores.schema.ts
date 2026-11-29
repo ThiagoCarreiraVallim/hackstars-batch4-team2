@@ -37,11 +37,11 @@ const alertaCnhSchema = z.object({
 export const condutorRespostaSchema = z.object({
   id: z.uuid(),
   nome: z.string(),
-  /** Mascarado (***.456.789-**) salvo com revelar=true e o escopo. */
-  cpf: z.string(),
+  /** Mascarado (***.456.789-**) salvo com revelar=true e o escopo; null = sem CPF. */
+  cpf: z.string().nullable(),
   /** Mascarado (*******8901) salvo com revelar=true e o escopo. */
   cnh: z.string(),
-  cnhValidade: z.string().describe('AAAA-MM-DD'),
+  cnhValidade: z.string().nullable().describe('AAAA-MM-DD'),
   alertaCnh: alertaCnhSchema,
   filialId: z.uuid(),
   filial: z.string().nullable(),
@@ -60,5 +60,5 @@ export type CondutorResposta = z.output<typeof condutorRespostaSchema>;
 
 /** Linha do repositório: CPF/CNH em claro e validade como Date (o service mascara). */
 export type CondutorLinha = Omit<CondutorResposta, 'cnhValidade' | 'alertaCnh'> & {
-  cnhValidade: Date;
+  cnhValidade: Date | null;
 };

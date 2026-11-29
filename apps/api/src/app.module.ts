@@ -20,6 +20,7 @@ import { MultasDocumentosModule } from './multas-documentos/multas-documentos.mo
 import { OrcamentosModule } from './orcamentos/orcamentos.module';
 import { PainelModule } from './painel/painel.module';
 import { PessoasModule } from './pessoas/pessoas.module';
+import { PostosModule } from './postos/postos.module';
 import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastecimento.module';
 import { SaudeController } from './saude/saude.controller';
 import { UtilizacoesModule } from './utilizacoes/utilizacoes.module';
@@ -54,6 +55,7 @@ export class AppModule {
         OrcamentosModule,
         ManutencaoModule,
         MultasDocumentosModule,
+        PostosModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

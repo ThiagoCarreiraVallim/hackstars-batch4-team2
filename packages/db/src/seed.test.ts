@@ -44,7 +44,7 @@ describe('seed simulado', () => {
     expect(placas.every(placaValida)).toBe(true);
     expect(new Set(placas).size).toBe(placas.length);
     const cpfs = dados.condutores.map((c) => c.cpf);
-    expect(cpfs.every(validarCpf)).toBe(true);
+    expect(cpfs.every((cpf) => validarCpf(cpf ?? ''))).toBe(true);
     expect(new Set(cpfs).size).toBe(cpfs.length);
     const telefones = dados.condutores.map((c) => c.telefone);
     expect(telefones.every((t) => /^55\d{11}$/.test(t ?? ''))).toBe(true);

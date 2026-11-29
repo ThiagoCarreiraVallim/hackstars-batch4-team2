@@ -1,7 +1,7 @@
 // DTOs da leitura de abastecimentos (transações do Prime) e do consumo km/l por veículo.
 // Gravação de comprovante e a sub-rota do agente (/veiculos/:id/abastecimentos) ficam em
 // outro módulo.
-import { ABASTECIMENTO_STATUS, COMBUSTIVEIS, ORIGENS } from '@frota/domain';
+import { ABASTECIMENTO_STATUS, COMBUSTIVEIS, ORIGENS, ORIGENS_DADO } from '@frota/domain';
 import { z } from 'zod';
 import { diaSchema, paginacao } from '../comum/consulta';
 
@@ -22,8 +22,9 @@ export const filtrosAbastecimentosSchema = z
     filialId: z.uuid().optional(),
     empresaId: z.uuid().optional(),
     status: z.enum(ABASTECIMENTO_STATUS).optional(),
-    /** Código da regra que bloqueou (ex.: capacidade_tanque). */
+    /** Código da regra que bloqueou (ex.: capacidade_tanque, media_km; BLOQUEIOS_PRIME). */
     codigoBloqueio: z.string().trim().min(1).max(50).optional(),
+    postoId: z.uuid().optional(),
     combustivel: z.enum(COMBUSTIVEIS).optional(),
     origem: z.enum(ORIGENS).optional(),
     ...periodo,
@@ -51,17 +52,31 @@ export const abastecimentoRespostaSchema = z.object({
   condutor: z.string().nullable(),
   ocorridoEm: z.date(),
   posto: z.string(),
+  /** Cadastro do posto (postos); null = posto sem CNPJ no Prime. */
+  postoId: z.uuid().nullable(),
+  postoCnpj: z.string().nullable(),
   cidade: z.string().nullable(),
   litros: z.number(),
   valor: z.number(),
+  precoLitro: z.number().nullable(),
   km: z.number().int().nullable(),
+  /** Km da transação anterior segundo o Prime. */
+  kmAnterior: z.number().int().nullable(),
   combustivel: z.enum(COMBUSTIVEIS),
+  /** Produto exato do Prime (DIESEL S10, GASOLINA ADITIVADA...). */
+  produtoPrime: z.string().nullable(),
   status: z.enum(ABASTECIMENTO_STATUS),
+  /** Motivo legível (rótulo do bloqueio). */
   motivoRecusa: z.string().nullable(),
   codigoBloqueio: z.string().nullable(),
+  /** Texto exato do Prime (ParametroBloqueio, cortado em ~25 caracteres). */
   mensagemPrime: z.string().nullable(),
+  tipoVendaPrime: z.string().nullable(),
+  kmPorLitroPrime: z.number().nullable(),
+  emissaoCo2Kg: z.number().nullable(),
   cartaoFinal: z.string().nullable(),
   origem: z.enum(ORIGENS),
+  origemDado: z.enum(ORIGENS_DADO),
   simulado: z.boolean(),
 });
 export type AbastecimentoResposta = z.output<typeof abastecimentoRespostaSchema>;

@@ -1,4 +1,6 @@
 // Formatação pt-BR para a tela (R$ 1.240,00 · 84.312 km · 28/11/2026). Fuso de MT.
+import { mascararCpf } from '@frota/domain';
+
 const FUSO = 'America/Cuiaba';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -67,4 +69,15 @@ export function tempoRelativo(data: Date, agora: Date): string {
 /** "QBX4F21" → "QBX-4F21" (exibição; o domínio guarda sem hífen). */
 export function formatarPlaca(placa: string): string {
   return placa.length === 7 ? `${placa.slice(0, 3)}-${placa.slice(3)}` : placa;
+}
+
+/** Ano do modelo; o Prime às vezes não informa (INDISPONIVEL). */
+export function formatarAno(ano: number | null): string {
+  return ano === null ? 'ano não informado' : String(ano);
+}
+
+/** CPF na tela: mascarado sem `dados_pessoais:ler` (R1); null = cadastro sem CPF. */
+export function exibirCpf(cpf: string | null, verDadosPessoais: boolean): string {
+  if (!cpf) return 'sem CPF';
+  return verDadosPessoais ? cpf : mascararCpf(cpf);
 }

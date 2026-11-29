@@ -34,6 +34,24 @@ describe('VeiculosController (HTTP)', () => {
     });
   });
 
+  it('prime.codigo só com o escopo dados_pessoais:ler (serviço e gestor de filial não veem)', async () => {
+    const lista = async (token: string) =>
+      (
+        await http()
+          .get(`/veiculos?filial_id=${FILIAL_SINOP}`)
+          .set('Authorization', token)
+          .expect(200)
+      ).body[0].prime;
+    expect(await lista(TOKEN_SERVICO)).toMatchObject({ codigo: null, unidade: 'SIN01' });
+    expect((await lista(tokenPessoa('sub-filial', 'gestor_filial'))).codigo).toBeNull();
+    expect((await lista(tokenPessoa('sub-frota', 'gestao_frota'))).codigo).toBe(5);
+    const detalhe = await http()
+      .get(`/veiculos/${POLO.id}`)
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(200);
+    expect(detalhe.body.prime.codigo).toBeNull();
+  });
+
   it('filtro inválido vira 400 com o campo', async () => {
     const r = await http()
       .get('/veiculos?situacao=voando')

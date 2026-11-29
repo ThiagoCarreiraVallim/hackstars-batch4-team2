@@ -18,6 +18,8 @@ import type {
   filiais,
   multas,
   orcamentos,
+  postos,
+  precosPostos,
   regrasAbastecimento,
   revisoesProgramadas,
   subunidades,
@@ -27,6 +29,7 @@ import type {
 } from './schema';
 import { anexarCenario, gerarCenarioDemo } from './seed-cenario';
 import { gerarChecklistPadrao } from './seed-checklist';
+import { aplicarFormatoPrime } from './seed-prime';
 
 export const SEMENTE_PADRAO = 20_260_401;
 /** Data de referência fixa para o seed não depender do relógio. */
@@ -151,6 +154,9 @@ export interface DadosSeed {
   revisoesProgramadas: (typeof revisoesProgramadas.$inferInsert)[];
   /** Principal de cada pessoa (igual a condutores.telefone) + extras do cenário. */
   telefonesPessoa: (typeof telefonesPessoa.$inferInsert)[];
+  /** Postos e preços da rede no formato do Prime (seed-prime.ts). */
+  postos: (typeof postos.$inferInsert)[];
+  precosPostos: (typeof precosPostos.$inferInsert)[];
 }
 
 export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
@@ -201,6 +207,8 @@ export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
     multas: [],
     revisoesProgramadas: [],
     telefonesPessoa: [],
+    postos: [],
+    precosPostos: [],
   };
 
   FILIAIS_SEED.forEach(({ veiculos: quantidade }, filialIndex) => {
@@ -288,6 +296,7 @@ export function gerarSeed(semente = SEMENTE_PADRAO): DadosSeed {
     v.uso ??= v.condutorId ? 'individual' : 'coletivo';
     v.tipo ??= MODELOS_CARRO.has(v.modelo) ? 'carro' : 'caminhonete';
   }
+  aplicarFormatoPrime(dados, ref);
   return dados;
 }
 
