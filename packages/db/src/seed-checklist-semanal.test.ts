@@ -65,6 +65,7 @@ describe('seed do checklist semanal (simulado)', () => {
     for (const v of dados.veiculos) {
       expect(placasSeed.has(v.placa)).toBe(false);
       expect(v.simulado).toBe(true);
+      expect(v.codigoPrime).toBeGreaterThan(9_000_000);
     }
     expect(dados.checklists.every((c) => c.simulado)).toBe(true);
   });

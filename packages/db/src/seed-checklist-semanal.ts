@@ -16,6 +16,7 @@ import { checklists, veiculos } from './schema';
 import { CENARIO_IDS } from './seed-cenario';
 import { MODELO_C1_ID } from './seed-checklist';
 import type { DadosSeed } from './seed';
+import { CODIGO_PRIME_SEED } from './seed-prime';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -82,6 +83,8 @@ export function gerarChecklistSemanal(
       kmAtual: 20_000 + i * 5_000,
       combustivel: 'flex',
       cartaoFinal: `90${String(i + 1).padStart(2, '0')}`,
+      // faixa reservada ao seed (a carga real do Prime nunca usa >= 9.000.000)
+      codigoPrime: CODIGO_PRIME_SEED.veiculos + 400_001 + i,
       cartaoStatus: bloqueado ? 'bloqueado' : 'liberado',
       cartaoMotivo: bloqueado ? motivo : null,
       cartaoAtualizadoEm: bloqueado ? vencido : null,
@@ -136,6 +139,7 @@ export async function aplicarSeedChecklistSemanal(
         cartaoStatus: excluded('cartao_status'),
         cartaoMotivo: excluded('cartao_motivo'),
         cartaoAtualizadoEm: excluded('cartao_atualizado_em'),
+        codigoPrime: excluded('codigo_prime'),
       },
     });
   await tx
