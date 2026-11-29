@@ -8,7 +8,8 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
 - `contrato.py` é a fronteira entre `whatsapp/` e `core/`: nenhum lado importa detalhes do
   outro. Não mude os campos de `MensagemRecebida` sem combinar com quem mexe no agente.
 - `whatsapp/`: cliente da Evolution (`evolution.py`), parser do `messages.upsert`
-  (`webhook.py`) e fluxo em background (`processamento.py`). Payload novo da Evolution =
+  (`webhook.py`), fluxo em background (`processamento.py`) e transcrição de voz
+  (`transcricao.py`: áudio vira `texto` e sai de `midia` antes do agente). Payload novo da Evolution =
   fixture em `tests/fixtures/` (dados simulados) + teste.
 - `app.py` usa `criar_app(settings=, cliente=, responder=)`: nos testes injete falsos; nada de
   rede (Evolution com `respx`).

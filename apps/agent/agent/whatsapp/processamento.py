@@ -11,7 +11,8 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from agent.contrato import MensagemRecebida, Responder
-from agent.whatsapp.webhook import MensagemEvolution
+from agent.whatsapp.transcricao import Transcrever
+from agent.whatsapp.webhook import MensagemEvolution, duracao_audio
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +23,17 @@ DESCULPA = (
 )
 
 MIDIAS_BAIXAVEIS = {"imagem", "audio", "documento", "video"}
+
+# mensagens de voz: até 2 min (o WhatsApp informa a duração) e 5 MB depois de baixar
+MAX_AUDIO_S = 120
+MAX_AUDIO_BYTES = 5 * 1024 * 1024
+# transcrição até esse tamanho volta no início da resposta, para a pessoa conferir
+MAX_ECO = 120
+MSG_AUDIO_LONGO = (
+    "Seu áudio passou de 2 minutos e não consigo ouvir áudios tão longos. "
+    "Pode mandar um áudio mais curto ou escrever a mensagem?"
+)
+MSG_AUDIO_FALHOU = "Não consegui entender o áudio. Pode repetir ou escrever a mensagem?"
 
 
 class ClienteWhatsApp(Protocol):
@@ -109,18 +121,75 @@ async def _com_midia(cliente: ClienteWhatsApp, ev: MensagemEvolution) -> Mensage
     return msg.model_copy(update={"midia": midia})
 
 
-async def processar(ev: MensagemEvolution, cliente: ClienteWhatsApp, responder: Responder) -> None:
-    """Nunca levanta exceção: em erro, loga (sem dados pessoais) e manda a desculpa."""
+def _audio_longo(ev: MensagemEvolution) -> bool:
+    segundos = duracao_audio(ev.bruto)
+    return segundos is not None and segundos > MAX_AUDIO_S
+
+
+async def _transcrito(
+    msg: MensagemRecebida, transcrever: Transcrever
+) -> tuple[MensagemRecebida | None, str]:
+    """Áudio → mensagem de texto, como se a pessoa tivesse digitado. O áudio sai da mensagem
+    e não chega ao agente nem ao checkpoint. Sem mensagem = responder com o aviso devolvido."""
+    midia = msg.midia
+    if midia is None or not midia.base64:
+        return None, MSG_AUDIO_FALHOU
+    if len(midia.base64) * 3 // 4 > MAX_AUDIO_BYTES:
+        return None, MSG_AUDIO_LONGO
+    try:
+        texto = (await transcrever(midia.base64, midia.mimetype)).strip()
+    except Exception as exc:
+        log.warning("transcricao falhou id=%s erro=%s", msg.id_mensagem, type(exc).__name__)
+        return None, MSG_AUDIO_FALHOU
+    if not texto:
+        return None, MSG_AUDIO_FALHOU
+    # LGPD: só o tamanho vai para o log
+    log.info("audio transcrito id=%s caracteres=%s", msg.id_mensagem, len(texto))
+    return msg.model_copy(update={"texto": texto, "midia": None}), texto
+
+
+def com_eco(transcricao: str, resposta: str) -> str:
+    """Transcrição curta volta numa linha antes da resposta, no mesmo balão."""
+    if not resposta.strip() or len(transcricao) > MAX_ECO:
+        return resposta
+    return f"🎤 Entendi: “{transcricao}”\n{resposta}"
+
+
+async def processar(
+    ev: MensagemEvolution,
+    cliente: ClienteWhatsApp,
+    responder: Responder,
+    transcrever: Transcrever | None = None,
+) -> None:
+    """Nunca levanta exceção: em erro, loga (sem dados pessoais) e manda a desculpa.
+    Com `transcrever`, a mensagem de voz vira texto antes de chegar ao agente."""
     numero, id_msg = ev.msg.numero, ev.msg.id_mensagem
     try:
         await cliente.enviar_presenca(numero)
     except Exception as exc:  # presença é cosmética: segue o fluxo
         log.warning("presenca falhou id=%s erro=%s", id_msg, type(exc).__name__)
+    midia = ev.msg.midia
+    audio = transcrever is not None and midia is not None and midia.tipo == "audio"
     etapa = "midia"
     try:
+        if audio and _audio_longo(ev):
+            etapa = "envio"
+            await cliente.enviar_texto(numero, MSG_AUDIO_LONGO)
+            return
         msg = await _com_midia(cliente, ev)
+        transcricao = ""
+        if transcrever is not None and audio:
+            etapa = "transcricao"
+            transcrita, transcricao = await _transcrito(msg, transcrever)
+            if transcrita is None:
+                etapa = "envio"
+                await cliente.enviar_texto(numero, transcricao)
+                return
+            msg = transcrita
         etapa = "agente"
         resposta = await responder(msg)
+        if transcricao:
+            resposta = com_eco(transcricao, resposta or "")
         etapa = "envio"
         for i, parte in enumerate(baloes(resposta or "")):
             await cliente.enviar_texto(numero, parte, delay_ms=tempo_digitando(parte, i == 0))
