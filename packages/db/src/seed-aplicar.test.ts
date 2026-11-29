@@ -33,6 +33,12 @@ function dbFalso() {
     update() {
       return { set: () => ({ where: () => Promise.resolve() }) };
     },
+    select() {
+      return { from: () => ({ where: () => Promise.resolve([]) }) };
+    },
+    execute() {
+      return Promise.resolve();
+    },
   };
   const db = { transaction: (fn: (t: typeof tx) => Promise<void>) => fn(tx) };
   return { db: db as unknown as Db, inserts };

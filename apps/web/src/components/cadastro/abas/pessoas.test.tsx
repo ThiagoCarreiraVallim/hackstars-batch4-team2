@@ -1,6 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { filiais, listaPessoas, setores } from '@/lib/cadastro/__fixtures__/cadastro';
+import {
+  filiais,
+  listaPessoas,
+  setores,
+  setoresGestor,
+} from '@/lib/cadastro/__fixtures__/cadastro';
 import type { CadastroApi } from '@/lib/cadastro/api';
 
 vi.mock('@/lib/cadastro/acoes', () => ({}));
@@ -14,6 +19,7 @@ function api(falhar = false) {
     }),
     filiais: vi.fn(async () => filiais),
     setores: vi.fn(async () => setores),
+    setoresGestor: vi.fn(async () => setoresGestor),
   } as unknown as CadastroApi & { pessoas: ReturnType<typeof vi.fn> };
 }
 

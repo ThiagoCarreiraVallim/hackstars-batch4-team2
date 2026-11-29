@@ -91,15 +91,17 @@ export async function AbaNovo({ sessao, api }: { sessao: Sessao; api: CadastroAp
   const frota = podeCorrigir(sessao);
   let dados;
   try {
-    const [resumo, filiais, setores, veiculos, condutores, registro] = await Promise.all([
-      api.resumo(),
-      api.filiais(),
-      api.setores().catch(() => []),
-      api.veiculosOpcoes().catch(() => []),
-      api.condutoresOpcoes().catch(() => []),
-      frota ? api.registro(8).catch(() => []) : Promise.resolve([]),
-    ]);
-    dados = { resumo, filiais, setores, veiculos, condutores, registro };
+    const [resumo, filiais, setores, setoresGestor, veiculos, condutores, registro] =
+      await Promise.all([
+        api.resumo(),
+        api.filiais(),
+        api.setores().catch(() => []),
+        frota ? api.setoresGestor().catch(() => []) : Promise.resolve([]),
+        api.veiculosOpcoes().catch(() => []),
+        api.condutoresOpcoes().catch(() => []),
+        frota ? api.registro(8).catch(() => []) : Promise.resolve([]),
+      ]);
+    dados = { resumo, filiais, setores, setoresGestor, veiculos, condutores, registro };
   } catch {
     return (
       <EstadoVazio
@@ -108,7 +110,7 @@ export async function AbaNovo({ sessao, api }: { sessao: Sessao; api: CadastroAp
       />
     );
   }
-  const { resumo, filiais, setores, veiculos, condutores, registro } = dados;
+  const { resumo, filiais, setores, setoresGestor, veiculos, condutores, registro } = dados;
   return (
     <div className="flex flex-col gap-6">
       <p role="note" className="rounded-lg bg-info-suave p-3 text-sm text-info">
@@ -128,6 +130,7 @@ export async function AbaNovo({ sessao, api }: { sessao: Sessao; api: CadastroAp
               acao={cadastrarPessoa}
               filiais={filiais}
               setores={setores}
+              setoresGestor={setoresGestor}
               veiculos={veiculos}
               soOperacao={!frota}
             />

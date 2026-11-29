@@ -15,12 +15,12 @@ export interface FiltrosPainel {
   departamento?: string;
 }
 
-/** Perfil que só vê a própria unidade e setor (gestor de filial). */
+/**
+ * Perfil que só vê a própria unidade e os setores dele (gestor de filial). Travado, a tela não
+ * manda recorte: a API aplica o escopo da sessão (C4, filial e setores) em /indicadores/*.
+ */
 export interface EscopoPainel {
   travado: boolean;
-  /** TODO(C4): virão do escopo da sessão (#57); até lá, a API aplica o stub. */
-  filialId?: string;
-  departamentoId?: string;
 }
 
 type ComPapeis = { papeis: readonly Role[] } | null;
@@ -32,7 +32,7 @@ export function vePorEmpresa(sessao: ComPapeis): boolean {
   return !!sessao?.papeis.some((p) => p === 'gestao_frota' || p === 'diretoria');
 }
 
-/** TODO(C4): trocar pelo escopo da sessão da issue de escopo por departamento (#57). */
+/** Gestor de filial sem papel de rede fica travado (a área vem do escopo da sessão na API). */
 export function escopoPainel(sessao: ComPapeis): EscopoPainel {
   const rede = !!sessao?.papeis.some((p) => PAPEIS_REDE.includes(p));
   const gestorFilial = !!sessao?.papeis.includes('gestor_filial');
@@ -42,7 +42,7 @@ export function escopoPainel(sessao: ComPapeis): EscopoPainel {
 /** Lê e valida os filtros; quem está travado não escolhe empresa, unidade nem setor. */
 export function lerFiltros(busca: Busca, escopo: EscopoPainel): FiltrosPainel {
   if (escopo.travado) {
-    return { empresa: [], filialId: escopo.filialId, departamento: escopo.departamentoId };
+    return { empresa: [] };
   }
   const empresa = (um(busca.empresa) ?? '')
     .split(',')

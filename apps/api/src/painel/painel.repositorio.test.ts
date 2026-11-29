@@ -8,6 +8,8 @@ describeComBanco('PainelRepositorioDrizzle (Postgres real)', () => {
   const repo = new PainelRepositorioDrizzle(conexao.db);
   afterAll(() => conexao.sql.end());
   const escopo = {
+    incluirSemDepartamento: false,
+    vazio: false,
     inicio: new Date('2026-01-01T04:00:00Z'),
     fim: new Date('2026-12-01T04:00:00Z'),
   };

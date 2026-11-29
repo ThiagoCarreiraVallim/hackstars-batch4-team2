@@ -22,6 +22,7 @@ const condutor = (condutorId: string | null): Autenticado => ({
   escopos: [],
   condutorId,
   filialId: null,
+  departamentoIds: [],
   trocarSenha: false,
 });
 

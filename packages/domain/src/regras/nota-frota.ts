@@ -1,39 +1,41 @@
 // Nota da Frota (0 a 100) por filial: média ponderada de quatro componentes, cada um de 0 a 1.
-//   checklists em dia     = veículos com checklist em dia ÷ veículos
-//   chamados no prazo     = chamados resolvidos (ou ainda abertos) dentro do SLA ÷ chamados
-//   cadastros completos   = cadastros sem campo essencial faltando ÷ cadastros
-//   tempo de resposta     = SLA médio ÷ tempo médio de resolução (máx. 1)
+//   checklists em dia        (30) = veículo-semanas sem bloqueio ÷ veículo-semanas
+//   chamados no prazo        (30) = chamados resolvidos (ou ainda abertos) dentro do prazo ÷ chamados
+//   cadastros completos      (20) = pessoas ativas com cadastro completo ÷ pessoas ativas
+//   chamados com responsável (20) = chamados com responsável definido ÷ chamados
 // Componente sem dado no período fica de fora e os pesos dos outros são redistribuídos.
 
 export const COMPONENTES_NOTA = [
   'checklists_em_dia',
   'chamados_no_prazo',
   'cadastros_completos',
-  'tempo_resposta',
+  'chamados_com_responsavel',
 ] as const;
 export type ComponenteNota = (typeof COMPONENTES_NOTA)[number];
 
 export type PesosNota = Record<ComponenteNota, number>;
 export const PESOS_NOTA_PADRAO: PesosNota = {
-  checklists_em_dia: 25,
-  chamados_no_prazo: 25,
-  cadastros_completos: 25,
-  tempo_resposta: 25,
+  checklists_em_dia: 30,
+  chamados_no_prazo: 30,
+  cadastros_completos: 20,
+  chamados_com_responsavel: 20,
 };
 
-const ROTULOS: Record<ComponenteNota, string> = {
+export const ROTULOS_NOTA: Record<ComponenteNota, string> = {
   checklists_em_dia: 'Checklists em dia',
   chamados_no_prazo: 'Chamados no prazo',
   cadastros_completos: 'Cadastros completos',
-  tempo_resposta: 'Tempo de resposta',
+  chamados_com_responsavel: 'Chamados com responsável',
 };
+
+/** Meta da Nota da Frota (linha tracejada nos gráficos). */
+export const META_NOTA = 85;
 
 export interface EntradaNota {
   checklists: { emDia: number; total: number };
   chamados: { noPrazo: number; total: number };
   cadastros: { completos: number; total: number };
-  /** Horas médias até resolver e SLA médio (horas) dos mesmos chamados. */
-  tempoResposta: { horasMedias: number | null; slaMedioHoras: number | null };
+  chamadosComResponsavel: { comResponsavel: number; total: number };
 }
 
 export interface ComponenteCalculado {
@@ -60,12 +62,33 @@ const arred = (n: number, casas = 1) => Math.round(n * 10 ** casas) / 10 ** casa
 const razao = (parte: number, total: number) =>
   total > 0 ? Math.min(1, Math.max(0, parte / total)) : null;
 
-/** Faixas: boa ≥ 80, atenção ≥ 60, crítica abaixo. */
+/** Faixas: boa ≥ 85, atenção ≥ 65, crítica abaixo. */
 export function faixaDaNota(nota: number | null): FaixaNota {
   if (nota === null) return 'sem_dados';
-  if (nota >= 80) return 'boa';
-  if (nota >= 60) return 'atencao';
+  if (nota >= 85) return 'boa';
+  if (nota >= 65) return 'atencao';
   return 'critica';
+}
+
+/** Soma as entradas (ex.: várias filiais de uma empresa) para calcular uma nota só. */
+export function somarEntradasNota(entradas: EntradaNota[]): EntradaNota {
+  const soma: EntradaNota = {
+    checklists: { emDia: 0, total: 0 },
+    chamados: { noPrazo: 0, total: 0 },
+    cadastros: { completos: 0, total: 0 },
+    chamadosComResponsavel: { comResponsavel: 0, total: 0 },
+  };
+  for (const e of entradas) {
+    soma.checklists.emDia += e.checklists.emDia;
+    soma.checklists.total += e.checklists.total;
+    soma.chamados.noPrazo += e.chamados.noPrazo;
+    soma.chamados.total += e.chamados.total;
+    soma.cadastros.completos += e.cadastros.completos;
+    soma.cadastros.total += e.cadastros.total;
+    soma.chamadosComResponsavel.comResponsavel += e.chamadosComResponsavel.comResponsavel;
+    soma.chamadosComResponsavel.total += e.chamadosComResponsavel.total;
+  }
+  return soma;
 }
 
 export function calcularNotaFrota(
@@ -75,33 +98,23 @@ export function calcularNotaFrota(
   if (Object.values(pesos).some((p) => !Number.isFinite(p) || p < 0)) {
     throw new RangeError('Pesos da Nota da Frota devem ser números não negativos.');
   }
-  const { horasMedias, slaMedioHoras } = entrada.tempoResposta;
-  const tempo =
-    horasMedias === null || slaMedioHoras === null || slaMedioHoras <= 0
-      ? null
-      : horasMedias <= 0
-        ? 1
-        : Math.min(1, slaMedioHoras / horasMedias);
-
+  const { checklists, chamados, cadastros, chamadosComResponsavel: resp } = entrada;
   const brutos: Record<ComponenteNota, { valor: number | null; detalhe: string }> = {
     checklists_em_dia: {
-      valor: razao(entrada.checklists.emDia, entrada.checklists.total),
-      detalhe: `${entrada.checklists.emDia} de ${entrada.checklists.total} veículos`,
+      valor: razao(checklists.emDia, checklists.total),
+      detalhe: `${checklists.emDia} de ${checklists.total} veículo-semanas`,
     },
     chamados_no_prazo: {
-      valor: razao(entrada.chamados.noPrazo, entrada.chamados.total),
-      detalhe: `${entrada.chamados.noPrazo} de ${entrada.chamados.total} chamados`,
+      valor: razao(chamados.noPrazo, chamados.total),
+      detalhe: `${chamados.noPrazo} de ${chamados.total} chamados`,
     },
     cadastros_completos: {
-      valor: razao(entrada.cadastros.completos, entrada.cadastros.total),
-      detalhe: `${entrada.cadastros.completos} de ${entrada.cadastros.total} cadastros`,
+      valor: razao(cadastros.completos, cadastros.total),
+      detalhe: `${cadastros.completos} de ${cadastros.total} cadastros`,
     },
-    tempo_resposta: {
-      valor: tempo,
-      detalhe:
-        tempo === null
-          ? 'sem chamados no período'
-          : `${arred(horasMedias!)} h em média para SLA de ${arred(slaMedioHoras!)} h`,
+    chamados_com_responsavel: {
+      valor: razao(resp.comResponsavel, resp.total),
+      detalhe: `${resp.comResponsavel} de ${resp.total} chamados`,
     },
   };
 
@@ -110,10 +123,12 @@ export function calcularNotaFrota(
   const componentes = COMPONENTES_NOTA.map((codigo): ComponenteCalculado => {
     const { valor, detalhe } = brutos[codigo];
     const pontos =
-      valor === null || somaPesos === 0 ? 0 : arred((valor * pesos[codigo] * 100) / somaPesos, 2);
+      valor === null || somaPesos === 0 || pesos[codigo] === 0
+        ? 0
+        : arred((valor * pesos[codigo] * 100) / somaPesos, 2);
     return {
       codigo,
-      rotulo: ROTULOS[codigo],
+      rotulo: ROTULOS_NOTA[codigo],
       valor: valor === null ? null : arred(valor, 4),
       peso: pesos[codigo],
       pontos,
@@ -130,7 +145,7 @@ export function calcularNotaFrota(
     };
   }
   const nota = arred(componentes.reduce((s, c) => s + c.pontos, 0));
-  const fora = COMPONENTES_NOTA.filter((c) => !comDado.includes(c)).map((c) => ROTULOS[c]);
+  const fora = COMPONENTES_NOTA.filter((c) => !comDado.includes(c)).map((c) => ROTULOS_NOTA[c]);
   const pior = [...componentes]
     .filter((c) => c.valor !== null && c.peso > 0)
     .sort((a, b) => a.valor! - b.valor!)[0]!;

@@ -43,11 +43,10 @@ describe('filtros do painel', () => {
       departamento: undefined,
       cidade: 'Cuiabá',
     });
-    expect(lerFiltros({ empresa: EMP_A, filial_id: FIL_1 }, { travado: true })).toEqual({
-      empresa: [],
-      filialId: undefined,
-      departamento: undefined,
-    });
+    // travado: ignora o recorte da URL; a API aplica a filial e os setores da sessão (C4)
+    expect(
+      lerFiltros({ empresa: EMP_A, filial_id: FIL_1, departamento: FIL_1 }, { travado: true }),
+    ).toEqual({ empresa: [] });
     expect(consulta({ empresa: [] }, { de: '2026-01', ate: '2026-02' })).toEqual({
       de: '2026-01',
       ate: '2026-02',

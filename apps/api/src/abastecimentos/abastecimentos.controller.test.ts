@@ -44,6 +44,7 @@ describe('AbastecimentosController (HTTP)', () => {
         desde: new Date('2026-11-01T00:00:00Z'),
         limite: 500,
       }),
+      expect.objectContaining({ vazio: false }),
     );
   });
 
@@ -55,6 +56,7 @@ describe('AbastecimentosController (HTTP)', () => {
       .expect(200);
     expect(repo.listar).toHaveBeenLastCalledWith(
       expect.objectContaining({ postoId: 'c9b00000-0000-4000-8000-000000000001' }),
+      expect.anything(),
     );
     await t
       .http()

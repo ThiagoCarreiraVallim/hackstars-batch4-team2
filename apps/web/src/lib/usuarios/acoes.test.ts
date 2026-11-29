@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   obterSessao: vi.fn(),
   criar: vi.fn(),
   atualizar: vi.fn(),
+  definirDepartamentos: vi.fn(),
   redirect: vi.fn(() => {
     throw new Error('NEXT_REDIRECT');
   }),
@@ -12,7 +13,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../sessao', () => ({ obterSessao: mocks.obterSessao }));
 vi.mock('./cliente', () => ({
-  obterUsuariosApi: () => ({ criar: mocks.criar, atualizar: mocks.atualizar }),
+  obterUsuariosApi: () => ({
+    criar: mocks.criar,
+    atualizar: mocks.atualizar,
+    definirDepartamentos: mocks.definirDepartamentos,
+  }),
 }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
@@ -89,5 +94,50 @@ describe('atualizarUsuarioAcao', () => {
     const r = await atualizarUsuarioAcao('u1', {}, form({ nome: 'Ana', suspenso: 'on' }));
     expect(r.erro).toMatch(/suspender/);
     expect(r.valores?.suspenso).toBe(true);
+  });
+});
+
+describe('setores do gestor de filial (C4)', () => {
+  const gestor = { ...valido, papeis: 'gestor_filial' };
+  it('exige setor antes de chamar a API', async () => {
+    const r = await criarUsuarioAcao({}, form(gestor));
+    expect(r.erros?.departamentos).toBe('Escolha pelo menos um setor.');
+    expect(mocks.criar).not.toHaveBeenCalled();
+  });
+  it('cria e depois grava os setores no id novo', async () => {
+    mocks.criar.mockResolvedValue({ id: 'sub-novo' });
+    await expect(criarUsuarioAcao({}, form({ ...gestor, departamentos: 'd1' }))).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+    expect(mocks.definirDepartamentos).toHaveBeenCalledWith('sub-novo', ['d1']);
+  });
+  it('setores que falham depois de salvar viram aviso, sem redirecionar', async () => {
+    mocks.atualizar.mockResolvedValue({});
+    mocks.definirDepartamentos.mockRejectedValue(
+      new ApiError(422, 'Setor descontinuado não pode ser escolhido.'),
+    );
+    const r = await atualizarUsuarioAcao(
+      'u1',
+      {},
+      form({ nome: 'Ana', papeis: 'gestor_filial', departamentos: 'd9' }),
+    );
+    expect(r.erro).toMatch(/salvo, mas os setores não: Setor descontinuado/);
+    expect(r.valores?.departamentos).toEqual(['d9']);
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    mocks.definirDepartamentos.mockRejectedValue(new Error('bug'));
+    await expect(
+      atualizarUsuarioAcao(
+        'u1',
+        {},
+        form({ nome: 'Ana', papeis: 'gestor_filial', departamentos: 'd9' }),
+      ),
+    ).rejects.toThrow('bug');
+  });
+  it('quem não é gestor de filial não grava setores', async () => {
+    mocks.atualizar.mockResolvedValue({});
+    await expect(atualizarUsuarioAcao('u1', {}, form({ nome: 'Ana' }))).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+    expect(mocks.definirDepartamentos).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { filiais, pessoa, setores } from '@/lib/cadastro/__fixtures__/cadastro';
+import { filiais, pessoa, setores, setoresGestor } from '@/lib/cadastro/__fixtures__/cadastro';
 
 vi.mock('@/lib/cadastro/acoes', () => ({}));
 const { FormPessoa } = await import('./form-pessoa');
@@ -53,18 +53,33 @@ describe('FormPessoa', () => {
     expect(html).toContain('Salvar correção');
   });
 
-  it('gestor de filial: setores em checkbox com a dica', () => {
+  it('gestor de filial: departamentos ativos em checkbox com a dica', () => {
     const html = renderToStaticMarkup(
       <FormPessoa
         modo="corrigir"
         acao={acao}
         filiais={filiais}
         setores={setores}
+        setoresGestor={setoresGestor}
         inicial={{ ...pessoa, papel: 'gestor_filial' }}
       />,
     );
     expect(html).toContain('Setores que este gestor acompanha');
-    expect(html).toMatch(/type="checkbox"[^>]*name="setor_ids"[^>]*checked=""/);
+    expect(html).toContain('os setores atuais ficam');
+    expect(html).toMatch(
+      new RegExp(`type="checkbox"[^>]*name="setor_ids"[^>]*value="${setoresGestor[0]!.id}"`),
+    );
+    expect(html).toContain('Peças');
     expect(html).not.toContain('Validade da CNH');
+    const vazio = renderToStaticMarkup(
+      <FormPessoa
+        modo="criar"
+        acao={acao}
+        filiais={filiais}
+        setores={setores}
+        inicial={{ ...pessoa, papel: 'gestor_filial' }}
+      />,
+    );
+    expect(vazio).toContain('Nenhum setor ativo.');
   });
 });

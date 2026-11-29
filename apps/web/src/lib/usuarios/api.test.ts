@@ -57,6 +57,16 @@ describe('UsuariosApi', () => {
     expect(http.mock.calls[2]![1]).toMatchObject({ method: 'PATCH', body: '{"nome":"N"}' });
     expect(http.mock.calls[2]![1].headers['content-type']).toBe('application/json');
   });
+  it('setores do gestor de filial (C4): lê os ids e grava com PUT', async () => {
+    const { api, http } = montar(json([{ id: 'd1', nome: 'Serviços', ativo: true }]));
+    expect(await api.departamentos('sub 1')).toEqual(['d1']);
+    expect(http.mock.calls[0]![0]).toBe('http://api/usuarios/sub%201/departamentos');
+    await api.definirDepartamentos('sub-1', ['d1']);
+    expect(http.mock.calls[1]![1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ departamento_ids: ['d1'] }),
+    });
+  });
   it('propaga a mensagem de erro da API', async () => {
     const { api } = montar(json({ statusCode: 409, message: 'Nome de usuário já em uso' }, 409));
     await expect(api.buscar('x')).rejects.toMatchObject({

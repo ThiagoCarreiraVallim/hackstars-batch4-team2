@@ -47,7 +47,12 @@ function Modal({
   );
 }
 
-export function CorrigirPessoa({ pessoa, filiais, setores }: Comum & { pessoa: PessoaCadastro }) {
+export function CorrigirPessoa({
+  pessoa,
+  filiais,
+  setores,
+  setoresGestor = [],
+}: Comum & { pessoa: PessoaCadastro; setoresGestor?: Opcao[] }) {
   return (
     <Modal titulo={`Corrigir ${pessoa.nome}`} descricao="A correção fica registrada na auditoria.">
       {(fechar) => (
@@ -56,6 +61,7 @@ export function CorrigirPessoa({ pessoa, filiais, setores }: Comum & { pessoa: P
           acao={corrigirPessoa.bind(null, pessoa.id)}
           filiais={filiais}
           setores={setores}
+          setoresGestor={setoresGestor}
           inicial={pessoa}
           onSalvo={fechar}
         />

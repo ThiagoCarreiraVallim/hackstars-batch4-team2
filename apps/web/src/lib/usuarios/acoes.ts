@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { obterSessao } from '../sessao';
 import { ApiError } from './api';
 import { obterUsuariosApi } from './cliente';
+import { lerSetores } from '../departamentos/formulario';
 import { lerAlteracaoUsuario, lerNovoUsuario, type Erros } from './formulario';
 
 export interface EstadoFormulario {
@@ -19,6 +20,8 @@ export interface EstadoFormulario {
     email?: string;
     papeis?: string[];
     suspenso?: boolean;
+    /** Setores do gestor de filial (C4). */
+    departamentos?: string[];
   };
 }
 
@@ -29,7 +32,27 @@ function valoresDe(formData: FormData): NonNullable<EstadoFormulario['valores']>
     email: String(formData.get('email') ?? ''),
     papeis: formData.getAll('papeis').map(String),
     suspenso: formData.get('suspenso') === 'on',
+    departamentos: lerSetores(formData),
   };
+}
+
+/** Depois de salvar o usuário: grava os setores do gestor de filial (PUT .../departamentos). */
+async function salvarSetores(
+  id: string,
+  setores: string[] | null,
+  valores: EstadoFormulario['valores'],
+): Promise<EstadoFormulario | null> {
+  if (!setores) return null;
+  try {
+    await obterUsuariosApi('acao').definirDepartamentos(id, setores);
+    return null;
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return {
+      erro: `O usuário foi salvo, mas os setores não: ${error.message} Abra o usuário e salve de novo.`,
+      valores,
+    };
+  }
 }
 
 async function permitido(): Promise<boolean> {
@@ -51,12 +74,15 @@ export async function criarUsuarioAcao(
   const valores = valoresDe(formData);
   const lido = lerNovoUsuario(formData);
   if (!lido.ok) return { erros: lido.erros, valores };
+  let id: string;
   try {
-    await obterUsuariosApi('acao').criar(lido.dados);
+    id = (await obterUsuariosApi('acao').criar(lido.dados)).id;
   } catch (error) {
     return falhaDaApi(error, valores);
   }
   revalidatePath('/usuarios');
+  const falhaSetores = await salvarSetores(id, lido.setores, valores);
+  if (falhaSetores) return falhaSetores;
   redirect('/usuarios?ok=criado');
 }
 
@@ -75,5 +101,7 @@ export async function atualizarUsuarioAcao(
     return falhaDaApi(error, valores);
   }
   revalidatePath('/usuarios');
+  const falhaSetores = await salvarSetores(id, lido.setores, valores);
+  if (falhaSetores) return falhaSetores;
   redirect('/usuarios?ok=atualizado');
 }

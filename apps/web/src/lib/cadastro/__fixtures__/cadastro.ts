@@ -76,3 +76,5 @@ export const listaVeiculos: ListaVeiculos = {
 
 export const filiais = [{ id: FILIAL, nome: 'Sinop' }];
 export const setores = [{ id: SETOR, nome: 'Serviços', filialId: FILIAL }];
+/** C4: departamentos ativos (setores do gestor de filial). */
+export const setoresGestor = [{ id: 'd0000000-0000-4000-8000-000000000001', nome: 'Peças' }];

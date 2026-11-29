@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { filiais, setores } from '@/lib/cadastro/__fixtures__/cadastro';
+import { filiais, setores, setoresGestor } from '@/lib/cadastro/__fixtures__/cadastro';
 import type { CadastroApi } from '@/lib/cadastro/api';
 import { sessaoSimulada } from '@/lib/sessao';
 
@@ -29,6 +29,7 @@ function api(falhar = false) {
     }),
     filiais: vi.fn(async () => filiais),
     setores: vi.fn(async () => setores),
+    setoresGestor: vi.fn(async () => setoresGestor),
     veiculosOpcoes: vi.fn(async () => []),
     condutoresOpcoes: vi.fn(async () => []),
     registro: vi.fn(async () => [

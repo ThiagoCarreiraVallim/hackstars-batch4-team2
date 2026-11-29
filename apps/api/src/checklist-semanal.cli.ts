@@ -12,7 +12,7 @@ import {
   criarAgente,
   opcoesSemanal,
 } from './checklists/semanal/checklist-semanal.service';
-import { ESCOPO_STUB } from './checklists/semanal/escopo.stub';
+import { criarEscopo } from './checklists/semanal/escopo';
 import { carregarConfig } from './config/config';
 import { AuditoriaService } from './core/auditoria.service';
 
@@ -26,7 +26,7 @@ const servico = new ChecklistSemanalService(
   criarPrime(config),
   criarAgente(config),
   opcoesSemanal(config),
-  ESCOPO_STUB,
+  criarEscopo(conexao.db),
 );
 
 try {

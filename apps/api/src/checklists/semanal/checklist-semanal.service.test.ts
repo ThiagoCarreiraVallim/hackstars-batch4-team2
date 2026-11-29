@@ -35,6 +35,7 @@ const pessoa = (extra: Partial<Autenticado>): Autenticado => ({
   escopos: [],
   condutorId: null,
   filialId: null,
+  departamentoIds: [],
   ...extra,
 });
 const gestorSinop = pessoa({

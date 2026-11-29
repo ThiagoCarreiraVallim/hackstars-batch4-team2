@@ -68,6 +68,7 @@ export const departamentos: Departamento[] = DEPTOS.map(({ codigo, nome }) => ({
   id: uuid(),
   codigo,
   nome,
+  ativo: true,
 }));
 
 const MODELOS: Record<(typeof DEPTOS)[number]['codigo'], [string, string][]> = {

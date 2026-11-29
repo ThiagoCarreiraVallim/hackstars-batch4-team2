@@ -48,7 +48,7 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   automática em 10 min, bloqueio/liberação do cartão (Prime ou só no banco, `eventos_cartao`),
   lembrete com menos de 24 h. Avisos C1 pelo `AgenteClient.enviarNotificacoes`
   (`AGENTE_URL`, `AGENTE_NOTIFICACAO_TOKEN`), deduplicados em `checklist_avisos`. Advisory lock:
-  um tick por vez. Escopo C4 ainda é stub (`escopo.stub.ts`). `CHECKLIST_POLITICA_INICIO`
+  um tick por vez. Escopo C4 em `semanal/escopo.ts` (sessão e setores do gestor). `CHECKLIST_POLITICA_INICIO`
   evita bloquear a frota inteira na virada.
 - Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
   Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.

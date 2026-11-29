@@ -20,7 +20,9 @@ export type IconeMenu =
   | 'antes-depois'
   | 'telao'
   | 'relatorios'
-  | 'configuracoes';
+  | 'configuracoes'
+  | 'metas'
+  | 'diretoria';
 
 export const SECOES_MENU = ['Visão geral', 'Operação', 'Financeiro', 'Dados e sistema'] as const;
 export type SecaoMenu = (typeof SECOES_MENU)[number];
@@ -35,6 +37,8 @@ interface ItemMenu extends ItemMenuGestao {
   escopo?: Scope | readonly Scope[];
   /** Papéis que veem o item mesmo sem o escopo. */
   papeis?: Role[];
+  /** Só estes papéis veem o item (além do escopo ou de `papeis`). */
+  somentePapeis?: Role[];
   whatsapp?: boolean;
 }
 
@@ -73,6 +77,37 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'telao',
     secao: 'Visão geral',
     escopo: 'painel:ler',
+  },
+  {
+    href: '/metas',
+    rotulo: 'Metas e resultado',
+    icone: 'metas',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/filiais-nota',
+    rotulo: 'Filiais e Nota da Frota',
+    icone: 'metas',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+    somentePapeis: ['gestao_frota', 'diretoria'],
+  },
+  {
+    href: '/diretoria',
+    rotulo: 'Resumo da diretoria',
+    icone: 'diretoria',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+    somentePapeis: ['diretoria', 'gestao_frota'],
+  },
+  {
+    href: '/diretoria/ranking',
+    rotulo: 'Melhores e piores filiais',
+    icone: 'diretoria',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+    somentePapeis: ['diretoria', 'gestao_frota'],
   },
   {
     href: '/veiculos',
@@ -139,6 +174,13 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: ['veiculos:editar', 'integracoes:gerir'],
   },
   {
+    href: '/departamentos',
+    rotulo: 'Departamentos',
+    icone: 'configuracoes',
+    secao: 'Dados e sistema',
+    escopo: 'veiculos:editar',
+  },
+  {
     href: '/usuarios',
     rotulo: 'Usuários',
     icone: 'usuarios',
@@ -166,10 +208,16 @@ function temEscopo(sessao: Sessao | null, escopo: ItemMenu['escopo']): boolean {
   return lista.some((e) => can(sessao, e));
 }
 
+/** O papel da sessão está na lista (sem lista, qualquer papel). */
+export function temPapel(sessao: Pick<Sessao, 'papeis'> | null, papeis?: readonly Role[]): boolean {
+  return !papeis || (!!sessao && sessao.papeis.some((p) => papeis.includes(p)));
+}
+
 export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
   const visivel = (i: ItemMenu) =>
-    temEscopo(sessao, i.escopo) || (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false);
+    (temEscopo(sessao, i.escopo) || (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false)) &&
+    temPapel(sessao, i.somentePapeis);
   return MENU_GESTAO.filter((i) => (i.whatsapp ? config : visivel(i))).map(
     ({ href, rotulo, icone, secao, whatsapp }) => ({
       href: whatsapp ? config! : href,

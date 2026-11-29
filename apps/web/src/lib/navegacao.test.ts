@@ -6,6 +6,7 @@ import {
   inicioPorSessao,
   itemAtivo,
   menuGestao,
+  temPapel,
   tituloDaPagina,
 } from './navegacao';
 import { sessaoSimulada } from './sessao';
@@ -19,6 +20,20 @@ describe('menuGestao', () => {
     expect(hrefs('gestao_frota')).toContain('/precos-rede');
   });
 
+  it('metas para quem lê painel; Nota da Frota e diretoria só para gestão de frota e diretoria', () => {
+    expect(hrefs('gestor_filial')).toContain('/metas');
+    expect(hrefs('gestor_filial')).not.toContain('/filiais-nota');
+    expect(hrefs('gestor_filial')).not.toContain('/diretoria');
+    for (const papel of ['gestao_frota', 'diretoria']) {
+      expect(hrefs(papel)).toEqual(
+        expect.arrayContaining(['/metas', '/filiais-nota', '/diretoria', '/diretoria/ranking']),
+      );
+    }
+    expect(hrefs('financeiro')).not.toContain('/diretoria/ranking');
+    expect(temPapel(null, ['diretoria'])).toBe(false);
+    expect(temPapel(null)).toBe(true);
+  });
+
   it('admin de TI vê Configurações mas não Veículos', () => {
     expect(hrefs('admin_ti')).toContain('/configuracoes/whatsapp');
     expect(hrefs('admin_ti')).not.toContain('/veiculos');
@@ -28,6 +43,12 @@ describe('menuGestao', () => {
     expect(hrefs('admin_ti')).toContain('/usuarios');
     expect(hrefs('gestao_frota')).not.toContain('/usuarios');
     expect(hrefs('diretoria')).not.toContain('/usuarios');
+  });
+
+  it('Departamentos só para quem edita cadastros (veiculos:editar)', () => {
+    expect(hrefs('gestao_frota')).toContain('/departamentos');
+    expect(hrefs('gestor_filial')).not.toContain('/departamentos');
+    expect(hrefs('diretoria')).not.toContain('/departamentos');
   });
 
   it('Pessoas e senhas só para quem reseta senha (gestor de filial e gestão de frota)', () => {

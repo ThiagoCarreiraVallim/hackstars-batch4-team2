@@ -1,6 +1,7 @@
 import { Secao, SecaoCabecalho, EstadoVazio, PaginaCabecalho } from '@frota/ui';
 import type { Metadata } from 'next';
 import { UsuarioForm } from '@/components/usuario-form';
+import { carregarSetoresAtivos } from '@/lib/departamentos/cliente';
 import { exigirEscopo } from '@/lib/permissao';
 import { criarUsuarioAcao } from '@/lib/usuarios/acoes';
 import { OPCOES_PAPEL } from '@/lib/usuarios/apresentacao';
@@ -12,6 +13,7 @@ export default async function NovoUsuarioPage() {
   const { permitido } = await exigirEscopo('usuarios:gerir');
   if (!permitido)
     return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não pode criar usuários." />;
+  const setores = await carregarSetoresAtivos();
   return (
     <>
       <PaginaCabecalho
@@ -20,7 +22,7 @@ export default async function NovoUsuarioPage() {
       />
       <Secao>
         <SecaoCabecalho titulo="Dados do usuário" />
-        <UsuarioForm modo="criar" papeis={OPCOES_PAPEL} acao={criarUsuarioAcao} />
+        <UsuarioForm modo="criar" papeis={OPCOES_PAPEL} acao={criarUsuarioAcao} setores={setores} />
       </Secao>
     </>
   );

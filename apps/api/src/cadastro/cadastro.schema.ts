@@ -74,24 +74,19 @@ const camposPessoa = {
   cargo: z.string().trim().max(80).nullable(),
   papel: z.enum(NIVEIS_CADASTRO),
   filialId: z.uuid('Escolha a filial.'),
-  /** Setor (subunidade). Gestor de filial: o principal; os outros em `setorIds`. */
+  /** Setor (subunidade) da pessoa. */
   setorId: z.uuid().nullable(),
-  /** Gestor de filial: setores que ele acompanha (C4). */
-  setorIds: z.array(z.uuid()).max(30),
+  /** Gestor de filial: departamentos que ele acompanha (C4, `usuario_departamentos`). */
+  setorIds: z.array(z.uuid()).max(20),
   celulares,
   cnhValidade: mesAno('Validade da CNH no formato mm/aaaa.').nullable(),
 };
 
-function exigirSetorDoGestor(
-  v: { papel?: string; setorIds?: string[]; setorId?: string | null },
-  ctx: z.RefinementCtx,
-) {
-  if (v.papel === 'gestor_filial' && !(v.setorIds?.length || v.setorId)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['setorIds'],
-      message: 'Marque pelo menos um setor para o gestor.',
-    });
+export const MSG_SETOR_DO_GESTOR = 'Marque pelo menos um setor para o gestor.';
+
+function exigirSetorDoGestor(v: { papel?: string; setorIds?: string[] }, ctx: z.RefinementCtx) {
+  if (v.papel === 'gestor_filial' && !v.setorIds?.length) {
+    ctx.addIssue({ code: 'custom', path: ['setorIds'], message: MSG_SETOR_DO_GESTOR });
   }
 }
 
@@ -118,11 +113,13 @@ export const criarPessoaSchema = z
   });
 export type CriarPessoa = z.output<typeof criarPessoaSchema>;
 
-/** Correção (aba Pessoas): só o que veio muda. `celulares` substitui a lista inteira. */
+/**
+ * Correção (aba Pessoas): só o que veio muda. `celulares` substitui a lista inteira; `setorIds`
+ * vazio mantém os setores atuais (quem vira gestor precisa marcar: o service confere).
+ */
 export const corrigirPessoaSchema = z
   .object(camposPessoa)
   .partial()
-  .superRefine(exigirSetorDoGestor)
   .refine((v) => Object.keys(v).length > 0, 'Informe ao menos um campo.');
 export type CorrigirPessoa = z.output<typeof corrigirPessoaSchema>;
 

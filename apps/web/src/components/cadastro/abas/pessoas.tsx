@@ -28,10 +28,12 @@ export function TabelaPessoas({
   lista,
   filiais,
   setores,
+  setoresGestor = [],
 }: {
   lista: ListaPessoas;
   filiais: Opcao[];
   setores: OpcaoSetor[];
+  setoresGestor?: Opcao[];
 }) {
   return (
     <Table>
@@ -75,7 +77,12 @@ export function TabelaPessoas({
               </Badge>
             </TableCell>
             <TableCell>
-              <CorrigirPessoa pessoa={p} filiais={filiais} setores={setores} />
+              <CorrigirPessoa
+                pessoa={p}
+                filiais={filiais}
+                setores={setores}
+                setoresGestor={setoresGestor}
+              />
             </TableCell>
           </TableRow>
         ))}
@@ -100,12 +107,13 @@ export async function AbaPessoas({
   };
   let dados;
   try {
-    const [lista, filiais, setores] = await Promise.all([
+    const [lista, filiais, setores, setoresGestor] = await Promise.all([
       api.pessoas(filtro),
       api.filiais(),
       api.setores().catch(() => []),
+      api.setoresGestor().catch(() => []),
     ]);
-    dados = { lista, filiais, setores };
+    dados = { lista, filiais, setores, setoresGestor };
   } catch {
     return (
       <EstadoVazio
@@ -114,7 +122,7 @@ export async function AbaPessoas({
       />
     );
   }
-  const { lista, filiais, setores } = dados;
+  const { lista, filiais, setores, setoresGestor } = dados;
   return (
     <div className="flex flex-col gap-4">
       <form method="get" className="flex flex-wrap items-end gap-3">
@@ -156,7 +164,12 @@ export async function AbaPessoas({
       {lista.itens.length === 0 ? (
         <EstadoVazio titulo="Ninguém por aqui" descricao="Nenhuma pessoa com esses filtros." />
       ) : (
-        <TabelaPessoas lista={lista} filiais={filiais} setores={setores} />
+        <TabelaPessoas
+          lista={lista}
+          filiais={filiais}
+          setores={setores}
+          setoresGestor={setoresGestor}
+        />
       )}
       <Paginacao
         pagina={lista.pagina}
