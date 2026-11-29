@@ -34,6 +34,14 @@ describe('menuGestao', () => {
     expect(temPapel(null)).toBe(true);
   });
 
+  it('visão personalizada só para gestão de frota e diretoria', () => {
+    expect(hrefs('gestao_frota')).toContain('/visao-personalizada');
+    expect(hrefs('diretoria')).toContain('/visao-personalizada');
+    for (const papel of ['gestor_filial', 'condutor', 'financeiro', 'admin_ti']) {
+      expect(hrefs(papel)).not.toContain('/visao-personalizada');
+    }
+  });
+
   it('admin de TI vê Configurações mas não Veículos', () => {
     expect(hrefs('admin_ti')).toContain('/configuracoes/whatsapp');
     expect(hrefs('admin_ti')).not.toContain('/veiculos');

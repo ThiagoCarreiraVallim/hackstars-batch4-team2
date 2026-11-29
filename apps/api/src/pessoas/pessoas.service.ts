@@ -1,11 +1,17 @@
-import { variantesTelefoneE164 } from '@frota/domain';
+import { dentroDoEscopo, formatarCelular, mascararCelular } from '@frota/auth';
+import { situacaoVencimento, variantesTelefoneE164 } from '@frota/domain';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Escopo } from '../auth/escopo';
+import { atorId, type Autenticado } from '../auth/usuario-atual';
 import { diaIso } from '../comum/datas';
+import { revelarDadosPessoais } from '../comum/dados-pessoais';
 import { mascararDadosPessoais } from '../comum/lgpd';
 import { AuditoriaService } from '../core/auditoria.service';
 import { PessoasRepositorio, type LinhaPessoa } from './pessoas.repositorio';
 import type {
   AtualizarTelefone,
+  ConsultaFicha,
+  FichaPessoa,
   NovoTelefone,
   PessoaResposta,
   TelefoneResposta,
@@ -108,5 +114,59 @@ export class PessoasService {
 
   private async garantirPessoa(pessoaId: string) {
     if (!(await this.repo.existe(pessoaId))) throw new NotFoundException('Pessoa não encontrada.');
+  }
+
+  /**
+   * Ficha da pessoa para a gestão. C4: fora da área da sessão = 404. LGPD: CPF, CNH e
+   * telefones mascarados, salvo `revelar` com `dados_pessoais:ler` (fica no audit_log).
+   */
+  async ficha(
+    pessoaId: string,
+    { revelar }: ConsultaFicha,
+    usuario: Autenticado,
+    escopo: Escopo = {},
+    agora = new Date(),
+  ): Promise<FichaPessoa> {
+    const linha = await this.repo.ficha(pessoaId);
+    if (!linha || !dentroDoEscopo(linha.pessoa, escopo)) {
+      throw new NotFoundException('Pessoa não encontrada.');
+    }
+    const semMascara = revelarDadosPessoais(usuario, revelar);
+    if (semMascara) {
+      await this.auditoria.registrar({
+        atorId: atorId(usuario),
+        acao: 'pessoa.dados_pessoais_lidos',
+        entidade: 'pessoa',
+        entidadeId: pessoaId,
+        dados: { campos: ['cpf', 'cnh', 'telefones'] },
+      });
+    }
+    const { pessoa: p } = linha;
+    const documentos = { cpf: p.cpf, cnh: p.cnh };
+    return {
+      id: p.id,
+      nome: p.nome,
+      papel: p.papel,
+      cargo: p.cargo,
+      filialId: p.filialId,
+      filial: linha.filial,
+      departamentoId: p.departamentoId,
+      departamento: linha.departamento,
+      ...(semMascara ? documentos : mascararDadosPessoais(documentos)),
+      cnhValidade: diaIso(p.cnhValidade),
+      alertaCnh: situacaoVencimento(p.cnhValidade, agora, 30),
+      ativo: p.ativo,
+      cadastroBloqueado: p.cadastroBloqueado,
+      telefones: linha.telefones.map((t) => ({
+        id: t.id,
+        numero: semMascara ? formatarCelular(t.telefone) : mascararCelular(t.telefone),
+        principal: t.principal,
+        verificado: t.verificado,
+      })),
+      veiculos: linha.veiculos,
+      posseAtual: linha.posseAtual,
+      dadosVisiveis: semMascara,
+      simulado: p.simulado,
+    };
   }
 }

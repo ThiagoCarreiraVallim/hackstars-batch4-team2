@@ -1,0 +1,72 @@
+// Respostas da API em snake_case, como o NestJS devolve. Dados FICTÍCIOS (nada de pessoa real).
+export const VEICULO_ID = '11111111-1111-4111-8111-111111111111';
+export const PESSOA_ID = '22222222-2222-4222-8222-222222222222';
+export const FILIAL_ID = '33333333-3333-4333-8333-333333333333';
+
+export const ordemApi = (extra: Record<string, unknown> = {}) => ({
+  id: '44444444-4444-4444-8444-444444444444',
+  codigo: 'OS-20261128-0003',
+  tipo: 'manutencao',
+  situacao: 'aberta',
+  prioridade: 'media',
+  veiculo_id: VEICULO_ID,
+  placa: 'TST1A23',
+  filial_id: FILIAL_ID,
+  chamado_id: null,
+  chamado_protocolo: null,
+  atendimento_id: null,
+  titulo: 'Troca de pastilha',
+  descricao: null,
+  prestador: 'Oficina Teste',
+  responsavel: null,
+  km: 18_000,
+  km_faturado: null,
+  valor_previsto: 350,
+  valor_final: null,
+  aberta_em: '2026-11-28T12:00:00.000Z',
+  prazo: '2026-12-01',
+  prazo_situacao: { situacao: 'vencendo', dias: 3, motivo: 'Vence em 3 dias.' },
+  concluida_em: null,
+  criado_por: 'sub-teste',
+  criado_por_nome: 'Fulano Teste',
+  simulado: true,
+  criado_em: '2026-11-28T12:00:00.000Z',
+  atualizado_em: '2026-11-28T12:00:00.000Z',
+  ...extra,
+});
+
+export const fichaApi = (extra: Record<string, unknown> = {}) => ({
+  id: PESSOA_ID,
+  nome: 'Fulano Teste',
+  papel: 'condutor',
+  cargo: 'Técnico',
+  filial_id: FILIAL_ID,
+  filial: 'Filial Teste',
+  departamento_id: null,
+  departamento: null,
+  cpf: '***.456.789-**',
+  cnh: '*******8901',
+  cnh_validade: '2030-08-15',
+  alerta_cnh: { situacao: 'em_dia', dias: 1356, motivo: 'Vence em 1356 dias.' },
+  ativo: true,
+  cadastro_bloqueado: false,
+  telefones: [
+    {
+      id: '55555555-5555-4555-8555-555555555555',
+      numero: '(66) •••••-0001',
+      principal: true,
+      verificado: true,
+    },
+    {
+      id: '66666666-6666-4666-8666-666666666666',
+      numero: '(66) •••••-0002',
+      principal: false,
+      verificado: false,
+    },
+  ],
+  veiculos: [{ id: VEICULO_ID, placa: 'TST1A23', principal: true }],
+  posse_atual: { veiculo_id: VEICULO_ID, placa: 'TST1A23', inicio: '2026-11-27T11:00:00.000Z' },
+  dados_visiveis: false,
+  simulado: true,
+  ...extra,
+});

@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { PessoasRepositorio, type LinhaPessoa } from '../pessoas/pessoas.repositorio';
+import {
+  PessoasRepositorio,
+  type FichaLinha,
+  type LinhaPessoa,
+} from '../pessoas/pessoas.repositorio';
 import type { AtualizarTelefone, NovoTelefone, TelefoneResposta } from '../pessoas/pessoas.schema';
 import { THIAGO } from './cenario';
 
@@ -94,5 +98,22 @@ export class PessoasRepositorioFalso extends PessoasRepositorio {
     if (i < 0) return false;
     this.telefonesLista.splice(i, 1);
     return true;
+  }
+
+  /** Veículos e posse aberta da ficha (por pessoa); o resto vem das linhas. */
+  readonly extrasFicha = new Map<string, Pick<FichaLinha, 'veiculos' | 'posseAtual'>>();
+
+  async ficha(pessoaId: string): Promise<FichaLinha | null> {
+    const pessoa = this.linhas.find((p) => p.id === pessoaId);
+    if (!pessoa) return null;
+    return {
+      pessoa,
+      filial: 'Sinop',
+      departamento: null,
+      telefones: await this.telefones(pessoaId),
+      veiculos: [],
+      posseAtual: null,
+      ...this.extrasFicha.get(pessoaId),
+    };
   }
 }

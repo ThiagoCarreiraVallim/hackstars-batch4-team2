@@ -11,6 +11,7 @@ import { NotaFrotaModule } from './nota-frota/nota-frota.module';
 import { PainelModule } from './painel/painel.module';
 import { SaudeController } from './saude/saude.controller';
 import { VeiculosModule } from './veiculos/veiculos.module';
+import { VisoesSalvasModule } from './visoes-salvas/visoes-salvas.module';
 
 describe('AppModule', () => {
   it('registra core, auth, veiculos e o health check', () => {
@@ -20,7 +21,13 @@ describe('AppModule', () => {
     );
     expect(modulo.imports).toContain(GestaoUsuariosModule);
     expect(modulo.imports).toEqual(
-      expect.arrayContaining([MetasModule, NotaFrotaModule, DiretoriaModule, EmprestimosModule]),
+      expect.arrayContaining([
+        MetasModule,
+        NotaFrotaModule,
+        DiretoriaModule,
+        EmprestimosModule,
+        VisoesSalvasModule,
+      ]),
     );
     expect(modulo.controllers).toEqual([SaudeController]);
   });

@@ -30,6 +30,19 @@ describeComBanco('ManutencaoRepositorioDrizzle (Postgres real)', () => {
       filtrosOrdensSchema.parse({ busca: 'OS-20310115', desde: '2031-01-15', ate: '2031-01-15' }),
     );
     expect(lista.length).toBeGreaterThanOrEqual(2);
+    expect(lista[0]).toMatchObject({ chamadoProtocolo: null, criadoPorNome: null });
+    expect(lista[0]).toHaveProperty('departamentoId');
+    // C4: restrição de outra filial não traz as OS do Polo; a da filial dele traz
+    const filtro = filtrosOrdensSchema.parse({ busca: 'OS-20310115' });
+    const base = { incluirSemDepartamento: false, vazio: false };
+    const fora = await repo.ordens(filtro, {
+      ...base,
+      filialIds: ['00000000-0000-4000-8000-000000000000'],
+    });
+    expect(fora.filter((o) => o.id === a.id)).toEqual([]);
+    const dentro = await repo.ordens(filtro, { ...base, filialIds: [v.filialId] });
+    expect(dentro.some((o) => o.id === a.id)).toBe(true);
+    expect(await repo.ordens(filtro, { ...base, vazio: true })).toEqual([]);
 
     const revisao = await repo.criarRevisao(
       { veiculoId: v.id, descricao: 'Teste', kmPrevisto: 99_000 },

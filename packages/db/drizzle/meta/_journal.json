@@ -141,6 +141,13 @@
       "when": 1795935799939,
       "tag": "0019_veiculo_condutores_crlv",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795939200830,
+      "tag": "0020_visoes_salvas",
+      "breakpoints": true
     }
   ]
 }

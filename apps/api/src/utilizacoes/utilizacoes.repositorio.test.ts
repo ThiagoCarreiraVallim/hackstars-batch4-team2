@@ -105,4 +105,23 @@ describeComBanco('UtilizacoesRepositorioDrizzle (Postgres real)', () => {
       (await repo.listar(filtrosUtilizacoesSchema.parse({ veiculoId: v, tipo: 'retorno' }))).length,
     ).toBeGreaterThan(0);
   });
+
+  it('posses com o nome de quem está com o veículo e restrição C4; área e aptidão', async () => {
+    const v = VEICULOS.strada;
+    const area = (await repo.veiculoArea(v))!;
+    expect(area).toMatchObject({ id: v, filialId: expect.any(String) });
+    expect(await repo.veiculoArea('00000000-0000-4000-8000-000000000999')).toBeNull();
+    const base = { incluirSemDepartamento: false, vazio: false };
+    const filtro = filtrosPossesSchema.parse({ veiculoId: v, abertas: 'true' });
+    const [aberta] = await repo.posses(filtro, { ...base, filialIds: [area.filialId] });
+    expect(aberta).toMatchObject({ veiculoId: v, condutorNome: expect.any(String) });
+    expect(
+      await repo.posses(filtro, { ...base, filialIds: ['00000000-0000-4000-8000-000000000000'] }),
+    ).toEqual([]);
+    expect(await repo.posses(filtro, { ...base, vazio: true })).toEqual([]);
+
+    const maria = await repo.condutorPassagem(PESSOAS.maria);
+    expect(maria).toMatchObject({ id: PESSOAS.maria, ativo: true, filialId: expect.any(String) });
+    expect(await repo.condutorPassagem('00000000-0000-4000-8000-000000000999')).toBeNull();
+  });
 });

@@ -113,6 +113,19 @@ describe('schema do banco × domínio', () => {
     expect(config.foreignKeys.map((f) => f.onDelete)).toContain('cascade');
   });
 
+  it('visoes_salvas: nome único por pessoa (sem caixa) e cascata no usuário', () => {
+    const config = getTableConfig(schema.visoesSalvas);
+    expect(config.indexes.map((i) => i.config.name)).toEqual(
+      expect.arrayContaining(['visoes_salvas_usuario_nome_uq', 'visoes_salvas_usuario_idx']),
+    );
+    expect(
+      config.indexes.find((i) => i.config.name === 'visoes_salvas_usuario_nome_uq')?.config.unique,
+    ).toBe(true);
+    expect(config.foreignKeys.map((f) => f.onDelete)).toEqual(['cascade']);
+    expect(config.checks.map((c) => c.name)).toContain('visoes_salvas_nome_ck');
+    expect(schema.visoesSalvas.config.notNull).toBe(true);
+  });
+
   it('registros gravados pelo agente têm id_mensagem único (idempotência)', () => {
     for (const tabela of [
       schema.atendimentos,

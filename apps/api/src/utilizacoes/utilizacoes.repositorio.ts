@@ -1,8 +1,10 @@
-import { possesVeiculo, utilizacoes, veiculos, type Db } from '@frota/db';
+import type { Restricao } from '@frota/auth';
+import { condutores, possesVeiculo, utilizacoes, veiculos, type Db } from '@frota/db';
 import { decidirPosse, type DecisaoPosse } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, isNull, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import { gravarKm } from '../km-registros/km';
 import type {
@@ -10,6 +12,7 @@ import type {
   FiltrosPosses,
   FiltrosUtilizacoes,
   Passagem,
+  PosseListada,
   PosseResposta,
   UtilizacaoResposta,
 } from './utilizacoes.schema';
@@ -27,6 +30,23 @@ export interface ResultadoPassagem {
   decisao: DecisaoPosse;
 }
 
+/** Filial e setor do veículo (C4). */
+export interface VeiculoArea {
+  id: string;
+  filialId: string;
+  departamentoId: string | null;
+}
+
+/** O que decide se a pessoa pode receber o veículo numa passagem. */
+export interface CondutorPassagem {
+  id: string;
+  filialId: string;
+  departamentoId: string | null;
+  ativo: boolean;
+  cadastroBloqueado: boolean;
+  cnhValidade: Date | null;
+}
+
 export abstract class UtilizacoesRepositorio {
   abstract porIdMensagem(idMensagem: string): Promise<UtilizacaoResposta | null>;
   abstract posseAberta(veiculoId: string): Promise<PosseResposta | null>;
@@ -34,7 +54,10 @@ export abstract class UtilizacoesRepositorio {
   abstract registrar(dados: CriarUtilizacao, agora: Date): Promise<ResultadoUtilizacao>;
   abstract listar(filtros: FiltrosUtilizacoes): Promise<UtilizacaoResposta[]>;
   abstract passar(dados: Passagem, agora: Date): Promise<ResultadoPassagem>;
-  abstract posses(filtros: FiltrosPosses): Promise<PosseResposta[]>;
+  /** `area` = restrição C4 já resolvida (filial e setor do veículo). */
+  abstract posses(filtros: FiltrosPosses, area?: Restricao): Promise<PosseListada[]>;
+  abstract veiculoArea(veiculoId: string): Promise<VeiculoArea | null>;
+  abstract condutorPassagem(condutorId: string): Promise<CondutorPassagem | null>;
 }
 
 export function paraUtilizacao(u: typeof utilizacoes.$inferSelect): UtilizacaoResposta {
@@ -285,12 +308,18 @@ export class UtilizacoesRepositorioDrizzle extends UtilizacoesRepositorio {
     });
   }
 
-  async posses(f: FiltrosPosses) {
+  async posses(f: FiltrosPosses, area: Restricao = SEM_RESTRICAO) {
     const linhas = await this.db
-      .select()
+      .select({ p: possesVeiculo, condutorNome: condutores.nome })
       .from(possesVeiculo)
+      .innerJoin(veiculos, eq(veiculos.id, possesVeiculo.veiculoId))
+      .innerJoin(condutores, eq(condutores.id, possesVeiculo.condutorId))
       .where(
         and(
+          condicaoDeArea(area, {
+            filialId: veiculos.filialId,
+            departamentoId: veiculos.departamentoId,
+          }),
           f.veiculoId ? eq(possesVeiculo.veiculoId, f.veiculoId) : undefined,
           f.condutorId ? eq(possesVeiculo.condutorId, f.condutorId) : undefined,
           f.abertas ? isNull(possesVeiculo.fim) : undefined,
@@ -298,6 +327,33 @@ export class UtilizacoesRepositorioDrizzle extends UtilizacoesRepositorio {
       )
       .orderBy(desc(possesVeiculo.inicio))
       .limit(f.limite);
-    return linhas.map(paraPosse);
+    return linhas.map(({ p, condutorNome }) => ({ ...paraPosse(p), condutorNome }));
+  }
+
+  async veiculoArea(veiculoId: string) {
+    const [v] = await this.db
+      .select({
+        id: veiculos.id,
+        filialId: veiculos.filialId,
+        departamentoId: veiculos.departamentoId,
+      })
+      .from(veiculos)
+      .where(eq(veiculos.id, veiculoId));
+    return v ?? null;
+  }
+
+  async condutorPassagem(condutorId: string) {
+    const [c] = await this.db
+      .select({
+        id: condutores.id,
+        filialId: condutores.filialId,
+        departamentoId: condutores.departamentoId,
+        ativo: condutores.ativo,
+        cadastroBloqueado: condutores.cadastroBloqueado,
+        cnhValidade: condutores.cnhValidade,
+      })
+      .from(condutores)
+      .where(eq(condutores.id, condutorId));
+    return c ?? null;
   }
 }
