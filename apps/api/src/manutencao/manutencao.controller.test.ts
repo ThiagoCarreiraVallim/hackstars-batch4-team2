@@ -5,6 +5,9 @@ import { ManutencaoRepositorio } from './manutencao.repositorio';
 
 const V = 'c1000000-0000-4000-8000-000000000005';
 const AGORA = new Date('2026-11-28T15:00:00Z');
+const FROTA = 'Bearer jwt:sub-frota:gestao_frota';
+const FILIAL = 'Bearer jwt:sub-filial:gestor_filial';
+const CONDUTOR = 'Bearer jwt:sub-condutor:condutor';
 
 describe('ManutencaoController (HTTP)', () => {
   let t: AppModulo;
@@ -38,6 +41,12 @@ describe('ManutencaoController (HTTP)', () => {
 
   beforeAll(async () => {
     t = await criarAppModulo(ManutencaoModule, [[ManutencaoRepositorio, repo]]);
+    await t.usuarios.salvarDoLogto({
+      logtoId: 'sub-filial',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: 'f1',
+    });
   });
   afterAll(() => t.fechar());
 
@@ -45,7 +54,7 @@ describe('ManutencaoController (HTTP)', () => {
     const r = await t
       .http()
       .post('/ordens-servico')
-      .set('Authorization', TOKEN_SERVICO)
+      .set('Authorization', FROTA)
       .send({
         tipo: 'manutencao',
         titulo: 'Pneu',
@@ -62,19 +71,40 @@ describe('ManutencaoController (HTTP)', () => {
     await t
       .http()
       .post('/ordens-servico')
-      .set('Authorization', TOKEN_SERVICO)
+      .set('Authorization', FROTA)
       .send({ tipo: 'x' })
       .expect(400);
-    await t
-      .http()
-      .get('/ordens-servico?situacao=aberta')
-      .set('Authorization', TOKEN_SERVICO)
-      .expect(200);
+    await t.http().get('/ordens-servico?situacao=aberta').set('Authorization', FROTA).expect(200);
     await t
       .http()
       .get('/ordens-servico/00000000-0000-4000-8000-000000000001')
-      .set('Authorization', TOKEN_SERVICO)
+      .set('Authorization', FROTA)
       .expect(404);
+  });
+
+  it('ordens de serviço: permissão por escopo e área do gestor de filial (C4)', async () => {
+    await t.http().get('/ordens-servico').set('Authorization', TOKEN_SERVICO).expect(403);
+    await t.http().get('/ordens-servico').set('Authorization', CONDUTOR).expect(403);
+    await t
+      .http()
+      .post('/ordens-servico')
+      .set('Authorization', FILIAL)
+      .send({ tipo: 'manutencao', titulo: 'Pneu' })
+      .expect(403);
+    repo.ordens.mockClear();
+    await t.http().get('/ordens-servico').set('Authorization', FILIAL).expect(200);
+    expect(repo.ordens).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ filialIds: ['f1'] }),
+    );
+    repo.ordens.mockClear();
+    const fora = await t
+      .http()
+      .get('/ordens-servico?filial_id=00000000-0000-4000-8000-0000000000f2')
+      .set('Authorization', FILIAL)
+      .expect(200);
+    expect(fora.body).toEqual([]);
+    expect(repo.ordens).not.toHaveBeenCalled();
   });
 
   it('manutenções e revisões', async () => {

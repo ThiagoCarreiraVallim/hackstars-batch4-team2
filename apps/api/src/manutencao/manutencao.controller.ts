@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { escopoDaSessao } from '../auth/escopo';
+import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { idPipe, respostaLista, respostaUm } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
 import { ManutencaoService } from './manutencao.service';
@@ -35,28 +36,38 @@ export class ManutencaoController {
   constructor(private readonly servico: ManutencaoService) {}
 
   @Get('ordens-servico')
-  @ApiOperation({ summary: 'Ordens de serviço (cadastro manual da gestão)' })
+  @ExigeEscopo('manutencoes:ler')
+  @ApiOperation({
+    summary: 'Ordens de serviço (cadastro manual da gestão)',
+    description: 'C4: o gestor de filial vê as OS da filial e dos setores dele.',
+  })
   @ApiConsultaZod(filtrosOrdensSchema)
   @ApiOkResponse(respostaLista(ordemRespostaSchema))
-  ordens(@Query(new ZodPipe(filtrosOrdensSchema)) f: FiltrosOrdens) {
-    return this.servico.ordens(f);
+  ordens(
+    @Query(new ZodPipe(filtrosOrdensSchema)) f: FiltrosOrdens,
+    @UsuarioAtual() u: Autenticado,
+  ) {
+    return this.servico.ordens(f, new Date(), escopoDaSessao(u));
   }
 
   @Get('ordens-servico/:id')
+  @ExigeEscopo('manutencoes:ler')
   @ApiOkResponse(respostaUm(ordemRespostaSchema))
-  ordem(@Param('id', idPipe) id: string) {
-    return this.servico.ordemDetalhe(id);
+  ordem(@Param('id', idPipe) id: string, @UsuarioAtual() u: Autenticado) {
+    return this.servico.ordemDetalhe(id, new Date(), escopoDaSessao(u));
   }
 
   @Post('ordens-servico')
+  @ExigeEscopo('manutencoes:editar')
   @ApiOperation({ summary: 'Abre OS (código OS-AAAAMMDD-NNNN gerado)' })
   @ApiCorpoZod(criarOrdemSchema)
   @ApiOkResponse(respostaUm(ordemRespostaSchema))
   criarOrdem(@Body(new ZodPipe(criarOrdemSchema)) d: CriarOrdem, @UsuarioAtual() u: Autenticado) {
-    return this.servico.criarOrdem(d, atorId(u));
+    return this.servico.criarOrdem(d, atorId(u), new Date(), escopoDaSessao(u));
   }
 
   @Patch('ordens-servico/:id')
+  @ExigeEscopo('manutencoes:editar')
   @ApiOperation({ summary: 'Atualiza OS (situação concluida grava concluida_em)' })
   @ApiCorpoZod(atualizarOrdemSchema)
   @ApiOkResponse(respostaUm(ordemRespostaSchema))
@@ -65,7 +76,7 @@ export class ManutencaoController {
     @Body(new ZodPipe(atualizarOrdemSchema)) d: AtualizarOrdem,
     @UsuarioAtual() u: Autenticado,
   ) {
-    return this.servico.atualizarOrdem(id, d, atorId(u));
+    return this.servico.atualizarOrdem(id, d, atorId(u), new Date(), escopoDaSessao(u));
   }
 
   @Get('manutencoes')

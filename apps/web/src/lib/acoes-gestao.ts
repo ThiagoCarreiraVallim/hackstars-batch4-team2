@@ -3,14 +3,8 @@
 // Server Actions dos cadastros da gestão (mock em memória até a API existir). A permissão é
 // checada aqui, no servidor; esconder o formulário não basta.
 import { can, type Scope } from '@frota/auth';
-import {
-  cadastrarSubunidade,
-  criarOrdemServico,
-  salvarRegrasAbastecimento,
-  TIPO_SUBUNIDADE_ROTULOS,
-} from './dados';
+import { cadastrarSubunidade, salvarRegrasAbastecimento, TIPO_SUBUNIDADE_ROTULOS } from './dados';
 import type { EstadoForm } from './estado-form';
-import { formatarPlaca } from './formatar';
 import { obterSessao } from './sessao';
 
 const campos = (form: FormData): Record<string, string> =>
@@ -33,15 +27,6 @@ const SEM_PERMISSAO: EstadoForm = {
   mensagem: 'Seu perfil não pode fazer este cadastro.',
 };
 const CONFIRA = 'Confira os campos marcados.';
-
-export async function acaoCadastrarOs(_: EstadoForm, form: FormData): Promise<EstadoForm> {
-  const nome = await autor('manutencoes:editar');
-  if (!nome) return SEM_PERMISSAO;
-  const r = await criarOrdemServico(campos(form), nome);
-  if (!r.ok) return { ok: false, mensagem: CONFIRA, erros: r.erros };
-  await revalidar('/chamados');
-  return { ok: true, mensagem: `OS #${r.os.numero} cadastrada para ${formatarPlaca(r.os.placa)}.` };
-}
 
 export async function acaoSalvarRegras(_: EstadoForm, form: FormData): Promise<EstadoForm> {
   const nome = await autor('veiculos:editar');

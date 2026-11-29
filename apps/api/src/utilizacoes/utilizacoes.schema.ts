@@ -71,6 +71,10 @@ export const posseRespostaSchema = z.object({
 });
 export type PosseResposta = z.output<typeof posseRespostaSchema>;
 
+/** GET /posses: a posse com o nome de quem estava com o veículo (para a tela). */
+export const posseListadaSchema = posseRespostaSchema.extend({ condutorNome: z.string() });
+export type PosseListada = z.output<typeof posseListadaSchema>;
+
 /** Resultado do "peguei"/"devolvi": a utilização e a posse depois dela. */
 export const utilizacaoRegistradaSchema = utilizacaoRespostaSchema.extend({
   posse: posseRespostaSchema.nullable(),

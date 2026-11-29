@@ -23,6 +23,7 @@ const ORDEM: OrdemLinha = {
   placa: 'RQP3E45',
   filialId: 'f1',
   chamadoId: null,
+  chamadoProtocolo: null,
   atendimentoId: null,
   titulo: 'Troca de óleo',
   descricao: null,
@@ -36,6 +37,8 @@ const ORDEM: OrdemLinha = {
   prazo: new Date('2026-11-29T00:00:00Z'),
   concluidaEm: null,
   criadoPor: 's',
+  criadoPorNome: null,
+  departamentoId: null,
   simulado: false,
   criadoEm: AGORA,
   atualizadoEm: AGORA,
@@ -147,6 +150,41 @@ describe('ManutencaoService', () => {
       NotFoundException,
     );
     expect((await s.ordemDetalhe('o1', AGORA)).codigo).toBe('OS-20261128-0001');
+  });
+
+  it('OS no escopo C4: lista restrita, detalhe e veículo de fora viram 404/400', async () => {
+    const filial = { filialIds: ['f1'] };
+    const [o] = await s.ordens({ limite: 10, offset: 0 }, AGORA, filial);
+    expect(o).not.toHaveProperty('departamentoId');
+    expect(repo.ordens).toHaveBeenLastCalledWith(
+      { limite: 10, offset: 0 },
+      expect.objectContaining({ filialIds: ['f1'], vazio: false }),
+    );
+    repo.ordens!.mockClear();
+    expect(await s.ordens({ filialId: 'f2', limite: 10, offset: 0 }, AGORA, filial)).toEqual([]);
+    expect(repo.ordens).not.toHaveBeenCalled();
+
+    const outra = { filialIds: ['f2'] };
+    await expect(s.ordemDetalhe('o1', AGORA, outra)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(s.atualizarOrdem('o1', { titulo: 'y' }, 's', AGORA, outra)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(
+      s.criarOrdem(
+        criarOrdemSchema.parse({ tipo: 'manutencao', titulo: 'X', veiculoId: V }),
+        's',
+        AGORA,
+        outra,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    // sem veículo, a filial informada precisa estar na área
+    await expect(
+      s.criarOrdem(criarOrdemSchema.parse({ tipo: 'outro', titulo: 'X' }), 's', AGORA, outra),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      s.atualizarOrdem('o1', { filialId: 'f9' }, 's', AGORA, filial),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect((await s.ordemDetalhe('o1', AGORA, filial)).id).toBe('o1');
   });
 
   it('manutenção: data como dia, baixa de revisão do mesmo veículo e auditoria', async () => {

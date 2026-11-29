@@ -5,9 +5,8 @@ const obterSessao = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('./sessao', () => ({ obterSessao }));
 
-const { acaoCadastrarOs, acaoCadastrarSubunidade, acaoSalvarRegras } =
-  await import('./acoes-gestao');
-const { reiniciarConfiguracoes, reiniciarOrdensServico } = await import('./dados');
+const { acaoCadastrarSubunidade, acaoSalvarRegras } = await import('./acoes-gestao');
+const { reiniciarConfiguracoes } = await import('./dados');
 
 const form = (dados: Record<string, string>) => {
   const f = new FormData();
@@ -19,40 +18,13 @@ const inicial = { ok: null };
 
 describe('ações da gestão', () => {
   beforeEach(() => {
-    reiniciarOrdensServico();
     reiniciarConfiguracoes();
     obterSessao.mockResolvedValue(gestora);
   });
   afterEach(() => vi.clearAllMocks());
 
-  it('cadastra OS e revalida o quadro de chamados', async () => {
-    const r = await acaoCadastrarOs(
-      inicial,
-      form({
-        placa: 'QBX4F21',
-        tipo: 'corretiva',
-        descricao: 'Troca da bateria',
-        prestador: '',
-        custo: '650',
-        km: '',
-        data: '2026-11-28',
-        chamado: '',
-      }),
-    );
-    expect(r).toEqual({ ok: true, mensagem: 'OS #1044 cadastrada para QBX-4F21.' });
-    expect(revalidatePath).toHaveBeenCalledWith('/chamados');
-  });
-
-  it('devolve erros por campo sem revalidar', async () => {
-    const r = await acaoCadastrarOs(inicial, form({ placa: 'x' }));
-    expect(r.ok).toBe(false);
-    expect(r.erros?.placa).toBeDefined();
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
   it('nega sem o escopo, no servidor', async () => {
     obterSessao.mockResolvedValue({ id: 'u2', nome: 'João', roles: ['condutor'] });
-    expect((await acaoCadastrarOs(inicial, form({}))).ok).toBe(false);
     expect((await acaoSalvarRegras(inicial, form({}))).mensagem).toContain('não pode');
     obterSessao.mockResolvedValue(null);
     expect((await acaoCadastrarSubunidade(inicial, form({}))).ok).toBe(false);

@@ -1,6 +1,7 @@
 // Cliente da API (apps/api) para o app do condutor (/campo). Roda só no servidor do Next: o
 // token do Logto não vai ao navegador. Toda resposta passa por zod (R7) e sai em camelCase
 // (a API fala snake_case). Mesmo padrão de lib/usuarios (urlDaApi e token do recurso da API).
+import type { NIVEIS_COMBUSTIVEL, UTILIZACAO_TIPOS } from '@frota/domain';
 import {
   ABASTECIMENTO_STATUS,
   CHAMADO_STATUS,
@@ -352,6 +353,59 @@ export const cotaSchema = z
   }));
 export type CotaPessoaCampo = z.output<typeof cotaSchema>;
 
+/** GET /posses: período de posse com o nome de quem está com o veículo. */
+export const posseSchema = z
+  .object({
+    id: z.string(),
+    veiculo_id: z.string(),
+    condutor_id: z.string(),
+    condutor_nome: z.string(),
+    inicio: data,
+    km_inicio: numeroOpcional,
+  })
+  .transform((p) => ({
+    id: p.id,
+    veiculoId: p.veiculo_id,
+    condutorId: p.condutor_id,
+    condutorNome: p.condutor_nome,
+    inicio: p.inicio,
+    kmInicio: p.km_inicio,
+  }));
+export type PosseCampo = z.output<typeof posseSchema>;
+
+export const SITUACOES_CNH_CAMPO = ['valida', 'vence_30d', 'vencida', 'sem_dado'] as const;
+
+/** GET /veiculos/:id/condutores: quem pode receber o veículo numa passagem. */
+export const condutorVeiculoSchema = z
+  .object({
+    pessoa_id: z.string(),
+    nome: z.string(),
+    principal: z.boolean(),
+    cnh_validade: textoOpcional,
+    cnh_situacao: z.enum(SITUACOES_CNH_CAMPO),
+  })
+  .transform((c) => ({
+    pessoaId: c.pessoa_id,
+    nome: c.nome,
+    principal: c.principal,
+    cnhValidade: c.cnh_validade,
+    cnhSituacao: c.cnh_situacao,
+  }));
+export type CondutorVeiculoCampo = z.output<typeof condutorVeiculoSchema>;
+
+/** Corpo do POST /utilizacoes (snake_case). */
+export interface NovaUtilizacaoCampo {
+  veiculo_id: string;
+  condutor_id: string;
+  tipo: (typeof UTILIZACAO_TIPOS)[number];
+  km: number;
+  combustivel: (typeof NIVEIS_COMBUSTIVEL)[number];
+  itinerario?: string;
+  finalidade?: string;
+  declaracao_devolucao?: boolean;
+  origem: 'web';
+}
+
 type Query = Record<string, string | number | undefined>;
 
 function montarQuery(q: Query = {}): string {
@@ -469,6 +523,30 @@ export class CampoApi {
   async cotaPessoa(pessoaId: string): Promise<CotaPessoaCampo | null> {
     const r = await this.talvez('GET', `/pessoas/${id(pessoaId)}/cota-combustivel`);
     return r === null ? null : cotaSchema.parse(r);
+  }
+
+  /** Período de posse aberto do veículo (com quem ele está agora); null = nenhum. */
+  async posseAberta(veiculoId: string): Promise<PosseCampo | null> {
+    const q = montarQuery({ veiculo_id: veiculoId, abertas: 'true', limite: 1 });
+    const [posse] = z.array(posseSchema).parse(await this.chamar('GET', `/posses${q}`));
+    return posse ?? null;
+  }
+
+  /** Condutores vinculados ao veículo (sem CPF nem número da CNH). */
+  async condutoresDoVeiculo(veiculoId: string): Promise<CondutorVeiculoCampo[]> {
+    return z
+      .array(condutorVeiculoSchema)
+      .parse(await this.chamar('GET', `/veiculos/${id(veiculoId)}/condutores`));
+  }
+
+  /** "Peguei" (saida) ou "devolvi" (retorno). `chave` = Idempotency-Key (duplo toque). */
+  async registrarUtilizacao(corpo: NovaUtilizacaoCampo, chave: string): Promise<void> {
+    await this.chamar('POST', '/utilizacoes', corpo, { 'idempotency-key': chave });
+  }
+
+  /** Passa o veículo a outro condutor (encerra a posse de quem entrega). */
+  async passarVeiculo(corpo: { veiculo_id: string; para_condutor_id: string; km: number }) {
+    await this.chamar('POST', '/posses/passagem', corpo);
   }
 
   private async talvez(metodo: string, caminho: string): Promise<unknown> {

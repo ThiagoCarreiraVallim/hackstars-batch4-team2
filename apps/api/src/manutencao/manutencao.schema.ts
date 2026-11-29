@@ -81,6 +81,8 @@ export const ordemRespostaSchema = z.object({
   placa: z.string().nullable(),
   filialId: z.uuid().nullable(),
   chamadoId: z.uuid().nullable(),
+  /** Protocolo do chamado de origem (OS-AAAAMMDD-NNNN), para a tela. */
+  chamadoProtocolo: z.string().nullable(),
   atendimentoId: z.uuid().nullable(),
   titulo: z.string(),
   descricao: z.string().nullable(),
@@ -96,12 +98,18 @@ export const ordemRespostaSchema = z.object({
   prazoSituacao: vencimentoSchema.nullable(),
   concluidaEm: z.date().nullable(),
   criadoPor: z.string(),
+  /** Nome de quem abriu (tabela `usuarios`); null = token de serviço ou usuário sem nome. */
+  criadoPorNome: z.string().nullable(),
   simulado: z.boolean(),
   criadoEm: z.date(),
   atualizadoEm: z.date(),
 });
 export type OrdemResposta = z.output<typeof ordemRespostaSchema>;
-export type OrdemLinha = Omit<OrdemResposta, 'prazo' | 'prazoSituacao'> & { prazo: Date | null };
+/** Linha do repositório; `departamentoId` (do veículo) serve só ao escopo C4. */
+export type OrdemLinha = Omit<OrdemResposta, 'prazo' | 'prazoSituacao'> & {
+  prazo: Date | null;
+  departamentoId: string | null;
+};
 
 // --- manutenções -----------------------------------------------------------------------
 

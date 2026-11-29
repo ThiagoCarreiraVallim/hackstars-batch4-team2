@@ -1,6 +1,15 @@
-import { condutores, telefonesPessoa, type Db } from '@frota/db';
+import {
+  condutores,
+  departamentos,
+  filiais,
+  possesVeiculo,
+  telefonesPessoa,
+  veiculoCondutores,
+  veiculos,
+  type Db,
+} from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { DB } from '../core/tokens';
 import type { AtualizarTelefone, NovoTelefone, TelefoneResposta } from './pessoas.schema';
 
@@ -34,6 +43,18 @@ export abstract class PessoasRepositorio {
   ): Promise<TelefoneResposta | null>;
   /** false = não existe. Não remove o principal (quem chama confere antes). */
   abstract removerTelefone(pessoaId: string, telefoneId: string): Promise<boolean>;
+  /** Cadastro, telefones, veículos vinculados e posse aberta; null = não existe. */
+  abstract ficha(pessoaId: string): Promise<FichaLinha | null>;
+}
+
+/** Linha da ficha: CPF/CNH e telefones em claro (o service mascara). */
+export interface FichaLinha {
+  pessoa: LinhaPessoa;
+  filial: string | null;
+  departamento: string | null;
+  telefones: TelefoneResposta[];
+  veiculos: { id: string; placa: string; principal: boolean }[];
+  posseAtual: { veiculoId: string; placa: string; inicio: Date } | null;
 }
 
 export const paraTelefone = (t: typeof telefonesPessoa.$inferSelect): TelefoneResposta => ({
@@ -159,5 +180,51 @@ export class PessoasRepositorioDrizzle extends PessoasRepositorio {
       )
       .returning({ id: telefonesPessoa.id });
     return apagados.length > 0;
+  }
+
+  async ficha(pessoaId: string): Promise<FichaLinha | null> {
+    const [linha] = await this.db
+      .select({ pessoa: condutores, filial: filiais.nome, departamento: departamentos.nome })
+      .from(condutores)
+      .leftJoin(filiais, eq(filiais.id, condutores.filialId))
+      .leftJoin(departamentos, eq(departamentos.id, condutores.departamentoId))
+      .where(eq(condutores.id, pessoaId));
+    if (!linha) return null;
+    const [telefones, vinculados, fixos, [posse]] = await Promise.all([
+      this.telefones(pessoaId),
+      this.db
+        .select({
+          id: veiculos.id,
+          placa: veiculos.placa,
+          principal: veiculoCondutores.principal,
+        })
+        .from(veiculoCondutores)
+        .innerJoin(veiculos, eq(veiculos.id, veiculoCondutores.veiculoId))
+        .where(eq(veiculoCondutores.condutorId, pessoaId)),
+      this.db
+        .select({ id: veiculos.id, placa: veiculos.placa })
+        .from(veiculos)
+        .where(eq(veiculos.condutorId, pessoaId)),
+      this.db
+        .select({
+          veiculoId: possesVeiculo.veiculoId,
+          placa: veiculos.placa,
+          inicio: possesVeiculo.inicio,
+        })
+        .from(possesVeiculo)
+        .innerJoin(veiculos, eq(veiculos.id, possesVeiculo.veiculoId))
+        .where(and(eq(possesVeiculo.condutorId, pessoaId), isNull(possesVeiculo.fim)))
+        .orderBy(desc(possesVeiculo.inicio))
+        .limit(1),
+    ]);
+    // condutor fixo (veiculos.condutor_id) conta como principal mesmo sem linha de vínculo
+    const porId = new Map(vinculados.map((v) => [v.id, v]));
+    for (const f of fixos) porId.set(f.id, { ...f, principal: true });
+    return {
+      ...linha,
+      telefones,
+      veiculos: [...porId.values()].sort((a, b) => a.placa.localeCompare(b.placa)),
+      posseAtual: posse ?? null,
+    };
   }
 }

@@ -2,11 +2,12 @@ import { can } from '@frota/auth';
 import { AbasNav, PaginaCabecalho, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { ErroChamados } from '@/components/chamados/erro-chamados';
 import { ChamadosSemPermissao } from '@/components/chamados/estados-chamados';
 import { FiltroChamados } from '@/components/chamados/filtro-chamados';
 import { KanbanChamados } from '@/components/chamados/kanban-chamados';
-import { OrdensServico } from '@/components/chamados/ordens-servico';
+import { OrdensCarregando, OrdensServico } from '@/components/chamados/ordens-servico';
 import { obterChamadosApi } from '@/lib/chamados-api/cliente';
 import {
   carregarKanban,
@@ -16,11 +17,17 @@ import {
   podeFiltrarChamados,
   podeReabrirChamado,
 } from '@/lib/chamados-api/kanban';
-import { listarOrdensServico } from '@/lib/dados';
+import { obterOperacaoApi } from '@/lib/operacao-api/cliente';
+import { carregarOrdens, hojeMt } from '@/lib/operacao-api/ordens-servico';
 import { exigirEscopo } from '@/lib/permissao';
 
 export const metadata: Metadata = { title: 'Chamados' };
 export const dynamic = 'force-dynamic';
+
+async function AbaOrdens({ podeOs }: { podeOs: boolean }) {
+  const carga = await carregarOrdens(obterOperacaoApi('pagina'));
+  return <OrdensServico carga={carga} podeOs={podeOs} hoje={hojeMt()} />;
+}
 
 export default async function ChamadosPage({
   searchParams,
@@ -50,11 +57,12 @@ export default async function ChamadosPage({
   );
 
   if (filtros.aba === 'os') {
-    const ordens = await listarOrdensServico();
     return (
       <>
         {cabecalho}
-        <OrdensServico ordens={ordens} podeOs={can(sessao, 'manutencoes:editar')} />
+        <Suspense fallback={<OrdensCarregando />}>
+          <AbaOrdens podeOs={can(sessao, 'manutencoes:editar')} />
+        </Suspense>
       </>
     );
   }
