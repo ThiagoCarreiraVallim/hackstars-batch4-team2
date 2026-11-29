@@ -32,10 +32,13 @@ from tests.apoio_analitico import (
     DIRETORIA,
     GASTOS,
     GESTORA,
+    GRAFICO_PNG,
     HOJE,
+    RELATORIO_XLSX,
     TOKEN,
     ApiFalsa,
     DelegadorFalso,
+    EvolutionFalsa,
     chat_web,
     ferramenta,
     ids_fixos,
@@ -67,14 +70,15 @@ def dados(quadros: list[tuple[str, Any]], nome: str) -> list[Any]:
 # --- canal web --------------------------------------------------------------------------
 
 
-def test_canal_web_implementa_o_canal_sem_formatar():
+async def test_canal_web_implementa_o_canal_sem_formatar():
     canal: Canal = CanalWeb()
     assert canal.nome == "web" and canal.limite == 1500
     assert canal.renderizar_resposta("**R$ 1,00**", [GASTOS], parcial=True) == "**R$ 1,00**"
     assert canal.pedir_confirmacao([{"resumo": "Aprovar RQX1A23"}]) == "Aprovar RQX1A23. Confirma?"
     duas = canal.pedir_confirmacao([{"titulo": "A"}, {"ferramenta": "b"}])
     assert duas == "Confirma estas ações?\n- A\n- b"
-    assert canal.enviar_arquivo("https://x/a.pdf", "a.pdf") == "[a.pdf](https://x/a.pdf)"
+    # sem anexo na web: o arquivo vai como evento `artifact`
+    assert await canal.enviar_arquivo("u-ana", ARQUIVO) is False
 
 
 def test_arquivo_vira_artefato_file():
@@ -180,6 +184,49 @@ async def test_ferramenta_de_arquivo_vira_artefato_file():
     )
     quadros = await turno(chat_web(m), api, "me manda a planilha")
     assert dados(quadros, "artifact") == [{"toolCallId": "call-1", **ARQUIVO}]
+
+
+async def test_relatorio_e_grafico_no_whatsapp_vao_como_anexo_e_na_web_como_artifact():
+    """#102 × #105: o mesmo grafo; o WhatsApp manda o `file` por `sendMedia`, a web só
+    emite o evento `artifact` (`kind: file`), sem anexo."""
+    resposta = "Gastos de outubro em planilha e gráfico."
+    m = modelo(
+        chamar("gerar_relatorio"),
+        chamar("gerar_grafico", id_="call-2"),
+        resposta,
+        chamar("gerar_relatorio"),
+        chamar("gerar_grafico", id_="call-2"),
+        resposta,
+    )
+    grafo = construir_grafo(m, MemorySaver())
+    arquivos = {
+        "gerar_relatorio": [ResultadoMcp(texto="Relatório pronto.", artefato=RELATORIO_XLSX)] * 2,
+        "gerar_grafico": [ResultadoMcp(texto="Gráfico pronto.", artefato=GRAFICO_PNG)] * 2,
+    }
+    catalogo = [*ApiFalsa().catalogo, ferramenta("gerar_relatorio"), ferramenta("gerar_grafico")]
+    api = ApiFalsa(arquivos, catalogo=catalogo)
+    evolution = EvolutionFalsa()
+
+    zap = ResponderAnalitico(
+        grafo,
+        DelegadorFalso(),
+        lambda _t: api,
+        CanalWhatsApp(enviador=evolution),
+        hoje=lambda: HOJE,
+    )
+    ana = IdentidadeAgente(tipo="usuario", usuario_id="u-ana", papeis=["gestor_filial"])
+    texto = (await zap(ana, mensagem("5566", "gastos em planilha e gráfico", "q1"))).texto
+    assert [x["mediatype"] for x in evolution.midias] == ["document", "image"]
+    assert "X-Amz-Signature" not in texto  # o anexo foi: sem link no texto
+
+    web = ChatWeb(grafo, hoje=lambda: HOJE, novo_id=ids_fixos())
+    quadros = await turno(web, api, "gastos em planilha e gráfico")
+    assert dados(quadros, "artifact") == [
+        {"toolCallId": "call-1", **RELATORIO_XLSX},
+        {"toolCallId": "call-2", **GRAFICO_PNG},
+    ]
+    assert len(evolution.midias) == 2  # a web não chama `sendMedia`
+    assert dados(quadros, "messages/complete")[0][0]["content"] == resposta
 
 
 # --- confirmação: interrupt, botão e texto ----------------------------------------------
@@ -417,8 +464,8 @@ class CanalFalso:
     def pedir_confirmacao(self, acoes):
         return f"[{self.nome}] confirma {len(acoes)}?"
 
-    def enviar_arquivo(self, url, nome):
-        return f"[{self.nome}] {nome}"
+    async def enviar_arquivo(self, destino, arquivo):
+        return False
 
 
 async def test_o_mesmo_grafo_serve_whatsapp_e_web():
