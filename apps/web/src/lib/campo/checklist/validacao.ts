@@ -35,11 +35,13 @@ export const validacaoSchema = z
     fotos: z.array(fotoSchema).default([]),
   })
   .transform((v) => {
-    const fotos = v.fotos.map((f) => ({
+    // a API manda todas as fotos em ordem de envio: vale a mais recente de cada posição
+    const ultimas = [...new Map(v.fotos.map((f) => [f.posicao, f])).values()];
+    const fotos = ultimas.map((f) => ({
       fotoId: f.foto_id ?? null,
       posicao: f.posicao,
       situacao: f.situacao,
-      motivo: f.motivo ?? f.motivos?.map((m) => m.mensagem).join(' ') ?? null,
+      motivo: f.motivo || f.motivos?.map((m) => m.mensagem).join(' ') || null,
     }));
     const kmFoto = v.fotos.find((f) => f.km_lido != null)?.km_lido ?? null;
     return {

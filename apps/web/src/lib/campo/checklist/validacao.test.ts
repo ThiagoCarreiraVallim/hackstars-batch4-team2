@@ -38,6 +38,19 @@ describe('validacaoSchema (adaptador da #53)', () => {
     expect(v.fotos.map((f) => f.situacao)).toEqual(['recusada', 'alerta', 'pendente']);
     expect(v.fotos[0]!.motivo).toBe('Foto tremida.');
   });
+  it('foto refeita: vale a mais recente da posição', () => {
+    const v = validacaoSchema.parse({
+      ...VALIDACAO_53,
+      fotos: [
+        ...VALIDACAO_53.fotos,
+        { ...VALIDACAO_53.fotos[1]!, foto_id: 'nova', situacao: 'pendente', motivos: [] },
+      ],
+    });
+    const traseiras = v.fotos.filter((f) => f.posicao === 'traseira');
+    expect(traseiras).toEqual([
+      { fotoId: 'nova', posicao: 'traseira', situacao: 'pendente', motivo: null },
+    ]);
+  });
 });
 
 describe('pendente, polling e km', () => {
