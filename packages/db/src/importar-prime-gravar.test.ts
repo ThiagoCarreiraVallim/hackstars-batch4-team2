@@ -1,6 +1,8 @@
 // Postgres real: com DATABASE_URL_TESTE (servidor local do docker-compose ou o serviço da CI),
 // cada bloco cria um banco descartável, migra (e roda o seed simulado), testa e apaga. Sem a
 // variável, os blocos do banco ficam `skipped`. Só dado sintético; nunca aponte para dado real.
+import { readFileSync } from 'node:fs';
+import { CIDADES_UNIDADES } from '@frota/domain';
 import { and, eq, inArray, like, sql as sqlTag } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarBancoTemporario } from './__fixtures__/banco-temporario';
@@ -77,6 +79,17 @@ const empresaId = async (db: Db, codigoPrime: number) => {
 describe('funções puras da gravação', () => {
   it('cidade padrão de unidade do Prime', () => {
     expect(CIDADE_NAO_INFORMADA).toBe('Não informada');
+  });
+
+  it('a migração 0012 traz o mesmo mapa de cidades do domain', () => {
+    const sqlMigracao = readFileSync(
+      new URL('../drizzle/0012_cidades_unidades_amaz.sql', import.meta.url),
+      'utf8',
+    );
+    const pares = [...sqlMigracao.matchAll(/\('(AMAZ\d+)', '([^']+)'\)/g)].map((m) => [m[1], m[2]]);
+    expect(Object.fromEntries(pares)).toEqual(
+      Object.fromEntries(Object.entries(CIDADES_UNIDADES).map(([c, { cidade }]) => [c, cidade])),
+    );
   });
 
   it('mudancas: só campos que existem antes, valor só dos liberados', () => {
