@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { METAS, NOTA, RESULTADO, fetchFalso } from './__fixtures__/respostas';
+import {
+  ApiError,
+  IndicadoresApi,
+  metaSchema,
+  metasListaSchema,
+  notaRespostaSchema,
+  obterOpcoes,
+  resultadoSchema,
+} from './api';
+
+const api = (http: typeof fetch, token?: string) =>
+  new IndicadoresApi('http://api', async () => token, http);
+
+describe('IndicadoresApi', () => {
+  it('GET com query sem vazios, token no header e resposta validada', async () => {
+    let cabecalhos: HeadersInit | undefined;
+    const { http, chamadas } = fetchFalso();
+    const espiao = (async (url: string, init?: RequestInit) => {
+      cabecalhos = init?.headers;
+      return http(url, init);
+    }) as typeof fetch;
+    const r = await api(espiao, 'tok').get('/metas/resultado', resultadoSchema, {
+      de: '2026-11',
+      empresa: undefined,
+    });
+    expect(chamadas).toEqual(['/metas/resultado?de=2026-11']);
+    expect(cabecalhos).toMatchObject({ authorization: 'Bearer tok' });
+    expect(r.linhas[0]).toMatchObject({ filial: 'Alfa', departamento: 'Serviços' });
+    expect(r.linhas[0]!.custoKm).toHaveProperty('km');
+  });
+
+  it('PUT com corpo JSON; erro da API vira ApiError com a mensagem', async () => {
+    const { http } = fetchFalso('/metas');
+    await expect(api(http).put('/metas', {}, metaSchema)).rejects.toThrow(
+      new ApiError(403, 'Seu perfil não vê a visão da diretoria.'),
+    );
+    const validacao = (async () =>
+      new Response(JSON.stringify({ erros: [{ campo: 'de', mensagem: 'inválido' }] }), {
+        status: 400,
+      })) as unknown as typeof fetch;
+    await expect(api(validacao).get('/x', metaSchema)).rejects.toThrow('de: inválido');
+    const lista = (async () =>
+      new Response(JSON.stringify({ message: ['a', 'b'] }), {
+        status: 400,
+      })) as unknown as typeof fetch;
+    await expect(api(lista).get('/x', metaSchema)).rejects.toThrow('a; b');
+    const semCorpo = (async () => new Response('x', { status: 500 })) as unknown as typeof fetch;
+    await expect(api(semCorpo).get('/x', metaSchema)).rejects.toThrow('Falha na API (500)');
+    const fora = (async () => {
+      throw new Error('rede');
+    }) as unknown as typeof fetch;
+    await expect(api(fora).get('/x', metaSchema)).rejects.toThrow(/Ela está no ar/);
+  });
+
+  it('schemas: metas, nota e opções dos filtros em camelCase', async () => {
+    expect(metasListaSchema.parse(METAS)[0]).toMatchObject({
+      filialId: null,
+      combustivelLitrosMes: 300,
+      padrao: true,
+      simulado: true,
+    });
+    expect(metasListaSchema.parse(METAS)[1]!.simulado).toBe(false);
+    expect(notaRespostaSchema.parse(NOTA).itens).toHaveLength(2);
+    expect(resultadoSchema.parse({ ...RESULTADO, simulado: undefined }).simulado).toBe(false);
+    const { http } = fetchFalso();
+    const opcoes = await obterOpcoes(api(http));
+    expect(opcoes.filiais[0]).toMatchObject({ cidade: 'Alfa', empresaId: expect.any(String) });
+    expect(opcoes.departamentos.map((d) => d.nome)).toEqual(['Serviços', 'Comercial']);
+  });
+});

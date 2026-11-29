@@ -20,6 +20,7 @@ import {
 } from '@frota/ui';
 import {
   ArrowLeftRightIcon,
+  BriefcaseBusinessIcon,
   Columns2Icon,
   FileBarChartIcon,
   FuelIcon,
@@ -28,6 +29,7 @@ import {
   ReceiptIcon,
   ScaleIcon,
   SettingsIcon,
+  TargetIcon,
   TruckIcon,
   TvIcon,
   UsersIcon,
@@ -53,6 +55,8 @@ export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   telao: TvIcon,
   relatorios: FileBarChartIcon,
   configuracoes: SettingsIcon,
+  metas: TargetIcon,
+  diretoria: BriefcaseBusinessIcon,
 };
 
 export interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
