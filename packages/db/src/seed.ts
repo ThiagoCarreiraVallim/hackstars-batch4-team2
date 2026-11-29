@@ -2,7 +2,7 @@
 // 130 veículos (próprios + Localiza + Transamérica), condutores e contratos.
 // Determinístico: mesma semente → mesmos dados (IDs inclusive), então o seed é idempotente.
 import { fakerPT_BR } from '@faker-js/faker';
-import { normalizarTelefoneE164 } from '@frota/domain';
+import { cidadeDaUnidade, normalizarTelefoneE164 } from '@frota/domain';
 import type {
   abastecimentos,
   checklistBlocos,
@@ -35,16 +35,22 @@ export const SEMENTE_PADRAO = 20_260_401;
 /** Data de referência fixa para o seed não depender do relógio. */
 export const DATA_REFERENCIA = new Date('2026-11-01T12:00:00-04:00');
 
-/** Filiais: as 8 primeiras são cidades reais da Amazônia Máquinas; o resto completa 20 em MT. */
+/** Cidade da unidade AMAZ pelo mesmo mapa da carga do Prime (`CIDADES_UNIDADES`). */
+const amaz = (codigo: string, veiculos: number) => ({
+  cidade: cidadeDaUnidade(codigo)!.cidade,
+  veiculos,
+});
+
+/** Filiais: as 9 unidades AMAZ da Amazônia Máquinas e outras cidades de MT, 20 no total. */
 export const FILIAIS_SEED: { cidade: string; veiculos: number }[] = [
-  { cidade: 'Sinop', veiculos: 14 },
-  { cidade: 'Sorriso', veiculos: 12 },
-  { cidade: 'Lucas do Rio Verde', veiculos: 11 },
-  { cidade: 'Nova Mutum', veiculos: 9 },
-  { cidade: 'Tapurah', veiculos: 6 },
-  { cidade: 'Alta Floresta', veiculos: 7 },
-  { cidade: 'Matupá', veiculos: 5 },
-  { cidade: 'Porto dos Gaúchos', veiculos: 4 },
+  amaz('AMAZ04', 14),
+  amaz('AMAZ03', 12),
+  amaz('AMAZ01', 11),
+  amaz('AMAZ02', 9),
+  amaz('AMAZ13', 6),
+  amaz('AMAZ06', 7),
+  amaz('AMAZ05', 5),
+  amaz('AMAZ14', 4),
   { cidade: 'Cuiabá', veiculos: 10 },
   { cidade: 'Rondonópolis', veiculos: 8 },
   { cidade: 'Primavera do Leste', veiculos: 7 },
@@ -56,7 +62,7 @@ export const FILIAIS_SEED: { cidade: string; veiculos: number }[] = [
   { cidade: 'Querência', veiculos: 4 },
   { cidade: 'Juína', veiculos: 4 },
   { cidade: 'Canarana', veiculos: 3 },
-  { cidade: 'Colíder', veiculos: 3 },
+  amaz('AMAZ12', 3),
 ];
 
 /** Mix de contratos (soma 130): ~45 % Localiza, ~20 % Transamérica, ~35 % próprios. */

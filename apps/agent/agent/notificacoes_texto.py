@@ -2,11 +2,14 @@
 
 Estilo do `core/prompt.py`: pt-BR, sem emoji, negrito só em placa, prazo e protocolo, no
 máximo 4 linhas. Datas no fuso de Cuiabá. Só o primeiro nome da pessoa (LGPD).
+
+Exceção: os avisos de checklist ao condutor seguem os 5 estados da comunicação progressiva
+do protótipo v14 (os mesmos textos do app /campo), com emoji e título em negrito.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -75,52 +78,66 @@ def eh_gestor(pessoa: Pessoa) -> bool:
     return pessoa.papel in PAPEIS_GESTOR
 
 
-def _checklist(tipo: str, dados: dict, nome: str, gestor: bool) -> str:
-    placa = dados["placa"]
-    prazo = data_aviso(dados["prazo"])
-    ate = dados.get("aprovacao_ate")
+RODAPE_PRAZO = "Prazo semanal: todas as sextas-feiras, até as 17:00."
+"""Fecha todo aviso de checklist ao condutor, menos o "Tudo em dia"."""
+
+ANTECEDENCIA_LEMBRETE = timedelta(hours=24)
+"""Lembrete com mais tempo que isto até o prazo vira "Lembrete amigável"."""
+
+
+def _checklist_gestor(tipo: str, placa: str, prazo: str, ate: datetime | None) -> str:
     if tipo == "checklist_lembrete":
-        if gestor:
-            return (
-                f"O checklist semanal do veículo *{placa}* ainda não foi entregue. "
-                f"Prazo: *{prazo}*. Os condutores já foram lembrados por aqui."
-            )
         return (
-            f"Olá, {nome}. O checklist semanal do veículo *{placa}* vence *{prazo}*.\n"
-            "São as fotos da frente, traseira, laterais e do painel, e leva cerca de 2 minutos.\n"
-            "Se não for entregue até lá, o cartão de combustível é bloqueado automaticamente. "
-            'Responda "checklist" aqui para fazer agora.'
+            f"O checklist semanal do veículo *{placa}* ainda não foi entregue. "
+            f"Prazo: *{prazo}*. Os condutores já foram lembrados por aqui."
         )
     if tipo == "checklist_bloqueio":
-        if gestor:
-            return (
-                f"Veículo *{placa}* bloqueado: o checklist semanal não foi entregue até "
-                f"*{prazo}*. Os condutores já foram avisados por aqui."
-            )
         return (
-            f"{nome}, o veículo *{placa}* foi bloqueado: o checklist semanal não foi entregue "
-            f"até *{prazo}*.\n"
-            "O abastecimento fica parado até o checklist ser enviado e aprovado (até 10 "
-            "minutos). Qualquer pessoa que usa o veículo pode fazer. "
-            'Responda "checklist" para começar.'
+            f"Veículo *{placa}* bloqueado: o checklist semanal não foi entregue até "
+            f"*{prazo}*. Os condutores já foram avisados por aqui."
         )
     if tipo == "checklist_em_aprovacao":
-        quando = f"*{hora_aviso(ate)}*" if ate else "em até 10 minutos"
-        if gestor:
-            return (
-                f"O checklist do veículo *{placa}* chegou fora do prazo. A aprovação "
-                f"automática acontece {'às ' + quando if ate else quando}. "
-                'Para aprovar agora, responda "aprovar".'
-            )
+        quando = f"às *{hora_aviso(ate)}*" if ate else "em até 10 minutos"
         return (
-            f"Recebemos o checklist do veículo *{placa}* fora do prazo. Ele está em aprovação "
-            f"e o veículo é liberado automaticamente {'até ' + quando if ate else quando}, "
-            "ou antes, se o gestor aprovar."
+            f"O checklist do veículo *{placa}* chegou fora do prazo. A aprovação "
+            f'automática acontece {quando}. Para aprovar agora, responda "aprovar".'
         )
-    # checklist_liberado
+    return f"Veículo *{placa}* liberado: checklist aprovado."
+
+
+def _checklist_condutor(tipo: str, dados: dict, placa: str, prazo: str, agora: datetime) -> str:
+    """Os 5 estados da comunicação progressiva (protótipo v14)."""
+    if tipo == "checklist_liberado":
+        return f"✅ *Tudo em dia!* · {placa}. Parabéns! Seu checklist está atualizado."
+    if tipo == "checklist_lembrete":
+        if dados["prazo"] - agora > ANTECEDENCIA_LEMBRETE:
+            texto = (
+                f"🕘 *Lembrete amigável* · {placa}. Seu checklist semanal está disponível. "
+                "Reserve alguns segundos para atualizá-lo."
+            )
+        else:
+            texto = (
+                f"⚠ *Prazo próximo* · {placa}. Atualize seu checklist até *{prazo}* "
+                "para evitar interrupções no abastecimento."
+            )
+    elif tipo == "checklist_bloqueio":
+        texto = (
+            f"🔒 *Regularização necessária* · {placa}. Abastecimento temporariamente "
+            "indisponível. Regularize seu checklist ou solicite suporte ao gestor."
+        )
+    else:  # checklist_em_aprovacao
+        ate = dados.get("aprovacao_ate")
+        quando = f"até as *{hora_aviso(ate)}*" if ate else "em até 10 minutos"
+        texto = f"⏳ *Quase lá* · {placa}. Checklist recebido. A liberação acontece {quando}."
+    return f"{texto}\n{RODAPE_PRAZO}"
+
+
+def _checklist(tipo: str, dados: dict, gestor: bool, agora: datetime) -> str:
+    placa = dados["placa"]
+    prazo = data_aviso(dados["prazo"])
     if gestor:
-        return f"Veículo *{placa}* liberado: checklist aprovado."
-    return f"Checklist do veículo *{placa}* aprovado. O cartão de combustível está liberado."
+        return _checklist_gestor(tipo, placa, prazo, dados.get("aprovacao_ate"))
+    return _checklist_condutor(tipo, dados, placa, prazo, agora)
 
 
 def _foto(dados: dict) -> str:
@@ -139,12 +156,14 @@ def _foto(dados: dict) -> str:
     return f"{inicio}{motivo}. {fim}"
 
 
-def texto_aviso(tipo: str, dados: dict, pessoa: Pessoa) -> str:
-    """Texto do aviso para a pessoa (variante condutor ou gestor). `dados` já validado."""
-    nome = pessoa.nome.split()[0]
+def texto_aviso(tipo: str, dados: dict, pessoa: Pessoa, agora: datetime | None = None) -> str:
+    """Texto do aviso para a pessoa (variante condutor ou gestor). `dados` já validado.
+
+    `agora` (padrão: agora em UTC) separa "Lembrete amigável" de "Prazo próximo".
+    """
     gestor = eh_gestor(pessoa)
     if tipo.startswith("checklist_") and tipo != "checklist_foto_reprovada":
-        return _checklist(tipo, dados, nome, gestor)
+        return _checklist(tipo, dados, gestor, agora or datetime.now(UTC))
     if tipo == "checklist_foto_reprovada":
         return _foto(dados)
     if tipo == "chamado_atualizado":

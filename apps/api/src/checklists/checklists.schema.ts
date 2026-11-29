@@ -172,8 +172,13 @@ export const checklistRespostaSchema = z.object({
   danos: z.array(danoRespostaSchema),
   /** Só no POST: o que aconteceu com o cartão (null = nada a fazer). */
   liberacao: liberacaoSchema.nullable().optional(),
+  /** Só no POST: chamados abertos pelas respostas Sim/Não (protocolo null até o C5). */
+  chamadosAbertos: z
+    .array(z.object({ id: z.uuid(), categoria: z.string(), protocolo: z.string().nullable() }))
+    .optional(),
 });
 export type ChecklistResposta = z.output<typeof checklistRespostaSchema>;
+export type ChamadoAberto = NonNullable<ChecklistResposta['chamadosAbertos']>[number];
 export type Liberacao = z.output<typeof liberacaoSchema>;
 
 // --- C2: checklist semanal ---------------------------------------------------------------

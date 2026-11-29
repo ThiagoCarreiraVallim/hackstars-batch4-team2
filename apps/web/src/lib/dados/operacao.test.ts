@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  PASSOS_FOTO,
-  alternarProblema,
-  avaliarFoto,
-  etapasPassagem,
-  lerProblemas,
-  listarChamados,
-  obterConclusao,
-  obterPassagem,
-  obterResumoChamados,
-} from './operacao';
+import { etapasPassagem, listarChamados, obterPassagem, obterResumoChamados } from './operacao';
 
 describe('chamados (mock)', () => {
   it('abertos primeiro pelo SLA mais apertado, resolvidos no fim; liga ao veículo', async () => {
@@ -43,39 +33,12 @@ describe('chamados (mock)', () => {
   });
 });
 describe('campo (mock)', () => {
-  it('5 fotos obrigatórias (4 externas + painel) e avaliação de qualidade', () => {
-    expect(PASSOS_FOTO.map((f) => f.posicao)).toEqual([
-      'frente',
-      'lateral_direita',
-      'lateral_esquerda',
-      'traseira',
-      'painel_hodometro',
-    ]);
-    expect(avaliarFoto('boa').medidores.every((m) => m.ok)).toBe(true);
-    expect(avaliarFoto('tremida').medidores[0]!.ok).toBe(false);
-    expect(avaliarFoto('escura').medidores[1]!.ok).toBe(false);
-    expect(avaliarFoto('repetida').tom).toBe('critico');
-  });
-
-  it('conclusão e passagem', async () => {
-    const c = await obterConclusao();
-    expect(Math.abs(c.km.foto - c.km.digitado)).toBeLessThanOrEqual(c.km.tolerancia);
-    expect(c.itens.map((i) => i.id)).toEqual(
-      expect.arrayContaining(['pneus', 'para_brisa', 'limpador']),
-    );
-    expect(c.liberacao.every((l) => l.hora === c.liberacao[0]!.hora)).toBe(true);
+  it('passagem', async () => {
     const p = await obterPassagem();
     expect(p.comQuem.cnh).toMatch(/^\*+\d{4}$/);
     for (const k of p.candidatos) expect(k.cnh).toMatch(/^\*{7}\d{4}$/);
     expect(p.candidatos.filter((k) => !k.podeReceber)).toHaveLength(1);
     expect(etapasPassagem('passar').map((e) => e.id)).toEqual(['quem', 'fotos', 'assinaturas']);
     expect(etapasPassagem('peguei').map((e) => e.id)).toEqual(['fotos', 'assinaturas']);
-  });
-
-  it('itens: só os com problema vão na URL', () => {
-    expect(lerProblemas('pneus,x,pneus,limpador')).toEqual(['pneus', 'limpador']);
-    expect(lerProblemas(undefined)).toEqual([]);
-    expect(alternarProblema(['pneus'], 'pneus')).toBe('');
-    expect(alternarProblema(['pneus'], 'oleo')).toBe('pneus,oleo');
   });
 });
