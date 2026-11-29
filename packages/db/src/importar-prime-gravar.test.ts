@@ -8,9 +8,11 @@ import { gerarExportSintetico } from './__fixtures__/prime-export';
 import type { Db } from './client';
 import { prepararCargaPrime } from './importar-prime-carga';
 import {
+  AVISO_UNIDADE_INEXISTENTE,
   CIDADE_NAO_INFORMADA,
   ErroCargaPrime,
   ORIGEM_PRIME,
+  SEM_UNIDADE,
   gravarCargaPrime,
   mudancas,
 } from './importar-prime-gravar';
@@ -19,6 +21,7 @@ import {
   abastecimentos,
   auditLog,
   condutores,
+  departamentos,
   empresas,
   filiais,
   importacoes,
@@ -440,6 +443,69 @@ describe.skipIf(!URL_BASE)('gravarCargaPrime (Postgres real)', () => {
         agora: new Date(),
       });
       await expect(aplicarSeedSimulado(db)).resolves.toMatch(/Seed simulado OK/);
+    });
+  });
+
+  describe('cidades das unidades AMAZ e setor Diretoria (amazonia)', () => {
+    const CODIGO = 9002;
+    const bruto = gerarExportSintetico({ veiculos: 4, condutores: 2, meses: 1 });
+    const frota = bruto['json/veiculo.json'] as Record<string, unknown>[];
+    Object.assign(frota[0]!, { unidade: 'AMAZ03', subunidade: 'AMAZ03 - SERVICOS' });
+    Object.assign(frota[1]!, { unidade: 'AMAZ08', subunidade: 'AMAZ08 - SERVICOS' });
+    Object.assign(frota[2]!, { unidade: 'AMAZ04', subunidade: 'AMAZ04 - DIRETORIA' });
+    const carregar = () =>
+      gravarCargaPrime(db, preparar(arquivosDe(bruto), CODIGO), {
+        ...opcoes(CODIGO, 'amazonia'),
+        agora: new Date(),
+      });
+    const filialDe = async (unidade: string) => {
+      const id = await empresaId(db, CODIGO);
+      const [f] = await db
+        .select()
+        .from(filiais)
+        .where(and(eq(filiais.empresaId, id), eq(filiais.unidadePrime, unidade)));
+      return f;
+    };
+    const veiculoDe = async (codigoPrime: number) => {
+      const id = await empresaId(db, CODIGO);
+      const [v] = await db
+        .select({ filialId: veiculos.filialId, departamento: departamentos.codigo })
+        .from(veiculos)
+        .leftJoin(departamentos, eq(departamentos.id, veiculos.departamentoId))
+        .where(and(eq(veiculos.empresaId, id), eq(veiculos.codigoPrime, codigoPrime)));
+      return v!;
+    };
+
+    it('AMAZ03 com Sorriso, AMAZ08 vira aviso sem filial e Diretoria é Administrativo', async () => {
+      const r = await carregar();
+      expect(await filialDe('AMAZ03')).toMatchObject({ cidade: 'Sorriso', uf: 'MT' });
+      expect(await filialDe('AMAZ04')).toMatchObject({ cidade: 'Sinop' });
+      expect(await filialDe('AMAZ08')).toBeUndefined();
+      const semUnidade = await filialDe(SEM_UNIDADE);
+      expect(semUnidade!.cidade).toBe(CIDADE_NAO_INFORMADA);
+      expect((await veiculoDe(2)).filialId).toBe(semUnidade!.id);
+      expect((await veiculoDe(3)).departamento).toBe('administrativo');
+      const [imp] = await db.select().from(importacoes).where(eq(importacoes.id, r.importacaoId));
+      const avisos = imp!.avisos.filter((a) => a.mensagem.includes(AVISO_UNIDADE_INEXISTENTE));
+      expect(avisos).toEqual([
+        expect.objectContaining({ mensagem: expect.stringContaining('(AMAZ08)') }),
+      ]);
+    });
+
+    it('cidade corrigida não é sobrescrita; "não informada" é preenchida', async () => {
+      const amaz03 = await filialDe('AMAZ03');
+      const amaz04 = await filialDe('AMAZ04');
+      await db
+        .update(filiais)
+        .set({ cidade: CIDADE_NAO_INFORMADA })
+        .where(eq(filiais.id, amaz03!.id));
+      await db
+        .update(filiais)
+        .set({ cidade: 'Cidade Corrigida' })
+        .where(eq(filiais.id, amaz04!.id));
+      await carregar();
+      expect((await filialDe('AMAZ03'))!.cidade).toBe('Sorriso');
+      expect((await filialDe('AMAZ04'))!.cidade).toBe('Cidade Corrigida');
     });
   });
 });
