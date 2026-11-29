@@ -8,6 +8,16 @@ import { erroPostgres } from '../comum/pg-erros.filter';
 import { DashboardsRepositorioDrizzle, paraDashboard, paraWidget } from './dashboards.repositorio';
 import type { WidgetParaGravar } from './dashboards.schema';
 
+/** Código do Postgres dentro do embrulho do Drizzle (em `cause`). */
+function codigoPg(erro: unknown): string | undefined {
+  let atual = erro as { code?: unknown; cause?: unknown } | undefined;
+  for (let i = 0; i < 3 && atual; i++) {
+    if (typeof atual.code === 'string') return atual.code;
+    atual = atual.cause as typeof atual;
+  }
+  return undefined;
+}
+
 const widget = (x: number, titulo = 'Gastos'): WidgetParaGravar => ({
   ferramenta: 'gastos_por_periodo',
   argumentos: { agrupar: 'filial' },
@@ -126,7 +136,8 @@ describeComBanco('DashboardsRepositorioDrizzle (Postgres real)', () => {
     const torto = await repo
       .adicionarWidget(d.id, { ...widget(0), posicao: { x: 10, y: 0, w: 6, h: 3 } })
       .catch((e) => e);
-    expect(erroPostgres(torto)?.code).toBe('23514');
+    // check_violation (o PgErrosFilter não mapeia: o service já recusa antes com 400)
+    expect(codigoPg(torto)).toBe('23514');
 
     expect(await repo.apagarWidget(outro.id, w.id)).toBe(false);
     expect(await repo.apagarWidget(d.id, w.id)).toBe(true);
