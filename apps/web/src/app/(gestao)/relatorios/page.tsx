@@ -1,4 +1,11 @@
-import { AvisoSimulado, EmptyState, PageHeader, Tabs, cx, type LinkComponent } from '@frota/ui';
+import {
+  AvisoSimulado,
+  AbasNav,
+  EstadoVazio,
+  PaginaCabecalho,
+  cx,
+  type LinkComponent,
+} from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AbaBloqueios, AbaFiliais, AbaGastos, AbaMetas } from '@/components/relatorios-abas';
@@ -14,7 +21,7 @@ type Busca = { aba?: string; periodo?: string; filial?: string };
 export default async function RelatoriosPage({ searchParams }: { searchParams: Promise<Busca> }) {
   const { permitido } = await exigirEscopo('painel:ler');
   if (!permitido)
-    return <EmptyState titulo="Sem permissão" descricao="Seu perfil não vê os relatórios." />;
+    return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê os relatórios." />;
   const busca = await searchParams;
   const aba = lerAba(busca.aba);
   const periodo = lerPeriodo(busca.periodo);
@@ -27,12 +34,12 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
     )}`;
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Relatórios"
         subtitulo={`${r.filial ?? 'Todas as filiais'} · ${r.rotuloPeriodo}`}
         acoes={<AvisoSimulado texto="Dados fictícios" />}
       />
-      <Tabs
+      <AbasNav
         rotulo="Relatórios"
         ativo={aba}
         Link={NextLink}

@@ -1,5 +1,15 @@
 // Quatro abas do relatório gerencial (dados fictícios). Server Components, sem estado.
-import { Card, CardHeader, OrigemBadge, StatTile, StatusBadge, cx } from '@frota/ui';
+import type { ReactNode } from 'react';
+import {
+  Card,
+  CardDescription,
+  CardTitle,
+  KpiCard,
+  OrigemBadge,
+  StatusBadge,
+  cx,
+  type Tom,
+} from '@frota/ui';
 import {
   META_CHECKLIST,
   tomChecklist,
@@ -38,6 +48,27 @@ function Origens({ itens }: { itens: Parameters<typeof OrigemBadge>[0][] }) {
   );
 }
 
+function StatTile({
+  rotulo,
+  valor,
+  variacao,
+  tom,
+}: {
+  rotulo: string;
+  valor: ReactNode;
+  variacao?: string;
+  tom?: Tom;
+}) {
+  return <KpiCard rotulo={rotulo} valor={valor} destaque={variacao} tom={tom} />;
+}
+function CardCabecalho({ titulo, descricao }: { titulo: string; descricao?: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <CardTitle>{titulo}</CardTitle>
+      {descricao && <CardDescription>{descricao}</CardDescription>}
+    </div>
+  );
+}
 const th = 'border-b border-border px-2 py-2.5 font-semibold';
 
 export function AbaGastos({ r }: { r: Relatorio }) {
@@ -64,8 +95,8 @@ export function AbaGastos({ r }: { r: Relatorio }) {
           />
         ))}
       </section>
-      <Card>
-        <CardHeader
+      <Card className="px-6">
+        <CardCabecalho
           titulo="Evolução do gasto"
           descricao="Combustível, manutenção e locação por faixa do período."
         />
@@ -118,8 +149,8 @@ export function AbaGastos({ r }: { r: Relatorio }) {
 export function AbaFiliais({ r }: { r: Relatorio }) {
   const max = Math.max(...r.linhas.map((l) => l.gasto), 1);
   return (
-    <Card>
-      <CardHeader
+    <Card className="px-6">
+      <CardCabecalho
         titulo="Comparativo por filial"
         descricao="Ordenado pelo maior gasto. % da meta acima de 100 % = gastou mais que o previsto."
       />
@@ -291,8 +322,8 @@ export function AbaMetas({ r }: { r: Relatorio }) {
           )}
         </li>
       </ul>
-      <Card>
-        <CardHeader
+      <Card className="px-6">
+        <CardCabecalho
           titulo="Resultado por filial"
           descricao="Gasto × meta, custo por km e checklist em dia."
         />
@@ -392,8 +423,8 @@ export function AbaBloqueios({ r }: { r: Relatorio }) {
         />
       </section>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card>
-          <CardHeader
+        <Card className="px-6">
+          <CardCabecalho
             titulo="Bloqueios de abastecimento"
             descricao="Veículos bloqueados no Prime e quando foram liberados (F04)."
           />
@@ -433,8 +464,8 @@ export function AbaBloqueios({ r }: { r: Relatorio }) {
           )}
           <Origens itens={[{ origem: 'prime', atualizado: 'bloqueios · F04' }]} />
         </Card>
-        <Card>
-          <CardHeader titulo="Por motivo" />
+        <Card className="px-6">
+          <CardCabecalho titulo="Por motivo" />
           <ul className="flex flex-col gap-3">
             {r.motivosBloqueio.map((m) => (
               <li key={m.motivo} className="flex flex-col gap-1">
