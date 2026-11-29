@@ -21,11 +21,17 @@ export interface ArquivoCrlv {
 }
 
 const NAO_ENCONTRADO = 'CRLV não encontrado.';
+const EXTENSOES: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+};
 
 /**
  * CRLV do veículo (F01): envio pela gestão (documentos:enviar), liberação para o condutor
  * (veiculos:editar) e leitura. O condutor só vê se estiver vinculado ao veículo e o CRLV estiver
- * liberado; senão, 404 (não revela que existe).
+ * liberado; senão, 404 (não revela que existe). É a única rota de download
+ * (`GET /veiculos/:id/crlv/arquivo`), usada pela ficha, pelo /cadastro e pelo /campo.
  */
 @Injectable()
 export class CrlvService {
@@ -97,10 +103,9 @@ export class CrlvService {
     await this.ficha.veiculo(veiculoId, usuario);
     const crlv = await this.atual(veiculoId);
     if (!crlv?.url) throw new UnprocessableEntityException('Envie o CRLV antes de liberar.');
-    const ator = atorId(usuario);
-    const salvo = await this.repo.liberarCrlv(crlv.id, liberado, ator, agora);
+    const salvo = await this.repo.liberarCrlv(veiculoId, liberado, agora);
     await this.auditoria.registrar({
-      atorId: ator,
+      atorId: atorId(usuario),
       acao: liberado ? 'documento.crlv_liberado' : 'documento.crlv_revogado',
       entidade: 'veiculo',
       entidadeId: veiculoId,
@@ -141,6 +146,8 @@ export class CrlvService {
       entidadeId: veiculoId,
       dados: { documentoId: crlv.id },
     });
-    return { conteudo, mimetype: crlv.mimetype ?? 'application/octet-stream', sha256: crlv.sha256 };
+    const mimetype = crlv.mimetype ?? 'application/octet-stream';
+    const extensao = EXTENSOES[mimetype] ?? 'bin';
+    return { conteudo, mimetype, sha256: crlv.sha256, nome: `CRLV-${crlv.placa}.${extensao}` };
   }
 }

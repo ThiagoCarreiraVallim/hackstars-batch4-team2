@@ -1,4 +1,6 @@
 // Postgres real (DATABASE_URL_TESTE, banco migrado e com `pnpm db:seed`). Sem a variável: skipped.
+import { veiculos } from '@frota/db';
+import { eq } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco } from '../__fixtures__/banco';
@@ -21,10 +23,11 @@ describe('filtroEscopo', () => {
 });
 
 describe('paraCrlv', () => {
-  it('liberado nulo vira false', () => {
+  it('liberado nulo vira false e placa nula vira vazia', () => {
     const d = paraCrlv({
       id: 'x',
       veiculoId: 'v',
+      placa: null,
       vencimento: null,
       exercicio: null,
       url: null,
@@ -32,9 +35,8 @@ describe('paraCrlv', () => {
       mimetype: null,
       enviadoEm: null,
       liberadoCondutor: null,
-      liberadoEm: null,
     });
-    expect(d.liberadoCondutor).toBe(false);
+    expect(d).toMatchObject({ liberadoCondutor: false, placa: '' });
   });
 });
 
@@ -91,7 +93,7 @@ describeComBanco('FichaVeiculoRepositorioDrizzle (Postgres real)', () => {
     expect(v).toHaveLength(2);
   });
 
-  it('CRLV: salva, libera e revoga; intervalo faz upsert', async () => {
+  it('CRLV: salva, libera e revoga em veiculos.crlv_disponivel; intervalo faz upsert', async () => {
     const [atual] = await repo.crlvs([HILUX]);
     const agora = new Date();
     const salvo = await repo.salvarCrlv({
@@ -105,9 +107,18 @@ describeComBanco('FichaVeiculoRepositorioDrizzle (Postgres real)', () => {
       enviadoEm: agora,
       liberadoCondutor: false,
     });
-    expect(salvo).toMatchObject({ url: 'documentos/teste/abc.pdf', liberadoCondutor: false });
-    expect((await repo.liberarCrlv(salvo.id, true, 'teste', agora)).liberadoCondutor).toBe(true);
-    expect((await repo.liberarCrlv(salvo.id, false, 'teste', agora)).liberadoEm).toBeNull();
+    expect(salvo).toMatchObject({
+      url: 'documentos/teste/abc.pdf',
+      liberadoCondutor: false,
+      placa: expect.any(String),
+    });
+    expect((await repo.liberarCrlv(HILUX, true, agora)).liberadoCondutor).toBe(true);
+    const [v] = await conexao.db
+      .select({ crlvDisponivel: veiculos.crlvDisponivel })
+      .from(veiculos)
+      .where(eq(veiculos.id, HILUX));
+    expect(v?.crlvDisponivel).toBe(true);
+    expect((await repo.liberarCrlv(HILUX, false, agora)).liberadoCondutor).toBe(false);
     const i1 = await repo.salvarIntervalo(
       { marca: 'Teste', modelo: 'Modelo X', intervaloKm: 5000 },
       'teste',

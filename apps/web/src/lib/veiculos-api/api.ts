@@ -57,7 +57,6 @@ export const crlvSchema = z.object({
   situacaoVencimento: z.enum(VENCIMENTOS_CRLV),
   exercicio: z.string().nullable(),
   liberado: z.boolean(),
-  liberadoEm: data.nullable(),
   enviadoEm: data.nullable(),
   sha256: z.string().nullable(),
   mimetype: z.string().nullable(),
@@ -276,11 +275,6 @@ export class VeiculosApi {
     return crlvSchema.parse(
       await this.json('POST', `/veiculos/${id(veiculoId)}/crlv/liberar`, { liberado }),
     );
-  }
-
-  /** Arquivo do CRLV como veio da API (o Route Handler repassa ao navegador). */
-  async arquivoCrlv(veiculoId: string): Promise<Response> {
-    return this.requisitar('GET', `/veiculos/${id(veiculoId)}/crlv/arquivo`);
   }
 
   async salvarIntervalo(marca: string, modelo: string, intervaloKm: number) {

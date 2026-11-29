@@ -200,14 +200,14 @@ export class FichaVeiculoRepositorioFalso extends FichaVeiculoRepositorio {
       mimetype: c.mimetype,
       enviadoEm: c.enviadoEm,
       liberadoCondutor: c.liberadoCondutor,
-      liberadoEm: c.liberadoCondutor ? (this.crlvLinhas[0]?.liberadoEm ?? null) : null,
+      placa: this.veiculos.find((v) => v.id === c.veiculoId)?.placa ?? '',
     };
     this.crlvLinhas = [...this.crlvLinhas.filter((x) => x.veiculoId !== c.veiculoId), doc];
     return doc;
   }
-  async liberarCrlv(id: string, liberado: boolean, _ator: string, agora: Date) {
-    const doc = this.crlvLinhas.find((c) => c.id === id)!;
-    Object.assign(doc, { liberadoCondutor: liberado, liberadoEm: liberado ? agora : null });
+  async liberarCrlv(veiculoId: string, liberado: boolean) {
+    const doc = this.crlvLinhas.find((c) => c.veiculoId === veiculoId)!;
+    Object.assign(doc, { liberadoCondutor: liberado });
     return doc;
   }
   async salvarIntervalo(e: IntervaloRevisaoEntrada, ator: string, agora: Date) {

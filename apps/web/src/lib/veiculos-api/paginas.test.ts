@@ -20,7 +20,7 @@ import {
   veiculoGestaoSchema,
   type VeiculosApi,
 } from './api';
-import { carregarFicha, carregarLista, respostaCrlv } from './paginas';
+import { carregarFicha, carregarLista } from './paginas';
 
 vi.mock('./cliente', () => ({ obterVeiculosApi: () => ({}) }));
 
@@ -47,7 +47,6 @@ function apiFalsa(mudar: Partial<Record<keyof VeiculosApi, unknown>> = {}) {
     abastecimentos: vi.fn().mockResolvedValue([camel(abastecimentoSchema, ABASTECIMENTO_JSON)]),
     chamados: vi.fn().mockResolvedValue([camel(chamadoSchema, CHAMADO_JSON)]),
     pessoasAtivas: vi.fn().mockResolvedValue([{ id: 'p9', nome: 'Pessoa', ativo: true }]),
-    arquivoCrlv: vi.fn(),
     ...mudar,
   } as unknown as VeiculosApi & Record<string, ReturnType<typeof vi.fn>>;
 }
@@ -126,30 +125,5 @@ describe('carregarFicha', () => {
       erro: 'Falha.',
       tentarDeNovo: `/veiculos/${V}`,
     });
-  });
-});
-
-describe('respostaCrlv', () => {
-  it('sem documentos:ler = 403 sem chamar a API', async () => {
-    const api = apiFalsa();
-    expect((await respostaCrlv(V, false, api)).status).toBe(403);
-    expect(api.arquivoCrlv).not.toHaveBeenCalled();
-  });
-
-  it('repassa o arquivo e o tipo; erro da API mantém o status', async () => {
-    const api = apiFalsa({
-      arquivoCrlv: vi
-        .fn()
-        .mockResolvedValueOnce(
-          new Response('pdf', { headers: { 'content-type': 'application/pdf' } }),
-        )
-        .mockRejectedValueOnce(new ApiError(404, 'CRLV não encontrado.')),
-    });
-    const ok = await respostaCrlv(V, true, api);
-    expect(ok.headers.get('content-type')).toBe('application/pdf');
-    expect(ok.headers.get('cache-control')).toBe('private, no-store');
-    expect(await ok.text()).toBe('pdf');
-    const erro = await respostaCrlv(V, true, api);
-    expect(erro.status).toBe(404);
   });
 });

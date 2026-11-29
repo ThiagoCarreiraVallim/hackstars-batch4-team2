@@ -1,4 +1,5 @@
 // Postgres real (DATABASE_URL_TESTE, banco migrado e com `pnpm db:seed`). Sem a variável: skipped.
+import { contratos } from '@frota/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco } from '../__fixtures__/banco';
 import { VeiculosRepositorioDrizzle, paraResposta } from './veiculos.repositorio';
@@ -110,5 +111,39 @@ describeComBanco('VeiculosRepositorioDrizzle (Postgres real)', () => {
     expect(
       await repo.atualizar('00000000-0000-4000-8000-000000000000', { kmAtual: 1 }, agora),
     ).toBeNull();
+  });
+
+  it('contrato trocado no mesmo dia: vale e filtra pelo vigente', async () => {
+    const polo = (await repo.porPlaca('RQP3E45'))!;
+    const letra = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));
+    const digitos = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+    const placa = `TT${letra()}${digitos[0]}${letra()}${digitos.slice(1)}`;
+    const agora = new Date();
+    const novo = await repo.criar(
+      {
+        placa,
+        marca: 'Fiat',
+        modelo: 'Uno',
+        ano: 2021,
+        filialId: polo.filialId,
+        departamentoId: polo.departamentoId,
+        situacao: 'ativo',
+        kmAtual: 10,
+        uso: 'individual',
+        exigirDocumentacao: false,
+        contrato: 'proprio',
+      },
+      agora,
+    );
+    await conexao.db
+      .insert(contratos)
+      .values({ veiculoId: novo.id, tipo: 'localiza', inicio: agora });
+    expect((await repo.porId(novo.id))?.contrato).toBe('localiza');
+    const filtro = (contrato: string) =>
+      repo
+        .listar(filtrosVeiculosSchema.parse({ busca: placa, contrato }))
+        .then((l) => l.map((v) => v.placa));
+    expect(await filtro('localiza')).toEqual([placa]);
+    expect(await filtro('proprio')).toEqual([]);
   });
 });

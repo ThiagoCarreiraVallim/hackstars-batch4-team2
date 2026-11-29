@@ -1,5 +1,5 @@
 {
-  "id": "b9826933-0f01-4130-b6de-50ea87e5535b",
+  "id": "ac4b7b87-d548-4ae5-b319-0c0a3f195889",
   "prevId": "f9ea810a-53fd-4fe7-9255-50df491ddd29",
   "version": "7",
   "dialect": "postgresql",
@@ -2071,6 +2071,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "departamento_id": {
+          "name": "departamento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "empresa_id": {
           "name": "empresa_id",
           "type": "uuid",
@@ -2236,6 +2242,19 @@
           "tableTo": "subunidades",
           "columnsFrom": [
             "subunidade_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "condutores_departamento_id_departamentos_id_fk": {
+          "name": "condutores_departamento_id_departamentos_id_fk",
+          "tableFrom": "condutores",
+          "tableTo": "departamentos",
+          "columnsFrom": [
+            "departamento_id"
           ],
           "columnsTo": [
             "id"
@@ -2719,25 +2738,6 @@
         "enviado_em": {
           "name": "enviado_em",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "liberado_condutor": {
-          "name": "liberado_condutor",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "liberado_em": {
-          "name": "liberado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "liberado_por": {
-          "name": "liberado_por",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -3423,78 +3423,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.intervalos_revisao": {
-      "name": "intervalos_revisao",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "marca": {
-          "name": "marca",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "modelo": {
-          "name": "modelo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "intervalo_km": {
-          "name": "intervalo_km",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "atualizado_por": {
-          "name": "atualizado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "intervalos_revisao_marca_modelo_uq": {
-          "name": "intervalos_revisao_marca_modelo_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "marca",
-            "modelo"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "intervalos_revisao_intervalo_km_ck": {
-          "name": "intervalos_revisao_intervalo_km_ck",
-          "value": "\"intervalos_revisao\".\"intervalo_km\" BETWEEN 1000 AND 100000"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.liberacoes_abastecimento": {
@@ -6144,133 +6072,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.veiculo_condutores": {
-      "name": "veiculo_condutores",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "veiculo_id": {
-          "name": "veiculo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "condutor_id": {
-          "name": "condutor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "principal": {
-          "name": "principal",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "vinculado_em": {
-          "name": "vinculado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "vinculado_por": {
-          "name": "vinculado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "veiculo_condutores_principal_uq": {
-          "name": "veiculo_condutores_principal_uq",
-          "columns": [
-            {
-              "expression": "veiculo_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"veiculo_condutores\".\"principal\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "veiculo_condutores_condutor_idx": {
-          "name": "veiculo_condutores_condutor_idx",
-          "columns": [
-            {
-              "expression": "condutor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "veiculo_condutores_veiculo_id_veiculos_id_fk": {
-          "name": "veiculo_condutores_veiculo_id_veiculos_id_fk",
-          "tableFrom": "veiculo_condutores",
-          "tableTo": "veiculos",
-          "columnsFrom": [
-            "veiculo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "veiculo_condutores_condutor_id_condutores_id_fk": {
-          "name": "veiculo_condutores_condutor_id_condutores_id_fk",
-          "tableFrom": "veiculo_condutores",
-          "tableTo": "condutores",
-          "columnsFrom": [
-            "condutor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "veiculo_condutores_veiculo_condutor_uq": {
-          "name": "veiculo_condutores_veiculo_condutor_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "veiculo_id",
-            "condutor_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.veiculos": {
       "name": "veiculos",
       "schema": "",
@@ -6876,7 +6677,9 @@
         "multas",
         "outro",
         "planilha_frota",
-        "planilha_orcamento"
+        "planilha_orcamento",
+        "planilha_pessoas",
+        "planilha_unidades"
       ]
     },
     "public.importacao_situacao": {
@@ -6946,7 +6749,8 @@
         "locacao_automovel",
         "locacao_caminhao",
         "locacao_manutencao_multa",
-        "rastreador"
+        "rastreador",
+        "manutencao_frota"
       ]
     },
     "public.orcamento_origem": {

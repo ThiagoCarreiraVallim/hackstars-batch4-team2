@@ -89,6 +89,7 @@ export interface LeituraVeiculo {
 export interface DocumentoCrlv {
   id: string;
   veiculoId: string;
+  placa: string;
   vencimento: Date | null;
   /** Exercício (ano) do CRLV, guardado em `documentos.descricao`. */
   exercicio: string | null;
@@ -96,8 +97,8 @@ export interface DocumentoCrlv {
   sha256: string | null;
   mimetype: string | null;
   enviadoEm: Date | null;
+  /** `veiculos.crlv_disponivel`: fonte única da liberação ao condutor (#44, #49). */
   liberadoCondutor: boolean;
-  liberadoEm: Date | null;
 }
 
 export interface NovoCrlv {
@@ -180,12 +181,8 @@ export abstract class FichaVeiculoRepositorio {
   ): Promise<string[]>;
   abstract eventos(veiculoId: string, limite: number): Promise<EventoBruto[]>;
   abstract salvarCrlv(crlv: NovoCrlv): Promise<DocumentoCrlv>;
-  abstract liberarCrlv(
-    documentoId: string,
-    liberado: boolean,
-    ator: string,
-    agora: Date,
-  ): Promise<DocumentoCrlv>;
+  /** Liga ou desliga `veiculos.crlv_disponivel`; devolve o CRLV atual do veículo. */
+  abstract liberarCrlv(veiculoId: string, liberado: boolean, agora: Date): Promise<DocumentoCrlv>;
   abstract salvarIntervalo(
     entrada: IntervaloRevisaoEntrada,
     ator: string,
@@ -193,17 +190,19 @@ export abstract class FichaVeiculoRepositorio {
   ): Promise<IntervaloRevisao>;
 }
 
+// CRLV = documento `crlv` mais recente do veículo (arquivo e validade) + a liberação, que mora em
+// `veiculos.crlv_disponivel` (o /cadastro da #44 liga e desliga a mesma coluna).
 const colunasCrlv = {
   id: documentos.id,
   veiculoId: documentos.veiculoId,
+  placa: veiculos.placa,
   vencimento: documentos.vencimento,
   exercicio: documentos.descricao,
   url: documentos.url,
   sha256: documentos.sha256,
   mimetype: documentos.mimetype,
   enviadoEm: documentos.enviadoEm,
-  liberadoCondutor: documentos.liberadoCondutor,
-  liberadoEm: documentos.liberadoEm,
+  liberadoCondutor: veiculos.crlvDisponivel,
 };
 
 type LinhaCrlv = { [K in keyof typeof colunasCrlv]: (typeof colunasCrlv)[K]['_']['data'] | null };
@@ -212,6 +211,7 @@ export function paraCrlv(l: LinhaCrlv): DocumentoCrlv {
   return {
     id: l.id!,
     veiculoId: l.veiculoId!,
+    placa: l.placa ?? '',
     vencimento: l.vencimento,
     exercicio: l.exercicio,
     url: l.url,
@@ -219,7 +219,6 @@ export function paraCrlv(l: LinhaCrlv): DocumentoCrlv {
     mimetype: l.mimetype,
     enviadoEm: l.enviadoEm,
     liberadoCondutor: l.liberadoCondutor ?? false,
-    liberadoEm: l.liberadoEm,
   };
 }
 
@@ -391,6 +390,7 @@ export class FichaVeiculoRepositorioDrizzle extends FichaVeiculoRepositorio {
     const linhas = await this.db
       .selectDistinctOn([documentos.veiculoId], colunasCrlv)
       .from(documentos)
+      .innerJoin(veiculos, eq(veiculos.id, documentos.veiculoId))
       .where(and(inArray(documentos.veiculoId, ids), eq(documentos.tipo, 'crlv')))
       .orderBy(documentos.veiculoId, desc(documentos.atualizadoEm));
     return linhas.map(paraCrlv);
@@ -570,30 +570,29 @@ export class FichaVeiculoRepositorioDrizzle extends FichaVeiculoRepositorio {
       sha256: c.sha256,
       mimetype: c.mimetype,
       enviadoEm: c.enviadoEm,
-      liberadoCondutor: c.liberadoCondutor,
-      ...(c.liberadoCondutor ? {} : { liberadoEm: null, liberadoPor: null }),
       atualizadoEm: c.enviadoEm,
     };
-    const [linha] = await this.db
-      .insert(documentos)
-      .values({ id: c.id, veiculoId: c.veiculoId, tipo: 'crlv', ...valores })
-      .onConflictDoUpdate({ target: documentos.id, set: valores })
-      .returning(colunasCrlv);
-    return paraCrlv(linha!);
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(documentos)
+        .values({ id: c.id, veiculoId: c.veiculoId, tipo: 'crlv', ...valores })
+        .onConflictDoUpdate({ target: documentos.id, set: valores });
+      await tx
+        .update(veiculos)
+        .set({ crlvDisponivel: c.liberadoCondutor, atualizadoEm: c.enviadoEm })
+        .where(eq(veiculos.id, c.veiculoId));
+    });
+    const [salvo] = await this.crlvs([c.veiculoId]);
+    return salvo!;
   }
 
-  async liberarCrlv(documentoId: string, liberado: boolean, ator: string, agora: Date) {
-    const [linha] = await this.db
-      .update(documentos)
-      .set({
-        liberadoCondutor: liberado,
-        liberadoEm: liberado ? agora : null,
-        liberadoPor: liberado ? ator : null,
-        atualizadoEm: agora,
-      })
-      .where(eq(documentos.id, documentoId))
-      .returning(colunasCrlv);
-    return paraCrlv(linha!);
+  async liberarCrlv(veiculoId: string, liberado: boolean, agora: Date) {
+    await this.db
+      .update(veiculos)
+      .set({ crlvDisponivel: liberado, atualizadoEm: agora })
+      .where(eq(veiculos.id, veiculoId));
+    const [crlv] = await this.crlvs([veiculoId]);
+    return crlv!;
   }
 
   async salvarIntervalo(e: IntervaloRevisaoEntrada, ator: string, agora: Date) {

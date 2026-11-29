@@ -184,8 +184,11 @@ export class FichaVeiculoController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: 'Arquivo do CRLV (mesma regra dos metadados; audita o download)' })
   async arquivoCrlv(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
-    const { conteudo, mimetype } = await this.crlv.arquivo(id, usuario);
-    return new StreamableFile(conteudo, { type: mimetype });
+    const { conteudo, mimetype, nome } = await this.crlv.arquivo(id, usuario);
+    return new StreamableFile(conteudo, {
+      type: mimetype,
+      disposition: `attachment; filename="${nome}"`,
+    });
   }
 }
 

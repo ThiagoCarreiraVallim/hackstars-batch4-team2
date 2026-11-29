@@ -12,7 +12,7 @@ import {
   motivoSenhaRecusada,
   usernameDaPessoa,
 } from '@frota/auth';
-import { variantesTelefoneE164, type Papel } from '@frota/domain';
+import { NIVEIS_CADASTRO, variantesTelefoneE164, type Papel } from '@frota/domain';
 import {
   BadRequestException,
   ConflictException,
@@ -197,18 +197,7 @@ export class AcessosService {
       throw new ForbiddenException('Esta pessoa não é da sua área.');
     }
 
-    const senhaTemporaria = gerarSenhaTemporaria();
-    const username = usernameDaPessoa(p.pessoaId);
-    let conta = await this.contaNoLogto(username);
-    const contaCriada = !conta;
-    if (conta) {
-      await this.logto.alterarSenha(conta.id, senhaTemporaria);
-    } else {
-      conta = await this.criarConta(p, username, senhaTemporaria);
-    }
-    await this.usuarios.sincronizarUm(conta.id);
-    await this.repo.marcarReset(conta.id);
-    const desbloqueou = await this.logto.desbloquear(username).catch(() => false);
+    const { senhaTemporaria, contaCriada, desbloqueou } = await this.emitirSenha(p);
     const foraDaFilial = !(ator.papel === 'gestor_filial' && ator.filialId === p.filialId);
 
     await this.auditoria.registrar({
@@ -225,6 +214,59 @@ export class AcessosService {
       contaCriada,
       desbloqueioImediato: desbloqueou,
     };
+  }
+
+  /** Senha temporária nova: cria a conta no Logto se faltar, exige troca e desbloqueia. */
+  private async emitirSenha(p: PessoaAcesso) {
+    const senhaTemporaria = gerarSenhaTemporaria();
+    const username = usernameDaPessoa(p.pessoaId);
+    let conta = await this.contaNoLogto(username);
+    const contaCriada = !conta;
+    if (conta) {
+      await this.logto.alterarSenha(conta.id, senhaTemporaria);
+    } else {
+      conta = await this.criarConta(p, username, senhaTemporaria);
+    }
+    await this.usuarios.sincronizarUm(conta.id);
+    await this.repo.marcarReset(conta.id);
+    const desbloqueou = await this.logto.desbloquear(username).catch(() => false);
+    return { senhaTemporaria, contaCriada, desbloqueou, logtoId: conta.id };
+  }
+
+  /**
+   * Cadastro (#44): acesso de quem acabou de ser cadastrado. Quem chama (CadastroService) já
+   * conferiu a permissão de cadastrar; aqui não vale a regra "quem reseta quem".
+   */
+  async criarAcesso(pessoaId: string, ator: Autenticado) {
+    const p = await this.repo.pessoa(pessoaId);
+    if (!p) throw new NotFoundException('Pessoa não encontrada.');
+    const { senhaTemporaria, logtoId } = await this.emitirSenha(p);
+    await this.auditoria.registrar({
+      atorId: atorId(ator),
+      acao: 'acesso.criado',
+      entidade: 'condutor',
+      entidadeId: p.pessoaId,
+      dados: { pessoaId: p.pessoaId, papel: p.papel },
+    });
+    return { senhaTemporaria, logtoId, telefones: p.telefones.map(mascararCelular) };
+  }
+
+  /** Correção do nível de acesso: troca o papel da conta no Logto (se a pessoa tiver conta). */
+  async trocarPapel(pessoaId: string, novo: Papel): Promise<boolean> {
+    const p = await this.repo.pessoa(pessoaId);
+    if (!p?.logtoId) return false;
+    const catalogo = await this.logto.catalogoDePapeis();
+    const atuais = await this.logto.papeisDoUsuario(p.logtoId);
+    for (const nome of atuais) {
+      const papel = catalogo.find((r) => r.name === nome);
+      // só troca os níveis do cadastro; outros papéis (ex.: admin_ti) ficam
+      const nivel = (NIVEIS_CADASTRO as readonly string[]).includes(nome);
+      if (papel && nivel && nome !== novo) await this.logto.removerPapel(p.logtoId, papel.id);
+    }
+    const alvo = catalogo.find((r) => r.name === novo);
+    if (alvo && !atuais.includes(novo)) await this.logto.atribuirPapeis(p.logtoId, [alvo.id]);
+    await this.usuarios.sincronizarUm(p.logtoId);
+    return true;
   }
 
   private async contaNoLogto(username: string): Promise<UsuarioLogto | null> {

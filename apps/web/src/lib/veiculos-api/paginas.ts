@@ -107,28 +107,3 @@ export async function carregarFicha(
     return { ok: false, erro: mensagem(e), tentarDeNovo };
   }
 }
-
-/**
- * "Baixar CRLV" na gestão: repassa o arquivo da API (que audita o download) sem expor o token.
- * Sem `documentos:ler` = 403; a API ainda confere o escopo do token.
- */
-export async function respostaCrlv(
-  veiculoId: string,
-  podeLer: boolean,
-  api: VeiculosApi = obterVeiculosApi('acao'),
-): Promise<Response> {
-  if (!podeLer) return new Response('Seu perfil não vê documentos.', { status: 403 });
-  try {
-    const r = await api.arquivoCrlv(veiculoId);
-    return new Response(r.body, {
-      headers: {
-        'content-type': r.headers.get('content-type') ?? 'application/octet-stream',
-        'content-disposition': 'inline; filename="crlv"',
-        'cache-control': 'private, no-store',
-      },
-    });
-  } catch (e) {
-    const status = e instanceof ApiError ? e.status : 502;
-    return new Response(mensagem(e), { status });
-  }
-}

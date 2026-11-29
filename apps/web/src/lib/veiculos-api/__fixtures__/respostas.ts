@@ -41,7 +41,6 @@ export const CRLV_JSON = {
   situacao_vencimento: 'vence_em_breve',
   exercicio: '2026',
   liberado: false,
-  liberado_em: null,
   enviado_em: '2026-11-20T12:00:00.000Z',
   sha256: 'a'.repeat(64),
   mimetype: 'application/pdf',

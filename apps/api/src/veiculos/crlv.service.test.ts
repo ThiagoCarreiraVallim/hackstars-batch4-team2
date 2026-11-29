@@ -107,6 +107,7 @@ describe('CrlvService', () => {
     expect((await service.metadados(POLO.id, condutorA)).liberado).toBe(true);
     const arquivo = await service.arquivo(POLO.id, condutorA);
     expect(arquivo.conteudo.toString()).toBe('crlv-simulado');
+    expect(arquivo.nome).toBe(`CRLV-${POLO.placa}.pdf`);
     expect(auditoria.registrar).toHaveBeenLastCalledWith(
       expect.objectContaining({ acao: 'veiculo.crlv_baixado', entidadeId: POLO.id }),
     );

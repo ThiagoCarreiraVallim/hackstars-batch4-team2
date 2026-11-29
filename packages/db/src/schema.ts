@@ -175,6 +175,8 @@ export const importacaoFonte = pgEnum('importacao_fonte', [
   'outro',
   'planilha_frota',
   'planilha_orcamento',
+  'planilha_pessoas',
+  'planilha_unidades',
 ]);
 export const importacaoSituacao = pgEnum('importacao_situacao', [
   'recebida',
@@ -200,6 +202,7 @@ export const orcamentoCategoria = pgEnum('orcamento_categoria', [
   'locacao_caminhao',
   'locacao_manutencao_multa',
   'rastreador',
+  'manutencao_frota',
 ]);
 export const orcamentoOrigem = pgEnum('orcamento_origem', [
   'cartao_prime',
@@ -326,8 +329,8 @@ export const condutores = pgTable(
     nome: text().notNull(),
     /** LGPD: só dígitos; exibir mascarado (mascararCpf). Null = sem CPF no Prime. */
     cpf: char({ length: 11 }).unique(),
-    /** LGPD: só dígitos; exibir mascarado (mascararCnh). */
-    cnh: char({ length: 11 }).notNull(),
+    /** LGPD: só dígitos; exibir mascarado (mascararCnh). Null = cadastro só com a validade. */
+    cnh: char({ length: 11 }),
     /** Null = sem validade informada. */
     cnhValidade: date({ mode: 'date' }),
     /** Categoria da CNH como o Prime traz (A, B, AB, D, AE...). */
@@ -337,6 +340,8 @@ export const condutores = pgTable(
       .references(() => filiais.id),
     /** Subunidade do Prime (centro de custo) da pessoa. */
     subunidadeId: uuid().references(() => subunidades.id),
+    /** Setor da pessoa (base de pessoas do cliente); null = sem departamento. */
+    departamentoId: uuid().references(() => departamentos.id),
     /** Empresa onde a pessoa foi importada do Prime (com `codigoPrime` = reg_condutor). */
     empresaId: uuid().references(() => empresas.id),
     codigoPrime: integer(),
@@ -478,6 +483,14 @@ export const veiculos = pgTable(
     cartaoAtualizadoEm: timestamp({ withTimezone: true }),
     /** F17: o gestor liga a exigência de documentação por cadastro. */
     exigirDocumentacao: boolean().notNull().default(false),
+    /** Cota de combustível do veículo em litros por mês. Null = sem cota própria. */
+    cotaLitrosMes: litros(),
+    /**
+     * CRLV liberado para o condutor vinculado ver e baixar (#44, #49). Fonte única da liberação;
+     * volta a false quando a gestão envia um arquivo novo. O arquivo e a validade ficam no
+     * documento `crlv` mais recente em `documentos`.
+     */
+    crlvDisponivel: boolean().notNull().default(false),
     // --- Prime (export de veículos) ---
     /** `cod_veiculo` do Prime; único por empresa. */
     codigoPrime: integer(),
@@ -507,6 +520,7 @@ export const veiculos = pgTable(
     index('veiculos_filial_idx').on(t.filialId),
     index('veiculos_condutor_idx').on(t.condutorId),
     uniqueIndex('veiculos_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
+    check('veiculos_cota_litros_mes_ck', sql`${t.cotaLitrosMes} IS NULL OR ${t.cotaLitrosMes} > 0`),
   ],
 );
 
@@ -1301,11 +1315,6 @@ export const documentos = pgTable('documentos', {
   sha256: char({ length: 64 }),
   mimetype: text(),
   enviadoEm: timestamp({ withTimezone: true }),
-  /** F01: CRLV liberado para o condutor ver no /campo (volta a false quando o arquivo muda). */
-  liberadoCondutor: boolean().notNull().default(false),
-  liberadoEm: timestamp({ withTimezone: true }),
-  /** `sub` do Logto de quem liberou. */
-  liberadoPor: text(),
   ...revisao(),
   simulado,
   ...timestamps,

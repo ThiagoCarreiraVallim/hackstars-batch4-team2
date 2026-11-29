@@ -89,7 +89,6 @@ export const crlvMetadadosSchema = z.object({
   /** Ano de exercício informado no envio. */
   exercicio: z.string().nullable(),
   liberado: z.boolean(),
-  liberadoEm: z.date().nullable(),
   enviadoEm: z.date().nullable(),
   /** null = validade cadastrada, arquivo ainda não enviado. */
   sha256: z.string().nullable(),

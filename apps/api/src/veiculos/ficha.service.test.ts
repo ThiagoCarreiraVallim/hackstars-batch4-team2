@@ -61,6 +61,7 @@ describe('regras de apresentação', () => {
     const doc = {
       id: 'd',
       veiculoId: 'v',
+      placa: 'RQP3E45',
       vencimento: new Date('2026-12-31T00:00:00Z'),
       exercicio: '2026',
       url: 'documentos/d/x.pdf',
@@ -68,7 +69,6 @@ describe('regras de apresentação', () => {
       mimetype: 'application/pdf',
       enviadoEm: AGORA_FICHA,
       liberadoCondutor: false,
-      liberadoEm: null,
     };
     expect(resumoCrlv(doc, AGORA_FICHA)).toMatchObject({
       situacao: 'nao_liberado',

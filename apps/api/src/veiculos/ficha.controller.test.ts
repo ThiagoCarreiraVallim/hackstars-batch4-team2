@@ -147,6 +147,9 @@ describe('FichaVeiculoController (HTTP)', () => {
     const arquivo = await t.http().get(`${base}/arquivo`).set('Authorization', bearer(FROTA));
     expect(arquivo.status).toBe(200);
     expect(arquivo.headers['content-type']).toContain('application/pdf');
+    expect(arquivo.headers['content-disposition']).toBe(
+      `attachment; filename="CRLV-${POLO.placa}.pdf"`,
+    );
   });
 
   it('intervalos de revisão: leitura com veiculos:ler e gravação com veiculos:editar', async () => {

@@ -74,7 +74,6 @@ export function crlvMetadados(d: DocumentoCrlv, agora: Date): CrlvMetadados {
     situacaoVencimento: situacaoCrlv(d.vencimento, agora),
     exercicio: d.exercicio,
     liberado: d.liberadoCondutor,
-    liberadoEm: d.liberadoEm,
     enviadoEm: d.enviadoEm,
     sha256: d.sha256,
     mimetype: d.mimetype,

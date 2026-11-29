@@ -66,9 +66,8 @@ describe('VeiculosApi', () => {
     expect(JSON.parse(http.mock.calls[1]![1].body)).toEqual({ condutor_ids: [] });
   });
 
-  it('CRLV: multipart sem content-type manual; liberar; arquivo devolve a Response', async () => {
-    const pdf = new Response('pdf', { headers: { 'content-type': 'application/pdf' } });
-    const { http, api } = montar(resposta(CRLV_JSON), resposta(CRLV_JSON), pdf);
+  it('CRLV: multipart sem content-type manual; liberar', async () => {
+    const { http, api } = montar(resposta(CRLV_JSON), resposta(CRLV_JSON));
     const form = new FormData();
     form.set('vencimento', '2026-12-31');
     await api.enviarCrlv('v1', form);
@@ -76,7 +75,6 @@ describe('VeiculosApi', () => {
     expect(http.mock.calls[0]![1].headers['content-type']).toBeUndefined();
     await api.liberarCrlv('v1', true);
     expect(JSON.parse(http.mock.calls[1]![1].body)).toEqual({ liberado: true });
-    expect(await (await api.arquivoCrlv('v1')).text()).toBe('pdf');
   });
 
   it('erro da API vira ApiError com a mensagem; rede fora vira 502', async () => {
