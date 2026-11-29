@@ -94,6 +94,75 @@ describe('CampoApi', () => {
     expect((await a.cotaPessoa(CONDUTOR_ID))!.cotaLitrosMes).toBe(100);
     expect(http.mock.calls[3]![0]).toBe('http://api/postos?cidade=X&produto=etanol&limite=3');
   });
+
+  it('passagem: posse aberta, vinculados, peguei/devolvi com chave e passar', async () => {
+    const posse = {
+      id: 'p1',
+      veiculo_id: VEICULO_ID,
+      condutor_id: CONDUTOR_ID,
+      condutor_nome: 'Fulano Teste',
+      inicio: '2026-11-27T11:00:00.000Z',
+      km_inicio: null,
+      fim: null,
+    };
+    const vinculado = {
+      pessoa_id: 'c2',
+      nome: 'Ciclano Teste',
+      principal: false,
+      cargo: null,
+      departamento: null,
+      telefones: ['(66) •••••-0002'],
+      cnh_validade: '2026-12-10',
+      cnh_situacao: 'vence_30d',
+      checklists90d: 0,
+      abastecimentos90d: 0,
+    };
+    const { http, api: a } = api(
+      resposta([posse]),
+      resposta([]),
+      resposta([vinculado]),
+      resposta({}, 201),
+      resposta({}),
+    );
+    expect(await a.posseAberta(VEICULO_ID)).toMatchObject({
+      condutorId: CONDUTOR_ID,
+      condutorNome: 'Fulano Teste',
+      kmInicio: null,
+    });
+    expect(http.mock.calls[0]![0]).toBe(
+      `http://api/posses?veiculo_id=${VEICULO_ID}&abertas=true&limite=1`,
+    );
+    expect(await a.posseAberta(VEICULO_ID)).toBeNull();
+    expect(await a.condutoresDoVeiculo(VEICULO_ID)).toEqual([
+      {
+        pessoaId: 'c2',
+        nome: 'Ciclano Teste',
+        principal: false,
+        cnhValidade: '2026-12-10',
+        cnhSituacao: 'vence_30d',
+      },
+    ]);
+    await a.registrarUtilizacao(
+      {
+        veiculo_id: VEICULO_ID,
+        condutor_id: CONDUTOR_ID,
+        tipo: 'retorno',
+        km: 10,
+        combustivel: 'C',
+        origem: 'web',
+      },
+      'chave-1',
+    );
+    expect(http.mock.calls[3]![1].headers['idempotency-key']).toBe('chave-1');
+    expect(http.mock.calls[3]![0]).toBe('http://api/utilizacoes');
+    await a.passarVeiculo({ veiculo_id: VEICULO_ID, para_condutor_id: 'c2', km: 11 });
+    expect(http.mock.calls[4]![0]).toBe('http://api/posses/passagem');
+    expect(JSON.parse(http.mock.calls[4]![1].body)).toEqual({
+      veiculo_id: VEICULO_ID,
+      para_condutor_id: 'c2',
+      km: 11,
+    });
+  });
 });
 
 describe('schemas', () => {

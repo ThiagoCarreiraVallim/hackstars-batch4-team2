@@ -24,3 +24,4 @@ export * from './regras/preco-posto';
 export * from './regras/economia-combustivel';
 export * from './regras/unidades';
 export * from './regras/revisao-estimada';
+export * from './visao-personalizada';

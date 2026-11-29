@@ -38,6 +38,7 @@ import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastec
 import { SaudeController } from './saude/saude.controller';
 import { UtilizacoesModule } from './utilizacoes/utilizacoes.module';
 import { VeiculosModule } from './veiculos/veiculos.module';
+import { VisoesSalvasModule } from './visoes-salvas/visoes-salvas.module';
 
 /** Módulo raiz. Módulo novo: importe aqui (um por recurso, como VeiculosModule). */
 @Module({})
@@ -82,6 +83,7 @@ export class AppModule {
         NotaFrotaModule,
         DiretoriaModule,
         AntesDepoisModule,
+        VisoesSalvasModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

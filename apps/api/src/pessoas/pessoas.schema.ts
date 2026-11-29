@@ -3,6 +3,7 @@
 // CPF e CNH saem SEMPRE mascarados (R1/LGPD): o agente não precisa do número.
 import { PAPEIS, normalizarTelefoneE164 } from '@frota/domain';
 import { z } from 'zod';
+import { booleanoConsulta } from '../comum/consulta';
 
 /** Aceita com ou sem DDI, com máscara; sai em E.164 (+5566999990001). */
 export const telefoneE164Schema = z.string().transform((v, ctx) => {
@@ -68,3 +69,50 @@ export const atualizarTelefoneSchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Informe principal ou verificado.');
 export type AtualizarTelefone = z.output<typeof atualizarTelefoneSchema>;
+
+// --- ficha da pessoa (tela de gestão) ---------------------------------------------------
+
+export const consultaFichaSchema = z.object({
+  /** Pede CPF, CNH e telefones sem máscara (só vale com `dados_pessoais:ler`; fica auditado). */
+  revelar: booleanoConsulta.default(false),
+});
+export type ConsultaFicha = z.output<typeof consultaFichaSchema>;
+
+export const fichaPessoaSchema = z.object({
+  id: z.uuid(),
+  nome: z.string(),
+  papel: z.enum(PAPEIS),
+  cargo: z.string().nullable(),
+  filialId: z.uuid(),
+  filial: z.string().nullable(),
+  departamentoId: z.uuid().nullable(),
+  departamento: z.string().nullable(),
+  /** Mascarados salvo `revelar=true` com o escopo; null = cadastro sem o dado. */
+  cpf: z.string().nullable(),
+  cnh: z.string().nullable(),
+  cnhValidade: z.string().nullable().describe('AAAA-MM-DD'),
+  alertaCnh: z.object({
+    situacao: z.enum(['vencido', 'vencendo', 'em_dia', 'sem_data']),
+    dias: z.number().int().nullable(),
+    motivo: z.string(),
+  }),
+  ativo: z.boolean(),
+  cadastroBloqueado: z.boolean(),
+  /** O principal primeiro. Número mascarado (`(66) •••••-0001`) sem `dados_pessoais:ler`. */
+  telefones: z.array(
+    z.object({
+      id: z.uuid(),
+      numero: z.string(),
+      principal: z.boolean(),
+      verificado: z.boolean(),
+    }),
+  ),
+  /** Veículos em que a pessoa é condutora vinculada ou fixa. */
+  veiculos: z.array(z.object({ id: z.uuid(), placa: z.string(), principal: z.boolean() })),
+  /** Período de posse aberto (com quem o veículo está agora). */
+  posseAtual: z.object({ veiculoId: z.uuid(), placa: z.string(), inicio: z.date() }).nullable(),
+  /** true = a resposta veio sem máscara (pedido com escopo, auditado). */
+  dadosVisiveis: z.boolean(),
+  simulado: z.boolean(),
+});
+export type FichaPessoa = z.output<typeof fichaPessoaSchema>;

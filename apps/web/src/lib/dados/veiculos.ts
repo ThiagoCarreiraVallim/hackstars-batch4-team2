@@ -359,19 +359,6 @@ export async function obterFicha360(
   };
 }
 
-/** Cadastro bruto de um condutor (validado), com filial e veículo atual. Uso: pessoas.ts. */
-export async function obterCadastroCondutor(id: string) {
-  const b = base();
-  const condutor = b.condutores.find((c) => c.id === id);
-  if (!condutor) return null;
-  const veiculo = b.veiculos.find((v) => v.condutorId === id) ?? null;
-  return {
-    condutor,
-    filial: b.filialPorId.get(condutor.filialId)?.cidade ?? null,
-    placa: veiculo?.placa ?? null,
-  };
-}
-
 function eventosGenericos(v: VeiculoResumo): EventoFicha[] {
   return [
     {

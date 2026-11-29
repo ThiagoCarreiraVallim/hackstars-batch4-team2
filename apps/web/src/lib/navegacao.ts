@@ -110,6 +110,14 @@ const MENU_GESTAO: ItemMenu[] = [
     somentePapeis: ['diretoria', 'gestao_frota'],
   },
   {
+    href: '/visao-personalizada',
+    rotulo: 'Visão personalizada',
+    icone: 'relatorios',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+    somentePapeis: ['gestao_frota', 'diretoria'],
+  },
+  {
     href: '/veiculos',
     rotulo: 'Veículos',
     icone: 'veiculos',

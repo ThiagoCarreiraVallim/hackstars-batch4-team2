@@ -1,11 +1,10 @@
 import { SidebarInset, SidebarProvider } from '@frota/ui';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { CSSProperties, ReactNode } from 'react';
+import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { SiteHeader } from '@/components/shell/site-header';
-import { TopoGestao } from '@/components/topo-gestao';
-import { listarFiliais } from '@/lib/dados';
+import { FilialDoTopo, SeloFilial, TopoGestao } from '@/components/topo-gestao';
 import { mostrarTrocaTeste } from '@/lib/demo';
 import { menuGestao } from '@/lib/navegacao';
 import { obterSessao } from '@/lib/sessao';
@@ -16,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export default async function GestaoLayout({ children }: { children: ReactNode }) {
   const sessao = await obterSessao();
   if (!sessao) redirect('/conta');
-  const [filiais, jar] = await Promise.all([listarFiliais(), cookies()]);
+  const jar = await cookies();
   const itens = menuGestao(sessao);
   return (
     <SidebarProvider
@@ -41,7 +40,11 @@ export default async function GestaoLayout({ children }: { children: ReactNode }
           acoes={
             <TopoGestao
               sessao={sessao}
-              filiais={filiais.length}
+              filial={
+                <Suspense fallback={<SeloFilial resumo={null} />}>
+                  <FilialDoTopo sessao={sessao} />
+                </Suspense>
+              }
               trocaTeste={mostrarTrocaTeste(sessao)}
             />
           }
