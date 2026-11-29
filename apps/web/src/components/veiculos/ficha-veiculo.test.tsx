@@ -165,6 +165,31 @@ describe('abas da ficha', () => {
     expect(linha).toContain('href="/chamados?id=x"');
   });
 
+  it('checklist recusado: riscado, "Recusado" com motivo e sem botão de recusar', () => {
+    const recusado = checklistSchema.parse(
+      chavesParaCamel({
+        ...CHECKLIST_JSON,
+        id: 'ck-recusado',
+        prazo_situacao: 'recusado',
+        recusado_em: '2026-11-28T14:00:00Z',
+        motivo_recusa: 'Fotos de outro veículo',
+      }),
+    );
+    const dados = { ...DADOS, checklists: [recusado, ...DADOS.checklists] };
+    const recusar = (c: { id: string }) => (
+      <button data-recusar={c.id}>Recusar e pedir novo</button>
+    );
+    const h = aba('checklists', dados, { recusarChecklist: recusar });
+    expect(h).toContain('data-recusado="true"');
+    expect(h).toContain('line-through');
+    expect(h).toContain('Recusado');
+    expect(h).toContain('Fotos de outro veículo');
+    expect(h).not.toContain('data-recusar="ck-recusado"');
+    expect(h).toContain(`data-recusar="${DADOS.checklists[0]!.id}"`);
+    // sem permissão: nenhuma coluna de ação
+    expect(aba('checklists', dados)).not.toContain('data-recusar');
+  });
+
   it('abas vazias', () => {
     expect(aba('checklists', VAZIO)).toContain('Nenhum checklist para este veículo.');
     expect(aba('abastecimentos', VAZIO)).toContain('Nenhum abastecimento no período.');

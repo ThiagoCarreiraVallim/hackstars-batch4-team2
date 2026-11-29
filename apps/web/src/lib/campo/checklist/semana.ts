@@ -14,6 +14,25 @@ export const STATUS_SEMANA = [
 ] as const;
 export type StatusSemana = (typeof STATUS_SEMANA)[number];
 
+/** Aditivo ao C2: checklist recusado pela gestão e ainda não refeito (ausente = null). */
+export const recusaSemanaSchema = z
+  .object({ checklist_id: z.string(), motivo: z.string(), recusado_em: z.coerce.date() })
+  .nullish()
+  .transform((r) =>
+    r ? { checklistId: r.checklist_id, motivo: r.motivo, recusadoEm: r.recusado_em } : null,
+  );
+export type RecusaSemana = z.output<typeof recusaSemanaSchema>;
+
+/** Pendência "refaça" do condutor: só enquanto a semana não está entregue. */
+export function recusaPendente(s: {
+  status: string;
+  recusa?: RecusaSemana;
+}): NonNullable<RecusaSemana> | null {
+  return s.recusa && s.status !== 'entregue' ? s.recusa : null;
+}
+
+export const TITULO_RECUSA = 'Checklist recusado — refaça';
+
 export const semanaItemSchema = z
   .object({
     veiculo_id: z.string(),
@@ -25,6 +44,7 @@ export const semanaItemSchema = z
     prazo: z.coerce.date(),
     ultimo_checklist_em: z.coerce.date().nullish(),
     aprovacao_ate: z.coerce.date().nullish(),
+    recusa: recusaSemanaSchema,
   })
   .transform((s) => ({
     veiculoId: s.veiculo_id,
@@ -35,6 +55,7 @@ export const semanaItemSchema = z
     prazo: s.prazo,
     ultimoChecklistEm: s.ultimo_checklist_em ?? null,
     aprovacaoAte: s.aprovacao_ate ?? null,
+    recusa: s.recusa,
   }));
 export type SituacaoSemana = z.output<typeof semanaItemSchema>;
 
@@ -196,5 +217,6 @@ export async function obterSituacaoSemana(
     ...situacaoLocal(ultimo, agora),
     ultimoChecklistEm: ultimo,
     aprovacaoAte: null,
+    recusa: null,
   };
 }

@@ -35,6 +35,7 @@ export async function obterSituacao(
     prazo: s.prazo,
     ultimoChecklistEm: s.ultimoEm ?? null,
     aprovacaoAte: s.aprovacaoAte ?? null,
+    recusa: null,
   };
 }
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   obterSituacaoSemana,
+  recusaPendente,
   restante,
   semanaDe,
+  recusaSemanaSchema,
   semanaItemSchema,
   situacaoLocal,
   textoSituacao,
@@ -22,6 +24,7 @@ const base = (s: Partial<SituacaoSemana>): SituacaoSemana => ({
   prazo: PRAZO,
   ultimoChecklistEm: null,
   aprovacaoAte: null,
+  recusa: null,
   ...s,
 });
 
@@ -134,5 +137,27 @@ describe('obterSituacaoSemana', () => {
         prazo: '2026-01-01',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('recusa da gestão (aditivo ao C2)', () => {
+  it('snake_case vira camelCase; ausente ou null = null', () => {
+    expect(
+      recusaSemanaSchema.parse({
+        checklist_id: 'ck1',
+        motivo: 'Fotos borradas',
+        recusado_em: '2026-11-25T14:00:00Z',
+      }),
+    ).toEqual({ checklistId: 'ck1', motivo: 'Fotos borradas', recusadoEm: QUARTA });
+    expect(recusaSemanaSchema.parse(undefined)).toBeNull();
+    expect(recusaSemanaSchema.parse(null)).toBeNull();
+  });
+
+  it('pendência só enquanto a semana não está entregue', () => {
+    const recusa = { checklistId: 'ck1', motivo: 'Fotos borradas', recusadoEm: QUARTA };
+    expect(recusaPendente({ status: 'pendente', recusa })).toBe(recusa);
+    expect(recusaPendente({ status: 'bloqueado', recusa })).toBe(recusa);
+    expect(recusaPendente({ status: 'entregue', recusa })).toBeNull();
+    expect(recusaPendente({ status: 'pendente', recusa: null })).toBeNull();
   });
 });

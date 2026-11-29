@@ -43,4 +43,14 @@ describe('AvisoChecklist', () => {
     expect(b).toContain('O prazo venceu em');
     expect(b).not.toContain('Qualquer um destes');
   });
+
+  it('recusado pela gestão: "Checklist recusado — refaça" com o motivo, só se não entregue', () => {
+    const recusa = { checklistId: 'ck1', motivo: 'Fotos borradas', recusadoEm: AGORA };
+    const h = html('pendente', { recusa });
+    expect(h).toContain('Checklist recusado — refaça');
+    expect(h).toContain('Motivo: Fotos borradas');
+    expect(h).toContain('Fazer checklist agora');
+    expect(html('entregue', { recusa })).not.toContain('Checklist recusado');
+    expect(html('pendente')).not.toContain('data-recusa');
+  });
 });

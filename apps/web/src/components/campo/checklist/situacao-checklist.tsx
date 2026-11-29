@@ -2,7 +2,12 @@
 // cheias "Veículo bloqueado" (vermelha) e "Checklist em aprovação" (âmbar) do protótipo (opBloq).
 import { Badge, Card, CardContent, EstadoVazio, cn } from '@frota/ui';
 import type { ReactNode } from 'react';
-import { textoSituacao, type SituacaoSemana } from '@/lib/campo/checklist/semana';
+import {
+  TITULO_RECUSA,
+  recusaPendente,
+  textoSituacao,
+  type SituacaoSemana,
+} from '@/lib/campo/checklist/semana';
 
 export interface SituacaoChecklistProps {
   situacao: SituacaoSemana;
@@ -46,11 +51,26 @@ function QuemPodeLiberar({ situacao, condutorId }: Omit<SituacaoChecklistProps, 
 
 export function SituacaoChecklist({ situacao, agora, condutorId, acao }: SituacaoChecklistProps) {
   const t = textoSituacao(situacao, agora);
+  const recusa = recusaPendente(situacao);
+  const aviso = recusa ? (
+    <section
+      role="alert"
+      data-recusa
+      className="flex flex-col gap-1 rounded-xl border border-critico bg-critico-suave p-4"
+    >
+      <p className="font-semibold text-critico">{TITULO_RECUSA}</p>
+      <p className="text-sm text-ink">Motivo: {recusa.motivo}</p>
+      <p className="text-sm text-muted-foreground">
+        A gestão recusou o último checklist do {situacao.placa}. Faça um novo abaixo.
+      </p>
+    </section>
+  ) : null;
   const cheia = situacao.status === 'bloqueado' || situacao.status === 'em_aprovacao';
   if (cheia) {
     const vermelha = situacao.status === 'bloqueado';
     return (
       <div className="flex flex-col gap-3">
+        {aviso}
         <section
           role="alert"
           data-status={situacao.status}
@@ -75,7 +95,7 @@ export function SituacaoChecklist({ situacao, agora, condutorId, acao }: Situaca
       </div>
     );
   }
-  return (
+  const card = (
     <Card
       data-status={situacao.status}
       className={cn(
@@ -92,6 +112,13 @@ export function SituacaoChecklist({ situacao, agora, condutorId, acao }: Situaca
         {acao}
       </CardContent>
     </Card>
+  );
+  if (!aviso) return card;
+  return (
+    <div className="flex flex-col gap-3">
+      {aviso}
+      {card}
+    </div>
   );
 }
 

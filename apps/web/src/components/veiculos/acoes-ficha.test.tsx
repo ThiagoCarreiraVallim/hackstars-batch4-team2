@@ -8,6 +8,8 @@ import {
   FormCondutores,
   FormCrlv,
   FormIntervalo,
+  FormRecusarChecklist,
+  RecusarChecklist,
 } from './acoes-ficha';
 
 const acao = vi.fn();
@@ -47,6 +49,18 @@ describe('ações da ficha', () => {
     expect(renderToStaticMarkup(<BotaoLiberarCrlv acao={acao} liberado />)).toContain('Revogar');
   });
 
+  it('recusar checklist: motivo obrigatório, confirmação e botão destrutivo', () => {
+    const html = renderToStaticMarkup(
+      <FormRecusarChecklist acao={acao} resumo="Checklist de 28/11 · RQP3E45" />,
+    );
+    expect(html).toContain('Checklist de 28/11 · RQP3E45');
+    expect(html).toMatch(/<textarea[^>]*name="motivo"[^>]*required/);
+    expect(html).toContain('minLength="5"');
+    expect(html).toMatch(/type="checkbox" required="" class="size-5" name="confirmar" value="sim"/);
+    expect(html).toContain('o condutor terá de fazer outro');
+    expect(html).toContain('Recusar e pedir novo');
+  });
+
   it('intervalo com o valor atual', () => {
     const html = renderToStaticMarkup(<FormIntervalo acao={acao} intervaloKm={10000} />);
     expect(html).toContain('name="intervalo_km"');
@@ -55,6 +69,9 @@ describe('ações da ficha', () => {
   });
 
   it('diálogos fechados mostram só o botão', () => {
+    expect(
+      renderToStaticMarkup(<RecusarChecklist acao={acao} resumo="Checklist de 28/11" />),
+    ).toContain('Recusar e pedir novo');
     expect(
       renderToStaticMarkup(
         <EditarCondutores acao={acao} pessoas={PESSOAS} selecionados={[]} principal={null} />,
