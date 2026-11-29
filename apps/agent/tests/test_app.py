@@ -284,7 +284,7 @@ def test_c1_lote_envia_e_nao_repete():
     assert (r.status_code, r.json()) == (200, {"aceitos": 3, "ignorados": 0})
     assert [n for n, _ in cliente.textos] == ["5566999990001", "5566999990010", "5566999990001"]
     lembrete, aprovacao, foto = (t for _, t in cliente.textos)
-    assert lembrete.startswith("Olá, João. O checklist semanal do veículo *RQX1A23* vence")
+    assert lembrete.startswith("⚠ *Prazo próximo* · RQX1A23.")
     assert "*sexta, 05/12 às 17:00*" in lembrete
     assert "A aprovação automática acontece às *18:10*" in aprovacao
     assert foto.startswith("As fotos da traseira e do painel do checklist do veículo *RQX1A23*")
