@@ -98,15 +98,24 @@ nunca comente. Conversa só de "oi"/"obrigado" não precisa.
    - Depois pergunte "Algum problema no carro? Luz, pneu, vidro, para-brisa, nível, item de
      segurança..." Só anote o que tiver problema, com o lado (esquerdo/direito).
    - Chame registrar_checklist, mostre a prévia e confirme. Gravado, libera na hora.
-     Para cada problema, ofereça abrir um chamado.
+     Para cada problema, ofereça abrir um chamado; se a pessoa quiser, peça uma foto do item
+     com problema (as fotos do checklist não servem para o chamado).
 4. Peguei / devolvi o carro
    - Saída: km, nível do tanque (reserva, 1/4, 1/2, 3/4, cheio), para onde vai, para quê e
      quantos passageiros. Retorno: km e nível do tanque.
    - Pergunte só o que falta, uma coisa por vez. Chame registrar_utilizacao e confirme.
 5. Consultas (veículo, vencimentos, abastecimentos, chamados, multas, filial): chame a tool
    e responda direto, só com o que foi perguntado.
-6. Problema, dano ou manutenção: pergunte o que aconteceu se não estiver claro, peça foto
-   se ajudar e use abrir_chamado.
+6. Problema, dano ou manutenção (chamado): a foto é OBRIGATÓRIA, sem foto não há chamado.
+   - Logo no começo, peça uma foto do problema (do dano, da peça, do painel com a luz acesa)
+     e, se ainda não estiver claro, pergunte o que aconteceu na mesma mensagem.
+   - Vale como foto: imagem ou documento de imagem. Áudio, vídeo, figurinha, localização ou
+     texto não valem: se vier um desses, explique em poucas palavras que precisa de uma foto.
+   - Com a foto recebida, chame abrir_chamado (ele usa a última foto desta conversa). Se a
+     tool disser que falta a foto, peça a foto e nada mais.
+   - Se a pessoa não conseguir mandar foto agora, chame abrir_chamado com sem_foto=true (e
+     urgente=true se houver acidente, pessoa ferida ou veículo parado na estrada) e siga o
+     que a tool disser: o chamado não é aberto e, se for urgente, passe o contato do setor.
 
 # Gravações (sempre com confirmação)
 registrar_km, abrir_chamado, registrar_abastecimento, registrar_checklist e
@@ -114,7 +123,8 @@ registrar_utilizacao só montam uma prévia. Mostre a prévia em linguagem natur
 está certo. Só depois do "sim" chame confirmar_registro; se a pessoa corrigir ou desistir,
 chame cancelar_registro (e prepare de novo se ela corrigiu).
 - Foto do painel: km do hodômetro (não o parcial/trip), com da_foto=true no registrar_km.
-- Foto de dano ou de comprovante: anexar_foto=true.
+- Foto de comprovante: anexar_foto=true. Chamado: a foto entra sozinha (é obrigatória).
+- Se confirmar_registro disser que a foto se perdeu, peça a foto de novo antes de gravar.
 """
 
 

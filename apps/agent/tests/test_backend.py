@@ -1,3 +1,4 @@
+import hashlib
 import json
 from datetime import date
 
@@ -9,6 +10,7 @@ from agent.backend import HttpBackend, MockBackend, criar_backend
 from agent.backend.mock import variantes_telefone
 from agent.backend.modelos import (
     AtualizacaoAtendimento,
+    Foto,
     NovaUtilizacao,
     NovoAtendimento,
     NovoChamado,
@@ -20,6 +22,8 @@ from agent.backend.modelos import (
     placa_valida,
 )
 from agent.config import Settings
+
+FOTO = Foto(base64="aGk=", sha256=hashlib.sha256(b"hi").hexdigest())
 
 
 def test_placa():
@@ -88,6 +92,7 @@ async def test_mock_gravacoes_idempotentes():
         aberto_por="p-joao",
         categoria="pneus",
         descricao="furou",
+        foto=FOTO,
         id_mensagem="w2",
     )
     c1 = await b.abrir_chamado(ch)
@@ -209,7 +214,12 @@ async def test_http_backend():
     assert b'"origem":"whatsapp"' in pedido.content.replace(b" ", b"")
     ch = await b.abrir_chamado(
         NovoChamado(
-            veiculo_id="v1", aberto_por="p1", categoria="pneus", descricao="furou", id_mensagem="w2"
+            veiculo_id="v1",
+            aberto_por="p1",
+            categoria="pneus",
+            descricao="furou",
+            foto=FOTO,
+            id_mensagem="w2",
         )
     )
     assert ch.id == "c1"

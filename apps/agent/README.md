@@ -174,6 +174,12 @@ que é o atendimento automático. Prompt em `agent/core/prompt.py`.
   na hora.
 - **Peguei/devolvi (Parte B):** `registrar_utilizacao` com km, nível do tanque, itinerário,
   finalidade e passageiros.
+- **Chamado (dano, defeito, manutenção):** a foto é obrigatória. O agente pede a foto logo no
+  começo e `abrir_chamado` só monta a prévia com a última imagem da conversa (mensagem de
+  imagem ou documento `image/*`; áudio, vídeo, figurinha e localização não valem). Sem foto,
+  o chamado não é aberto; se a pessoa não consegue mandar e há risco (acidente, pessoa
+  ferida, veículo parado na estrada), o agente passa `SETOR_FROTA_CONTATO`. A API recusa com
+  `400` chamado de origem `whatsapp` sem foto.
 
 As 6 regras (padrão do cliente, `docs/CONHECIMENTO-CLIENTE.md`): média km/l por combustível
 (etanol 6–12, gasolina 9–13, diesel 5–13), tanque do cadastro (Uno 48, Polo 52, Strada 58,
@@ -216,7 +222,8 @@ precisa do `SelectorEventLoop`: a CLI já ajusta; para o webhook, prefira o Dock
 ## Regras do webhook
 
 - Ignora `fromMe`, grupos (`@g.us`), status/broadcast, canais e eventos que não são
-  `messages.upsert`. Trata texto, legenda de imagem/documento, áudio, vídeo e localização.
+  `messages.upsert`. Trata texto, legenda de imagem/documento, áudio, vídeo, figurinha (só
+  avisa o agente, não baixa) e localização.
 - Endereçamento `@lid`: usa `remoteJidAlt`/`senderPn`; sem eles a mensagem é ignorada.
 - Números: com `AGENTE_AMBIENTE=teste` (padrão) só os números de teste recebem resposta
   (`NUMEROS_PERMITIDOS` + `MOCK_TELEFONES` + telefones fictícios do mock); os outros são
@@ -241,6 +248,7 @@ CHECKPOINT_DB_URL_TESTE=postgresql://agente:agente@localhost:5432/agente uv run 
 - Sem retry no envio; a Evolution não reenvia o webhook se o agente estiver fora.
 - Áudio chega em base64 para o agente; transcrição fica com ele.
 - Respostas só em texto (sem botões, listas ou envio de mídia).
-- Fotos do checklist ficam só na memória do processo até a confirmação; se o agente
-  reiniciar no meio, ele pede as fotos de novo.
+- Fotos do checklist e do chamado ficam só na memória do processo até a confirmação (o
+  registro pendente guarda só o hash); se o agente reiniciar no meio, ele pede as fotos de
+  novo.
 - Baileys pode ser bloqueado pelo WhatsApp: para produção, avaliar a API oficial (Cloud API).

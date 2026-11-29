@@ -23,7 +23,15 @@ from agent.backend import BackendFrota, criar_backend
 from agent.backend.modelos import Foto, NovoAtendimento, Pessoa
 from agent.config import Settings, get_settings
 from agent.contrato import MensagemRecebida, Midia
-from agent.core.contexto import FUSO_MT, AtendimentoAtivo, Contexto, Pendente, Sessao
+from agent.core.contexto import (
+    FUSO_MT,
+    AtendimentoAtivo,
+    Contexto,
+    Pendente,
+    Sessao,
+    e_imagem,
+    rotulo_midia,
+)
 from agent.core.formato import para_whatsapp
 from agent.core.grafo import construir_grafo
 from agent.core.memoria import Fechar, criar_checkpointer
@@ -67,7 +75,8 @@ def _agora_mt() -> datetime:
 
 
 def foto_de(midia: Midia | None) -> Foto | None:
-    if midia is None or midia.tipo != "imagem" or not midia.base64:
+    """Imagem que vale como foto (imagem ou documento image/*), com o SHA-256 (R5)."""
+    if midia is None or not e_imagem(midia) or not midia.base64:
         return None
     try:
         bruto = base64.b64decode(midia.base64, validate=True)
@@ -87,8 +96,11 @@ def mensagem_humana(msg: MensagemRecebida, foto: Foto | None) -> HumanMessage:
         texto = f"{texto}\n{midia.legenda}".strip()
     if midia and midia.tipo == "localizacao" and midia.latitude is not None:
         texto += f"\n[localização enviada: {midia.latitude}, {midia.longitude}]"
-    elif midia and midia.tipo != "imagem":
-        texto += f"\n[a pessoa enviou {midia.tipo}; ainda não consigo abrir esse tipo de mídia]"
+    elif midia and not e_imagem(midia):
+        texto += (
+            f"\n[a pessoa enviou {rotulo_midia(midia)}; ainda não consigo abrir esse tipo de "
+            "mídia e ele não vale como foto]"
+        )
     elif midia and foto is None:
         texto += "\n[a pessoa enviou uma imagem, mas não consegui baixá-la]"
     if foto is None:
@@ -192,6 +204,9 @@ class Agente:
         ):
             at.ultima_atividade = agora.isoformat()
             return
+        if at is not None:
+            # conversa nova: foto de outra conversa não serve para chamado nem comprovante
+            sessao.ultima_foto = None
         try:
             veiculo = await self.backend.veiculo_do_condutor(pessoa.id)
             nova = await self.backend.abrir_atendimento(
@@ -241,6 +256,7 @@ class Agente:
             hoje=self.hoje(),
             sessao=sessao,
             agora=agora,
+            midia=msg.midia,
         )
         config = {
             "configurable": {"thread_id": pessoa.telefone, "contexto": ctx},

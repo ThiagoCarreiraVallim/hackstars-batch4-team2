@@ -5,11 +5,34 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Literal
 
 from agent.backend.modelos import Filial, Foto, Pessoa
+from agent.contrato import Midia
 
 FUSO_MT = timezone(timedelta(hours=-4))  # Cuiabá, sem horário de verão
 MAX_FOTOS_SESSAO = 8
 
 TipoRegistro = Literal["km", "chamado", "comprovante", "checklist", "utilizacao"]
+
+ROTULOS_MIDIA = {
+    "audio": "um áudio",
+    "video": "um vídeo",
+    "figurinha": "uma figurinha (sticker)",
+    "documento": "um documento",
+    "localizacao": "uma localização",
+}
+
+
+def e_imagem(midia: Midia | None) -> bool:
+    """Vale como foto: mensagem de imagem ou documento com mimetype image/*.
+    Figurinha (image/webp), áudio, vídeo e localização não valem."""
+    if midia is None:
+        return False
+    if midia.tipo == "imagem":
+        return True
+    return midia.tipo == "documento" and (midia.mimetype or "").lower().startswith("image/")
+
+
+def rotulo_midia(midia: Midia) -> str:
+    return ROTULOS_MIDIA.get(midia.tipo, midia.tipo)
 
 
 @dataclass
@@ -43,6 +66,13 @@ class Sessao:
         self.ultima_foto = foto
         self.fotos = [*self.fotos, foto][-MAX_FOTOS_SESSAO:]
 
+    def foto_por_sha256(self, sha256: str) -> Foto | None:
+        """Foto ainda guardada nesta sessão (some quando o processo reinicia)."""
+        for foto in (self.ultima_foto, *reversed(self.fotos)):
+            if foto is not None and foto.sha256 == sha256:
+                return foto
+        return None
+
 
 @dataclass
 class Contexto:
@@ -52,6 +82,7 @@ class Contexto:
     hoje: date
     sessao: Sessao = field(default_factory=Sessao)
     agora: datetime | None = None  # horário de Cuiabá; None = meio-dia de `hoje`
+    midia: Midia | None = None  # mídia da mensagem atual (para dizer o que não vale como foto)
 
     @property
     def momento(self) -> datetime:
