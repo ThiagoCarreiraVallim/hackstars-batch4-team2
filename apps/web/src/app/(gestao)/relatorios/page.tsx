@@ -1,11 +1,4 @@
-import {
-  AvisoSimulado,
-  AbasNav,
-  EstadoVazio,
-  PaginaCabecalho,
-  cx,
-  type LinkComponent,
-} from '@frota/ui';
+import { AbasNav, EstadoVazio, PaginaCabecalho, cx, type LinkComponent } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AbaBloqueios, AbaFiliais, AbaGastos, AbaMetas } from '@/components/relatorios-abas';
@@ -37,7 +30,6 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
       <PaginaCabecalho
         titulo="Relatórios"
         subtitulo={`${r.filial ?? 'Todas as filiais'} · ${r.rotuloPeriodo}`}
-        acoes={<AvisoSimulado texto="Dados fictícios" />}
       />
       <AbasNav
         rotulo="Relatórios"

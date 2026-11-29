@@ -13,7 +13,7 @@ describe('CardVeiculo', () => {
     expect(html).toContain('Picape Teste · Próprio · 84.290 km');
     expect(html).toContain('Vence em menos de 24 h');
     expect(html).toContain(`/campo/checklist?veiculo_id=${VEICULO_ID}`);
-    expect(html).toContain('veículo simulado');
+    expect(html).not.toContain('simulad');
   });
 
   it('vínculo pelo Prime ou pelo contrato', () => {

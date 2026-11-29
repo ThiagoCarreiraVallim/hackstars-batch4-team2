@@ -27,5 +27,8 @@ Duração alvo: 5 min + perguntas. Dados simulados (seed), marcados como tal na 
 
 - [ ] `pnpm infra:up && pnpm db:migrate && pnpm db:seed` na máquina da demo
 - [ ] Usuários `demo_<papel>` criados (`LOGTO_DEMO_PASSWORD` + `pnpm logto:bootstrap`)
+- [ ] `DEMO_ACESSO_RAPIDO=1` no web: o `/entrar` mostra "Contas de teste · entrar direto" (abre o
+      Logto com `demo_<papel>` preenchido; a senha de demonstração é digitada lá) e o topo da
+      gestão ganha "Trocar usuário (teste)" para quem entrou como `demo_*`
 - [ ] CSV de exemplo: `packages/integrations/src/csv/__fixtures__/mobi7.csv`
 - [ ] Vídeo de backup gravado (PLANNING §9, bloco 4)

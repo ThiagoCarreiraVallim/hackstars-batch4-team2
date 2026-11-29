@@ -1,15 +1,7 @@
 // Aba "Ordens de serviço" da tela de chamados: lista (mock) e cadastro manual de OS. Mesmo
 // conteúdo do bloco que ficava abaixo do kanban antigo.
 import { MANUTENCAO_TIPOS } from '@frota/domain';
-import {
-  AvisoSimulado,
-  DataTable,
-  Secao,
-  SecaoCabecalho,
-  SelectField,
-  TextAreaField,
-  TextField,
-} from '@frota/ui';
+import { DataTable, Secao, SecaoCabecalho, SelectField, TextAreaField, TextField } from '@frota/ui';
 import Link from 'next/link';
 import { FormAcao } from '@/components/form-acao';
 import { acaoCadastrarOs } from '@/lib/acoes-gestao';
@@ -33,7 +25,6 @@ export function OrdensServico({ ordens, podeOs }: { ordens: OrdemServico[]; pode
       <SecaoCabecalho
         titulo="Ordens de serviço"
         descricao="Cadastro manual pela gestão de frota. Cada OS liga o serviço ao veículo e ao chamado de origem."
-        acao={<AvisoSimulado texto="lista simulada" />}
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <DataTable<OrdemServico>

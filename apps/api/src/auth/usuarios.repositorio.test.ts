@@ -1,3 +1,5 @@
+import { usuarioDemo } from '@frota/auth';
+import { somenteDigitos } from '@frota/domain';
 import { afterAll, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco, sufixo } from '../__fixtures__/banco';
 import { UsuariosRepositorioDrizzle } from './usuarios.repositorio';
@@ -46,6 +48,19 @@ describeComBanco('UsuariosRepositorioDrizzle (Postgres real)', () => {
     expect((await repo.condutorPorContato({ telefone: '556699990001' }))?.id).toBe(joao);
     expect((await repo.condutorPorContato({ telefone: '5566999990021' }))?.id).toBe(joao);
     expect(await repo.condutorPorContato({ telefone: '5566900000000' })).toBeNull();
+  });
+
+  it('demo_condutor do bootstrap do Logto casa com o João do seed pelo celular', async () => {
+    const joao = 'c0000000-0000-4000-8000-000000000001';
+    const demo = usuarioDemo('condutor', 'senha-demo');
+    expect(
+      (
+        await repo.condutorPorContato({
+          username: demo.username,
+          telefone: somenteDigitos(demo.primaryPhone!),
+        })
+      )?.id,
+    ).toBe(joao);
   });
 
   it('username de pessoa (p_<id>) vincula pelo id antes do telefone', async () => {

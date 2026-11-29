@@ -10,7 +10,6 @@ describe('ChartCard', () => {
         descricao="Últimos 6 meses"
         detalhar={{ href: '/fechamento' }}
         rodape="Fonte: Prime"
-        simulado
       >
         <div id="grafico" />
       </ChartCard>,
@@ -20,7 +19,6 @@ describe('ChartCard', () => {
     expect(html).toContain('<div id="grafico"></div>');
     expect(html).toMatch(/<a[^>]*href="\/fechamento"[^>]*>Detalhar/);
     expect(html).toContain('Fonte: Prime');
-    expect(html).toContain('simulado');
   });
 
   it('visões com href viram links com a ativa marcada', () => {

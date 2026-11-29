@@ -22,8 +22,8 @@ condutores em `/campo` (mobile-first; o offline-first entra com F03, R8).
   `packages/ui/src/components/ui` (`packages/ui/components.json`); componente novo do shadcn:
   `pnpm dlx shadcn@latest add <nome>` dentro de `packages/ui`, troque `@/` por import relativo
   e exporte no `src/index.ts`.
-- Painel: `KpiCard`, `ChartCard`, `FiltroBar`, `PaginaCabecalho`, `EstadoVazio`,
-  `AvisoSimulado`. Gráficos com `ChartContainer` (recharts) pelos wrappers `GraficoBarras`,
+- Painel: `KpiCard`, `ChartCard`, `FiltroBar`, `PaginaCabecalho`, `EstadoVazio`.
+  Gráficos com `ChartContainer` (recharts) pelos wrappers `GraficoBarras`,
   `GraficoBarrasHorizontais`, `GraficoLinha`, `GraficoArea` e `GraficoDonut` (props
   serializáveis: `formato="moeda"`, nunca função). Exemplo vivo em `/painel`.
 - Tokens FrotAI (`packages/ui/src/theme.css`, variáveis do shadcn): `bg-primary` (índigo),

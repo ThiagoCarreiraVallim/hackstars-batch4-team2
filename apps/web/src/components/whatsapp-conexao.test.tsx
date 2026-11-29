@@ -19,7 +19,7 @@ describe('WhatsappConexao', () => {
     expect(html).toContain('Gerar QR code');
     expect(html).toContain('Aparelhos conectados');
     expect(html).toContain('Conectar aparelho');
-    expect(html).toContain('modo demonstração (mock)');
+    expect(html).toContain('modo mock');
   });
 
   it('aguardando: mostra o QR, a contagem e o cancelar', () => {
