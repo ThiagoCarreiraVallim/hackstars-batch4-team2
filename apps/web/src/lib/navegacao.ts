@@ -197,11 +197,21 @@ export function itemAtivo(caminho: string, itens: NavItem[]): string | undefined
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
-export const MENU_CAMPO: NavItem[] = [
-  { href: '/campo', rotulo: 'Início', icone: '⌂' },
-  { href: '/campo/checklist', rotulo: 'Checklist', icone: '✓' },
-  { href: '/campo/passagem', rotulo: 'Peguei/devolvi', icone: '⇆' },
-  { href: '/campo/chamado', rotulo: 'Chamados', icone: '✉' },
+/** Ícone da aba do /campo (o componente lucide é escolhido em components/campo/abas-campo). */
+export type IconeCampo = 'inicio' | 'checklist' | 'postos' | 'chamados' | 'cadastro';
+
+export interface ItemMenuCampo extends NavItem {
+  icone: IconeCampo;
+  /** Trava com o veículo bloqueado ou em aprovação (C2); a rota também redireciona. */
+  travavel: boolean;
+}
+
+export const MENU_CAMPO: ItemMenuCampo[] = [
+  { href: '/campo', rotulo: 'Início', icone: 'inicio', travavel: false },
+  { href: '/campo/checklist', rotulo: 'Checklist', icone: 'checklist', travavel: false },
+  { href: '/campo/postos', rotulo: 'Postos', icone: 'postos', travavel: true },
+  { href: '/campo/chamado', rotulo: 'Chamados', icone: 'chamados', travavel: true },
+  { href: '/campo/cadastro', rotulo: 'Cadastro', icone: 'cadastro', travavel: true },
 ];
 
 /** Tela inicial pelo papel: só condutor vai para o PWA (/campo); o resto, para o painel. */
