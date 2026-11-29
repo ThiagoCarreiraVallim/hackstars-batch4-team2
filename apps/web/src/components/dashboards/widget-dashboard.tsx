@@ -1,6 +1,6 @@
 // Um widget do dashboard (#107): o mesmo cartão do assistente (um componente por `kind`), com o
 // dado de agora. No modo de edição ganha a alça de arrastar e o botão de remover.
-import type { DadosWidget } from '@frota/domain';
+import type { DadosWidget, VisualGrafico } from '@frota/domain';
 import { Button, Card, CardContent, CardHeader, CardTitle, cn } from '@frota/ui';
 import { CircleAlertIcon, GripVerticalIcon, Trash2Icon } from 'lucide-react';
 import type { NomesRecorte } from '@/lib/assistente/destino';
@@ -19,6 +19,10 @@ export interface WidgetDashboardProps {
   editando?: boolean;
   removendo?: boolean;
   onRemover?: () => void;
+  /** Troca o tipo de gráfico (#134): o dono grava; quem só vê troca só na tela. */
+  onVisual?: (v: VisualGrafico) => void;
+  /** O tipo novo está sendo gravado (trava o seletor). */
+  gravandoVisual?: boolean;
 }
 
 function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
@@ -45,6 +49,8 @@ export function WidgetDashboard({
   editando = false,
   removendo = false,
   onRemover,
+  onVisual,
+  gravandoVisual = false,
 }: WidgetDashboardProps) {
   const estado = estadoDoWidget(widget, dados);
   return (
@@ -76,10 +82,14 @@ export function WidgetDashboard({
       <div className="min-h-0 flex-1 overflow-auto rounded-xl">
         {estado.tipo === 'ok' ? (
           <Artefato
+            // o tipo salvo mudou (ou voltou depois de erro): o seletor recomeça dele
+            key={widget.visual ?? 'padrao'}
             artefato={estado.artefato}
             chamada={chamadaDoWidget(widget)}
             permitidos={permitidos}
             nomes={nomes}
+            onVisual={onVisual}
+            travado={gravandoVisual}
           />
         ) : (
           <Aviso

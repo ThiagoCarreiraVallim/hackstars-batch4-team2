@@ -25,8 +25,10 @@ condutores em `/campo` (mobile-first; o offline-first entra com F03, R8).
 - Painel: `KpiCard`, `ChartCard`, `FiltroBar`, `PaginaCabecalho`, `EstadoVazio`.
   Gráficos com `ChartContainer` (recharts) pelos wrappers `GraficoBarras`,
   `GraficoBarrasHorizontais`, `GraficoLinha`, `GraficoArea`, `GraficoDonut`, `GraficoPizza`,
-  `GraficoRadar` e `GraficoRadial` (props
-  serializáveis: `formato="moeda"`, nunca função). Exemplo vivo em `/painel`.
+  `GraficoRadar` e `GraficoRadial` (props serializáveis: `formato="moeda"`, nunca função).
+  Exemplo vivo em `/painel`. Os cartões do assistente escolhem o tipo por `visualEfetivo`
+  (`@frota/domain`, #134) em `components/assistente/artefatos/grafico.tsx`, com o seletor de
+  tipo no cartão; o widget do dashboard grava o tipo escolhido (`visual`).
 - Tokens FrotAI (`packages/ui/src/theme.css`, variáveis do shadcn): `bg-primary` (índigo),
   `bg-(image:--gradiente-primario)`, `text-ink`, `text-muted-foreground`, `bg-card`,
   `border-border`, `bg-sidebar`, estados `ok`/`atencao`/`critico`/`info` (`Badge variant`),

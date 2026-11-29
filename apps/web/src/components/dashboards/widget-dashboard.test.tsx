@@ -31,6 +31,16 @@ describe('WidgetDashboard', () => {
     expect(html).toContain('Ver como tabela');
   });
 
+  it('tipo de gráfico salvo no widget (#134): desenha com ele e o seletor marca o tipo', () => {
+    const html = render({ widget: W_BLOQUEIOS, onVisual: () => {}, gravandoVisual: true });
+    expect(html).toContain('aria-label="Tipo de gráfico"');
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Donut"/);
+    // gravando: o seletor fica travado
+    expect(html).toMatch(
+      /role="radiogroup"[^>]*data-disabled=""|data-disabled=""[^>]*role="radio"/,
+    );
+  });
+
   it('erro e sem dados viram aviso, sem número', () => {
     expect(render({ widget: W_RANKING })).toContain('Seu perfil não vê esta consulta.');
     expect(render({ dados: null })).toContain('Sem dados agora. Use Atualizar.');

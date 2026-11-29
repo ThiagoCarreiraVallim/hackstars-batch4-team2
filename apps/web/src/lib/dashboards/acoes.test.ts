@@ -12,6 +12,7 @@ const api = {
   apagar: vi.fn(),
   salvarPosicoes: vi.fn(),
   apagarWidget: vi.fn(),
+  mudarVisual: vi.fn(),
 };
 const revalidar = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidar(p) }));
@@ -27,6 +28,7 @@ const {
   criarDashboardAcao,
   fixarNoPainelAcao,
   meusDashboardsAcao,
+  mudarVisualWidgetAcao,
   removerWidgetAcao,
   salvarPosicoesAcao,
 } = await import('./acoes');
@@ -201,5 +203,37 @@ describe('ações dos dashboards', () => {
     expect((await removerWidgetAcao(UUID_DASHBOARD, UUID_W1)).mensagem).toBe(
       'Widget não encontrado.',
     );
+  });
+
+  it('tipo de gráfico: fixar leva o tipo; trocar no widget grava (#134)', async () => {
+    api.fixar.mockResolvedValue({ dashboardId: 'd1', nome: 'Meu painel', widget: W_GASTO });
+    await fixarNoPainelAcao({ ferramenta: 'gastos_por_periodo', argumentos: {}, visual: 'donut' });
+    expect(api.fixar).toHaveBeenCalledWith(
+      { ferramenta: 'gastos_por_periodo', argumentos: {}, visual: 'donut' },
+      undefined,
+    );
+    expect(
+      (
+        await fixarNoPainelAcao({
+          ferramenta: 'gastos_por_periodo',
+          argumentos: {},
+          visual: 'x' as never,
+        })
+      ).ok,
+    ).toBe(false);
+
+    const entrada = { id: UUID_DASHBOARD, widgetId: UUID_W1, visual: 'radar' as const };
+    expect(await mudarVisualWidgetAcao(entrada)).toEqual({
+      ok: true,
+      mensagem: 'Tipo de gráfico salvo.',
+    });
+    expect(api.mudarVisual).toHaveBeenCalledWith(UUID_DASHBOARD, UUID_W1, 'radar');
+    await mudarVisualWidgetAcao({ ...entrada, visual: null });
+    expect(api.mudarVisual).toHaveBeenLastCalledWith(UUID_DASHBOARD, UUID_W1, null);
+    expect((await mudarVisualWidgetAcao({ ...entrada, widgetId: 'x' })).ok).toBe(false);
+    api.mudarVisual.mockRejectedValueOnce(new ApiError(403, 'Só o dono.'));
+    expect((await mudarVisualWidgetAcao(entrada)).mensagem).toBe('Só o dono.');
+    sessao.mockResolvedValue({ papeis: ['condutor'] });
+    expect(await mudarVisualWidgetAcao(entrada)).toEqual(SEM_PERFIL);
   });
 });

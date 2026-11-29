@@ -4,6 +4,7 @@
 import {
   COLUNAS_DASHBOARD,
   MAX_ALTURA_WIDGET,
+  aplicarVisualAoArtefato,
   ordemNoCelular,
   type DadosWidget,
   type EventoArtifact,
@@ -89,10 +90,16 @@ const MSG_ERRO: Record<string, string> = {
   RATE_LIMITED: 'Muitas consultas seguidas. Atualize daqui a pouco.',
 };
 
-/** O que o widget mostra: o artefato de agora (com o título do widget) ou o erro. */
+/** O que o widget mostra: o artefato de agora (com o título e o tipo de gráfico do widget) ou o erro. */
 export function estadoDoWidget(w: Widget, dados: readonly DadosWidget[] | null): EstadoWidget {
   const d = dados?.find((x) => x.id === w.id);
   if (!d) return { tipo: 'sem-dados' };
   if (!d.ok) return { tipo: 'erro', mensagem: MSG_ERRO[d.erro.categoria] ?? d.erro.mensagem };
-  return { tipo: 'ok', artefato: { ...d.artefato, title: w.titulo, toolCallId: w.id } };
+  return {
+    tipo: 'ok',
+    artefato: aplicarVisualAoArtefato(
+      { ...d.artefato, title: w.titulo, toolCallId: w.id },
+      w.visual,
+    ),
+  };
 }

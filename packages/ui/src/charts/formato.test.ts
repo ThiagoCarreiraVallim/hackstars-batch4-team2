@@ -12,7 +12,7 @@ describe('formatarValor', () => {
     expect(formatarValor(0.253, 'percentual')).toBe('25%');
     expect(formatarValor(12000, 'km')).toBe('12.000 km');
     expect(formatarValor(40.5, 'litros')).toBe('40,5 L');
-    expect(formatarValor(9.87, 'km-por-litro')).toBe('9,9 km/l');
+    expect(formatarValor(9.87, 'km-por-litro')).toBe('9,9 km/L');
   });
 
   it('aceita string numérica e trata vazio', () => {

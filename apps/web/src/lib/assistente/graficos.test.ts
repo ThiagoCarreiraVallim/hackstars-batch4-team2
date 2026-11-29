@@ -6,6 +6,7 @@ import {
   MAX_PONTOS,
   barrasDeitadas,
   dadosDasBarras,
+  dadosDasFatias,
   dadosDaSerie,
 } from './graficos';
 
@@ -87,5 +88,44 @@ describe('dadosDaSerie', () => {
     expect(d.linhas).toHaveLength(MAX_PONTOS);
     expect(d.linhas.at(-1)).toMatchObject({ s0: MAX_PONTOS + 1 });
     expect(d.cortadas).toBe(2);
+  });
+});
+
+describe('dadosDasFatias (#134)', () => {
+  it('uma fatia por rótulo, maiores primeiro, valores em reais e cor do config', () => {
+    const f = dadosDasFatias({
+      ...BARS,
+      bars: [...BARS.bars, { label: 'Sinop', value: 100 }],
+    });
+    expect(f.dados).toEqual([
+      { nome: 'f0', valor: 5001 },
+      { nome: 'f1', valor: 2500.5 },
+    ]);
+    expect(f.config).toEqual({
+      f0: { label: 'Sinop', color: 'var(--chart-1)' },
+      f1: { label: 'Sorriso', color: 'var(--chart-2)' },
+    });
+    expect(f.formato).toBe('moeda');
+    expect(f.outros).toBe(0);
+    expect(f.maximo).toBeUndefined();
+  });
+
+  it('mais de 8: o resto vira "Outros"; da 7ª fatia em diante, cor clareada', () => {
+    const bars = Array.from({ length: 10 }, (_, i) => ({ label: `U${i}`, value: (i + 1) * 100 }));
+    const f = dadosDasFatias({ ...BARS, unit: 'quantidade', bars });
+    expect(f.dados).toHaveLength(8);
+    expect(f.dados.at(-1)).toEqual({ nome: 'f7', valor: 600 });
+    expect(f.config.f7).toEqual({ label: 'Outros (3)', color: 'var(--muted-foreground)' });
+    expect(f.config.f6!.color).toBe('color-mix(in oklab, var(--chart-1) 55%, var(--card))');
+    expect(f.outros).toBe(3);
+  });
+
+  it('percentual: o anel cheio é 100%', () => {
+    const f = dadosDasFatias({ ...BARS, unit: 'percentual', bars: [{ label: 'Meta', value: 80 }] });
+    expect(f).toMatchObject({
+      maximo: 1,
+      formato: 'percentual',
+      dados: [{ nome: 'f0', valor: 0.8 }],
+    });
   });
 });

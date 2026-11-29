@@ -36,7 +36,7 @@ export function formatarValor(valor: unknown, formato: FormatoValor = 'numero'):
     case 'km':
       return `${NUMERO.format(n)} km`;
     case 'km-por-litro':
-      return `${NUMERO.format(n)} km/l`;
+      return `${NUMERO.format(n)} km/L`;
     case 'litros':
       return `${NUMERO.format(n)} L`;
     default:

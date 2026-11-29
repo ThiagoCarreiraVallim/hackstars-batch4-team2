@@ -1,9 +1,14 @@
+import type { EventoArtifact, VisualGrafico } from '@frota/domain';
 import { cn } from '@frota/ui';
 import { CircleAlertIcon, SparklesIcon } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { NomesRecorte } from '@/lib/assistente/destino';
-import { consultaDoCartao } from '@/lib/dashboards/fixar';
-import { textoDaMensagem, type MensagemTela } from '@/lib/assistente/estado';
+import { consultaDoCartao, type FontesDaConversa } from '@/lib/dashboards/fixar';
+import {
+  textoDaMensagem,
+  type ChamadaFerramenta,
+  type MensagemTela,
+} from '@/lib/assistente/estado';
 import { textoConsultando } from '@/lib/assistente/sugestoes';
 import { blocosDoTexto, type Trecho } from '@/lib/assistente/texto';
 import { FixarNoPainel } from '../dashboards/fixar-no-painel';
@@ -79,15 +84,51 @@ export interface MensagemChatProps {
   mensagem: MensagemTela;
   permitidos: readonly string[];
   nomes: NomesRecorte;
+  /** Os artefatos da conversa toda (o `montar_grafico` aponta para um de outra resposta). */
+  fontes?: FontesDaConversa;
   /** Algum turno no ar (desliga os botões da confirmação). */
   ocupado?: boolean;
   onDecidir?: (aprovado: boolean) => void;
+}
+
+/**
+ * Um cartão da resposta. O tipo de gráfico escolhido no seletor fica aqui para o "Fixar no
+ * painel" levar o mesmo tipo (#134).
+ */
+function CartaoDoAssistente({
+  artefato,
+  chamada,
+  fontes,
+  permitidos,
+  nomes,
+  emCurso,
+}: {
+  artefato: EventoArtifact;
+  chamada: ChamadaFerramenta | undefined;
+  fontes: FontesDaConversa;
+  permitidos: readonly string[];
+  nomes: NomesRecorte;
+  emCurso: boolean;
+}) {
+  const [visual, setVisual] = useState<VisualGrafico | undefined>();
+  const consulta = consultaDoCartao(artefato, chamada, fontes, visual);
+  return (
+    <Artefato
+      artefato={artefato}
+      chamada={chamada}
+      permitidos={permitidos}
+      nomes={nomes}
+      onVisual={setVisual}
+      acoes={consulta && !emCurso ? <FixarNoPainel consulta={consulta} /> : undefined}
+    />
+  );
 }
 
 export function MensagemChat({
   mensagem: m,
   permitidos,
   nomes,
+  fontes = new Map(),
   ocupado,
   onDecidir,
 }: MensagemChatProps) {
@@ -121,20 +162,17 @@ export function MensagemChat({
         {consultando && (
           <Pensando texto={ultimaFerramenta ? textoConsultando(ultimaFerramenta) : 'Pensando…'} />
         )}
-        {m.artefatos.map((a) => {
-          const chamada = m.ferramentas.find((f) => f.id === a.toolCallId);
-          const consulta = consultaDoCartao(a, chamada);
-          return (
-            <Artefato
-              key={a.toolCallId}
-              artefato={a}
-              chamada={chamada}
-              permitidos={permitidos}
-              nomes={nomes}
-              acoes={consulta && !m.emCurso ? <FixarNoPainel consulta={consulta} /> : undefined}
-            />
-          );
-        })}
+        {m.artefatos.map((a) => (
+          <CartaoDoAssistente
+            key={a.toolCallId}
+            artefato={a}
+            chamada={m.ferramentas.find((f) => f.id === a.toolCallId)}
+            fontes={fontes}
+            permitidos={permitidos}
+            nomes={nomes}
+            emCurso={m.emCurso}
+          />
+        ))}
         {m.confirmacao && (
           <CartaoConfirmacao
             confirmacao={m.confirmacao}

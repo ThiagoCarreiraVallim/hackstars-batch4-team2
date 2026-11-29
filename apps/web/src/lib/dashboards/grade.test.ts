@@ -64,6 +64,14 @@ describe('grade', () => {
 });
 
 describe('estadoDoWidget', () => {
+  it('o tipo salvo no widget vai para o artefato de bars/series (#134)', () => {
+    const [, bloqueios] = DASHBOARD.widgets;
+    const e = estadoDoWidget(bloqueios!, DADOS);
+    expect(e).toMatchObject({ tipo: 'ok', artefato: { kind: 'bars', visual: 'donut' } });
+    const semTipo = estadoDoWidget({ ...bloqueios!, visual: null }, DADOS);
+    expect(semTipo.tipo === 'ok' && 'visual' in semTipo.artefato).toBe(false);
+  });
+
   it('artefato de agora com o título do widget; erro com texto para pessoas; sem dado', () => {
     const [gasto, , ranking] = DASHBOARD.widgets;
     expect(estadoDoWidget(gasto!, DADOS)).toEqual({

@@ -16,6 +16,7 @@ export const W_GASTO: Widget = {
   kind: 'metric',
   titulo: 'Diesel do mês',
   posicao: { x: 0, y: 0, w: 3, h: 4 },
+  visual: null,
 };
 
 export const W_BLOQUEIOS: Widget = {
@@ -26,6 +27,7 @@ export const W_BLOQUEIOS: Widget = {
   kind: 'bars',
   titulo: 'Bloqueios por unidade',
   posicao: { x: 3, y: 0, w: 9, h: 9 },
+  visual: 'donut',
 };
 
 export const W_RANKING: Widget = {
@@ -36,6 +38,7 @@ export const W_RANKING: Widget = {
   kind: 'report',
   titulo: 'Ranking',
   posicao: { x: 0, y: 9, w: 12, h: 6 },
+  visual: null,
 };
 
 export const DASHBOARD: Dashboard = {
@@ -77,6 +80,7 @@ export const DASHBOARD_API = {
       kind: 'metric',
       titulo: 'Diesel do mês',
       posicao: { x: 0, y: 0, w: 3, h: 4 },
+      visual: null,
       criado_em: '2026-11-01T10:00:00.000Z',
       atualizado_em: '2026-11-01T10:00:00.000Z',
     },

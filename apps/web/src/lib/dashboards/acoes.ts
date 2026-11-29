@@ -8,6 +8,8 @@ import {
   nomeFerramentaSchema,
   posicaoWidgetSchema,
   tituloWidgetSchema,
+  visualGraficoSchema,
+  visualWidgetSchema,
 } from '@frota/domain';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -35,6 +37,8 @@ const fixarEntrada = z.object({
   ferramenta: nomeFerramentaSchema,
   argumentos: argumentosWidgetSchema,
   titulo: tituloWidgetSchema.optional(),
+  /** Tipo de gráfico escolhido no cartão (#134). */
+  visual: visualGraficoSchema.optional(),
   /** Dashboard escolhido; ausente com `novoNome` = cria um; ausente sem ele = o mais recente. */
   dashboardId: z.uuid().optional(),
   novoNome: nomeDashboardSchema.optional(),
@@ -175,6 +179,27 @@ export async function removerWidgetAcao(id: string, widgetId: string): Promise<R
     await obterDashboardsApi('acao').apagarWidget(id, widgetId);
     revalidatePath(`/dashboards/${id}`);
     return { ok: true, mensagem: 'Widget removido.' };
+  } catch (erro) {
+    return falha(erro);
+  }
+}
+
+const visualEntrada = z.object({ id: z.uuid(), widgetId: z.uuid(), visual: visualWidgetSchema });
+
+/** Troca o tipo de gráfico de um widget (#134, só o dono; a API confere de novo e audita). */
+export async function mudarVisualWidgetAcao(
+  entrada: z.input<typeof visualEntrada>,
+): Promise<Resultado> {
+  if (!(await permitido())) return { ok: false, mensagem: MSG_SEM_PERFIL };
+  const lida = visualEntrada.safeParse(entrada);
+  if (!lida.success) return { ok: false, mensagem: primeiraMensagem(lida.error) };
+  try {
+    await obterDashboardsApi('acao').mudarVisual(
+      lida.data.id,
+      lida.data.widgetId,
+      lida.data.visual,
+    );
+    return { ok: true, mensagem: 'Tipo de gráfico salvo.' };
   } catch (erro) {
     return falha(erro);
   }

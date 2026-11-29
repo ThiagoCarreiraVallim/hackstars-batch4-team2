@@ -65,7 +65,7 @@ const FORMATO_GRAFICO: Record<UnidadeArtefato, FormatoValor> = {
   centavos_por_litro: 'numero',
   litros: 'litros',
   km: 'km',
-  km_por_litro: 'numero',
+  km_por_litro: 'km-por-litro',
   percentual: 'percentual',
   pontos: 'numero',
   quantidade: 'numero',

@@ -15,7 +15,7 @@ import {
   Skeleton,
 } from '@frota/ui';
 import { CircleAlertIcon, PanelLeftIcon, PlusIcon, SparklesIcon } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { ConversaAssistente, ConversaResumo } from '@/lib/assistente/api';
 import { rotuloAtalho } from '@/lib/assistente/atalho';
 import { comConversaNoTopo, queryComConversa } from '@/lib/assistente/conversas';
@@ -28,6 +28,7 @@ import {
   type AcaoChat,
 } from '@/lib/assistente/estado';
 import { executarTurno } from '@/lib/assistente/turno';
+import { fontesDaConversa } from '@/lib/dashboards/fixar';
 import { Compositor } from './compositor';
 import { ListaConversas } from './lista-conversas';
 import { MensagemChat } from './mensagem';
@@ -121,6 +122,8 @@ export function ChatAssistente({
   const [estado, despachar] = useReducer(reduzirChat, conversa, (c) =>
     c ? estadoDoHistorico(c) : ESTADO_INICIAL,
   );
+  // o montar_grafico (#134) aponta para um artefato de qualquer resposta da conversa
+  const fontes = useMemo(() => fontesDaConversa(estado.mensagens), [estado.mensagens]);
   const [conversas, setConversas] = useState(iniciais);
   const [busca, setBusca] = useState('');
   const [listaAberta, setListaAberta] = useState(false);
@@ -310,6 +313,7 @@ export function ChatAssistente({
                   mensagem={m}
                   permitidos={permitidos}
                   nomes={nomes}
+                  fontes={fontes}
                   ocupado={estado.enviando}
                   onDecidir={decidir}
                 />

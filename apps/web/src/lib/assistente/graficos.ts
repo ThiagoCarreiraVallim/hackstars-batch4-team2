@@ -1,6 +1,13 @@
-// Artefatos `bars` e `series` → linhas, séries e config dos gráficos de @frota/ui, mais a tabela
+// Artefatos `bars` e `series` → linhas, séries e config dos gráficos de @frota/ui (e as fatias
+// da pizza, donut e radial em `dadosDasFatias`, #134), mais a tabela
 // alternativa (texto já formatado). Séries viram chaves `s0`, `s1`… (o nome vai no `config`).
-import type { ArtefatoDe, UnidadeArtefato } from '@frota/domain';
+import {
+  MAX_FATIAS,
+  ROTULO_OUTROS,
+  agruparFatias,
+  type ArtefatoDe,
+  type UnidadeArtefato,
+} from '@frota/domain';
 import type { ChartConfig, FormatoValor, LinhaGrafico } from '@frota/ui';
 import { formatarUnidade, paraGrafico, rotuloData, rotuloMesCurto } from './formato';
 
@@ -115,4 +122,51 @@ export function dadosDaSerie(a: ArtefatoDe<'series'>): DadosGrafico {
 /** Barras deitadas quando há muitas categorias ou rótulos longos (nomes de unidade). */
 export function barrasDeitadas(linhas: LinhaGrafico[]): boolean {
   return linhas.length > 6 || linhas.some((l) => String(l.categoria ?? '').length > 12);
+}
+
+/** Pizza, donut e radial: uma linha por fatia (`nome` = chave no config, `valor`). */
+export interface DadosFatias {
+  dados: LinhaGrafico[];
+  config: ChartConfig;
+  formato: FormatoValor;
+  /** Valor do anel cheio no radial (percentual: 100%); ausente = o maior valor. */
+  maximo?: number;
+  /** Quantas categorias foram somadas em "Outros" (a tabela tem todas). */
+  outros: number;
+}
+
+/** 8 fatias com 6 cores: da 7ª em diante, a cor clareada no fundo do cartão (tema escuro também). */
+function corDaFatia(i: number): string {
+  const base = `var(--chart-${(i % CORES) + 1})`;
+  return i < CORES ? base : `color-mix(in oklab, ${base} 55%, var(--card))`;
+}
+
+/**
+ * Fatias de um `bars` de uma série (as regras de `visuaisPermitidos` garantem): soma por
+ * rótulo em centavos/unidade original, as maiores primeiro e o resto em "Outros".
+ */
+export function dadosDasFatias(a: ArtefatoDe<'bars'>, max = MAX_FATIAS): DadosFatias {
+  const somas = new Map<string, number>();
+  for (const b of a.bars) somas.set(b.label, (somas.get(b.label) ?? 0) + b.value);
+  const fatias = agruparFatias(
+    [...somas].map(([rotulo, valor]) => ({ rotulo, valor })),
+    max,
+  );
+  const chaves = fatias.map((_, i) => `f${i}`);
+  const formato = paraGrafico(0, a.unit).formato;
+  return {
+    dados: fatias.map((f, i) => ({ nome: chaves[i]!, valor: paraGrafico(f.valor, a.unit).valor })),
+    config: Object.fromEntries(
+      fatias.map((f, i) => [
+        chaves[i]!,
+        {
+          label: f.outros ? `${ROTULO_OUTROS} (${f.outros})` : f.rotulo,
+          color: f.outros ? 'var(--muted-foreground)' : corDaFatia(i),
+        },
+      ]),
+    ),
+    formato,
+    ...(a.unit === 'percentual' ? { maximo: 1 } : {}),
+    outros: fatias.find((f) => f.outros)?.outros ?? 0,
+  };
 }
