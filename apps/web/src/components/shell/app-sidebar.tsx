@@ -4,7 +4,6 @@
 // (Sheet) no celular. Os itens já vêm filtrados por permissão do servidor (menuGestao); a
 // página ainda checa o escopo, esconder link não é autorização.
 import {
-  AvisoSimulado,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -68,11 +67,9 @@ export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
 export interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   itens: ItemMenuGestao[];
   usuario: UsuarioNav;
-  /** Mostra o selo de dados simulados no topo. */
-  simulado?: boolean;
 }
 
-export function AppSidebar({ itens, usuario, simulado = true, ...props }: AppSidebarProps) {
+export function AppSidebar({ itens, usuario, ...props }: AppSidebarProps) {
   const caminho = usePathname() ?? '/';
   const ativo = itemAtivo(caminho, itens);
   const { isMobile, setOpenMobile } = useSidebar();
@@ -118,7 +115,6 @@ export function AppSidebar({ itens, usuario, simulado = true, ...props }: AppSid
               className="h-7 w-auto"
             />
           </span>
-          {simulado && <AvisoSimulado className="mt-1" />}
         </div>
       </SidebarHeader>
       <SidebarContent>

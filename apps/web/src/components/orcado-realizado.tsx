@@ -1,5 +1,5 @@
 // Bloco "Orçado × realizado" do Painel: combustível e locação por área, no mês ou no ano.
-import { AvisoSimulado, Secao, SecaoCabecalho, OrigemBadge, StatusBadge, cx } from '@frota/ui';
+import { Secao, SecaoCabecalho, OrigemBadge, StatusBadge, cx } from '@frota/ui';
 import Link from 'next/link';
 import type { OrcadoRealizado, ValorOrcado } from '@/lib/dados';
 import { formatarMoeda, formatarPercentual } from '@/lib/formatar';
@@ -42,7 +42,6 @@ export function OrcadoRealizadoCard({
       <SecaoCabecalho
         titulo={`Orçado × realizado · ${dados.rotuloPeriodo}`}
         descricao="Combustível e locação por área. Desvio positivo = gastou acima do orçado."
-        acao={<AvisoSimulado texto="valores simulados" />}
       />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Período do orçamento" className="flex gap-1 rounded-lg bg-background p-1">

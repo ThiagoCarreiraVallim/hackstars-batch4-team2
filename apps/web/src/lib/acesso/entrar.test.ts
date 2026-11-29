@@ -56,6 +56,18 @@ describe('login com código de acesso', () => {
     expect(opcoesSignIn('demo_admin_ti', 'http://web')).toBeUndefined();
     expect(opcoesSignIn(null, 'http://web')).toBeUndefined();
   });
+
+  it('no modo demonstração aceita também a conta de teste demo_<papel>', () => {
+    expect(opcoesSignIn('demo_gestao_frota', 'http://web', true)).toEqual({
+      redirectUri: 'http://web/callback',
+      loginHint: 'demo_gestao_frota',
+      firstScreen: 'identifier:sign_in',
+      identifiers: ['username'],
+    });
+    expect(opcoesSignIn(HINT, 'http://web', true)?.loginHint).toBe(HINT);
+    expect(opcoesSignIn('demo_root', 'http://web', true)).toBeUndefined();
+    expect(opcoesSignIn('admin', 'http://web', true)).toBeUndefined();
+  });
 });
 
 describe('troca de senha', () => {

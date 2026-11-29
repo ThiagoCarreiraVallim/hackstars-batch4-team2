@@ -5,6 +5,7 @@ import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { SiteHeader } from '@/components/shell/site-header';
 import { FilialDoTopo, SeloFilial, TopoGestao } from '@/components/topo-gestao';
+import { mostrarTrocaTeste } from '@/lib/demo';
 import { menuGestao } from '@/lib/navegacao';
 import { obterSessao } from '@/lib/sessao';
 
@@ -44,6 +45,7 @@ export default async function GestaoLayout({ children }: { children: ReactNode }
                   <FilialDoTopo sessao={sessao} />
                 </Suspense>
               }
+              trocaTeste={mostrarTrocaTeste(sessao)}
             />
           }
         />
