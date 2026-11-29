@@ -24,6 +24,7 @@ export function ArtefatoComparison({
   artefato: a,
   recorte,
   destino,
+  acoes,
 }: PropsArtefato<ArtefatoDe<'comparison'>>) {
   const base = a.items[0];
   return (
@@ -32,6 +33,7 @@ export function ArtefatoComparison({
       subtitulo={a.subtitle}
       recorte={recorte}
       destino={destino}
+      acoes={acoes}
       nota={a.note}
     >
       {a.items.length === 0 ? (

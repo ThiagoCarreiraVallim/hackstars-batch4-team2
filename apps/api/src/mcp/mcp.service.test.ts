@@ -229,6 +229,36 @@ describe('McpService', () => {
     });
   });
 
+  it('consultar (dashboards): artefato validado, sem limite e sem agente.ferramenta', async () => {
+    const { mcp, auditoria } = montar();
+    expect(mcp.ferramenta('contar', GESTOR)?.nome).toBe('contar');
+    expect(mcp.ferramenta('so_frota', GESTOR)).toBeNull();
+    for (let i = 0; i < 61; i++) await mcp.consultar('contar', { quantos: 2 }, GESTOR, AGORA);
+    expect(await mcp.consultar('contar', { quantos: 3 }, GESTOR, AGORA)).toEqual({
+      ok: true,
+      artefato: { kind: 'metric', title: 'Contagem', value: 3, unit: 'quantidade' },
+    });
+    expect(auditoria.registrar).not.toHaveBeenCalled();
+    expect(await mcp.consultar('so_frota', {}, GESTOR, AGORA)).toMatchObject({
+      ok: false,
+      categoria: 'UNAUTHORIZED',
+    });
+    expect(await mcp.consultar('contar', { quantos: 404 }, GESTOR, AGORA)).toEqual({
+      ok: false,
+      categoria: 'NOT_FOUND',
+      mensagem: 'Não achei.',
+    });
+    expect(await mcp.consultar('contar', { quantos: 'x' }, GESTOR, AGORA)).toMatchObject({
+      ok: false,
+      categoria: 'INVALID_INPUT',
+    });
+    expect(await mcp.consultar('torta', {}, GESTOR, AGORA)).toEqual({
+      ok: false,
+      categoria: 'INTERNAL',
+      mensagem: 'Resultado inválido.',
+    });
+  });
+
   it('exceção inesperada no tools/call vira erro interno do JSON-RPC', async () => {
     const { mcp } = montar();
     vi.spyOn(mcp, 'chamar').mockRejectedValueOnce(new Error('x'));

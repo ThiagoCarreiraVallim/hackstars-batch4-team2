@@ -329,6 +329,29 @@ describe('AcessosService.eventoLogto', () => {
     );
   });
 
+  it('PostSignIn relê os papéis no Logto de quem já está em usuarios (#126)', async () => {
+    const { servico, logto, usuariosRepo, auditoria } = montar();
+    logto.usuarios.push({
+      id: 'logto-7',
+      username: 'gestora',
+      name: 'Gestora',
+      primaryEmail: null,
+      primaryPhone: null,
+    });
+    logto.catalogo.push({ id: 'r-gf', name: 'gestor_filial' });
+    logto.papeisAtribuidos.push(['logto-7', ['r-gf']]);
+    await usuariosRepo.salvarDoLogto({ logtoId: 'logto-7', papeisLogto: [] });
+    const json = JSON.stringify({ event: 'PostSignIn', userId: 'logto-7' });
+    await servico.eventoLogto(Buffer.from(json), assinar(json));
+    expect(usuariosRepo.linhas[0]).toMatchObject({
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+    });
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ acao: 'usuario.papeis_alterados' }),
+    );
+  });
+
   it('Identifier.Lockout grava bloqueado_ate por 60 min e audita sem o identificador', async () => {
     const { servico, repo, auditoria } = montar();
     const agora = new Date('2026-06-01T12:00:00Z');

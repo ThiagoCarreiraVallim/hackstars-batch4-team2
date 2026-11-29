@@ -69,6 +69,10 @@ def prompt_sistema(
         "PDF = pdf). Se pedirem gráfico ou imagem, use gerar_grafico com a consulta que tem os "
         "números. O arquivo vai junto da sua resposta: escreva só um resumo de até 2 linhas "
         "com o período, o recorte e o número principal, sem colar link.",
+        "- Se pedirem para fixar ou guardar um cartão no painel, use fixar_no_painel (sem "
+        "tool_call_id, vai o último cartão). Se pedirem para montar um dashboard ou painel, "
+        "proponha de 2 a 6 widgets com criar_dashboard, cada um com a consulta e os argumentos "
+        "que você usaria (sem de/ate, o widget acompanha o mês atual).",
     ]
     if plano:
         linhas += ["", "# Plano deste pedido", *(f"{i}. {p}" for i, p in enumerate(plano, 1))]

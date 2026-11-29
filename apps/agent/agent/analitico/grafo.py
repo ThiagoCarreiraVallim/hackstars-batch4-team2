@@ -19,7 +19,10 @@
 - orcamento: passou de 8 voltas de ferramenta; uma volta sem ferramentas para o resumo
   parcial (o canal pergunta "quer que eu continue?").
 - portao: para as escritas (CONFIRMABLE). Só lê o estado antes do `interrupt()`, então
-  reexecutar na retomada é seguro; a retomada executa a chamada guardada no checkpoint.
+  reexecutar na retomada é seguro; a retomada executa a chamada guardada no checkpoint. A
+  escrita com `preparar` (ex.: `fixar_no_painel`, que acha a consulta do cartão no histórico)
+  mostra e grava os argumentos completos; se não der para preparar, vira erro para o modelo
+  sem passar pelo portão.
 - fechar: garante resposta em texto.
 """
 
@@ -49,7 +52,7 @@ from langgraph.types import interrupt
 from agent.analitico import planejador
 from agent.analitico.api import ResultadoMcp
 from agent.analitico.artefatos import normalizar, quantias_do_artefato
-from agent.analitico.escrita import ESCRITAS
+from agent.analitico.escrita import ESCRITAS, NaoPreparada
 from agent.analitico.estado import ContextoAnalitico, Estado, estado_do_turno
 from agent.analitico.politica import escrita, montar_catalogo, nomes_por_tipo, titulos
 from agent.analitico.prompt import prompt_sistema
@@ -153,13 +156,28 @@ def _erro(texto: str, categoria: str = "INVALID_INPUT") -> ResultadoMcp:
     return ResultadoMcp(texto=f"[{categoria}] {texto}", erro=True, categoria=categoria)
 
 
+def preparar(c: dict[str, Any], mensagens: Sequence[AnyMessage]) -> tuple[dict[str, Any], Any]:
+    """Argumentos completos da escrita e o erro (ResultadoMcp) se não der para seguir."""
+    e = escrita(c["name"])
+    if e is None or e.preparar is None:
+        return c["args"], None
+    try:
+        return e.preparar(c["args"], mensagens), None
+    except NaoPreparada as exc:
+        return c["args"], _erro(str(exc), exc.categoria)
+
+
 def confirmaveis_pendentes(state: Estado) -> list[dict[str, Any]]:
     confirmaveis = nomes_por_tipo(state.get("catalogo") or [], "confirmavel")
     decisoes = state.get("decisoes") or {}
+    mensagens = state.get("messages") or []
     return [
         c
         for c in pendentes(state)
-        if c["erro"] is None and c["name"] in confirmaveis and c["id"] not in decisoes
+        if c["erro"] is None
+        and c["name"] in confirmaveis
+        and c["id"] not in decisoes
+        and preparar(c, mensagens)[1] is None
     ]
 
 
@@ -233,8 +251,11 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
                 prontas.append((c, _erro("Consultas demais de uma vez; faça em partes.")))
             elif nome in confirmaveis:
                 decisao = decisoes.get(c["id"])
-                if decisao is True:
-                    escritas_feitas.append(c)
+                args, falhou = preparar(c, state.get("messages") or [])
+                if falhou is not None:
+                    prontas.append((c, falhou))
+                elif decisao is True:
+                    escritas_feitas.append({**c, "args": args})
                 elif decisao is False:
                     prontas.append((c, ResultadoMcp(texto=RECUSADA)))
             elif nome in leituras:
@@ -338,16 +359,18 @@ def construir_grafo(modelo: BaseChatModel, checkpointer: BaseCheckpointSaver | N
         if not itens:
             return {}
         nomes = titulos(state.get("catalogo") or [])
+        mensagens = state.get("messages") or []
         acoes = []
         for c in itens:
             e = escrita(c["name"])
+            args, _ = preparar(c, mensagens)
             acoes.append(
                 {
                     "tool_call_id": c["id"],
                     "ferramenta": c["name"],
                     "titulo": nomes.get(c["name"], c["name"]),
-                    "argumentos": c["args"],
-                    "resumo": e.descrever(c["args"]) if e else nomes.get(c["name"], c["name"]),
+                    "argumentos": args,
+                    "resumo": e.descrever(args) if e else nomes.get(c["name"], c["name"]),
                 }
             )
         # nada acima tem efeito colateral: na retomada este nó roda de novo do começo

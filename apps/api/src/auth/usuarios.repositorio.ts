@@ -11,6 +11,8 @@ export type DadosUsuario = Omit<
   'id' | 'criadoEm' | 'atualizadoEm' | 'ultimoAcessoEm'
 >;
 
+export type PapeisUsuario = Pick<Usuario, 'papel' | 'papeisLogto' | 'sincronizadoEm'>;
+
 /** Acesso a `usuarios`. O service depende desta abstração; nos testes, use um falso. */
 export abstract class UsuariosRepositorio {
   abstract porLogtoId(logtoId: string): Promise<Usuario | null>;
@@ -19,6 +21,10 @@ export abstract class UsuariosRepositorio {
   /** Insere ou, se o logtoId já existe, atualiza os dados vindos do Logto. */
   abstract salvarDoLogto(dados: DadosUsuario, acessoEm?: Date): Promise<Usuario>;
   abstract registrarAcesso(id: string, quando: Date): Promise<void>;
+  /** Grava só os papéis vindos do Logto (#126), sem mexer no resto da linha. */
+  abstract atualizarPapeis(id: string, dados: PapeisUsuario): Promise<void>;
+  /** Ativos com `papeis_logto = []` (comando usuarios:sincronizar-papeis, #126). */
+  abstract semPapeis(): Promise<Usuario[]>;
   /**
    * Cadastro único (condutores) com o mesmo e-mail ou com o telefone entre os da pessoa
    * (telefones_pessoa; aceita com ou sem o nono dígito). Username de pessoa (p_<id>, #56)
@@ -82,6 +88,21 @@ export class UsuariosRepositorioDrizzle extends UsuariosRepositorio {
 
   async registrarAcesso(id: string, quando: Date) {
     await this.db.update(usuarios).set({ ultimoAcessoEm: quando }).where(eq(usuarios.id, id));
+  }
+
+  async atualizarPapeis(id: string, dados: PapeisUsuario) {
+    await this.db
+      .update(usuarios)
+      .set({ ...dados, atualizadoEm: new Date() })
+      .where(eq(usuarios.id, id));
+  }
+
+  semPapeis() {
+    return this.db
+      .select()
+      .from(usuarios)
+      .where(and(eq(usuarios.ativo, true), sql`${usuarios.papeisLogto} = '[]'::jsonb`))
+      .orderBy(usuarios.criadoEm);
   }
 
   async condutorPorContato({

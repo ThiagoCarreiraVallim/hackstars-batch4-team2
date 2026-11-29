@@ -1,6 +1,7 @@
 // Um cartão por `kind` (artefatos.ts). `kind` desconhecido não desenha nada: o evento já passou
 // pelo zod no stream e no histórico, e esta troca é a última barreira contra cartão quebrado.
 import type { EventoArtifact } from '@frota/domain';
+import type { ReactNode } from 'react';
 import {
   destinoDoArtefato,
   linkDoItem,
@@ -24,33 +25,36 @@ export interface ArtefatoProps {
   /** hrefs do menu da pessoa (o "Abrir no painel" só leva a tela que ela vê). */
   permitidos: readonly string[];
   nomes: NomesRecorte;
+  /** Botões extras no rodapé do cartão (o "Fixar no painel" do assistente, #107). */
+  acoes?: ReactNode;
 }
 
-export function Artefato({ artefato: a, chamada, permitidos, nomes }: ArtefatoProps) {
+export function Artefato({ artefato: a, chamada, permitidos, nomes, acoes }: ArtefatoProps) {
   const recorte = recorteDoArtefato(a, chamada, nomes);
   const destino = destinoDoArtefato(a, chamada, permitidos);
   switch (a.kind) {
     case 'metric':
-      return <ArtefatoMetric artefato={a} recorte={recorte} destino={destino} />;
+      return <ArtefatoMetric artefato={a} recorte={recorte} destino={destino} acoes={acoes} />;
     case 'bars':
-      return <ArtefatoBars artefato={a} recorte={recorte} destino={destino} />;
+      return <ArtefatoBars artefato={a} recorte={recorte} destino={destino} acoes={acoes} />;
     case 'series':
-      return <ArtefatoSeries artefato={a} recorte={recorte} destino={destino} />;
+      return <ArtefatoSeries artefato={a} recorte={recorte} destino={destino} acoes={acoes} />;
     case 'report':
-      return <ArtefatoReport artefato={a} recorte={recorte} destino={destino} />;
+      return <ArtefatoReport artefato={a} recorte={recorte} destino={destino} acoes={acoes} />;
     case 'comparison':
-      return <ArtefatoComparison artefato={a} recorte={recorte} destino={destino} />;
+      return <ArtefatoComparison artefato={a} recorte={recorte} destino={destino} acoes={acoes} />;
     case 'list':
       return (
         <ArtefatoList
           artefato={a}
           recorte={recorte}
           destino={destino}
+          acoes={acoes}
           linkDoItem={(id, i) => linkDoItem(id, chamada, permitidos, i)}
         />
       );
     case 'timeline':
-      return <ArtefatoTimeline artefato={a} recorte={recorte} destino={destino} />;
+      return <ArtefatoTimeline artefato={a} recorte={recorte} destino={destino} acoes={acoes} />;
     case 'file':
       return <ArtefatoFile artefato={a} recorte={recorte} destino={destino} />;
     default:

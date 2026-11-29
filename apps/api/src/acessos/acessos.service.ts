@@ -375,6 +375,8 @@ export class AcessosService {
         entidadeId: id,
         origem: 'sistema',
       });
+      // o Logto não tem evento de papel atribuído: relê os papéis a cada login (#126)
+      await this.usuarios.ressincronizarPapeis(userId, agora);
     } else if (event === 'Identifier.Lockout') {
       const ate = new Date(agora.getTime() + BLOQUEIO_MIN * 60_000);
       const condutorId = type === 'username' ? condutorIdDoUsername(value) : null;

@@ -24,6 +24,7 @@ const MENU_POR_NIVEL: Record<string, string[]> = {
     '/bloqueios',
     '/painel/economia',
     '/assistente',
+    '/dashboards',
     '/veiculos',
     '/chamados',
     '/emprestimos',
@@ -41,6 +42,7 @@ const MENU_POR_NIVEL: Record<string, string[]> = {
     '/painel/economia',
     '/visao-personalizada',
     '/assistente',
+    '/dashboards',
     '/veiculos',
     '/chamados',
     '/emprestimos',
@@ -67,6 +69,7 @@ const MENU_POR_NIVEL: Record<string, string[]> = {
     '/bloqueios',
     '/painel/economia',
     '/assistente',
+    '/dashboards',
     '/veiculos',
     '/metas',
     '/filiais-nota',
@@ -157,6 +160,7 @@ describe('agruparMenu', () => {
       '/painel/economia',
       '/visao-personalizada',
       '/assistente',
+      '/dashboards',
     ]);
     expect(hrefsDa('Gestão')).toEqual([
       '/veiculos',

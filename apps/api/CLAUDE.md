@@ -40,6 +40,12 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
 - **Logto (Management API):** um cliente só, `src/auth/logto-management.ts` (token M2M em
   cache, erros do Logto viram 404/409/422/502/503). Serve ao JIT, ao `POST /auth/sincronizar`
   e à gestão de usuários.
+- **Papéis (#126):** o access token não traz `roles`. O JIT lê os papéis pelo M2M no primeiro
+  acesso e relê quando vencem (vazio: 5 min; com papel: 1 h; prazo de 3 s), e o webhook
+  `PostSignIn` relê a cada login. Logto fora não apaga papel; mudança audita
+  `usuario.papeis_alterados`. Correção dos vazios: `pnpm --filter @frota/api
+usuarios:sincronizar-papeis` (dry-run; `--aplicar` grava), na imagem
+  `node dist/usuarios-sincronizar-papeis.cli.js`.
 - **Gestão de usuários** (`src/gestao-usuarios/`, rotas `/usuarios`, escopo `usuarios:gerir`):
   os usuários vivem no Logto; o repositório abstrato tem implementação sobre o
   `LogtoManagement` e um falso em `src/__fixtures__/gestao-usuarios.ts`. Auditoria
@@ -111,3 +117,16 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   (`RESUMOS_TICK_INTERVALO_S`, vazio = `CHECKLIST_TICK_INTERVALO_S`; `pnpm resumos:tick`):
   reserva com UPDATE condicional em `ultimo_envio_em` (idempotente por período) e chama
   `AgenteClient.enviarResumos` (`POST /resumos`, mesmo token do C1).
+- **Dashboards (#107)** (`src/dashboards/`, tabelas `dashboards` e `dashboard_widgets`): o
+  widget guarda a consulta (ferramenta do `/mcp` + argumentos), nunca o resultado; regras em
+  `@frota/domain` › `dashboards.ts`. Só os papéis do assistente, pela sessão ou pelo token
+  delegado (serviço = 403). CRUD em `/dashboards` e `/dashboards/:id/widgets` (só o dono edita;
+  `compartilhado_com` = papéis que só veem), `POST /dashboards/fixar` (sem `dashboard_id`: o
+  próprio mais recente ou um "Meu painel" novo) e `GET /dashboards/:id/dados` (`@Res()`, 20 por
+  minuto): roda cada widget com `McpService.consultar` e a sessão de **quem vê** (C4 e LGPD dela,
+  mesmo no compartilhado), com os filtros da tela (`empresa_id`, `filial_id`, `departamento_id`,
+  `de`, `ate`) só onde a ferramenta aceita. O `kind` vem do catálogo; `file` e `opcoes_filtro`
+  não viram widget (422). Auditoria `dashboard.*` e `dashboard_widget.*`. A visão personalizada
+  (#46, `visoes_salvas`) é uma tabela dinâmica, não uma consulta do `/mcp`: fica separada, e o
+  ponto de integração é ela fixar um widget de `gastos_por_periodo`/`bloqueios_por_periodo` com
+  o `agrupar` das linhas (`POST /dashboards/fixar`).

@@ -28,8 +28,8 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
   checkpoint. Artefatos (`structuredContent`) ficam no estado, fora do contexto do modelo; o
   canal desenha (`analitico/whatsapp.py`). Artefato `file` (`gerar_relatorio` XLSX/PDF e
   `gerar_grafico` PNG, #102) sai como anexo pela Evolution (`sendMedia`, documento ou imagem)
-  antes do texto; se falhar, o link vai no texto. Escrita (CONFIRMABLE, hoje só
-  `aprovar_checklists`, pela rota REST) para no `portao` (interrupt + sim/não). Roteamento por
+  antes do texto; se falhar, o link vai no texto. Escrita (CONFIRMABLE: `aprovar_checklists`,
+  `fixar_no_painel` e `criar_dashboard` (#107), pelas rotas REST) para no `portao` (interrupt + sim/não). Roteamento por
   papel em `core/roteamento.py`: "modo gestor" / "modo condutor" para quem tem os dois.
   Testes com `tests/apoio_analitico.py` (MCP e delegador falsos).
 - Resumos agendados (#104): `POST /resumos` (`agent/resumos.py`, token e registro do C1) →

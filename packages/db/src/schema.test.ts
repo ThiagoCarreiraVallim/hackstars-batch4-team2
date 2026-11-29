@@ -32,6 +32,7 @@ import {
   SELOS_POSTO,
   EMPRESTIMO_SITUACOES,
   TIPOS_RESUMO,
+  KINDS_WIDGET,
   REGRA_ESCOPOS,
   REVISAO_SITUACOES,
   SUBUNIDADE_TIPOS,
@@ -95,6 +96,7 @@ describe('schema do banco × domínio', () => {
     ['selo_posto', schema.seloPosto.enumValues, SELOS_POSTO],
     ['emprestimo_situacao', schema.emprestimoSituacao.enumValues, EMPRESTIMO_SITUACOES],
     ['resumo_tipo', schema.resumoTipo.enumValues, TIPOS_RESUMO],
+    ['dashboard_widget_kind', schema.dashboardWidgetKind.enumValues, KINDS_WIDGET],
   ])('enum %s igual ao domínio', (_nome, banco, dominio) => {
     expect(banco).toEqual([...dominio]);
   });
@@ -127,6 +129,27 @@ describe('schema do banco × domínio', () => {
     expect(config.foreignKeys.map((f) => f.onDelete)).toEqual(['cascade']);
     expect(config.checks.map((c) => c.name)).toContain('visoes_salvas_nome_ck');
     expect(schema.visoesSalvas.config.notNull).toBe(true);
+  });
+
+  it('dashboards: nome único por pessoa, compartilhado por papel, widgets em cascata', () => {
+    const d = getTableConfig(schema.dashboards);
+    expect(d.indexes.map((i) => i.config.name)).toEqual(
+      expect.arrayContaining([
+        'dashboards_usuario_nome_uq',
+        'dashboards_usuario_idx',
+        'dashboards_compartilhado_idx',
+      ]),
+    );
+    expect(d.foreignKeys.map((f) => f.onDelete)).toEqual(['cascade']);
+    expect(d.checks.map((c) => c.name)).toEqual(['dashboards_nome_ck']);
+    expect(schema.dashboards.compartilhadoCom.notNull).toBe(true);
+    const w = getTableConfig(schema.dashboardWidgets);
+    expect(w.foreignKeys.map((f) => f.onDelete)).toEqual(['cascade']);
+    expect(w.checks.map((c) => c.name).sort()).toEqual([
+      'dashboard_widgets_posicao_ck',
+      'dashboard_widgets_titulo_ck',
+    ]);
+    expect(schema.dashboardWidgets.argumentos.notNull).toBe(true);
   });
 
   it('assistente_conversas: por dono, mais recente primeiro, cascata no usuário', () => {

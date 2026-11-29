@@ -108,6 +108,8 @@ describe('AgenteChatClient.historico', () => {
         artefatos: [
           { toolCallId: 'c1', kind: 'metric', title: 'Gasto', value: 100, unit: 'centavos' },
         ],
+        // #107: a consulta de cada artefato passa inteira (o "Fixar no painel" usa)
+        chamadas: [{ id: 'c1', nome: 'gastos_por_periodo', args: { de: '2026-10' } }],
       },
     ],
     pendente: null,
