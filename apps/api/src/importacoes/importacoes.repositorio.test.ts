@@ -82,7 +82,8 @@ describeComBanco('ImportacoesRepositorioDrizzle (Postgres real)', () => {
       areaNome: 'Área teste',
       categoria: 'arla' as const,
       origem: 'cartao_prime' as const,
-      previsto: 10,
+      previsto: 10 as number | null,
+      realizado: null as number | null,
     };
     expect(await repo.aplicarOrcamento([orc], filial!.id, imp.id, 'teste', agora)).toMatchObject({
       criados: 1,
@@ -92,5 +93,18 @@ describeComBanco('ImportacoesRepositorioDrizzle (Postgres real)', () => {
     ).toMatchObject({
       atualizados: 1,
     });
+    // reimportar só o realizado não apaga o previsto
+    await repo.aplicarOrcamento(
+      [{ ...orc, previsto: null, realizado: 7 }],
+      filial!.id,
+      imp.id,
+      'teste',
+      agora,
+    );
+    const [gravado] = await conexao.sql`
+      select o.previsto::float as previsto, o.realizado::float as realizado, o.simulado
+      from orcamentos o join subunidades s on s.id = o.centro_custo_id
+      where s.codigo = ${`teste_${s}`}`;
+    expect(gravado).toMatchObject({ previsto: 20, realizado: 7, simulado: false });
   });
 });
