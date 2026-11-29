@@ -15,7 +15,7 @@ EM_LAMBDA = "AWS_LAMBDA_FUNCTION_NAME" in os.environ
 FUSO = ZoneInfo(os.environ.get("TZ_RELATORIO", "America/Sao_Paulo"))
 
 # Chaves que podem vir do segredo do Secrets Manager (JSON com estes nomes).
-CHAVES_SEGREDO = ("PRIME_USER", "PRIME_PASS", "PRIME_CLIENTES", "PRIME_CLIENTE_PRECOS")
+CHAVES_SEGREDO = ("PRIME_USER", "PRIME_PASS", "PRIME_CLIENTES", "PRIME_CLIENTE_PRECOS", "PRIME_PRECOS_UFS", "PRIME_PRECOS_CIDADES")
 
 # Flags exigidas para o Chromium rodar em container/Lambda (sem sandbox do kernel, /dev/shm pequeno).
 ARGS_CHROMIUM = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]
@@ -65,6 +65,29 @@ def clientes():
 def cliente_precos():
     """Empresa usada no Preços da Rede (a tabela é igual para todas do mesmo estado)."""
     return os.environ.get("PRIME_CLIENTE_PRECOS", "").strip() or next(iter(clientes()))
+
+
+def _lista(nome, padrao=()):
+    itens = [i.strip() for i in os.environ.get(nome, "").split(",") if i.strip()]
+    return itens or list(padrao)
+
+
+def precos_ufs():
+    """UFs do Preços da Rede (PRIME_PRECOS_UFS, separadas por vírgula; padrão MT)."""
+    return [u.upper() for u in _lista("PRIME_PRECOS_UFS", ("MT",))]
+
+
+def precos_cidades():
+    """Cidades do Preços da Rede (PRIME_PRECOS_CIDADES). Lista vazia = TODAS."""
+    return _lista("PRIME_PRECOS_CIDADES")
+
+
+def precos_max_paginas():
+    """Teto de páginas por relatório (PRIME_PRECOS_MAX_PAGINAS, padrão 200)."""
+    try:
+        return max(1, int(os.environ.get("PRIME_PRECOS_MAX_PAGINAS", "200")))
+    except ValueError:
+        return 200
 
 
 def credenciais():
