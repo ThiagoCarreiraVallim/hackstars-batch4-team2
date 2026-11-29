@@ -43,6 +43,13 @@ describe('menuGestao', () => {
     }
   });
 
+  it('Assistente para gestão, diretoria, financeiro e TI; condutor e prestador não (#106)', () => {
+    for (const papel of ['gestor_filial', 'gestao_frota', 'diretoria', 'financeiro', 'admin_ti'])
+      expect(hrefs(papel)).toContain('/assistente');
+    expect(hrefs('condutor')).not.toContain('/assistente');
+    expect(hrefs('prestador')).not.toContain('/assistente');
+  });
+
   it('admin de TI vê Configurações mas não Veículos', () => {
     expect(hrefs('admin_ti')).toContain('/configuracoes/whatsapp');
     expect(hrefs('admin_ti')).not.toContain('/veiculos');
@@ -122,6 +129,7 @@ describe('agruparMenu', () => {
       '/bloqueios',
       '/painel/economia',
       '/visao-personalizada',
+      '/assistente',
     ]);
     expect(hrefsDa('Gestão')).toEqual([
       '/veiculos',

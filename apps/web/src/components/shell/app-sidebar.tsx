@@ -37,6 +37,7 @@ import {
   ReceiptIcon,
   ScaleIcon,
   SettingsIcon,
+  SparklesIcon,
   TargetIcon,
   TrophyIcon,
   TruckIcon,
@@ -81,6 +82,7 @@ export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   configuracoes: SettingsIcon,
   metas: TargetIcon,
   diretoria: BriefcaseBusinessIcon,
+  assistente: SparklesIcon,
 };
 
 export const ICONES_AREA: Record<SecaoMenu, LucideIcon> = {
