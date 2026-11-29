@@ -1,5 +1,5 @@
 {
-  "_comentario": "Dados SIMULADOS (simulado = true) para o MockBackend. Telefones fictícios: 5566999990001, 5566999990002, 5566999990003 e 5566999990004 (condutores; o 4 é o Polo com abastecimento recusado), 5566999990010 (gestor_filial Sinop, só do departamento d-operacoes: a S10 QBF3D45, do d-comercial, fica fora), 5566999990099 (gestao_frota).",
+  "_comentario": "Dados SIMULADOS (simulado = true) para o MockBackend. Telefones fictícios: 5566999990001, 5566999990002, 5566999990003 e 5566999990004 (condutores; o 4 é o Polo com abastecimento recusado), 5566999990010 (gestor_filial Sinop, só do departamento d-operacoes: a S10 QBF3D45, do d-comercial, fica fora), 5566999990099 (gestao_frota). Modo gestor (#40): Saveiro QBA7H89 com checklist em aprovação até 28/11 12:05 e Amarok RQA8J90 bloqueado (sem checklist), ambos em Sinop/d-operacoes; departamentos simulados.",
   "filiais": [
     {
       "id": "f-sinop",
@@ -229,6 +229,40 @@
       "combustivel": "flex",
       "cartao": { "final": "7345", "status": "liberado" },
       "simulado": true
+    },
+    {
+      "id": "v-saveiro",
+      "placa": "QBA7H89",
+      "marca": "Volkswagen",
+      "modelo": "Saveiro",
+      "ano": 2022,
+      "filial_id": "f-sinop",
+      "condutor_id": null,
+      "contrato": "proprio",
+      "situacao": "ativo",
+      "km_atual": 40120,
+      "capacidade_tanque_l": 55,
+      "combustivel": "flex",
+      "cartao": { "final": "8812", "status": "bloqueado", "motivo": "checklist semanal vencido" },
+      "departamento_id": "d-operacoes",
+      "simulado": true
+    },
+    {
+      "id": "v-amarok",
+      "placa": "RQA8J90",
+      "marca": "Volkswagen",
+      "modelo": "Amarok",
+      "ano": 2023,
+      "filial_id": "f-sinop",
+      "condutor_id": null,
+      "contrato": "localiza",
+      "situacao": "ativo",
+      "km_atual": 61500,
+      "capacidade_tanque_l": 80,
+      "combustivel": "diesel",
+      "cartao": { "final": "9034", "status": "bloqueado", "motivo": "checklist semanal vencido" },
+      "departamento_id": "d-operacoes",
+      "simulado": true
     }
   ],
   "checklists": [
@@ -263,6 +297,16 @@
       "realizado_em": "2026-11-24T07:30:00-04:00",
       "km": 17890,
       "itens_nok": []
+    },
+    {
+      "id": "c-saveiro",
+      "veiculo_id": "v-saveiro",
+      "condutor_id": "p-carlos",
+      "realizado_em": "2026-11-28T11:55:00-04:00",
+      "km": 40120,
+      "itens_nok": [],
+      "prazo_situacao": "em_aprovacao",
+      "aprovacao_ate": "2026-11-28T12:05:00-04:00"
     }
   ],
   "abastecimentos": [
@@ -382,7 +426,8 @@
       "descricao": "Barulho na suspensão dianteira em estrada de chão",
       "aberto_em": "2026-11-20T08:30:00-04:00",
       "responsavel": "Oficina Sinop Diesel",
-      "tem_foto": true
+      "tem_foto": true,
+      "sla_horas": 72
     },
     {
       "id": "ch-2",
@@ -394,7 +439,8 @@
       "status": "aguardando",
       "descricao": "Amortecedor traseiro vazando",
       "aberto_em": "2026-11-18T09:00:00-04:00",
-      "responsavel": "Oficina Sinop Diesel"
+      "responsavel": "Oficina Sinop Diesel",
+      "prazo_em": "2026-12-01T17:00:00-04:00"
     },
     {
       "id": "ch-3",
@@ -406,7 +452,8 @@
       "status": "resolvido",
       "descricao": "Pneu dianteiro esquerdo careca",
       "aberto_em": "2026-10-28T14:00:00-04:00",
-      "responsavel": "Transamérica"
+      "responsavel": "Transamérica",
+      "sla_horas": 24
     }
   ],
   "multas": [
@@ -455,6 +502,18 @@
       "km_previsto": 150000,
       "data_prevista": "2026-10-20",
       "realizada": false
+    }
+  ],
+  "departamentos": [
+    {
+      "id": "d-comercial",
+      "nome": "Comercial",
+      "simulado": true
+    },
+    {
+      "id": "d-operacoes",
+      "nome": "Operações",
+      "simulado": true
     }
   ],
   "postos": [

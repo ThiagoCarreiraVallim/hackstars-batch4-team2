@@ -6,7 +6,7 @@ import hashlib
 from datetime import datetime, timedelta
 
 import pytest
-from apoio_agente import HOJE, JOAO, MARIA, chamar, contexto, mensagem, modelo
+from apoio_agente import HOJE, JOAO, MARIA, backend_mock, chamar, contexto, mensagem, modelo
 
 from agent.backend.mock import MockBackend
 from agent.backend.modelos import Abastecimento, Foto, NovoAtendimento, NovoChecklist
@@ -30,7 +30,7 @@ def foto(n: int) -> Foto:
 
 @pytest.fixture
 def backend():
-    return MockBackend()
+    return backend_mock()
 
 
 @pytest.fixture
@@ -182,7 +182,8 @@ async def test_os_silenciosa_e_setor_frota(tools, backend):
     )
 
 
-async def test_checklist_pelo_whatsapp_libera_na_hora(tools, backend):
+async def test_checklist_fora_do_prazo_fica_em_aprovacao(tools, backend):
+    # Strada bloqueada (C2): o checklist entra em aprovação por 10 min, sem liberar na hora
     sessao = Sessao()
     ctx1 = await ctx_em(backend, MARIA, mt(28, 9), "c1", sessao)
     assert "Recebi 0 de 5" in await rodar(tools, "registrar_checklist", ctx1)
@@ -200,9 +201,10 @@ async def test_checklist_pelo_whatsapp_libera_na_hora(tools, backend):
     assert "PRÉVIA" in r and "farol esquerdo" in r and "5 fotos" in r and "risco na porta" in r
     ctx2 = await ctx_em(backend, MARIA, mt(28, 9, 5), "c2", sessao)
     r = await rodar(tools, "confirmar_registro", ctx2)
-    assert "liberado na hora" in r and "abrir chamado" in r
+    assert "fora do prazo" in r and "automaticamente até 12:10" in r and "abrir chamado" in r
     strada = await backend.veiculo_por_placa("SBR2C34")
-    assert strada.cartao.status == "liberado" and strada.km_atual == 31_900
+    assert strada.cartao.status == "bloqueado" and strada.km_atual == 31_900
+    assert backend.checklists[-1].prazo_situacao == "em_aprovacao"
     assert backend.checklists[-1].itens_nok == ["farol esquerdo"] and sessao.fotos == []
     # mesma mensagem de novo (idempotente)
     assert (
@@ -210,6 +212,17 @@ async def test_checklist_pelo_whatsapp_libera_na_hora(tools, backend):
             NovoChecklist(veiculo_id="v-strada", condutor_id="p-maria", id_mensagem="c2")
         )
     ).id == "ck-c2"
+
+
+async def test_checklist_no_prazo_libera_na_hora(tools, backend):
+    sessao = Sessao()
+    for n in range(5):
+        sessao.guardar_foto(foto(n))
+    ctx1 = await ctx_em(backend, JOAO, mt(28, 9), "c1", sessao)
+    assert "PRÉVIA" in await rodar(tools, "registrar_checklist", ctx1)
+    ctx2 = await ctx_em(backend, JOAO, mt(28, 9, 1), "c2", sessao)
+    r = await rodar(tools, "confirmar_registro", ctx2)
+    assert "liberado na hora" in r and backend.checklists[-1].prazo_situacao == "no_prazo"
 
 
 async def test_checklist_fotos_perdidas_no_reinicio(tools, backend):

@@ -34,7 +34,11 @@
     "renavam": null,
     "chassi": null,
     "contrato": "locacao_americas",
-    "cartao": { "final": "5093", "status": "liberado", "motivo": null },
+    "cartao": {
+      "final": "5093",
+      "status": "liberado",
+      "motivo": null
+    },
     "exigir_documentacao": false,
     "simulado": true,
     "criado_em": "2026-11-01T16:00:00.000Z",
@@ -236,6 +240,77 @@
     "atualizado_em": "2026-11-28T12:20:00.000Z",
     "encerrado_em": null,
     "simulado": false
+  },
+  "checklists_semana": [
+    {
+      "veiculo_id": "c1000000-0000-4000-8000-000000000005",
+      "placa": "RQP3E45",
+      "modelo": "Polo",
+      "departamento": "Comercial",
+      "usuarios": [
+        {
+          "pessoa_id": "c0000000-0000-4000-8000-000000000006",
+          "nome": "Thiago Vallim"
+        }
+      ],
+      "status": "em_aprovacao",
+      "prazo": "2026-11-27T21:00:00.000Z",
+      "ultimo_checklist_em": "2026-11-28T15:55:00.000Z",
+      "aprovacao_ate": "2026-11-28T16:05:00.000Z",
+      "checklist_id": "c3000000-0000-4000-8000-000000000009",
+      "fotos_refazer": []
+    },
+    {
+      "veiculo_id": "c1000000-0000-4000-8000-000000000007",
+      "placa": "SBU5F67",
+      "modelo": "Uno",
+      "departamento": null,
+      "usuarios": [],
+      "status": "bloqueado",
+      "prazo": "2026-11-27T21:00:00.000Z",
+      "ultimo_checklist_em": null,
+      "aprovacao_ate": null,
+      "checklist_id": null,
+      "fotos_refazer": ["traseira", "painel"]
+    }
+  ],
+  "checklist_aprovado": {
+    "id": "c3000000-0000-4000-8000-000000000009",
+    "veiculo_id": "c1000000-0000-4000-8000-000000000005",
+    "placa": "RQP3E45",
+    "prazo_situacao": "aprovado_gestor",
+    "aprovado_em": "2026-11-28T16:01:00.000Z",
+    "aprovado_por": "c0000000-0000-4000-8000-000000000010",
+    "liberacao": null
+  },
+  "gastos": {
+    "linhas": [
+      {
+        "categoria": "combustivel",
+        "valor": 1520.4,
+        "litros": 251.3
+      },
+      {
+        "categoria": "manutencao",
+        "valor": 830.0,
+        "litros": null
+      },
+      {
+        "categoria": "locacao",
+        "valor": 6300.0,
+        "litros": null
+      },
+      {
+        "categoria": "combustivel",
+        "valor": 79.6,
+        "litros": 13.1
+      }
+    ],
+    "origem": {
+      "combustivel": "prime",
+      "manutencao": "simulado",
+      "locacao": "simulado"
+    }
   },
   "postos": [
     {

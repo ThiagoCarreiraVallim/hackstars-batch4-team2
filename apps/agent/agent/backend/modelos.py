@@ -7,7 +7,7 @@ import re
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
 Papel = Literal[
     "condutor",
@@ -20,7 +20,9 @@ Papel = Literal[
 ]
 ContratoTipo = Literal["proprio", "localiza", "transamerica", "locacao_americas"]
 VeiculoSituacao = Literal["ativo", "manutencao", "bloqueado", "inativo", "sinistrado"]
-ChamadoStatus = Literal["aberto", "em_andamento", "aguardando", "resolvido", "cancelado"]
+ChamadoStatus = Literal[
+    "aberto", "em_andamento", "aguardando", "resolvido", "cancelado", "novo", "em_tratamento"
+]
 Prioridade = Literal["baixa", "media", "alta", "critica"]
 MultaStatus = Literal["recebida", "condutor_identificado", "em_recurso", "paga", "cancelada"]
 CartaoStatus = Literal["liberado", "bloqueado"]
@@ -68,6 +70,11 @@ class Pessoa(BaseModel):
     def gestor(self) -> bool:
         return self.papel in ("gestor_filial", "gestao_frota")
 
+    @property
+    def modo_gestor(self) -> bool:
+        """Modo gestor no WhatsApp (#40); a diretoria vê, mas não aprova."""
+        return self.papel in ("gestor_filial", "gestao_frota", "diretoria")
+
 
 class CartaoPrime(BaseModel):
     final: str
@@ -110,6 +117,8 @@ class Checklist(BaseModel):
     realizado_em: datetime
     km: int = Field(ge=0)
     itens_nok: list[str] = []
+    prazo_situacao: str | None = None  # C2: no_prazo, em_aprovacao, aprovado_gestor...
+    aprovacao_ate: datetime | None = None
 
 
 class Abastecimento(BaseModel):
@@ -143,6 +152,8 @@ class Chamado(BaseModel):
     responsavel: str | None = None
     id_mensagem: str | None = None
     tem_foto: bool = False
+    sla_horas: int | None = None
+    prazo_em: datetime | None = None
 
 
 class Multa(BaseModel):
@@ -363,3 +374,46 @@ class RegraAbastecimento(BaseModel):
     intervalo_minimo_min: int = Field(ge=0)
     max_por_dia: int = Field(ge=1)
     faixas_km_l: dict[str, FaixaKmL] = {}
+
+
+# --- C2: checklist semanal; C3: gastos do mês ---
+
+
+class UsuarioVeiculo(BaseModel):
+    pessoa_id: str
+    nome: str
+
+
+class ChecklistSemana(BaseModel):
+    """Linha do GET /checklists/semana: o status do C2 vem calculado pela API."""
+
+    veiculo_id: str
+    placa: str
+    modelo: str
+    departamento: str | None = None
+    usuarios: list[UsuarioVeiculo] = []
+    status: Literal["entregue", "pendente", "vence_24h", "em_aprovacao", "bloqueado"]
+    prazo: AwareDatetime
+    ultimo_checklist_em: AwareDatetime | None = None
+    aprovacao_ate: AwareDatetime | None = None
+    checklist_id: str | None = None
+    fotos_refazer: list[str] = []
+
+
+class AprovacaoChecklist(BaseModel):
+    pessoa_id: str
+    origem: Origem = "whatsapp"
+    id_mensagem: str
+
+
+class ChecklistAprovado(BaseModel):
+    id: str
+    veiculo_id: str
+    placa: str
+    prazo_situacao: str
+    aprovado_em: datetime | None = None
+
+
+class GastoCategoria(BaseModel):
+    categoria: str
+    valor: float
