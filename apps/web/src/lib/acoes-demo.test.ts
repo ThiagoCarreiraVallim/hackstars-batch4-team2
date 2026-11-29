@@ -30,13 +30,13 @@ describe('trocarPapelDemo', () => {
   });
 
   it('grava o papel válido no cookie e volta para a página', async () => {
-    await trocarPapelDemo(form({ papel: 'admin_ti', voltar: '/configuracoes/whatsapp' }));
+    await trocarPapelDemo(form({ papel: 'diretoria', voltar: '/diretoria' }));
     expect(set).toHaveBeenCalledWith(
       'frota_papel_demo',
-      'admin_ti',
+      'diretoria',
       expect.objectContaining({ httpOnly: true }),
     );
-    expect(redirect).toHaveBeenCalledWith('/configuracoes/whatsapp');
+    expect(redirect).toHaveBeenCalledWith('/diretoria');
   });
 
   it('condutor vai para o /campo', async () => {
@@ -46,8 +46,10 @@ describe('trocarPapelDemo', () => {
 
   it('ignora papel inválido e não faz nada em produção', async () => {
     await trocarPapelDemo(form({ papel: 'root' }));
-    vi.stubEnv('NODE_ENV', 'production');
+    // papel legado do #127 também é inválido
     await trocarPapelDemo(form({ papel: 'admin_ti' }));
+    vi.stubEnv('NODE_ENV', 'production');
+    await trocarPapelDemo(form({ papel: 'diretoria' }));
     expect(set).not.toHaveBeenCalled();
   });
 });

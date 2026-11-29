@@ -8,13 +8,13 @@ import { FONTES_PLANILHA, VALORES_PLANILHA, type FontePlanilha, type ValoresPlan
 export const SEM_PERMISSAO_IMPORTAR = 'Seu perfil não importa arquivos.';
 export const SEM_PERMISSAO_MAPA = 'Seu perfil não edita o mapa de unidades.';
 
-/** Importar planilha: gestão de frota (veiculos:editar) ou TI (integracoes:gerir). */
-export function podeImportar(sessao: Pick<Sessao, 'roles'> | null): boolean {
+/** Importar planilha: gestor de frota (veiculos:editar ou integracoes:gerir, #127). */
+export function podeImportar(sessao: Pick<Sessao, 'roles' | 'scopes'> | null): boolean {
   return can(sessao, 'veiculos:editar') || can(sessao, 'integracoes:gerir');
 }
 
 /** Cidade/UF da filial na tela: só gestão de frota. */
-export function podeEditarMapa(sessao: Pick<Sessao, 'roles'> | null): boolean {
+export function podeEditarMapa(sessao: Pick<Sessao, 'roles' | 'scopes'> | null): boolean {
   return can(sessao, 'veiculos:editar');
 }
 

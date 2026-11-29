@@ -149,8 +149,13 @@ describe('FichaVeiculoController (HTTP)', () => {
       .set('Authorization', bearer(FROTA))
       .send({ liberado: true })
       .expect(200);
-    const meta = await t.http().get(base).set('Authorization', bearer(FILIAL)).expect(200);
+    const meta = await t.http().get(base).set('Authorization', bearer(FROTA)).expect(200);
     expect(meta.body).toMatchObject({ liberado: true, mimetype: 'application/pdf' });
+    // #127: o gestor de departamento (e a diretoria) não baixa o CRLV
+    for (const quem of [FILIAL, 'jwt:sub-dir:diretoria']) {
+      await t.http().get(base).set('Authorization', bearer(quem)).expect(404);
+      await t.http().get(`${base}/arquivo`).set('Authorization', bearer(quem)).expect(404);
+    }
     const arquivo = await t.http().get(`${base}/arquivo`).set('Authorization', bearer(FROTA));
     expect(arquivo.status).toBe(200);
     expect(arquivo.headers['content-type']).toContain('application/pdf');

@@ -6,14 +6,14 @@ import { LogtoManagement, type UsuarioLogto } from './logto-management';
 import type { Autenticado } from './usuario-atual';
 import { UsuariosRepositorio, type Usuario } from './usuarios.repositorio';
 
-/** Quando a pessoa tem mais de um papel, vale o de maior alcance. */
+/**
+ * Quando a pessoa tem mais de um papel, vale o de maior alcance. Papel legado do #127
+ * (admin_ti, financeiro, prestador) não conta: o script infra/logto/migrar-papeis.ts troca no Logto.
+ */
 const PRIORIDADE_PAPEIS: readonly Papel[] = [
-  'admin_ti',
   'gestao_frota',
   'diretoria',
-  'financeiro',
   'gestor_filial',
-  'prestador',
   'condutor',
 ];
 

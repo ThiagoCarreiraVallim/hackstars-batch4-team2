@@ -1,6 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ExigeEscopo, UsuarioAtual, type Autenticado } from '../auth/usuario-atual';
+import {
+  ExigeEscopo,
+  ExigeEscopoDaPessoa,
+  UsuarioAtual,
+  type Autenticado,
+} from '../auth/usuario-atual';
 import { idPipe, respostaLista, respostaUm } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
 import { PostosService } from './postos.service';
@@ -22,6 +27,7 @@ export class PostosController {
   constructor(private readonly postos: PostosService) {}
 
   @Get()
+  @ExigeEscopoDaPessoa('abastecimentos:ler')
   @ApiOperation({ summary: 'Postos da rede do Prime com o último preço de cada produto' })
   @ApiConsultaZod(filtrosPostosSchema)
   @ApiOkResponse(respostaLista(postoRespostaSchema))
@@ -30,7 +36,7 @@ export class PostosController {
   }
 
   @Get('precos-rede')
-  @ExigeEscopo('painel:ler')
+  @ExigeEscopo('abastecimentos:ler')
   @ApiOperation({
     summary: 'Preços da rede por cidade e produto: menor, média, posto mais barato e coleta',
     description: 'Usa o preço vigente de cada posto (o mais recente, manual ou do RPA).',
@@ -42,6 +48,7 @@ export class PostosController {
   }
 
   @Get(':id')
+  @ExigeEscopoDaPessoa('abastecimentos:ler')
   @ApiOperation({ summary: 'Detalhe do posto' })
   @ApiOkResponse(respostaUm(postoRespostaSchema))
   detalhe(@Param('id', idPipe) id: string) {

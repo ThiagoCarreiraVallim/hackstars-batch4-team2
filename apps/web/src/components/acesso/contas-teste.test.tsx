@@ -10,9 +10,9 @@ describe('ContasTeste', () => {
     expect(html).toContain('border-atencao/50');
     expect(html).toMatch(/>teste</);
     for (const [rotulo, usuario] of [
-      ['Condutor', 'demo_condutor'],
-      ['Gestor de Filial', 'demo_gestor_filial'],
-      ['Gestor de Frota', 'demo_gestao_frota'],
+      ['Operacional', 'demo_condutor'],
+      ['Gestor de departamento', 'demo_gestor_filial'],
+      ['Gestor de frota', 'demo_gestao_frota'],
       ['Diretoria', 'demo_diretoria'],
     ]) {
       expect(html).toContain(`>${rotulo}<`);

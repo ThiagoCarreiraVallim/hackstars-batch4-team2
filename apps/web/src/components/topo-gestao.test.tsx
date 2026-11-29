@@ -21,7 +21,11 @@ describe('TopoGestao', () => {
     );
     expect(html).toContain('filtro global');
     expect(html).toContain('Papel (demo)');
-    expect(html).toContain('Administrador de TI');
+    // #127: o seletor mostra só os 4 níveis
+    for (const nivel of ['Operacional', 'Gestor de departamento', 'Gestor de frota', 'Diretoria'])
+      expect(html).toContain(nivel);
+    expect(html).not.toContain('Administrador de TI');
+    expect(html).not.toContain('Financeiro');
     expect(html).not.toContain('Trocar usuário (teste)');
   });
 

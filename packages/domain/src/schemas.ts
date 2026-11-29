@@ -68,16 +68,15 @@ export const DOCUMENTO_TIPOS = [
   'outro',
   'cnh',
 ] as const;
-/** Papéis das pessoas (espelha ROLES de @frota/auth; teste de paridade em apps/api). */
-export const PAPEIS = [
-  'condutor',
-  'gestor_filial',
-  'gestao_frota',
-  'diretoria',
-  'financeiro',
-  'prestador',
-  'admin_ti',
-] as const;
+/**
+ * Os 4 níveis de acesso (#127; espelha ROLES de @frota/auth, teste de paridade em apps/api):
+ * Operacional, Gestor de departamento, Gestor de frota e Diretoria.
+ */
+export const PAPEIS = ['condutor', 'gestor_filial', 'gestao_frota', 'diretoria'] as const;
+/** Papéis extintos no #127 (espelha PAPEIS_LEGADOS de @frota/auth). Só no enum do banco. */
+export const PAPEIS_LEGADOS = ['financeiro', 'prestador', 'admin_ti'] as const;
+/** Valores do enum `papel` do banco: os níveis e os legados, que ficam sem uso. */
+export const PAPEIS_BANCO = [...PAPEIS, ...PAPEIS_LEGADOS] as const;
 /** De onde veio o registro. `whatsapp`, `formulario` e `web` são os canais do agente. */
 export const ORIGENS = [
   'whatsapp',

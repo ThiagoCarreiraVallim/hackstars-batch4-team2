@@ -36,7 +36,9 @@ describe('sessaoSimuladaAtiva', () => {
 
 describe('sessaoSimulada', () => {
   it('usa o papel do cookie, depois o do env, depois gestao_frota', () => {
-    expect(sessaoSimulada('admin_ti', {}).papeis).toEqual(['admin_ti']);
+    expect(sessaoSimulada('diretoria', {}).papeis).toEqual(['diretoria']);
+    // papel legado do #127 no cookie cai no padrão
+    expect(sessaoSimulada('admin_ti', {}).papeis).toEqual(['gestao_frota']);
     expect(sessaoSimulada(undefined, { SESSAO_SIMULADA_PAPEL: 'condutor' }).nome).toBe(
       'João Pereira',
     );
@@ -71,9 +73,9 @@ describe('sessaoDeClaims', () => {
 });
 
 describe('podeGerirWhatsapp', () => {
-  it('só admin_ti e gestao_frota', () => {
-    expect(podeGerirWhatsapp({ papeis: ['admin_ti'] })).toBe(true);
+  it('só o gestor de frota (integrações, #127)', () => {
     expect(podeGerirWhatsapp({ papeis: ['gestao_frota'] })).toBe(true);
+    expect(podeGerirWhatsapp({ papeis: ['gestor_filial'] })).toBe(false);
     expect(podeGerirWhatsapp({ papeis: ['condutor', 'diretoria'] })).toBe(false);
     expect(podeGerirWhatsapp(null)).toBe(false);
   });
@@ -91,9 +93,9 @@ describe('obterSessao', () => {
   });
 
   it('em teste (não produção) sem Logto: sessão simulada com o papel do cookie', async () => {
-    cookieGet.mockReturnValue({ value: 'admin_ti' });
+    cookieGet.mockReturnValue({ value: 'diretoria' });
     const s = await obterSessao();
-    expect(s?.papeis).toEqual(['admin_ti']);
+    expect(s?.papeis).toEqual(['diretoria']);
     expect(getLogtoContext).not.toHaveBeenCalled();
   });
 

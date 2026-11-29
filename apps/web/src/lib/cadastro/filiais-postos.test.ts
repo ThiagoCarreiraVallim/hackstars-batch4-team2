@@ -16,7 +16,7 @@ import {
 describe('podeCorrigirFiliaisPostos', () => {
   it('abas abertas só para a gestão de frota', () => {
     expect(podeCorrigirFiliaisPostos(sessaoSimulada('gestao_frota', {}))).toBe(true);
-    for (const papel of ['condutor', 'gestor_filial', 'diretoria', 'financeiro', 'admin_ti'])
+    for (const papel of ['condutor', 'gestor_filial', 'diretoria'])
       expect(podeCorrigirFiliaisPostos(sessaoSimulada(papel, {}))).toBe(false);
     expect(podeCorrigirFiliaisPostos(null)).toBe(false);
   });

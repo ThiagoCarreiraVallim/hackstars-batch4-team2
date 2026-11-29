@@ -8,7 +8,7 @@ describe('VisoesSalvasController (HTTP)', () => {
   let t: AppModulo;
   let repo: VisoesSalvasRepositorioFalso;
   const ana = tokenPessoa('sub-ana', 'gestao_frota');
-  const paulo = tokenPessoa('sub-paulo', 'diretoria');
+  const paulo = tokenPessoa('sub-paulo', 'gestao_frota');
 
   beforeAll(async () => {
     repo = new VisoesSalvasRepositorioFalso();
@@ -159,10 +159,11 @@ describe('VisoesSalvasController (HTTP)', () => {
     await t.http().delete('/visoes-salvas/nao-uuid').set('Authorization', ana).expect(400);
   });
 
-  it('gestor de filial, condutor e token de serviço → 403', async () => {
+  it('só o gestor de frota monta visão própria (#127): os outros níveis e o serviço → 403', async () => {
     for (const token of [
       tokenPessoa('sub-gf', 'gestor_filial'),
       tokenPessoa('sub-c', 'condutor'),
+      tokenPessoa('sub-d', 'diretoria'),
       TOKEN_SERVICO,
     ]) {
       const r = await t.http().get('/visoes-salvas').set('Authorization', token).expect(403);

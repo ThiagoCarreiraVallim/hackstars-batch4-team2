@@ -82,6 +82,18 @@ describe('AcessosService.identificar', () => {
     });
   });
 
+  it.each(['condutor', 'gestor_filial', 'gestao_frota', 'diretoria'] as const)(
+    '#127: celular e senha valem para o nível %s',
+    async (papel) => {
+      const { servico, repo } = montar();
+      repo.pessoas[0]!.logtoId = 'logto-1';
+      repo.pessoas[0]!.papel = papel;
+      expect(await servico.identificar('65988880002', `ip-${papel}`)).toMatchObject({
+        situacao: 'ok',
+      });
+    },
+  );
+
   it('devolve a situação de cada caso', async () => {
     const { servico, repo } = montar();
     const agora = new Date('2026-06-01T12:00:00Z');
@@ -163,6 +175,21 @@ describe('AcessosService.resetar', () => {
     expect(evento).toMatchObject({ acao: 'acesso.senha_resetada', entidadeId: JOAO });
     expect(JSON.stringify(evento)).not.toContain(r.senhaTemporaria);
     expect(repo.pessoas.length).toBe(3);
+  });
+
+  it('#127: gestor de frota troca a senha de alguém com aviso e auditoria', async () => {
+    const { servico, auditoria } = montar();
+    const r = await servico.resetar(JOAO, gestaoFrota);
+    // foraDaFilial = a tela mostra o aviso "A ação ficou registrada em seu nome"
+    expect(r).toMatchObject({ foraDaFilial: true });
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acao: 'acesso.senha_resetada',
+        entidadeId: JOAO,
+        dados: expect.objectContaining({ foraDaFilial: true }),
+      }),
+    );
+    expect(JSON.stringify(auditoria.registrar.mock.calls)).not.toContain(r.senhaTemporaria);
   });
 
   it('conta existente: troca a senha; sem endpoint de desbloqueio avisa', async () => {

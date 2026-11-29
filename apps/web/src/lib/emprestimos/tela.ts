@@ -1,6 +1,6 @@
 // Regras de tela do empréstimo (F01, #45): visão por papel, cascata filial → setor → veículo
 // do protótipo v14, badges, ações por linha e o texto da diferença saída × devolução. Puro.
-import type { Role } from '@frota/auth';
+import { podeFuncao, type Role } from '@frota/auth';
 import {
   EMPRESTIMO_DIAS_MAX,
   EMPRESTIMO_DIAS_MIN,
@@ -11,10 +11,11 @@ import {
 import { z } from 'zod';
 import type { Detalhe, Emprestimo, PessoaEquipe, VeiculoDisponivel } from './api';
 
-export const PAPEIS_EMPRESTIMOS: readonly Role[] = ['gestor_filial', 'gestao_frota', 'diretoria'];
+/** Empréstimos: gestor de departamento e gestor de frota (a diretoria não entra, #127). */
+export const PAPEIS_EMPRESTIMOS: readonly Role[] = ['gestor_filial', 'gestao_frota'];
 
 export interface Visao {
-  /** Gestor de filial: pede e acompanha os do setor. */
+  /** Gestor de departamento (nos setores dele) e gestor de frota: pedem. */
   pede: boolean;
   /** Gestor de Frota: autoriza e recusa. */
   autoriza: boolean;
@@ -25,8 +26,8 @@ export interface Visao {
 export function visaoDaSessao(papeis: readonly string[]): Visao {
   const tem = (p: Role) => papeis.includes(p);
   return {
-    pede: tem('gestor_filial'),
-    autoriza: tem('gestao_frota'),
+    pede: podeFuncao(papeis, 'pedir_emprestimo'),
+    autoriza: podeFuncao(papeis, 'autorizar_emprestimo'),
     ve: PAPEIS_EMPRESTIMOS.some(tem),
   };
 }

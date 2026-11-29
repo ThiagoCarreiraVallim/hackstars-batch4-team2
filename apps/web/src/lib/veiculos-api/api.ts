@@ -217,6 +217,16 @@ const consulta = (params: Record<string, string | number | undefined>) => {
 
 const id = (v: string) => encodeURIComponent(v);
 
+/** Lista que o nível não pode ver (403) vira vazia: a ficha abre com o resto. */
+async function vazioSem403<T>(ler: () => Promise<T[]>): Promise<T[]> {
+  try {
+    return await ler();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return [];
+    throw e;
+  }
+}
+
 export class VeiculosApi {
   constructor(
     private readonly baseUrl: string,
@@ -300,14 +310,20 @@ export class VeiculosApi {
       );
   }
 
+  /** Extrato do veículo; nível sem `abastecimentos:ler` (diretoria, #127) recebe 403 = lista vazia. */
   async abastecimentos(veiculoId: string): Promise<AbastecimentoResumo[]> {
     const q = consulta({ veiculo_id: veiculoId, limite: 100 });
-    return z.array(abastecimentoSchema).parse(await this.json('GET', `/abastecimentos${q}`));
+    return vazioSem403(async () =>
+      z.array(abastecimentoSchema).parse(await this.json('GET', `/abastecimentos${q}`)),
+    );
   }
 
+  /** Chamados do veículo; a diretoria não vê chamados (#127): 403 = lista vazia. */
   async chamados(veiculoId: string): Promise<ChamadoResumo[]> {
     const q = consulta({ veiculo_id: veiculoId, limite: 50 });
-    return z.array(chamadoSchema).parse(await this.json('GET', `/chamados${q}`));
+    return vazioSem403(async () =>
+      z.array(chamadoSchema).parse(await this.json('GET', `/chamados${q}`)),
+    );
   }
 
   async departamentos(): Promise<Departamento[]> {

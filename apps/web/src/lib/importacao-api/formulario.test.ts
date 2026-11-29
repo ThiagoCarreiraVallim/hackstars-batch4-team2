@@ -23,11 +23,12 @@ const xlsx = (nome = 'a.xlsx', tamanho = 3) => new File([new Uint8Array(tamanho)
 describe('permissões', () => {
   it('importa com veiculos:editar ou integracoes:gerir; mapa só com veiculos:editar', () => {
     expect(podeImportar({ roles: ['gestao_frota'] })).toBe(true);
-    expect(podeImportar({ roles: ['admin_ti'] })).toBe(true);
+    expect(podeImportar({ scopes: ['integracoes:gerir'] })).toBe(true);
+    expect(podeImportar({ roles: ['admin_ti'] })).toBe(false);
     expect(podeImportar({ roles: ['diretoria'] })).toBe(false);
     expect(podeImportar(null)).toBe(false);
     expect(podeEditarMapa({ roles: ['gestao_frota'] })).toBe(true);
-    expect(podeEditarMapa({ roles: ['admin_ti'] })).toBe(false);
+    expect(podeEditarMapa({ scopes: ['integracoes:gerir'] })).toBe(false);
   });
 });
 

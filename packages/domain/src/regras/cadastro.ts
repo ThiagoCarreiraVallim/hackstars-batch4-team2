@@ -8,9 +8,9 @@ export const NIVEIS_CADASTRO = ['condutor', 'gestor_filial', 'gestao_frota', 'di
 export type NivelCadastro = (typeof NIVEIS_CADASTRO)[number];
 
 export const ROTULO_NIVEL: Record<NivelCadastro, string> = {
-  condutor: 'Operação',
-  gestor_filial: 'Gestor de Filial',
-  gestao_frota: 'Gestor de Frota',
+  condutor: 'Operacional',
+  gestor_filial: 'Gestor de departamento',
+  gestao_frota: 'Gestor de frota',
   diretoria: 'Diretoria',
 };
 

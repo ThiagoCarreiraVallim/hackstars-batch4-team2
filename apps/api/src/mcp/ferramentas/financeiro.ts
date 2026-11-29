@@ -56,7 +56,7 @@ export function ferramentasFinanceiro(deps: {
       produto: z.enum(PRODUTOS_POSTO).optional(),
     }),
     artefato: 'report',
-    escopos: ['painel:ler'],
+    escopos: ['painel:ler', 'abastecimentos:ler'],
     async executar(args) {
       const lista = await postos.precosRede(filtrosPrecosRedeSchema.parse(args));
       const rows = lista.map((p) => ({

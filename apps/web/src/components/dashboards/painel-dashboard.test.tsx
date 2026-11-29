@@ -66,7 +66,7 @@ describe('PainelDashboard', () => {
   it('texto do compartilhamento com os nomes dos papéis', () => {
     expect(textoCompartilhado([])).toBeNull();
     expect(textoCompartilhado(['diretoria', 'gestor_filial'])).toBe(
-      'Compartilhado com Diretoria, Gestor de filial',
+      'Compartilhado com Diretoria, Gestor de departamento',
     );
   });
 });

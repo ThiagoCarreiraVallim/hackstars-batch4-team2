@@ -25,6 +25,7 @@ from agent.core.tools_gestor import (
 )
 
 DIRETORA = "5566999990077"
+SEM_CHAMADOS = "Chamados ficam com o gestor de departamento e o gestor de frota."
 SEM_APROVACAO = "A placa {} não tem checklist esperando aprovação entre os veículos que você"
 
 
@@ -84,7 +85,11 @@ async def test_gestao_frota_e_diretoria_veem_todas_as_filiais(tools, backend):
     r = await rodar(tools, "resumo_gestao", await contexto(backend, LUCAS))
     assert "Escopo: todas as filiais" in r and "entregues 2 de 9" in r and "SBR2C34" in r
     diretora = await contexto(backend, DIRETORA)
-    assert "entregues 2 de 9" in await rodar(tools, "resumo_gestao", diretora)
+    resumo = await rodar(tools, "resumo_gestao", diretora)
+    assert "entregues 2 de 9" in resumo
+    # #127: a diretoria não vê chamados
+    assert "Chamados atrasados" not in resumo
+    assert await rodar(tools, "chamados_atrasados", diretora) == SEM_CHAMADOS
     assert "SBR2C34" in await rodar(tools, "checklists_bloqueados", diretora)
     assert await rodar(tools, "aprovar_checklists", diretora) == SO_QUEM_APROVA
     assert diretora.sessao.pendente is None

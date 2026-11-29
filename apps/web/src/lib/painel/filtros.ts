@@ -1,6 +1,6 @@
 // Filtros do painel em searchParams (`de`, `ate`, `empresa`, `cidade`, `filial_id`,
 // `departamento`) e o recorte que cada perfil vê. O servidor da API aplica o escopo de novo (C4).
-import type { Role } from '@frota/auth';
+import { podeFuncao, type Role } from '@frota/auth';
 import { lerFiltroGlobal } from '../filtro-global/estado';
 import type { ConsultaIndicadores, OpcoesIndicadores } from '../indicadores/api';
 import type { Periodo } from './periodo';
@@ -25,16 +25,14 @@ export interface EscopoPainel {
 
 type ComPapeis = { papeis: readonly Role[] } | null;
 
-/** Gestão de frota e diretoria veem a rede toda e a comparação entre empresas. */
-const PAPEIS_REDE: readonly Role[] = ['gestao_frota', 'diretoria', 'admin_ti'];
-
+/** Gestor de frota e diretoria veem a rede toda e filtram empresa, cidade e filial (#127). */
 export function vePorEmpresa(sessao: ComPapeis): boolean {
-  return !!sessao?.papeis.some((p) => p === 'gestao_frota' || p === 'diretoria');
+  return podeFuncao(sessao?.papeis, 'filtrar_rede');
 }
 
-/** Gestor de filial sem papel de rede fica travado (a área vem do escopo da sessão na API). */
+/** Gestor de departamento sem nível de rede fica travado (a área vem do escopo na API). */
 export function escopoPainel(sessao: ComPapeis): EscopoPainel {
-  const rede = !!sessao?.papeis.some((p) => PAPEIS_REDE.includes(p));
+  const rede = vePorEmpresa(sessao);
   const gestorFilial = !!sessao?.papeis.includes('gestor_filial');
   return { travado: gestorFilial && !rede };
 }

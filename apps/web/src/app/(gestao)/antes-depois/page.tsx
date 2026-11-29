@@ -1,3 +1,4 @@
+import { podeFuncao } from '@frota/auth';
 import { EstadoVazio, PaginaCabecalho } from '@frota/ui';
 import type { Metadata } from 'next';
 import { ComparativoProcessos } from '@/components/antes-depois/comparativo-processos';
@@ -18,8 +19,10 @@ export default async function AntesDepoisPage({
 }: {
   searchParams: Promise<BuscaAntesDepois>;
 }) {
-  const { permitido } = await exigirEscopo('painel:ler');
-  if (!permitido) return <EstadoVazio titulo="Sem permissão" />;
+  const { sessao, permitido } = await exigirEscopo('painel:ler');
+  // #127: antes x depois é do gestor de frota e da diretoria
+  if (!permitido || !podeFuncao(sessao?.papeis, 'antes_depois'))
+    return <EstadoVazio titulo="Sem permissão" />;
   const busca = await searchParams;
   // unidade e setor do filtro global do topo (a API ainda não recorta por empresa)
   const filtro = lerFiltroGlobal({ ...busca });

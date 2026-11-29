@@ -76,6 +76,10 @@ export const documentoTipo = pgEnum('documento_tipo', [
   'outro',
   'cnh',
 ]);
+/**
+ * Níveis de acesso (#127): os 4 primeiros valem; `financeiro`, `prestador` e `admin_ti` ficam
+ * no enum sem uso (a migração 0026 levou quem os tinha para o nível novo).
+ */
 export const papel = pgEnum('papel', [
   'condutor',
   'gestor_filial',
@@ -85,6 +89,8 @@ export const papel = pgEnum('papel', [
   'prestador',
   'admin_ti',
 ]);
+/** Só os 4 níveis entram e saem das colunas `papel` (os legados não são mais gravados). */
+export type PapelAtivo = 'condutor' | 'gestor_filial' | 'gestao_frota' | 'diretoria';
 export const origem = pgEnum('origem', [
   'whatsapp',
   'formulario',
@@ -388,7 +394,7 @@ export const condutores = pgTable(
      */
     telefone: text().unique(),
     email: text(),
-    papel: papel().notNull().default('condutor'),
+    papel: papel().$type<PapelAtivo>().notNull().default('condutor'),
     /** F17: o gestor liga a exigência de documentação por cadastro. */
     exigirDocumentacao: boolean().notNull().default(false),
     /** Cota pessoal de combustível em litros por mês (Cuiabá). Null = sem cota pessoal. */
@@ -448,7 +454,7 @@ export const usuarios = pgTable('usuarios', {
   email: text(),
   nome: text(),
   telefone: text(),
-  papel: papel(),
+  papel: papel().$type<PapelAtivo>(),
   /** Papéis como vieram do Logto (pode haver mais de um). */
   papeisLogto: jsonb().$type<string[]>().notNull().default([]),
   condutorId: uuid().references(() => condutores.id),

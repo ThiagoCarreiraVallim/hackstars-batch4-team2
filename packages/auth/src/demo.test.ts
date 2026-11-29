@@ -7,7 +7,7 @@ describe('usuarioDemo', () => {
     expect(usuarioDemo('condutor', 'senha-demo')).toEqual({
       username: 'demo_condutor',
       password: 'senha-demo',
-      name: 'Demo Condutor',
+      name: 'Demo Operacional',
       primaryPhone: TELEFONE_DEMO_CONDUTOR,
     });
     // só dígitos (formato do Logto), com DDI 55 e DDD 66, como o João do seed

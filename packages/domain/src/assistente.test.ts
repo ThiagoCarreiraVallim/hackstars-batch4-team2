@@ -124,10 +124,14 @@ describe('pedidoChatSchema', () => {
 });
 
 describe('podeUsarAssistente', () => {
-  it('gestão sim; condutor e prestador não', () => {
+  it('gestão sim; Operacional e papéis legados não (#127)', () => {
     expect(podeUsarAssistente(['condutor', 'diretoria'])).toBe(true);
+    expect(podeUsarAssistente(['gestor_filial'])).toBe(true);
+    expect(podeUsarAssistente(['gestao_frota'])).toBe(true);
     expect(podeUsarAssistente(['condutor'])).toBe(false);
     expect(podeUsarAssistente(['prestador'])).toBe(false);
+    expect(podeUsarAssistente(['financeiro'])).toBe(false);
+    expect(podeUsarAssistente(['admin_ti'])).toBe(false);
     expect(podeUsarAssistente([])).toBe(false);
   });
 });

@@ -162,7 +162,7 @@ describe('PessoasService', () => {
       (await servico.telefones(THIAGO.id, SERVICO)).find((t) => !t.principal)!;
 
     it('dentro do escopo: adiciona, atualiza e remove; resposta mascarada, auditoria só o final', async () => {
-      const gestor = pessoa('gestor_filial', { filialId: THIAGO.filialId, logtoId: 'sub-g' });
+      const gestor = pessoa('gestao_frota', { filialId: THIAGO.filialId, logtoId: 'sub-g' });
       const area = { filialIds: [THIAGO.filialId!] };
       const novo = await servico.adicionarTelefone(THIAGO.id, novoNumero(), gestor, area);
       expect(novo.telefone).toBe('(66) •••••-1234');
@@ -187,7 +187,7 @@ describe('PessoasService', () => {
     });
 
     it('fora do escopo C4 ou pessoa inexistente: 404 sem gravar', async () => {
-      const gestor = pessoa('gestor_filial', { filialId: 'outra' });
+      const gestor = pessoa('gestao_frota', { filialId: 'outra' });
       const fora = { filialIds: ['outra'] };
       const alvo = (await extra()).id;
       await expect(
@@ -203,6 +203,16 @@ describe('PessoasService', () => {
         servico.adicionarTelefone(NAO_EXISTE, novoNumero(), pessoa('gestao_frota'), {}),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(await servico.telefones(THIAGO.id, SERVICO)).toHaveLength(2);
+      expect(registrar).not.toHaveBeenCalled();
+    });
+
+    it('gestor de departamento não corrige cadastro (matriz do #127): 403 na própria filial', async () => {
+      const gestor = pessoa('gestor_filial', { filialId: THIAGO.filialId });
+      await expect(
+        servico.adicionarTelefone(THIAGO.id, novoNumero(), gestor, {
+          filialIds: [THIAGO.filialId!],
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(registrar).not.toHaveBeenCalled();
     });
 
@@ -222,7 +232,7 @@ describe('PessoasService', () => {
     });
 
     it('o próprio cadastro passa fora do escopo C4 (com permissão)', async () => {
-      const proprio: Autenticado = { ...pessoa('gestor_filial'), condutorId: THIAGO.id };
+      const proprio: Autenticado = { ...pessoa('gestao_frota'), condutorId: THIAGO.id };
       const novo = await servico.adicionarTelefone(THIAGO.id, novoNumero(), proprio, {
         filialIds: [],
       });

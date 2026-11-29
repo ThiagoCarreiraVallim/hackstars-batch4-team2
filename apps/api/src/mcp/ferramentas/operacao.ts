@@ -134,7 +134,7 @@ export function ferramentasOperacao(deps: {
       desde: diaEntrada.optional().describe('Só chamados abertos a partir deste dia.'),
     }),
     artefato: 'report',
-    escopos: ['painel:ler'],
+    escopos: ['painel:ler', 'chamados:gerir'],
     async executar(args, { usuario, agora }) {
       const lista = await chamados.listar(
         filtrosChamadosSchema.parse({

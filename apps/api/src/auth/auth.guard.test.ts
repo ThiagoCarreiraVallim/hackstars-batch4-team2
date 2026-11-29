@@ -1,6 +1,7 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { scopesForRoles } from '@frota/auth';
 import { describe, expect, it, vi } from 'vitest';
 import { configTeste, ENV_TESTE } from '../__fixtures__/config';
 import { AuthGuard, mesmoToken } from './auth.guard';
@@ -8,6 +9,8 @@ import { AssinadorDelegado } from './token-delegado';
 import {
   DESENVOLVIMENTO,
   ExigeEscopo,
+  ExigeEscopoDaPessoa,
+  ExigeFuncao,
   PermiteSenhaTemporaria,
   Publico,
   SERVICO,
@@ -122,8 +125,10 @@ describe('AuthGuard com @ExigeEscopo', () => {
     return guard;
   };
 
-  it('libera quem tem o escopo pelo papel (admin_ti) ou pelo token', async () => {
-    await expect(comPapeis(['admin_ti']).canActivate(ctxGestao('Bearer x').c)).resolves.toBe(true);
+  it('libera quem tem o escopo pelo papel (gestao_frota) ou pelo token', async () => {
+    await expect(comPapeis(['gestao_frota']).canActivate(ctxGestao('Bearer x').c)).resolves.toBe(
+      true,
+    );
     await expect(
       comPapeis(['condutor'], ['usuarios:gerir']).canActivate(ctxGestao('Bearer x').c),
     ).resolves.toBe(true);
@@ -140,7 +145,10 @@ describe('AuthGuard com @ExigeEscopo', () => {
       switchToHttp: () => ({ getRequest: () => ({ headers: { authorization: 'Bearer x' } }) }),
     } as unknown as ExecutionContext;
     await expect(comPapeis(['gestao_frota']).canActivate(ctx)).resolves.toBe(true);
-    await expect(comPapeis(['admin_ti']).canActivate(ctx)).resolves.toBe(true);
+    // papel legado do #127 não tem escopo nenhum
+    await expect(comPapeis(['admin_ti']).canActivate(ctx)).rejects.toThrow(
+      'veiculos:editar ou integracoes:gerir',
+    );
     await expect(comPapeis(['condutor']).canActivate(ctx)).rejects.toThrow(
       'veiculos:editar ou integracoes:gerir',
     );
@@ -148,11 +156,83 @@ describe('AuthGuard com @ExigeEscopo', () => {
 
   it('nega (403) quem não tem o escopo e o token de serviço', async () => {
     await expect(
-      comPapeis(['gestao_frota']).canActivate(ctxGestao('Bearer x').c),
+      comPapeis(['diretoria']).canActivate(ctxGestao('Bearer x').c),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
       comPapeis([]).canActivate(ctxGestao(`Bearer ${ENV_TESTE.API_SERVICE_TOKEN}`).c),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+describe('AuthGuard com @ExigeEscopoDaPessoa e @ExigeFuncao (#127)', () => {
+  class Rotas127 {
+    @ExigeEscopoDaPessoa('abastecimentos:ler')
+    extrato() {}
+    @ExigeFuncao('antes_depois')
+    antesDepois() {}
+  }
+  const contexto = (handler: () => void, authorization = 'Bearer x') =>
+    ({
+      getHandler: () => handler,
+      getClass: () => Rotas127,
+      switchToHttp: () => ({ getRequest: () => ({ headers: { authorization } }) }),
+    }) as unknown as ExecutionContext;
+  const comPapel = (papel: string) =>
+    new AuthGuard(new Reflector(), configTeste(), vi.fn().mockResolvedValue({ sub: 's' }), {
+      garantir: vi.fn().mockResolvedValue({
+        tipo: 'pessoa',
+        logtoId: 's',
+        papeis: [papel],
+        escopos: scopesForRoles([papel]),
+      }),
+    } as unknown as UsuariosService);
+
+  it.each([
+    ['condutor', true],
+    ['gestor_filial', true],
+    ['gestao_frota', true],
+    ['diretoria', false],
+  ])('extrato de abastecimento: %s → %s', async (papel, pode) => {
+    const r = comPapel(papel).canActivate(contexto(Rotas127.prototype.extrato));
+    if (pode) await expect(r).resolves.toBe(true);
+    else await expect(r).rejects.toThrow('abastecimentos:ler');
+  });
+
+  it('o token de serviço passa pelo @ExigeEscopoDaPessoa (o agente atende o condutor)', async () => {
+    const guard = comPapel('diretoria');
+    await expect(
+      guard.canActivate(
+        contexto(Rotas127.prototype.extrato, `Bearer ${ENV_TESTE.API_SERVICE_TOKEN}`),
+      ),
+    ).resolves.toBe(true);
+  });
+
+  it.each([
+    ['condutor', false],
+    ['gestor_filial', false],
+    ['gestao_frota', true],
+    ['diretoria', true],
+  ])('antes x depois: %s → %s', async (papel, pode) => {
+    const r = comPapel(papel).canActivate(contexto(Rotas127.prototype.antesDepois));
+    if (pode) await expect(r).resolves.toBe(true);
+    else await expect(r).rejects.toThrow('Ver antes x depois');
+  });
+
+  it('@ExigeFuncao nega o token de serviço e libera o DESENVOLVIMENTO', async () => {
+    await expect(
+      comPapel('gestao_frota').canActivate(
+        contexto(Rotas127.prototype.antesDepois, `Bearer ${ENV_TESTE.API_SERVICE_TOKEN}`),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    const dev = new AuthGuard(new Reflector(), configTeste({ AUTH_DISABLED: '1' }), vi.fn(), {
+      garantir: vi.fn(),
+    } as unknown as UsuariosService);
+    const semToken = {
+      getHandler: () => Rotas127.prototype.antesDepois,
+      getClass: () => Rotas127,
+      switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }),
+    } as unknown as ExecutionContext;
+    await expect(dev.canActivate(semToken)).resolves.toBe(true);
   });
 });
 

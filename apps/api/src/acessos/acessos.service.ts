@@ -259,7 +259,7 @@ export class AcessosService {
     const atuais = await this.logto.papeisDoUsuario(p.logtoId);
     for (const nome of atuais) {
       const papel = catalogo.find((r) => r.name === nome);
-      // só troca os níveis do cadastro; outros papéis (ex.: admin_ti) ficam
+      // só troca os níveis do cadastro; papéis de outros apps do Logto ficam
       const nivel = (NIVEIS_CADASTRO as readonly string[]).includes(nome);
       if (papel && nivel && nome !== novo) await this.logto.removerPapel(p.logtoId, papel.id);
     }

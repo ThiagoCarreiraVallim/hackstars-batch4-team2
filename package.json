@@ -26,6 +26,7 @@
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down",
     "logto:bootstrap": "node --env-file-if-exists=infra/.env --import tsx infra/logto/bootstrap.ts",
+    "logto:migrar-papeis": "node --env-file-if-exists=infra/.env --import tsx infra/logto/migrar-papeis.ts",
     "agents:sync": "node packages/config/scripts/agent-context.mjs",
     "agents:check": "node packages/config/scripts/agent-context.mjs --check",
     "prepare": "husky"

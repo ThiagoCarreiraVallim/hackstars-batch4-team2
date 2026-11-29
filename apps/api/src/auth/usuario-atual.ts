@@ -1,4 +1,4 @@
-import { SCOPE_NAMES, type Scope } from '@frota/auth';
+import { SCOPE_NAMES, type Funcao, type Scope } from '@frota/auth';
 import type { Papel } from '@frota/domain';
 import { SetMetadata, createParamDecorator, type ExecutionContext } from '@nestjs/common';
 
@@ -74,6 +74,23 @@ export const ESCOPO = 'frota:escopo';
 export const ExigeEscopo = (escopo: Scope, ...outros: Scope[]) =>
   SetMetadata(ESCOPO, outros.length > 0 ? [escopo, ...outros] : escopo);
 
+export const ESCOPO_PESSOA = 'frota:escopo-pessoa';
+/**
+ * Como @ExigeEscopo, mas só para pessoas (sessão do Logto e token delegado): o token de
+ * serviço do agente passa, porque a rota atende o condutor no WhatsApp e confere o C4 dele.
+ * Ex.: a diretoria não vê o extrato de abastecimento nem os chamados (#127).
+ */
+export const ExigeEscopoDaPessoa = (escopo: Scope, ...outros: Scope[]) =>
+  SetMetadata(ESCOPO_PESSOA, [escopo, ...outros]);
+
+export const FUNCAO = 'frota:funcao';
+/**
+ * Exige uma linha da matriz de acesso (`podeFuncao` de @frota/auth) que depende só do nível,
+ * sem escopo próprio (ex.: antes x depois só para gestor de frota e diretoria). O token de
+ * serviço não passa; a sessão DESENVOLVIMENTO passa.
+ */
+export const ExigeFuncao = (funcao: Funcao) => SetMetadata(FUNCAO, funcao);
+
 /**
  * Quem chama sem token quando AUTH_DISABLED=1 (só fora de produção): sessão simulada do web.
  * Tem todos os escopos; no audit_log aparece como `dev`.
@@ -85,8 +102,8 @@ export const DESENVOLVIMENTO: Autenticado = Object.freeze({
   nome: 'Desenvolvimento (AUTH_DISABLED)',
   email: null,
   trocarSenha: false,
-  papel: 'admin_ti',
-  papeis: ['admin_ti'],
+  papel: 'gestao_frota',
+  papeis: ['gestao_frota'],
   escopos: [...SCOPE_NAMES],
   condutorId: null,
   filialId: null,

@@ -113,7 +113,8 @@ describe('PessoasController (HTTP)', () => {
   });
 
   it('gestão dos telefones: lista, adiciona, duplicado 409, principal, remove', async () => {
-    const gestor = tokenPessoa('sub-ana', 'gestor_filial');
+    // #127: corrigir cadastro é do gestor de frota
+    const gestor = tokenPessoa('sub-frota-tel', 'gestao_frota');
     const lista = await http()
       .get(`/pessoas/${THIAGO.id}/telefones`)
       .set('Authorization', TOKEN_SERVICO)
@@ -160,15 +161,19 @@ describe('PessoasController (HTTP)', () => {
     const lista = await http().get(url).set('Authorization', TOKEN_SERVICO).expect(200);
     const extra = lista.body.find((x: { principal: boolean }) => !x.principal).id;
 
-    // gestor de filial sem filial no cadastro: fora da área
-    const fora = tokenPessoa('sub-sem-filial-escrita', 'gestor_filial');
-    await http().post(url).set('Authorization', fora).send({ telefone: '66955554444' }).expect(404);
+    // #127: gestor de departamento não corrige cadastro, nem na própria filial (C4 no service)
+    const gestor = tokenPessoa('sub-ana', 'gestor_filial');
+    await http()
+      .post(url)
+      .set('Authorization', gestor)
+      .send({ telefone: '66955554444' })
+      .expect(403);
     await http()
       .patch(`${url}/${extra}`)
-      .set('Authorization', fora)
+      .set('Authorization', gestor)
       .send({ verificado: true })
-      .expect(404);
-    await http().delete(`${url}/${extra}`).set('Authorization', fora).expect(404);
+      .expect(403);
+    await http().delete(`${url}/${extra}`).set('Authorization', gestor).expect(403);
 
     // condutor não tem permissão de cadastro
     const condutor = tokenPessoa('sub-condutor-escrita', 'condutor');

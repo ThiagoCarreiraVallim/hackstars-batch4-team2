@@ -3,13 +3,7 @@ import { sugestoesPorPapel, textoConsultando } from './sugestoes';
 
 describe('sugestoesPorPapel', () => {
   it('cada papel do assistente tem quatro sugestões', () => {
-    for (const p of [
-      'gestor_filial',
-      'gestao_frota',
-      'diretoria',
-      'financeiro',
-      'admin_ti',
-    ] as const)
+    for (const p of ['gestor_filial', 'gestao_frota', 'diretoria'] as const)
       expect(sugestoesPorPapel([p])).toHaveLength(4);
     expect(sugestoesPorPapel(['gestor_filial'])).toContain('Nota da frota da minha filial');
     expect(sugestoesPorPapel(['gestao_frota'])).toContain('Gasto do mês por unidade');

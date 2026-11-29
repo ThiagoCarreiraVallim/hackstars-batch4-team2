@@ -164,7 +164,7 @@ describe('ferramentas financeiras', () => {
     const f = porNome(lista, 'fechamento_mes');
     expect(podeUsar(f, FROTA)).toBe(true);
     expect(podeUsar(f, DIRETORIA)).toBe(true);
-    expect(podeUsar(f, sessao('financeiro'))).toBe(true);
+    expect(podeUsar(f, sessao('financeiro'))).toBe(false);
     expect(podeUsar(f, GESTOR)).toBe(false);
     expect(podeVerFechamento(sessao('admin_ti'))).toBe(false);
     const r = await rodar(f, { mes: '2026-10' });

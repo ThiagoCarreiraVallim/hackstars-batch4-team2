@@ -26,7 +26,7 @@ from agent.backend.modelos import ChecklistSemana, normalizar_placa
 
 PAPEIS_QUE_APROVAM = {"gestor_filial", "gestao_frota"}
 # os do assistente (`PAPEIS_DASHBOARD` em @frota/domain › dashboards.ts)
-PAPEIS_DASHBOARD = {"gestor_filial", "gestao_frota", "diretoria", "financeiro", "admin_ti"}
+PAPEIS_DASHBOARD = {"gestor_filial", "gestao_frota", "diretoria"}
 
 
 class NaoPreparada(Exception):

@@ -4,7 +4,7 @@ import { criarDashboardsApi, obterDashboardsApi, podeVerDashboards } from './cli
 
 describe('cliente dos dashboards', () => {
   it('mesmos papéis do assistente', () => {
-    expect(podeVerDashboards({ papeis: ['financeiro'] })).toBe(true);
+    expect(podeVerDashboards({ papeis: ['diretoria'] })).toBe(true);
     expect(podeVerDashboards({ papeis: ['condutor'] })).toBe(false);
     expect(podeVerDashboards(null)).toBe(false);
   });

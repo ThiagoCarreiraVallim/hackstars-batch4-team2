@@ -26,7 +26,7 @@ describe('executarAcaoWhatsapp', () => {
   it('sem sessão: 401; papel sem permissão: 403 (checado no servidor)', async () => {
     const a = adaptadorFalso();
     expect((await executarAcaoWhatsapp('status', null, () => a)).status).toBe(401);
-    for (const papel of ['condutor', 'diretoria', 'financeiro', 'gestor_filial']) {
+    for (const papel of ['condutor', 'diretoria', 'gestor_filial']) {
       const r = await executarAcaoWhatsapp('conectar', sessaoSimulada(papel, {}), () => a);
       expect(r.status).toBe(403);
     }
@@ -38,7 +38,7 @@ describe('executarAcaoWhatsapp', () => {
     const s = await executarAcaoWhatsapp('status', gestora, () => a);
     expect(await s.json()).toEqual({ status });
 
-    const c = await executarAcaoWhatsapp('conectar', sessaoSimulada('admin_ti', {}), () => a);
+    const c = await executarAcaoWhatsapp('conectar', sessaoSimulada('gestao_frota', {}), () => a);
     expect(await c.json()).toMatchObject({ qr: { imagem: 'data:x' }, status });
 
     await executarAcaoWhatsapp('desconectar', gestora, () => a);

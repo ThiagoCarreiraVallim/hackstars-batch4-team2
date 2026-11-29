@@ -5,10 +5,11 @@ import { ABAS_CADASTRO, abaAtiva, abasVisiveis, hrefAba, lerPagina, podeCadastra
 const ids = (papel: string) => abasVisiveis(sessaoSimulada(papel, {})).map((a) => a.id);
 
 describe('abas do /cadastro', () => {
-  it('gestão de frota vê todas; gestor de filial só o Novo cadastro; os outros, nenhuma', () => {
+  it('só o gestor de frota cadastra (#127): os outros níveis não veem aba nenhuma', () => {
     expect(ids('gestao_frota')).toEqual(ABAS_CADASTRO.map((a) => a.id));
-    expect(ids('gestor_filial')).toEqual(['novo']);
+    expect(ids('gestor_filial')).toEqual([]);
     expect(ids('diretoria')).toEqual([]);
+    expect(ids('condutor')).toEqual([]);
     expect(podeCadastrar(null)).toBe(false);
   });
 
@@ -24,6 +25,7 @@ describe('abas do /cadastro', () => {
   it('aba pedida só se visível', () => {
     const visiveis = abasVisiveis(sessaoSimulada('gestor_filial', {}));
     expect(abaAtiva('pessoas', visiveis)).toBe('novo');
+    expect(visiveis).toEqual([]);
     expect(abaAtiva('veiculos', abasVisiveis(sessaoSimulada('gestao_frota', {})))).toBe('veiculos');
     expect(abaAtiva(undefined, [])).toBe('novo');
   });

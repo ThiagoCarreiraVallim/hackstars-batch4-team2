@@ -1,8 +1,8 @@
 """Qual grafo responde a quem fala pelo WhatsApp (#101).
 
 - condutor (papel `condutor` no cadastro): grafo do condutor, sem mudança;
-- quem não é condutor (gestor, diretoria, financeiro, TI): grafo analítico, depois do
-  consentimento (#100);
+- quem não é condutor (gestor de departamento, gestor de frota, diretoria): grafo analítico,
+  depois do consentimento (#100);
 - quem tem os dois (cadastro de condutor e usuário do sistema): começa no modo do papel do
   cadastro (`Pessoa.modo_gestor` da #40: gestor de filial, gestão de frota e diretoria
   começam no modo gestor) e troca com "modo gestor" ou "modo condutor".
@@ -21,9 +21,8 @@ from agent.backend.modelos import Pessoa
 
 Modo = Literal["condutor", "gestor"]
 
-PAPEIS_ANALITICOS = frozenset(
-    {"gestor_filial", "gestao_frota", "diretoria", "financeiro", "admin_ti"}
-)
+# níveis que usam o assistente (#127); papel legado (admin_ti, financeiro) não entra
+PAPEIS_ANALITICOS = frozenset({"gestor_filial", "gestao_frota", "diretoria"})
 
 MSG_MODO_GESTOR = (
     "Pronto, *modo gestor*: pode perguntar sobre gastos, veículos, checklists e relatórios da "

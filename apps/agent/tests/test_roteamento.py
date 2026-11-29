@@ -68,9 +68,12 @@ def test_comando_modo(texto, esperado):
 
 
 def test_papeis_analiticos():
-    for papel in ("gestor_filial", "gestao_frota", "diretoria", "financeiro", "admin_ti"):
+    for papel in ("gestor_filial", "gestao_frota", "diretoria"):
         assert papel_analitico([papel])
-    assert not papel_analitico(["condutor"]) and not papel_analitico(["prestador"])
+    assert not papel_analitico(["condutor"])
+    # papéis extintos no #127 não abrem o grafo analítico
+    for legado in ("prestador", "financeiro", "admin_ti"):
+        assert not papel_analitico([legado])
 
 
 async def test_condutor_fica_no_grafo_atual():

@@ -1,4 +1,4 @@
-"""Usuários do sistema que não são condutores (gestores, diretoria, financeiro, TI) no
+"""Usuários do sistema que não são condutores (gestores e diretoria, #127) no
 WhatsApp (#100): identidade pela API, consentimento LGPD (SIM / SAIR), limite de perguntas
 por hora e auditoria `agente.pergunta` (tamanho e ferramentas, nunca o texto).
 

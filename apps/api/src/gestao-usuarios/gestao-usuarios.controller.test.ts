@@ -4,7 +4,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TOKEN_SERVICO, criarAppTeste, tokenPessoa, type AppTeste } from '../__fixtures__/app';
 
-const ADMIN = tokenPessoa('admin1', 'admin_ti');
+// #127: usuários, Logto e integrações (antes do admin_ti) ficam com o gestor de frota
+const ADMIN = tokenPessoa('admin1', 'gestao_frota');
 
 describe('GestaoUsuariosController (HTTP)', () => {
   let t: AppTeste;
@@ -16,7 +17,7 @@ describe('GestaoUsuariosController (HTTP)', () => {
   beforeEach(() => {
     t.gestaoUsuarios.usuarios.splice(0);
     t.gestaoUsuarios.semear(
-      { id: 'admin1', username: 'admin', nome: 'Admin', papeis: ['admin_ti'] },
+      { id: 'admin1', username: 'admin', nome: 'Admin', papeis: ['gestao_frota'] },
       {
         id: 'u2',
         username: 'joao',
@@ -30,10 +31,9 @@ describe('GestaoUsuariosController (HTTP)', () => {
 
   it('exige token e o escopo usuarios:gerir', async () => {
     await http().get('/usuarios').expect(401);
-    await http()
-      .get('/usuarios')
-      .set('Authorization', tokenPessoa('g1', 'gestao_frota'))
-      .expect(403);
+    for (const papel of ['condutor', 'gestor_filial', 'diretoria', 'admin_ti']) {
+      await http().get('/usuarios').set('Authorization', tokenPessoa('g1', papel)).expect(403);
+    }
     // o agente (token de serviço) não gere usuários
     await http().get('/usuarios').set('Authorization', TOKEN_SERVICO).expect(403);
   });

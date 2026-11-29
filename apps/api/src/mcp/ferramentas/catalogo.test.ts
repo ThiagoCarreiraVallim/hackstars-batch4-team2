@@ -43,18 +43,29 @@ describe('catálogo MCP', () => {
     }
   });
 
-  it('filtra por papel: condutor nada; gestor sem ranking e fechamento; diretoria sem checklist', () => {
+  it('filtra pela matriz do #127: Operacional nada; gestor sem ranking e fechamento; diretoria sem extrato, postos, chamados e checklist', () => {
     expect(nomesPara(CONDUTOR)).toEqual([]);
-    expect(nomesPara(sessao('prestador'))).toEqual([]);
+    for (const legado of ['prestador', 'financeiro', 'admin_ti']) {
+      expect(nomesPara(sessao(legado))).toEqual([]);
+    }
     const gestor = nomesPara(GESTOR);
     expect(gestor).toHaveLength(15);
     expect(gestor).not.toContain('ranking_filiais');
     expect(gestor).not.toContain('fechamento_mes');
+    expect(gestor).toEqual(expect.arrayContaining(['abastecimentos_veiculo', 'chamados_resumo']));
     expect(nomesPara(FROTA)).toHaveLength(17);
     const diretoria = nomesPara(DIRETORIA);
-    expect(diretoria).toHaveLength(16);
-    expect(diretoria).not.toContain('checklists_semana');
-    // admin de TI tem painel:ler, mas não veículos nem checklists
-    expect(nomesPara(sessao('admin_ti'))).not.toContain('ficha_veiculo');
+    expect(diretoria).toHaveLength(13);
+    for (const fora of [
+      'checklists_semana',
+      'abastecimentos_veiculo',
+      'precos_rede',
+      'chamados_resumo',
+    ]) {
+      expect(diretoria).not.toContain(fora);
+    }
+    expect(diretoria).toEqual(
+      expect.arrayContaining(['ranking_filiais', 'fechamento_mes', 'gastos_por_periodo']),
+    );
   });
 });

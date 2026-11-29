@@ -21,21 +21,9 @@ const SUGESTOES: Partial<Record<Role, string[]>> = {
     'Economia de combustível no ano',
     'Metas do mês por filial',
   ],
-  financeiro: [
-    'Gasto do mês por unidade',
-    'Fechamento do mês passado',
-    'Conciliação de km do mês',
-    'Preço médio do diesel na rede',
-  ],
-  admin_ti: [
-    'Gasto do mês por unidade',
-    'Veículos bloqueados hoje',
-    'Chamados abertos por categoria',
-    'Checklists pendentes da semana',
-  ],
 };
 
-const ORDEM: Role[] = ['gestao_frota', 'diretoria', 'financeiro', 'gestor_filial', 'admin_ti'];
+const ORDEM: Role[] = ['gestao_frota', 'diretoria', 'gestor_filial'];
 
 export function sugestoesPorPapel(papeis: readonly Role[]): string[] {
   const papel = ORDEM.find((p) => papeis.includes(p));

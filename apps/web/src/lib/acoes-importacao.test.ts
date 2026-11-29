@@ -73,8 +73,8 @@ describe('validarImportacao / aplicarImportacao', () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it('aplicar manda aplicar=true e revalida a página; TI também pode', async () => {
-    mocks.obterSessao.mockResolvedValue({ roles: ['admin_ti'] });
+  it('aplicar manda aplicar=true e revalida a página; só integracoes:gerir também pode', async () => {
+    mocks.obterSessao.mockResolvedValue({ scopes: ['integracoes:gerir'] });
     mocks.enviar.mockResolvedValue({ ...resultadoPessoas, aplicada: true });
     const r = await aplicarImportacao(pessoas());
     expect(r.ok).toBe(true);
@@ -99,7 +99,7 @@ describe('salvarCidadeFilial', () => {
   const dados = () => form({ id: FILIAL, cidade: 'Cidade Teste', uf: 'pa' });
 
   it('só com veiculos:editar', async () => {
-    mocks.obterSessao.mockResolvedValue({ roles: ['admin_ti'] });
+    mocks.obterSessao.mockResolvedValue({ scopes: ['integracoes:gerir'] });
     expect(await salvarCidadeFilial(dados())).toMatchObject({ ok: false });
     expect(mocks.atualizarFilial).not.toHaveBeenCalled();
   });

@@ -84,6 +84,33 @@ describe('OrcamentosController (HTTP)', () => {
     expect(repo.listar.mock.calls[1]![0].restricao).toMatchObject({ vazio: true });
   });
 
+  it('#127: lançar e ajustar orçamento é do gestor de frota (antes do financeiro)', async () => {
+    const corpo = {
+      filial_id: FILIAL_GESTOR,
+      centro_custo_id: 'e2000000-0000-4000-8000-000000000006',
+      categoria: 'arla',
+      origem: 'financeiro_local',
+      competencia: '2026-11',
+      previsto: 50,
+    };
+    for (const papel of ['gestor_filial', 'diretoria', 'condutor', 'financeiro']) {
+      const quem = tokenPessoa(`sub-${papel}`, papel);
+      await t.http().post('/orcamentos').set('Authorization', quem).send(corpo).expect(403);
+      await t
+        .http()
+        .patch('/orcamentos/00000000-0000-4000-8000-000000000001')
+        .set('Authorization', quem)
+        .send({ realizado: 10 })
+        .expect(403);
+    }
+    await t
+      .http()
+      .post('/orcamentos')
+      .set('Authorization', tokenPessoa('sub-frota', 'gestao_frota'))
+      .send(corpo)
+      .expect(201);
+  });
+
   it('POST upsert e PATCH 404', async () => {
     await t
       .http()

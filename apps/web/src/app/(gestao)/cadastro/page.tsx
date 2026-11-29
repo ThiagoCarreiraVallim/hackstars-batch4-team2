@@ -20,7 +20,7 @@ export default async function CadastroPage({
     return (
       <EstadoVazio
         titulo="Sem permissão"
-        descricao="Só a gestão de frota e o gestor de filial fazem cadastros."
+        descricao="Só o Gestor de frota cadastra pessoas e veículos."
       />
     );
   const busca = await searchParams;

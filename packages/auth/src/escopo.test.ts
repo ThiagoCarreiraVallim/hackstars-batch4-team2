@@ -13,12 +13,18 @@ const SERVICOS = '00000000-0000-4000-8000-0000000000d1';
 const PECAS = '00000000-0000-4000-8000-0000000000d2';
 
 describe('escopoDoUsuario', () => {
-  it.each(['gestao_frota', 'diretoria', 'financeiro', 'admin_ti', 'prestador'])(
-    '%s vê tudo',
+  it.each(['gestao_frota', 'diretoria'])('%s vê tudo', (papel) => {
+    expect(escopoDoUsuario({ papeis: [papel], filialId: F1, departamentoIds: [SERVICOS] })).toEqual(
+      {},
+    );
+  });
+
+  it.each(['financeiro', 'admin_ti', 'prestador'])(
+    'papel legado %s não abre a frota inteira (#127)',
     (papel) => {
-      expect(
-        escopoDoUsuario({ papeis: [papel], filialId: F1, departamentoIds: [SERVICOS] }),
-      ).toEqual({});
+      expect(escopoDoUsuario({ papeis: [papel], filialId: F1, departamentoIds: [] })).toEqual({
+        filialIds: [F1],
+      });
     },
   );
 

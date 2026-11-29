@@ -204,7 +204,8 @@ describe('AssistenteController (HTTP)', () => {
   it.each([
     ['token de serviço', TOKEN_SERVICO],
     ['condutor', tokenPessoa('sub-joao', 'condutor')],
-    ['prestador', tokenPessoa('sub-oficina', 'prestador')],
+    ['prestador (papel legado do #127)', tokenPessoa('sub-oficina', 'prestador')],
+    ['financeiro (papel legado do #127)', tokenPessoa('sub-fin', 'financeiro')],
   ])('%s não usa o assistente (403)', async (_quem, token) => {
     await t
       .http()
@@ -249,7 +250,7 @@ describe('AssistenteController (HTTP)', () => {
   });
 
   it(`limite de ${LIMITE_PERGUNTAS_CHAT} perguntas por 10 minutos; o sim/não não conta`, async () => {
-    const quem = tokenPessoa('sub-limite', 'financeiro');
+    const quem = tokenPessoa('sub-limite', 'diretoria');
     const c = await repo.criar(await garantirId(quem), 'x');
     for (let i = 0; i < LIMITE_PERGUNTAS_CHAT; i++) {
       await t

@@ -47,9 +47,10 @@ pnpm logto:bootstrap
 Cria (ou completa, se já existir):
 
 - recurso de API `https://api.frota.local` com os escopos de `packages/auth/src/rbac.ts`;
-- os 7 papéis do PLANNING.md §5 com seus escopos;
+- os 4 níveis do PLANNING.md §5 (#127) com os escopos de `ROLE_SCOPES` (acrescenta o que falta
+  e tira o que sobrou) e os papéis legados `admin_ti`, `financeiro` e `prestador` sem escopo;
 - o app **Frota Web** (Traditional), redirect `http://localhost:3000/callback`;
-- com `LOGTO_DEMO_PASSWORD` definido, um usuário `demo_<papel>` por papel. O `demo_condutor`
+- com `LOGTO_DEMO_PASSWORD` definido, um usuário `demo_<papel>` por nível (só os 4). O `demo_condutor`
   tem o celular do condutor da demo no seed (João Pereira da Silva, `5566999990001`,
   `TELEFONE_DEMO_CONDUTOR` em `packages/auth/src/demo.ts`): no primeiro acesso a API liga o
   usuário ao cadastro da pessoa pelo telefone, e o `/campo` abre direto. Se o `demo_condutor`
@@ -67,6 +68,20 @@ Cria (ou completa, se já existir):
 
 Na primeira execução grava `apps/web/.env.local` com ID, secret e um cookie secret
 aleatório. Se o arquivo já existir, só imprime as linhas para colar.
+
+## 2b. Migrar os papéis extintos (#127)
+
+```bash
+pnpm logto:migrar-papeis            # dry-run: só lista o que mudaria
+pnpm logto:migrar-papeis --aplicar  # grava
+```
+
+Quem tem `admin_ti` passa a `gestao_frota`, `financeiro` a `diretoria`; `prestador` sai e, se
+era o único papel, a conta fica sem acesso. Idempotente (rodar de novo não muda nada) e não
+mexe em papéis de outros apps. O log tem só id e username da conta. Depois de aplicar, rode
+`POST /auth/sincronizar` na API (ou espere o próximo login) para a tabela `usuarios` seguir o
+Logto; a migração 0027 do banco já levou `usuarios.papel` e `papeis_logto`, com `audit_log`.
+Em produção, quem roda é uma pessoa (agentes só no Logto local).
 
 ## 3. Dar um papel a um usuário (manual)
 

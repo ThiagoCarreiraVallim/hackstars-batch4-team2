@@ -48,7 +48,7 @@ describe('ações da visão personalizada', () => {
     expect(await valoresDimensaoAcao(config, 'mes')).toEqual({ ok: false });
     sessao.mockResolvedValue(null);
     expect((await salvarVisaoAcao('x', config)).ok).toBe(false);
-    sessao.mockResolvedValue({ papeis: ['diretoria'], simulada: true });
+    sessao.mockResolvedValue({ papeis: ['gestao_frota'], simulada: true });
     expect(await salvarVisaoAcao('x', { versao: 9 })).toEqual({
       ok: false,
       mensagem: 'Configuração da visão inválida.',

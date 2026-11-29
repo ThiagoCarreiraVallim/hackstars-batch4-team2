@@ -61,7 +61,7 @@ describe('Server Actions do cadastro', () => {
   });
 
   it('sem senha (Logto fora) devolve o aviso', async () => {
-    sessao.mockReturnValue(sessaoSimulada('gestor_filial', {}));
+    sessao.mockReturnValue(sessaoSimulada('gestao_frota', {}));
     api.criarPessoa.mockResolvedValue({
       pessoaId: 'p1',
       nome: 'Rita',

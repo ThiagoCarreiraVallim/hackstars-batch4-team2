@@ -24,10 +24,10 @@ import {
 const veiculos = VEICULOS_JSON;
 
 describe('visão e rótulos', () => {
-  it('visão por papel', () => {
+  it('visão por nível (#127)', () => {
     expect(visaoDaSessao(['gestor_filial'])).toEqual({ pede: true, autoriza: false, ve: true });
-    expect(visaoDaSessao(['gestao_frota'])).toEqual({ pede: false, autoriza: true, ve: true });
-    expect(visaoDaSessao(['diretoria'])).toEqual({ pede: false, autoriza: false, ve: true });
+    expect(visaoDaSessao(['gestao_frota'])).toEqual({ pede: true, autoriza: true, ve: true });
+    expect(visaoDaSessao(['diretoria'])).toEqual({ pede: false, autoriza: false, ve: false });
     expect(visaoDaSessao(['condutor']).ve).toBe(false);
   });
 

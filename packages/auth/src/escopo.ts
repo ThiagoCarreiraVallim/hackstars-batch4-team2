@@ -15,14 +15,8 @@ export interface DadosDoUsuario {
   departamentoIds: readonly string[];
 }
 
-/** Papéis que veem a frota inteira (o que cada um acessa já vem de ROLE_SCOPES). */
-export const PAPEIS_SEM_RESTRICAO = [
-  'gestao_frota',
-  'diretoria',
-  'financeiro',
-  'admin_ti',
-  'prestador',
-] as const;
+/** Níveis que veem a frota inteira (o que cada um acessa já vem de ROLE_SCOPES). */
+export const PAPEIS_SEM_RESTRICAO = ['gestao_frota', 'diretoria'] as const;
 
 /**
  * Escopo de dados de uma pessoa. Com vários papéis vale o de maior alcance: sem restrição,

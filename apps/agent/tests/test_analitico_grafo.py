@@ -91,7 +91,7 @@ async def test_pergunta_simples_uma_ferramenta_e_artefato_fora_do_modelo():
     assert tool.content == OK_GASTOS.texto and "1234567" not in str(enviado)
     assert tool.artifact == GASTOS
     # hidratar: perfil, data de Cuiabá e o token só na fábrica da API
-    assert "Ana (gestor de filial)" in sistema(m, 0) and HOJE.isoformat() in sistema(m, 0)
+    assert "Ana (gestor de departamento)" in sistema(m, 0) and HOJE.isoformat() in sistema(m, 0)
     assert tokens == [TOKEN] and api.fechada == 1
 
 

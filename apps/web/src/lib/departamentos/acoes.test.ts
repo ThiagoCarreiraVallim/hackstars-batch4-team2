@@ -89,7 +89,7 @@ describe('definirSetoresAcao', () => {
   it('aceita veiculos:editar ou usuarios:gerir; exige setor', async () => {
     mocks.obterSessao.mockResolvedValue({ roles: ['diretoria'] });
     expect(await definirSetoresAcao('sub-g', [D1])).toMatchObject({ ok: false });
-    mocks.obterSessao.mockResolvedValue({ roles: ['admin_ti'] });
+    mocks.obterSessao.mockResolvedValue({ scopes: ['usuarios:gerir'] });
     expect(await definirSetoresAcao('sub-g', [])).toEqual({
       ok: false,
       erro: 'Escolha pelo menos um setor.',

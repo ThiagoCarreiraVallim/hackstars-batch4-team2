@@ -9,13 +9,13 @@ const admin = (logtoId = 'admin1'): Autenticado => ({
   ...SERVICO,
   tipo: 'pessoa',
   logtoId,
-  papel: 'admin_ti',
-  papeis: ['admin_ti'],
+  papel: 'gestao_frota',
+  papeis: ['gestao_frota'],
 });
 
 function montar() {
   const repo = new GestaoUsuariosRepositorioFalso().semear(
-    { id: 'admin1', username: 'admin', papeis: ['admin_ti'] },
+    { id: 'admin1', username: 'admin', papeis: ['gestao_frota'] },
     { id: 'u2', username: 'joao', nome: 'João', papeis: ['condutor'] },
   );
   const auditoria = { registrar: vi.fn().mockResolvedValue(undefined) };
@@ -159,12 +159,12 @@ describe('GestaoUsuariosService', () => {
       message: expect.stringMatching(/suspender/),
     });
     await expect(
-      servico.atualizar('admin1', { papeis: ['gestao_frota'] }, admin()),
+      servico.atualizar('admin1', { papeis: ['diretoria'] }, admin()),
     ).rejects.toMatchObject({ status: 409 });
-    // manter admin_ti na própria conta pode
+    // manter o gestor de frota na própria conta pode
     await expect(
-      servico.atualizar('admin1', { papeis: ['admin_ti', 'gestao_frota'] }, admin()),
-    ).resolves.toMatchObject({ papeis: ['admin_ti', 'gestao_frota'] });
+      servico.atualizar('admin1', { papeis: ['gestao_frota', 'diretoria'] }, admin()),
+    ).resolves.toMatchObject({ papeis: ['gestao_frota', 'diretoria'] });
   });
 
   it('exclui outro usuário e audita; a si mesmo não', async () => {

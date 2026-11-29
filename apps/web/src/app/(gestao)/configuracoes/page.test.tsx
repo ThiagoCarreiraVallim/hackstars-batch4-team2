@@ -47,7 +47,8 @@ describe('página de configurações', () => {
     exigirEscopo.mockResolvedValue({ sessao: { papeis: ['condutor'] }, permitido: false });
     expect(await pagina()).toContain('Seu perfil não altera as configurações.');
     expect(carregarRegras).not.toHaveBeenCalled();
-    exigirEscopo.mockResolvedValue({ sessao: { papeis: ['admin_ti'] }, permitido: false });
+    // gestor de frota com token sem veiculos:editar: só a aba do WhatsApp
+    exigirEscopo.mockResolvedValue({ sessao: { papeis: ['gestao_frota'] }, permitido: false });
     await expect(pagina()).rejects.toThrow('NEXT_REDIRECT');
     expect(redirect).toHaveBeenCalledWith('/configuracoes/whatsapp');
   });

@@ -1,5 +1,5 @@
-// Quem fala com o agente de WhatsApp (#100): usuário do sistema (gestor, diretoria,
-// financeiro, TI), condutor, os dois ou desconhecido. Só o token de serviço do agente usa.
+// Quem fala com o agente de WhatsApp (#100): usuário do sistema (gestor de departamento,
+// gestor de frota, diretoria), condutor, os dois ou desconhecido. Só o token de serviço do agente usa.
 // Contrato do agente: apps/agent/agent/backend/modelos.py → IdentidadeAgente.
 import { PAPEIS } from '@frota/domain';
 import { z } from 'zod';

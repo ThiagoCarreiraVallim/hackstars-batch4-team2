@@ -14,7 +14,8 @@ import { McpService } from './mcp.service';
 const ARQUIVO = fileURLToPath(
   new URL('../../../agent/eval/analitico/catalogo.json', import.meta.url),
 );
-const PAPEIS = ['gestor_filial', 'gestao_frota', 'diretoria', 'financeiro', 'admin_ti'] as const;
+// níveis que usam o assistente (#127); o Operacional não vê ferramenta nenhuma
+const PAPEIS = ['gestor_filial', 'gestao_frota', 'diretoria'] as const;
 
 function snapshot() {
   const mcp = new McpService(

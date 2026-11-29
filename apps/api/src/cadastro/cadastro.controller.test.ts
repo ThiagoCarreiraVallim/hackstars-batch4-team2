@@ -87,6 +87,15 @@ describe('CadastroController (HTTP)', () => {
       .set('authorization', CONDUTOR)
       .send(corpo);
     expect(condutor.status).toBe(403);
+
+    // #127: o gestor de departamento não cadastra mais, nem condutor da própria filial
+    const gestor = await t
+      .http()
+      .post('/cadastro/pessoas')
+      .set('authorization', GESTOR)
+      .send({ ...corpo, celulares: '65 97777-0004' });
+    expect(gestor.status).toBe(403);
+    expect((await t.http().get('/cadastro/resumo').set('authorization', GESTOR)).status).toBe(403);
   });
 
   it('GET e PATCH de pessoas exigem veiculos:editar', async () => {
@@ -105,7 +114,7 @@ describe('CadastroController (HTTP)', () => {
       .set('authorization', FROTA)
       .send({ cargo: 'Mecânico' });
     expect(patch.status).toBe(200);
-    expect(patch.body).toMatchObject({ cargo: 'Mecânico', nivel: 'Operação' });
+    expect(patch.body).toMatchObject({ cargo: 'Mecânico', nivel: 'Operacional' });
     expect(t.auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ acao: 'cadastro.corrigido', entidadeId: JOAO }),
     );

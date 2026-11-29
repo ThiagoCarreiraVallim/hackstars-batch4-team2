@@ -12,13 +12,13 @@ function form(campos: Record<string, string | string[]>) {
 describe('lerNovoUsuario', () => {
   const base = { username: 'ana_1', nome: ' Ana ', email: '', senha: 'senha-forte-1' };
   it('aceita e normaliza (nome sem espaços, e-mail vazio omitido)', () => {
-    expect(lerNovoUsuario(form({ ...base, papeis: ['diretoria', 'financeiro'] }))).toEqual({
+    expect(lerNovoUsuario(form({ ...base, papeis: ['diretoria', 'gestao_frota'] }))).toEqual({
       ok: true,
       dados: {
         username: 'ana_1',
         nome: 'Ana',
         senha: 'senha-forte-1',
-        papeis: ['diretoria', 'financeiro'],
+        papeis: ['diretoria', 'gestao_frota'],
       },
       setores: null,
     });
@@ -72,7 +72,7 @@ describe('WhatsApp do agente', () => {
     });
   });
   it('editar: vazio mantém, número troca e a caixa remover apaga', () => {
-    const edicao = { nome: 'Ana', email: '', senha: '', papeis: ['admin_ti'] };
+    const edicao = { nome: 'Ana', email: '', senha: '', papeis: ['gestao_frota'] };
     const mantem = lerAlteracaoUsuario(form({ ...edicao, telefone: '' }));
     expect(mantem.ok && 'telefone' in mantem.dados).toBe(false);
     expect(lerAlteracaoUsuario(form({ ...edicao, telefone: '66999990001' }))).toMatchObject({
@@ -88,10 +88,10 @@ describe('WhatsApp do agente', () => {
 describe('lerAlteracaoUsuario', () => {
   it('senha em branco é omitida; e-mail vazio vira null; suspenso lê o checkbox', () => {
     expect(
-      lerAlteracaoUsuario(form({ nome: 'Ana', email: '', senha: '', papeis: ['admin_ti'] })),
+      lerAlteracaoUsuario(form({ nome: 'Ana', email: '', senha: '', papeis: ['gestao_frota'] })),
     ).toEqual({
       ok: true,
-      dados: { nome: 'Ana', email: null, suspenso: false, papeis: ['admin_ti'] },
+      dados: { nome: 'Ana', email: null, suspenso: false, papeis: ['gestao_frota'] },
       setores: null,
     });
     expect(lerAlteracaoUsuario(form({ nome: 'Ana', suspenso: 'on' }))).toMatchObject({

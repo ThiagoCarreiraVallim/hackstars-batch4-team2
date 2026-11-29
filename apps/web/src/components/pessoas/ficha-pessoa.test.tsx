@@ -13,7 +13,7 @@ describe('FichaPessoa', () => {
       <FichaPessoa ficha={ficha()} podeRevelar={false} {...hrefs} />,
     );
     expect(html).toContain('Fulano Teste');
-    expect(html).toContain('Condutor · Técnico · Filial Teste');
+    expect(html).toContain('Operacional · Técnico · Filial Teste');
     expect(html).toContain('***.456.789-**');
     expect(html).toContain('*******8901');
     expect(html).toContain('(66) •••••-0001');

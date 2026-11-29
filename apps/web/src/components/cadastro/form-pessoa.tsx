@@ -21,7 +21,7 @@ export interface FormPessoaProps {
   setoresGestor?: Opcao[];
   veiculos?: OpcaoVeiculo[];
   inicial?: PessoaCadastro;
-  /** Só o gestor de filial cadastra: nível fixo em Operação. */
+  /** Nível fixo em Operacional (o cadastro hoje é só do gestor de frota, #127). */
   soOperacao?: boolean;
   onSalvo?: (estado: EstadoCadastro) => void;
 }

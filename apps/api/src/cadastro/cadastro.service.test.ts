@@ -178,18 +178,21 @@ describe('CadastroService.criarPessoa', () => {
     expect(repo.pessoas).toHaveLength(3);
   });
 
-  it('gestor de filial cadastra só condutor da própria filial; condutor não cadastra', async () => {
+  it('só o gestor de frota cadastra (#127): gestor de departamento e Operacional dão 403', async () => {
     const { servico } = montar();
-    await expect(
-      servico.criarPessoa(novaPessoa({ filialId: FILIAL_B }), gestor, AGORA),
-    ).rejects.toMatchObject({ status: 403 });
+    await expect(servico.criarPessoa(novaPessoa(), gestor, AGORA)).rejects.toMatchObject({
+      status: 403,
+    });
     await expect(
       servico.criarPessoa(novaPessoa({ papel: 'diretoria' }), gestor, AGORA),
     ).rejects.toMatchObject({ status: 403 });
     await expect(servico.criarPessoa(novaPessoa(), condutor, AGORA)).rejects.toMatchObject({
       status: 403,
     });
-    await expect(servico.criarPessoa(novaPessoa(), gestor, AGORA)).resolves.toBeTruthy();
+    await expect(servico.resumo(gestor, AGORA)).rejects.toMatchObject({ status: 403 });
+    await expect(
+      servico.criarPessoa(novaPessoa({ filialId: FILIAL_B }), frota, AGORA),
+    ).resolves.toBeTruthy();
   });
 });
 
@@ -264,7 +267,7 @@ describe('CadastroService.listarPessoas e resumo', () => {
       semCelular: true,
       cnhValidade: '01/2026',
       cnhVencida: true,
-      nivel: 'Operação',
+      nivel: 'Operacional',
     });
     expect(r.itens[0]!.celulares).toEqual(['(65) •••••-0001']);
     expect(JSON.stringify(r)).not.toContain('99999');
@@ -393,7 +396,7 @@ describe('registro de acessos e mudanças', () => {
   it('monta as frases sem dado pessoal', async () => {
     expect(
       textoDoRegistro({ ...base, acao: 'pessoa.cadastrada', dados: { papel: 'condutor' } }),
-    ).toBe('Cadastro de Maria (Operação) por Ana');
+    ).toBe('Cadastro de Maria (Operacional) por Ana');
     expect(textoDoRegistro({ ...base, acao: 'acesso.senha_resetada' })).toBe(
       'Senha de Maria resetada por Ana',
     );

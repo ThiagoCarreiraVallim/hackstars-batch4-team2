@@ -207,7 +207,7 @@ Oroch 45 L se o cadastro não trouxer), 05:00–21:00, 120 min entre abastecimen
 ser menor que o anterior e no máximo 3 por dia. Quando a F14 existir no `packages/domain`,
 as duas implementações precisam bater.
 
-## Grafo analítico (gestores, diretoria, financeiro e TI, #101)
+## Grafo analítico (gestor de departamento, gestor de frota e diretoria, #101 e #127)
 
 Quem não é condutor (ou um gestor no "modo gestor") e já respondeu SIM ao termo da #100 é
 atendido pelo grafo de `agent/analitico/`, com `BACKEND_MODO=api`:

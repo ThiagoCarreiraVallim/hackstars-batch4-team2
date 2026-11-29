@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { OPCOES_PAPEL, hrefLista, lerPagina } from './apresentacao';
 
 describe('apresentação de usuários', () => {
-  it('lista os 7 perfis com rótulo em pt-BR', () => {
-    expect(OPCOES_PAPEL).toHaveLength(7);
-    expect(OPCOES_PAPEL[0]).toEqual({ valor: 'condutor', rotulo: 'Condutor' });
+  it('lista os 4 níveis com o rótulo de tela (#127)', () => {
+    expect(OPCOES_PAPEL).toEqual([
+      { valor: 'condutor', rotulo: 'Operacional' },
+      { valor: 'gestor_filial', rotulo: 'Gestor de departamento' },
+      { valor: 'gestao_frota', rotulo: 'Gestor de frota' },
+      { valor: 'diretoria', rotulo: 'Diretoria' },
+    ]);
   });
   it('monta o link da lista preservando a busca', () => {
     expect(hrefLista(undefined, 1)).toBe('/usuarios');

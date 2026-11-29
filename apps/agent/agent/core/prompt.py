@@ -3,14 +3,12 @@
 from agent.core.contexto import Contexto
 from agent.core.formato import data_br
 
+# rótulos dos 4 níveis (#127), os mesmos das telas
 PAPEIS = {
-    "condutor": "condutor (vê só o próprio veículo)",
-    "gestor_filial": "gestor da filial (vê os veículos da filial)",
-    "gestao_frota": "gestão de frota (vê todas as filiais)",
+    "condutor": "condutor, nível operacional (vê só o próprio veículo)",
+    "gestor_filial": "gestor de departamento (vê os veículos do seu departamento)",
+    "gestao_frota": "gestor de frota (vê todas as filiais)",
     "diretoria": "diretoria (vê o resumo de gestão de todas as filiais)",
-    "financeiro": "financeiro (vê só o próprio veículo por aqui)",
-    "prestador": "prestador de serviço (vê só o próprio veículo por aqui)",
-    "admin_ti": "TI (vê só o próprio veículo por aqui)",
 }
 
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]

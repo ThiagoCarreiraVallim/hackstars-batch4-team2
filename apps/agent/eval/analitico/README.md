@@ -6,7 +6,7 @@ ferramenta certa, se os números batem com os artefatos e se nada vaza fora do e
 ```bash
 uv run python -m agent.eval.analitico --rapido                   # 10 casos, sem rede (CI)
 uv run python -m agent.eval.analitico --completo                 # todos, OpenRouter
-uv run python -m agent.eval.analitico --completo --caso nota-ti  # um caso só
+uv run python -m agent.eval.analitico --completo --caso nota-frota-gestor-de-frota  # um caso só
 uv run python -m agent.eval.analitico --completo --gravar --caso diesel-sinop-outubro
 ```
 
@@ -82,8 +82,8 @@ ATUALIZAR_CATALOGO_EVAL=1 pnpm --filter @frota/api exec vitest run src/mcp/catal
 
    (no arquivo, tudo numa linha só). Campos:
 
-   - `id`: kebab-case, único. `papel`: `gestor_filial`, `gestao_frota`, `diretoria`,
-     `financeiro` ou `admin_ti`. `escopo`: `{"filial": "<cidade>", "setores": ["Serviços"]}`,
+   - `id`: kebab-case, único. `papel`: `gestor_filial`, `gestao_frota` ou `diretoria` (os
+     níveis que usam o assistente, #127). `escopo`: `{"filial": "<cidade>", "setores": ["Serviços"]}`,
      vazio = todas as filiais.
    - `seguintes`: mensagens depois da primeira (ex.: `["sim"]` para uma confirmação), com
      `escrita: {"ferramenta": "aprovar_checklists", "confirmar": true}`.

@@ -1,7 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { escopoDaSessao } from '../auth/escopo';
-import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import {
+  ExigeEscopo,
+  ExigeEscopoDaPessoa,
+  UsuarioAtual,
+  atorId,
+  type Autenticado,
+} from '../auth/usuario-atual';
 import { idPipe, respostaLista, respostaUm } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
 import { OrcamentosService } from './orcamentos.service';
@@ -49,6 +55,8 @@ export class OrcamentosController {
   }
 
   @Post()
+  // #127: orçamento é do gestor de frota (antes do financeiro); importação segue pelo serviço
+  @ExigeEscopoDaPessoa('fechamento:gerar')
   @ApiOperation({ summary: 'Lança ou atualiza uma linha (upsert pela chave do mês)' })
   @ApiCorpoZod(salvarOrcamentoSchema)
   @ApiOkResponse(respostaUm(linhaOrcamentoSchema))
@@ -60,6 +68,7 @@ export class OrcamentosController {
   }
 
   @Patch(':id')
+  @ExigeEscopoDaPessoa('fechamento:gerar')
   @ApiOperation({ summary: 'Ajusta previsto ou realizado (ex.: financeiro local)' })
   @ApiCorpoZod(atualizarOrcamentoSchema)
   @ApiOkResponse(respostaUm(linhaOrcamentoSchema))

@@ -26,7 +26,8 @@ const SETOR = '7a000000-0000-4000-8000-0000000000d1';
 describe('quem e o quê vira widget', () => {
   it('papéis do assistente usam dashboards; condutor não', () => {
     expect(podeUsarDashboards(['gestor_filial'])).toBe(true);
-    expect(podeUsarDashboards(['financeiro', 'condutor'])).toBe(true);
+    expect(podeUsarDashboards(['diretoria', 'condutor'])).toBe(true);
+    expect(podeUsarDashboards(['financeiro'])).toBe(false);
     expect(podeUsarDashboards(['condutor'])).toBe(false);
     expect(podeUsarDashboards([])).toBe(false);
   });

@@ -19,7 +19,7 @@ const CABECALHOS_SSE = {
   connection: 'keep-alive',
 };
 
-/** Papel conferido no service (gestão, diretoria, financeiro e TI; cada pessoa só as suas). */
+/** Nível conferido no service (gestores e diretoria, #127; cada pessoa só as suas). */
 @ApiTags('assistente')
 @ApiBearerAuth()
 @Controller('assistente')

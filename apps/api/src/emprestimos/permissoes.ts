@@ -9,7 +9,6 @@ export interface Perfil {
   dev: boolean;
   servico: boolean;
   frota: boolean;
-  diretoria: boolean;
   gestor: boolean;
 }
 
@@ -20,14 +19,21 @@ export function perfil(u: Autenticado): Perfil {
     dev,
     servico: u.tipo === 'servico',
     frota: tem('gestao_frota'),
-    diretoria: tem('diretoria'),
     gestor: tem('gestor_filial'),
   };
 }
 
-/** Lê todos os empréstimos (gestão de frota, diretoria e o token de serviço). */
+/**
+ * Lê todos os empréstimos (gestor de frota e o token de serviço). A diretoria não entra em
+ * empréstimos (matriz do #127).
+ */
 export function veTudo(p: Perfil): boolean {
-  return p.dev || p.servico || p.frota || p.diretoria;
+  return p.dev || p.servico || p.frota;
+}
+
+/** Pede veículo emprestado: gestor de departamento (nos setores dele) e gestor de frota. */
+export function podePedir(p: Perfil): boolean {
+  return p.gestor || p.frota;
 }
 
 /** Setor = filial + departamento. */

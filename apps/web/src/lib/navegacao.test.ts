@@ -14,105 +14,128 @@ import { sessaoSimulada } from './sessao';
 
 const hrefs = (papel: string) => menuGestao(sessaoSimulada(papel, {})).map((i) => i.href);
 
+// Menu por nível (#127): a matriz da issue decide o que cada nível vê. A página ainda confere
+// no servidor; aqui é só o que aparece na sidebar.
+const MENU_POR_NIVEL: Record<string, string[]> = {
+  condutor: [],
+  gestor_filial: [
+    '/painel',
+    '/gastos/total',
+    '/bloqueios',
+    '/painel/economia',
+    '/assistente',
+    '/dashboards',
+    '/veiculos',
+    '/chamados',
+    '/emprestimos',
+    '/pessoas-senhas',
+    '/metas',
+    '/telao',
+    '/conciliacao',
+    '/relatorios',
+    '/precos-rede',
+  ],
+  gestao_frota: [
+    '/painel',
+    '/gastos/total',
+    '/bloqueios',
+    '/painel/economia',
+    '/visao-personalizada',
+    '/assistente',
+    '/dashboards',
+    '/veiculos',
+    '/chamados',
+    '/emprestimos',
+    '/pessoas-senhas',
+    '/cadastro',
+    '/departamentos',
+    '/metas',
+    '/filiais-nota',
+    '/diretoria',
+    '/diretoria/ranking',
+    '/antes-depois',
+    '/telao',
+    '/conciliacao',
+    '/relatorios',
+    '/fechamento',
+    '/precos-rede',
+    '/importacao',
+    '/usuarios',
+    '/configuracoes',
+  ],
+  diretoria: [
+    '/painel',
+    '/gastos/total',
+    '/bloqueios',
+    '/painel/economia',
+    '/assistente',
+    '/dashboards',
+    '/veiculos',
+    '/metas',
+    '/filiais-nota',
+    '/diretoria',
+    '/diretoria/ranking',
+    '/antes-depois',
+    '/telao',
+    '/conciliacao',
+    '/relatorios',
+    '/fechamento',
+  ],
+};
+
 describe('menuGestao', () => {
-  it('gestão de frota vê tudo, inclusive Configurações (regras e cadastros)', () => {
-    expect(hrefs('gestao_frota')).toContain('/configuracoes');
-    expect(hrefs('gestao_frota')).toContain('/fechamento');
-    expect(hrefs('gestao_frota')).toContain('/precos-rede');
+  it.each(Object.entries(MENU_POR_NIVEL))('menu do nível %s', (papel, esperado) => {
+    expect(hrefs(papel)).toEqual(esperado);
   });
 
-  it('metas para quem lê painel; Nota da Frota e diretoria só para gestão de frota e diretoria', () => {
-    expect(hrefs('gestor_filial')).toContain('/metas');
-    expect(hrefs('gestor_filial')).not.toContain('/filiais-nota');
-    expect(hrefs('gestor_filial')).not.toContain('/diretoria');
-    for (const papel of ['gestao_frota', 'diretoria']) {
-      expect(hrefs(papel)).toEqual(
-        expect.arrayContaining(['/metas', '/filiais-nota', '/diretoria', '/diretoria/ranking']),
-      );
+  it('cada função da matriz aparece só para os níveis certos', () => {
+    const ve = (papel: string, href: string) => hrefs(papel).includes(href);
+    // Painel, gastos e bloqueios; metas; custo por km (economia)
+    for (const href of ['/painel', '/gastos/total', '/bloqueios', '/metas', '/painel/economia']) {
+      expect(['gestor_filial', 'gestao_frota', 'diretoria'].every((p) => ve(p, href))).toBe(true);
+      expect(ve('condutor', href)).toBe(false);
     }
-    expect(hrefs('financeiro')).not.toContain('/diretoria/ranking');
+    // Tratar chamados no quadro e trocar a senha de alguém: os dois gestores
+    for (const href of ['/chamados', '/pessoas-senhas', '/emprestimos']) {
+      expect(ve('gestor_filial', href) && ve('gestao_frota', href)).toBe(true);
+      expect(ve('diretoria', href)).toBe(false);
+    }
+    // Cadastrar, corrigir, regras e departamentos, visão própria, usuários e integrações
+    for (const href of [
+      '/cadastro',
+      '/departamentos',
+      '/visao-personalizada',
+      '/usuarios',
+      '/importacao',
+      '/configuracoes',
+    ]) {
+      expect(['condutor', 'gestor_filial', 'diretoria'].some((p) => ve(p, href))).toBe(false);
+      expect(ve('gestao_frota', href)).toBe(true);
+    }
+    // Melhores e piores filiais, antes x depois: gestor de frota e diretoria
+    for (const href of ['/diretoria/ranking', '/filiais-nota', '/antes-depois']) {
+      expect(ve('gestao_frota', href) && ve('diretoria', href)).toBe(true);
+      expect(ve('gestor_filial', href)).toBe(false);
+    }
+    // Postos: sem a diretoria; fechamento: gestor de frota e diretoria
+    expect(ve('diretoria', '/precos-rede')).toBe(false);
+    expect(ve('gestor_filial', '/fechamento')).toBe(false);
+  });
+
+  it('papel legado do #127 cai no gestor de frota só na sessão simulada (cookie inválido)', () => {
+    // a sessão simulada troca papel desconhecido pelo padrão; no Logto ele não teria escopo
+    expect(hrefs('admin_ti')).toEqual(MENU_POR_NIVEL.gestao_frota);
+  });
+
+  it('temPapel', () => {
     expect(temPapel(null, ['diretoria'])).toBe(false);
     expect(temPapel(null)).toBe(true);
   });
 
-  it('visão personalizada só para gestão de frota e diretoria', () => {
-    expect(hrefs('gestao_frota')).toContain('/visao-personalizada');
-    expect(hrefs('diretoria')).toContain('/visao-personalizada');
-    for (const papel of ['gestor_filial', 'condutor', 'financeiro', 'admin_ti']) {
-      expect(hrefs(papel)).not.toContain('/visao-personalizada');
-    }
-  });
-
-  it('Assistente para gestão, diretoria, financeiro e TI; condutor e prestador não (#106)', () => {
-    for (const papel of ['gestor_filial', 'gestao_frota', 'diretoria', 'financeiro', 'admin_ti'])
-      expect(hrefs(papel)).toContain('/assistente');
-    expect(hrefs('condutor')).not.toContain('/assistente');
-    expect(hrefs('prestador')).not.toContain('/assistente');
-  });
-
-  it('Dashboards para os mesmos papéis do assistente (#107)', () => {
-    for (const papel of ['gestor_filial', 'gestao_frota', 'diretoria', 'financeiro', 'admin_ti'])
-      expect(hrefs(papel)).toContain('/dashboards');
-    expect(hrefs('condutor')).not.toContain('/dashboards');
-    expect(hrefs('prestador')).not.toContain('/dashboards');
-  });
-
-  it('admin de TI vê Configurações mas não Veículos', () => {
-    expect(hrefs('admin_ti')).toContain('/configuracoes/whatsapp');
-    expect(hrefs('admin_ti')).not.toContain('/veiculos');
-  });
-
-  it('só quem tem usuarios:gerir vê Usuários', () => {
-    expect(hrefs('admin_ti')).toContain('/usuarios');
-    expect(hrefs('gestao_frota')).not.toContain('/usuarios');
-    expect(hrefs('diretoria')).not.toContain('/usuarios');
-  });
-
-  it('Departamentos só para quem edita cadastros (veiculos:editar)', () => {
-    expect(hrefs('gestao_frota')).toContain('/departamentos');
-    expect(hrefs('gestor_filial')).not.toContain('/departamentos');
-    expect(hrefs('diretoria')).not.toContain('/departamentos');
-  });
-
-  it('Empréstimos para gestor de filial, gestão de frota e diretoria (#45)', () => {
-    for (const papel of ['gestor_filial', 'gestao_frota', 'diretoria'])
-      expect(hrefs(papel)).toContain('/emprestimos');
-    expect(hrefs('condutor')).not.toContain('/emprestimos');
-    expect(hrefs('admin_ti')).not.toContain('/emprestimos');
-  });
-
-  it('Pessoas e senhas só para quem reseta senha (gestor de filial e gestão de frota)', () => {
-    expect(hrefs('gestor_filial')).toContain('/pessoas-senhas');
-    expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');
-    expect(hrefs('admin_ti')).not.toContain('/pessoas-senhas');
-  });
-
-  it('Integrações só para quem importa (veiculos:editar ou integracoes:gerir)', () => {
-    expect(hrefs('gestao_frota')).toContain('/importacao');
-    expect(hrefs('admin_ti')).toContain('/importacao');
-    expect(hrefs('diretoria')).not.toContain('/importacao');
-    expect(hrefs('gestor_filial')).not.toContain('/importacao');
-    expect(hrefs('financeiro')).not.toContain('/importacao');
-  });
-
-  it('Cadastro para a gestão de frota e o gestor de filial (pelo papel)', () => {
-    expect(hrefs('gestao_frota')).toContain('/cadastro');
-    expect(hrefs('gestor_filial')).toContain('/cadastro');
-    expect(hrefs('diretoria')).not.toContain('/cadastro');
-    expect(hrefs('condutor')).not.toContain('/cadastro');
-    expect(hrefs('admin_ti')).not.toContain('/cadastro');
-    expect(hrefs('gestao_frota').filter((h) => h === '/cadastro')).toHaveLength(1);
-  });
-
-  it('Configurações abre nas regras para quem edita; TI cai direto no WhatsApp', () => {
+  it('Configurações abre nas regras para o gestor de frota; sem sessão, nada', () => {
     expect(hrefConfiguracoes(sessaoSimulada('gestao_frota', {}))).toBe('/configuracoes');
-    expect(hrefConfiguracoes(sessaoSimulada('admin_ti', {}))).toBe('/configuracoes/whatsapp');
+    expect(hrefConfiguracoes(sessaoSimulada('diretoria', {}))).toBeNull();
     expect(hrefConfiguracoes(null)).toBeNull();
-  });
-
-  it('diretoria não vê Configurações nem Chamados; sem sessão, nada', () => {
-    expect(hrefs('diretoria').some((h) => h.startsWith('/configuracoes'))).toBe(false);
-    expect(hrefs('diretoria')).not.toContain('/chamados');
     expect(menuGestao(null)).toEqual([]);
   });
 });
@@ -161,7 +184,7 @@ describe('agruparMenu', () => {
       '/fechamento',
       '/precos-rede',
     ]);
-    expect(hrefsDa('Configuração')).toEqual(['/importacao', '/configuracoes']);
+    expect(hrefsDa('Configuração')).toEqual(['/importacao', '/usuarios', '/configuracoes']);
     expect(grupos.flatMap((g) => g.itens)).toHaveLength(menu.length);
   });
 

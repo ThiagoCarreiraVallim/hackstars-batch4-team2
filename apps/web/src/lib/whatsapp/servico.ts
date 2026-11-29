@@ -13,10 +13,7 @@ export async function executarAcaoWhatsapp(
 ): Promise<Response> {
   if (!sessao) return Response.json({ erro: 'Entre para continuar.' }, { status: 401 });
   if (!podeGerirWhatsapp(sessao))
-    return Response.json(
-      { erro: 'Só Administrador de TI e Gestão de frota podem gerir o WhatsApp.' },
-      { status: 403 },
-    );
+    return Response.json({ erro: 'Só o Gestor de frota pode gerir o WhatsApp.' }, { status: 403 });
   try {
     const adaptador = criarAdaptador();
     if (acao === 'conectar') {

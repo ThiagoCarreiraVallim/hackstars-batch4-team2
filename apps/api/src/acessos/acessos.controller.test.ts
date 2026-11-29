@@ -41,6 +41,13 @@ describe('AcessosController (HTTP)', () => {
   it('GET /acessos exige acessos:resetar', async () => {
     const sem = await t.http().get('/acessos').set('authorization', 'Bearer jwt:sub-x:condutor');
     expect(sem.status).toBe(403);
+    // #127: a diretoria não troca a senha de ninguém
+    for (const quem of ['Bearer jwt:sub-d:diretoria', 'Bearer jwt:sub-ti:admin_ti']) {
+      expect((await t.http().get('/acessos').set('authorization', quem)).status).toBe(403);
+      expect(
+        (await t.http().post(`/acessos/${JOAO}/reset`).set('authorization', quem)).status,
+      ).toBe(403);
+    }
     const r = await t.http().get('/acessos').set('authorization', FROTA);
     expect(r.status).toBe(200);
     expect(r.body.itens[0]).toMatchObject({ pessoa_id: JOAO, situacao: 'ativo', voce: false });

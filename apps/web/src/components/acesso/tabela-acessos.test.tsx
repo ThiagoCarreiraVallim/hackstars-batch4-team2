@@ -32,7 +32,7 @@ describe('TabelaAcessos', () => {
     );
     expect(html).toContain('João Simulado');
     expect(html).toContain('Serviços');
-    expect(html).toContain('Condutor');
+    expect(html).toContain('Operacional');
     expect(html).toContain('(65) •••••-0001');
     expect(html).toContain('Resetar senha');
     expect(html).toContain('Gerar acesso');

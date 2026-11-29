@@ -5,6 +5,7 @@ import {
   cuidaDoSetor,
   perfil,
   podeCancelar,
+  podePedir,
   podeVer,
   responsavelDevolucao,
   responsavelSaida,
@@ -46,14 +47,11 @@ const condutor = sessao(['condutor']);
 describe('perfil e leitura', () => {
   it('papéis da sessão; desenvolvimento age como todos', () => {
     expect(perfil(frota)).toMatchObject({ frota: true, gestor: false, dev: false });
-    expect(perfil(DESENVOLVIMENTO)).toMatchObject({
-      dev: true,
-      frota: true,
-      gestor: true,
-      diretoria: true,
-    });
+    expect(perfil(DESENVOLVIMENTO)).toMatchObject({ dev: true, frota: true, gestor: true });
     expect(perfil(SERVICO)).toMatchObject({ servico: true, frota: false });
-    expect(veTudo(perfil(diretoria))).toBe(true);
+    expect(veTudo(perfil(frota))).toBe(true);
+    // #127: a diretoria não entra em empréstimos
+    expect(veTudo(perfil(diretoria))).toBe(false);
     expect(veTudo(perfil(marta))).toBe(false);
   });
 
@@ -77,9 +75,20 @@ describe('perfil e leitura', () => {
     expect(podeVer(marta, EMP)).toBe(true);
     expect(podeVer(paulo, EMP)).toBe(true);
     expect(podeVer(frota, EMP)).toBe(true);
-    expect(podeVer(diretoria, EMP)).toBe(true);
+    expect(podeVer(diretoria, EMP)).toBe(false);
     expect(podeVer(sessao(['gestor_filial'], { departamentoIds: ['pecas'] }), EMP)).toBe(false);
     expect(podeVer(condutor, { ...EMP, solicitadoPor: 'outro' })).toBe(false);
+  });
+});
+
+describe('pedir (#127)', () => {
+  it.each([
+    ['condutor', condutor, false],
+    ['gestor de departamento', marta, true],
+    ['gestor de frota', frota, true],
+    ['diretoria', diretoria, false],
+  ])('%s pede? %s', (_quem, u, pode) => {
+    expect(podePedir(perfil(u))).toBe(pode);
   });
 });
 

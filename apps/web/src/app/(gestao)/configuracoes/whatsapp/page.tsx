@@ -23,7 +23,7 @@ export default async function WhatsappPage() {
     return (
       <EstadoVazio
         titulo="Sem permissão"
-        descricao="Só Administrador de TI e Gestão de frota podem conectar o WhatsApp do agente."
+        descricao="Só o Gestor de frota pode conectar o WhatsApp do agente."
       />
     );
 

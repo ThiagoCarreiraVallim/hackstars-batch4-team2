@@ -33,7 +33,7 @@ export function ferramentaViraWidget(nome: string, kind: KindArtefato): boolean 
   );
 }
 
-/** Quem tem dashboards: os mesmos papéis do assistente (gestão, diretoria, financeiro e TI). */
+/** Quem tem dashboards: os mesmos níveis do assistente (gestores e diretoria, #127). */
 export const PAPEIS_DASHBOARD = PAPEIS_ASSISTENTE;
 export type PapelDashboard = (typeof PAPEIS_DASHBOARD)[number];
 
