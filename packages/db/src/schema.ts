@@ -509,6 +509,56 @@ export const veiculos = pgTable(
 );
 
 /**
+ * F01: condutores vinculados ao veículo (vários por veículo; o checklist é do veículo e
+ * qualquer vinculado pode enviar). No máximo um `principal`; `veiculos.condutor_id` é o
+ * espelho dele (agente e painel leem a coluna) e o service mantém os dois na mesma transação.
+ */
+export const veiculoCondutores = pgTable(
+  'veiculo_condutores',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    veiculoId: uuid()
+      .notNull()
+      .references(() => veiculos.id),
+    condutorId: uuid()
+      .notNull()
+      .references(() => condutores.id),
+    principal: boolean().notNull().default(false),
+    vinculadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** `sub` do Logto de quem vinculou, `migracao` ou `seed`. */
+    vinculadoPor: text().notNull(),
+    simulado,
+  },
+  (t) => [
+    unique('veiculo_condutores_veiculo_condutor_uq').on(t.veiculoId, t.condutorId),
+    uniqueIndex('veiculo_condutores_principal_uq')
+      .on(t.veiculoId)
+      .where(sql`${t.principal}`),
+    index('veiculo_condutores_condutor_idx').on(t.condutorId),
+  ],
+);
+
+/**
+ * F01: intervalo de revisão por modelo, editável pelo gestor de frota. Sem linha = 10.000 km
+ * (INTERVALO_REVISAO_PADRAO_KM de @frota/domain).
+ */
+export const intervalosRevisao = pgTable(
+  'intervalos_revisao',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    marca: text().notNull(),
+    modelo: text().notNull(),
+    intervaloKm: integer().notNull(),
+    atualizadoPor: text(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('intervalos_revisao_marca_modelo_uq').on(t.marca, t.modelo),
+    check('intervalos_revisao_intervalo_km_ck', sql`${t.intervaloKm} BETWEEN 1000 AND 100000`),
+  ],
+);
+
+/**
  * Importação do Prime: todas as chaves HMAC que já identificaram o veículo (placa no formato
  * Mercosul, placa como veio, chassi, RENAVAM). Troca de placa (AAA9999 → AAA9A99 ou placa
  * nova) não perde o histórico: as transações antigas acham o veículo pela chave antiga. A
@@ -1239,6 +1289,11 @@ export const documentos = pgTable('documentos', {
   sha256: char({ length: 64 }),
   mimetype: text(),
   enviadoEm: timestamp({ withTimezone: true }),
+  /** F01: CRLV liberado para o condutor ver no /campo (volta a false quando o arquivo muda). */
+  liberadoCondutor: boolean().notNull().default(false),
+  liberadoEm: timestamp({ withTimezone: true }),
+  /** `sub` do Logto de quem liberou. */
+  liberadoPor: text(),
   ...revisao(),
   simulado,
   ...timestamps,

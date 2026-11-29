@@ -31,6 +31,7 @@ import {
 import { SEMENTE_PADRAO, gerarSeed } from './seed';
 import { aplicarSeedChecklistSemanal } from './seed-checklist-semanal';
 import { aplicarSeedCotas } from './seed-cotas';
+import { aplicarSeedVeiculosFicha } from './seed-veiculos-ficha';
 
 const excluded = (coluna: string) => sqlTag.raw(`excluded."${coluna}"`);
 
@@ -133,6 +134,7 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
     await tx.insert(orcamentos).values(dados.orcamentos).onConflictDoNothing();
     await aplicarSeedChecklistSemanal(tx, dados);
     await aplicarSeedCotas(tx);
+    await aplicarSeedVeiculosFicha(tx);
     await tx.insert(auditLog).values({
       atorId: 'seed',
       acao: 'seed.executado',
