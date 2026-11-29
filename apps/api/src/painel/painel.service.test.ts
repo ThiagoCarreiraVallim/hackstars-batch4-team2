@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AbastecimentosService } from '../abastecimentos/abastecimentos.service';
 import type { PainelRepositorio } from './painel.repositorio';
 import { filtrosNotaSchema, filtrosPainelSchema, type VeiculoPainel } from './painel.schema';
-import { PainelService, resolverEscopo, totalConsumo, veiculoCompleto } from './painel.service';
+import {
+  PainelService,
+  escopoDaArea,
+  resolverEscopo,
+  totalConsumo,
+  veiculoCompleto,
+} from './painel.service';
 
 const AGORA = new Date('2026-11-28T15:00:00Z');
 const F1 = '7a000000-0000-4000-8000-000000000001';
@@ -211,10 +217,43 @@ describe('resolverEscopo', () => {
   });
 });
 
+describe('resolverEscopo com o escopo da sessão (C4)', () => {
+  const gestor = { filialIds: [F1], departamentoIds: ['d1'] };
+
+  it('gestor: a área dele, com os veículos sem departamento', () => {
+    expect(resolverEscopo(filtrosPainelSchema.parse({}), AGORA, gestor)).toMatchObject({
+      filialIds: [F1],
+      departamentoIds: ['d1'],
+      incluirSemDepartamento: true,
+      vazio: false,
+    });
+  });
+
+  it('filtro fora da área: vazio; dentro: o filtro', () => {
+    expect(resolverEscopo(filtrosPainelSchema.parse({ filialId: F2 }), AGORA, gestor).vazio).toBe(
+      true,
+    );
+    expect(
+      resolverEscopo(filtrosPainelSchema.parse({ filialId: F1 }), AGORA, gestor),
+    ).toMatchObject({ filialIds: [F1], vazio: false });
+  });
+
+  it('escopoDaArea devolve a área para os outros módulos', () => {
+    const e = resolverEscopo(filtrosPainelSchema.parse({}), AGORA, gestor);
+    expect(escopoDaArea(e)).toEqual({
+      empresaIds: undefined,
+      filialIds: [F1],
+      departamentoIds: ['d1'],
+    });
+    const vazio = resolverEscopo(filtrosPainelSchema.parse({ filialId: F2 }), AGORA, gestor);
+    expect(escopoDaArea(vazio)).toEqual({ filialIds: [] });
+  });
+});
+
 describe('PainelService', () => {
   it('operacional: exceções do dia, checklists atrasados, chamados e bloqueios', async () => {
     const { servico, abastecimentos } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'operacional' }), AGORA);
+    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'operacional' }), {}, AGORA);
     expect(p).toMatchObject({
       visao: 'operacional',
       mes: 'novembro/2026',
@@ -249,12 +288,13 @@ describe('PainelService', () => {
         desde: new Date('2026-11-01T00:00:00Z'),
         ate: new Date('2026-11-30T00:00:00Z'),
       }),
+      { empresaIds: undefined, filialIds: undefined, departamentoIds: undefined },
     );
   });
 
   it('estratégica: consumo, custo por km, orçado × realizado e desvios', async () => {
     const { servico } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'estrategica' }), AGORA);
+    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'estrategica' }), {}, AGORA);
     if (!('desvios' in p)) throw new Error('visão errada');
     // km/l total = 1000 km ÷ (80 + 50) L
     expect(p.consumo).toMatchObject({
@@ -281,7 +321,7 @@ describe('PainelService', () => {
 
   it('diretoria: agregados por empresa e filial com a nota', async () => {
     const { servico } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'diretoria' }), AGORA);
+    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'diretoria' }), {}, AGORA);
     if (!('porEmpresa' in p)) throw new Error('visão errada');
     expect(p.kpis.map((k) => k.rotulo)).toEqual([
       'Nota da Frota',
@@ -300,7 +340,7 @@ describe('PainelService', () => {
 
   it('nota da frota por filial com os quatro componentes e pesos', async () => {
     const { servico } = criar();
-    const n = await servico.notaFrota(filtrosNotaSchema.parse({ pesoTempo: '0' }), AGORA);
+    const n = await servico.notaFrota(filtrosNotaSchema.parse({ pesoTempo: '0' }), {}, AGORA);
     expect(n.pesos.tempo_resposta).toBe(0);
     const sinop = n.filiais.find((f) => f.filial === 'Sinop')!;
     expect(sinop.componentes.map((c) => [c.codigo, c.valor])).toEqual([

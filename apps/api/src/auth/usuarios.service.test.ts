@@ -38,6 +38,14 @@ describe('papéis', () => {
 });
 
 describe('UsuariosService.garantir (JIT)', () => {
+  it('traz os setores do gestor de filial (C4)', async () => {
+    const { repo, servico } = montar();
+    const primeiro = await servico.garantir(token('sub-g', ['gestor_filial']));
+    expect(primeiro.departamentoIds).toEqual([]);
+    repo.setores.set(primeiro.usuarioId!, ['7a000000-0000-4000-8000-0000000000d1']);
+    const depois = await servico.garantir(token('sub-g', ['gestor_filial']));
+    expect(depois.departamentoIds).toEqual(['7a000000-0000-4000-8000-0000000000d1']);
+  });
   it('cria o usuário no primeiro acesso e audita', async () => {
     const { repo, auditoria, servico } = montar();
     const eu = await servico.garantir(token('sub-1', ['condutor', 'papel-estranho']));

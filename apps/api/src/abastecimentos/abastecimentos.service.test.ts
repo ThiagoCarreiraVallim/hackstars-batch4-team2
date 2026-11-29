@@ -61,7 +61,26 @@ describe('AbastecimentosService', () => {
 
   it('lista repassa os filtros', async () => {
     await servico.listar({ limite: 10, offset: 0 });
-    expect(repo.listar).toHaveBeenCalledWith({ limite: 10, offset: 0 });
+    expect(repo.listar).toHaveBeenCalledWith(
+      { limite: 10, offset: 0 },
+      expect.objectContaining({ vazio: false }),
+    );
+  });
+
+  it('escopo C4: aplica a área pelo veículo; fora dela, vazio sem ir ao banco', async () => {
+    const gestor = { filialIds: [F1], departamentoIds: ['d1'] };
+    await servico.listar({ limite: 10, offset: 0 }, gestor);
+    expect(repo.listar).toHaveBeenLastCalledWith(
+      { limite: 10, offset: 0 },
+      expect.objectContaining({ filialIds: [F1], incluirSemDepartamento: true }),
+    );
+    repo.listar.mockClear();
+    repo.paraConsumo.mockClear();
+    const outra = '7a000000-0000-4000-8000-000000000002';
+    expect(await servico.listar({ filialId: outra, limite: 10, offset: 0 }, gestor)).toEqual([]);
+    expect(await servico.consumo({ filialId: outra }, gestor)).toEqual([]);
+    expect(repo.listar).not.toHaveBeenCalled();
+    expect(repo.paraConsumo).not.toHaveBeenCalled();
   });
 
   it('consumo por veículo com a faixa da regra mais específica', async () => {

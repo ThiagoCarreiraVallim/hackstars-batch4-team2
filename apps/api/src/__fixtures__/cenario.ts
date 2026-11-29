@@ -38,6 +38,7 @@ export const THIAGO: LinhaPessoa = {
   papel: 'condutor',
   exigirDocumentacao: false,
   cotaLitrosMes: null,
+  departamentoId: null,
   cadastroBloqueado: false,
   motivoBloqueio: null,
   ativo: true,

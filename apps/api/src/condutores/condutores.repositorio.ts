@@ -1,12 +1,19 @@
 import { condutores, filiais, veiculos, type Db } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, gte, ilike, inArray, lt, lte, type SQL } from 'drizzle-orm';
+import type { Restricao } from '@frota/auth';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type { CondutorLinha, FiltrosCondutores } from './condutores.schema';
 
 export abstract class CondutoresRepositorio {
   /** `hoje` = dia atual em MT (00:00 UTC), base do filtro de CNH. */
-  abstract listar(filtros: FiltrosCondutores, hoje: Date): Promise<CondutorLinha[]>;
+  /** `area` = restrição C4 já resolvida (filial e setor da pessoa). */
+  abstract listar(
+    filtros: FiltrosCondutores,
+    hoje: Date,
+    area?: Restricao,
+  ): Promise<CondutorLinha[]>;
   abstract porId(id: string): Promise<CondutorLinha | null>;
 }
 
@@ -59,6 +66,7 @@ export class CondutoresRepositorioDrizzle extends CondutoresRepositorio {
       cnhValidade: c.cnhValidade,
       filialId: c.filialId,
       filial,
+      departamentoId: c.departamentoId,
       telefone: c.telefone,
       email: c.email,
       papel: c.papel,
@@ -71,10 +79,15 @@ export class CondutoresRepositorioDrizzle extends CondutoresRepositorio {
     }));
   }
 
-  listar(f: FiltrosCondutores, hoje: Date) {
+  listar(f: FiltrosCondutores, hoje: Date, area: Restricao = SEM_RESTRICAO) {
     return this.consulta(
       and(
+        condicaoDeArea(area, {
+          filialId: condutores.filialId,
+          departamentoId: condutores.departamentoId,
+        }),
         f.filialId ? eq(condutores.filialId, f.filialId) : undefined,
+        f.departamentoId ? eq(condutores.departamentoId, f.departamentoId) : undefined,
         f.papel ? eq(condutores.papel, f.papel) : undefined,
         f.ativo !== undefined ? eq(condutores.ativo, f.ativo) : undefined,
         f.busca ? ilike(condutores.nome, `%${f.busca}%`) : undefined,

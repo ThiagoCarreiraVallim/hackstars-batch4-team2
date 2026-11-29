@@ -18,6 +18,8 @@ export interface Autenticado {
   escopos: string[];
   condutorId: string | null;
   filialId: string | null;
+  /** Setores que o gestor de filial acompanha (C4, `usuario_departamentos`). */
+  departamentoIds: string[];
 }
 
 export const SERVICO: Autenticado = Object.freeze({
@@ -32,6 +34,7 @@ export const SERVICO: Autenticado = Object.freeze({
   escopos: [],
   condutorId: null,
   filialId: null,
+  departamentoIds: [],
 }) as Autenticado;
 
 /** Valor de `atorId` no audit_log. */
@@ -83,4 +86,5 @@ export const DESENVOLVIMENTO: Autenticado = Object.freeze({
   escopos: [...SCOPE_NAMES],
   condutorId: null,
   filialId: null,
+  departamentoIds: [],
 }) as Autenticado;

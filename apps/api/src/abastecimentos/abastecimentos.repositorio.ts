@@ -9,7 +9,9 @@ import {
 import type { Combustivel, RegraAbastecimentoBase } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
+import type { Restricao } from '@frota/auth';
 import { fimDiaMt, inicioDiaMt } from '../comum/consulta';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AbastecimentoResposta,
@@ -31,9 +33,13 @@ export interface LinhaConsumo {
 }
 
 export abstract class AbastecimentosRepositorio {
-  abstract listar(filtros: FiltrosAbastecimentos): Promise<AbastecimentoResposta[]>;
+  /** `area` = restrição C4 já resolvida, aplicada pelo veículo (filial e departamento). */
+  abstract listar(
+    filtros: FiltrosAbastecimentos,
+    area?: Restricao,
+  ): Promise<AbastecimentoResposta[]>;
   /** Transações do período (aprovadas e recusadas), em ordem por veículo e data. */
-  abstract paraConsumo(filtros: FiltrosConsumo): Promise<LinhaConsumo[]>;
+  abstract paraConsumo(filtros: FiltrosConsumo, area?: Restricao): Promise<LinhaConsumo[]>;
   abstract regrasAtivas(): Promise<RegraAbastecimentoBase[]>;
 }
 
@@ -44,8 +50,16 @@ function periodo(f: { desde?: Date; ate?: Date }) {
   );
 }
 
-function escopo(f: { veiculoId?: string; filialId?: string; empresaId?: string }) {
+function escopo(
+  f: { veiculoId?: string; filialId?: string; empresaId?: string },
+  area: Restricao = SEM_RESTRICAO,
+) {
   return and(
+    condicaoDeArea(area, {
+      empresaId: veiculos.empresaId,
+      filialId: veiculos.filialId,
+      departamentoId: veiculos.departamentoId,
+    }),
     f.veiculoId ? eq(abastecimentos.veiculoId, f.veiculoId) : undefined,
     f.filialId ? eq(veiculos.filialId, f.filialId) : undefined,
     f.empresaId ? eq(veiculos.empresaId, f.empresaId) : undefined,
@@ -58,7 +72,7 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
     super();
   }
 
-  async listar(f: FiltrosAbastecimentos) {
+  async listar(f: FiltrosAbastecimentos, area: Restricao = SEM_RESTRICAO) {
     const linhas = await this.db
       .select({
         a: abastecimentos,
@@ -73,7 +87,7 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
       .leftJoin(postos, eq(postos.id, abastecimentos.postoId))
       .where(
         and(
-          escopo(f),
+          escopo(f, area),
           periodo(f),
           f.condutorId ? eq(abastecimentos.condutorId, f.condutorId) : undefined,
           f.status ? eq(abastecimentos.status, f.status) : undefined,
@@ -119,7 +133,7 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
     }));
   }
 
-  paraConsumo(f: FiltrosConsumo): Promise<LinhaConsumo[]> {
+  paraConsumo(f: FiltrosConsumo, area: Restricao = SEM_RESTRICAO): Promise<LinhaConsumo[]> {
     return this.db
       .select({
         veiculoId: abastecimentos.veiculoId,
@@ -135,7 +149,7 @@ export class AbastecimentosRepositorioDrizzle extends AbastecimentosRepositorio 
       })
       .from(abastecimentos)
       .innerJoin(veiculos, eq(veiculos.id, abastecimentos.veiculoId))
-      .where(and(escopo(f), periodo(f)))
+      .where(and(escopo(f, area), periodo(f)))
       .orderBy(asc(veiculos.placa), asc(abastecimentos.ocorridoEm));
   }
 

@@ -2,6 +2,8 @@ import { contratos, filiais, subunidades, tanquesModelo, veiculos, type Db } fro
 import type { ContratoTipo } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import type { Restricao } from '@frota/auth';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AtualizarVeiculo,
@@ -15,7 +17,8 @@ import type {
  * a implementação Drizzle fica abaixo e, nos testes, entra um repositório em memória.
  */
 export abstract class VeiculosRepositorio {
-  abstract listar(filtros: FiltrosVeiculos): Promise<VeiculoResposta[]>;
+  /** `area` = restrição C4 já resolvida (restringir); padrão sem restrição. */
+  abstract listar(filtros: FiltrosVeiculos, area?: Restricao): Promise<VeiculoResposta[]>;
   abstract porId(id: string): Promise<VeiculoResposta | null>;
   abstract porPlaca(placa: string): Promise<VeiculoResposta | null>;
   abstract criar(dados: CriarVeiculo, agora: Date): Promise<VeiculoResposta>;
@@ -110,9 +113,14 @@ export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
       .where(onde);
   }
 
-  async listar(f: FiltrosVeiculos) {
+  async listar(f: FiltrosVeiculos, area: Restricao = SEM_RESTRICAO) {
     const busca = f.busca && `%${f.busca}%`;
     const onde = and(
+      condicaoDeArea(area, {
+        empresaId: veiculos.empresaId,
+        filialId: veiculos.filialId,
+        departamentoId: veiculos.departamentoId,
+      }),
       f.empresaId ? eq(veiculos.empresaId, f.empresaId) : undefined,
       f.filialId ? eq(veiculos.filialId, f.filialId) : undefined,
       f.centroCustoId ? eq(veiculos.centroCustoId, f.centroCustoId) : undefined,

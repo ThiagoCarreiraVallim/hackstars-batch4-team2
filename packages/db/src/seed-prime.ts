@@ -67,7 +67,9 @@ const BLOQUEIOS_SEED = [
 
 export function aplicarFormatoPrime(dados: DadosSeed, referencia: Date): void {
   const amazonia = dados.empresas[0]!.id!;
-  const deptoPorId = new Map(dados.departamentos.map((d) => [d.id!, d.codigo]));
+  const deptoPorId = new Map(
+    dados.departamentos.map((d) => [d.id!, d.codigo as DepartamentoCodigo]),
+  );
 
   // unidades e subunidades no padrão do Prime
   const subPorChave = new Map<string, string>();
