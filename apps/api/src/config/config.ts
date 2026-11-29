@@ -34,7 +34,11 @@ export const configSchema = z
     LOGTO_M2M_APP_SECRET: opcional(credencial()),
     /** Chave de assinatura do webhook "FrotAI API" do Logto (pnpm logto:bootstrap). Vazio = 503. */
     LOGTO_WEBHOOK_SIGNING_KEY: opcional(credencial()),
-    /** URL pública da API, vista pelo Logto (webhook POST /auth/eventos-logto). */
+    /**
+     * URL pública da API: o Logto chama o webhook POST /auth/eventos-logto nela e, sem S3, os
+     * links dos relatórios do agente (GET /arquivos/temporarios, #102) saem dela. Padrão:
+     * http://localhost:PORT.
+     */
     API_PUBLIC_URL: opcional(z.url()),
     /** Token fixo do agente de WhatsApp e do MCP (Authorization: Bearer). */
     API_SERVICE_TOKEN: z

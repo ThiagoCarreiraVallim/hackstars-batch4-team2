@@ -8,6 +8,7 @@ import {
   S3Client,
   type S3ClientConfig,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Config } from '../config/config';
 
 export type DriverArmazenamento = 'local' | 's3' | 'memoria';
@@ -61,15 +62,47 @@ export class ArmazenamentoLocal extends Armazenamento {
   }
 }
 
+/** Como o arquivo baixa pela URL temporária (nome e tipo no download). */
+export interface OpcoesUrlTemporaria {
+  nome: string;
+  mimetype: string;
+  segundos: number;
+}
+
+/** Assina um GetObject (padrão: `getSignedUrl` do SDK com o próprio cliente). */
+export type AssinarGet = (comando: GetObjectCommand, segundos: number) => Promise<string>;
+
+/** Nome seguro para o Content-Disposition (sem aspas, barra invertida nem quebra de linha). */
+export const nomeDownload = (nome: string) => nome.replace(/["\\\r\n]/g, '');
+
 /** Bucket S3 (ou compatível). Sem chave de acesso, o SDK usa a role da instância. */
 export class ArmazenamentoS3 extends Armazenamento {
   readonly driver = 's3' as const;
+  private readonly assinar: AssinarGet;
 
   constructor(
     private readonly bucket: string,
     private readonly cliente: Pick<S3Client, 'send'>,
+    assinar?: AssinarGet,
   ) {
     super();
+    this.assinar =
+      assinar ??
+      ((comando, segundos) =>
+        getSignedUrl(this.cliente as S3Client, comando, { expiresIn: segundos }));
+  }
+
+  /** URL pré-assinada de leitura (relatórios do agente, #102), com o nome do download. */
+  urlTemporaria(chave: string, o: OpcoesUrlTemporaria): Promise<string> {
+    return this.assinar(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: validarChave(chave),
+        ResponseContentType: o.mimetype,
+        ResponseContentDisposition: `attachment; filename="${nomeDownload(o.nome)}"`,
+      }),
+      o.segundos,
+    );
   }
 
   async salvar(chave: string, conteudo: Buffer, mimetype: string, sha256: string) {

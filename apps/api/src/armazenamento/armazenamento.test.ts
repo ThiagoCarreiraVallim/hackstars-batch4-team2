@@ -76,6 +76,41 @@ describe('ArmazenamentoS3', () => {
     await expect(s3.ler('a.jpg')).rejects.toThrow('rede');
   });
 
+  it('urlTemporaria: GetObject assinado com nome e tipo do download', async () => {
+    const assinar = vi.fn().mockResolvedValue('https://assinada');
+    const s3 = new ArmazenamentoS3('bucket', { send: vi.fn() } as never, assinar);
+    const url = await s3.urlTemporaria('relatorios/u1/a.xlsx', {
+      nome: 'rel"at\\orio\n.xlsx',
+      mimetype: 'application/pdf',
+      segundos: 900,
+    });
+    expect(url).toBe('https://assinada');
+    const [comando, segundos] = assinar.mock.calls[0]!;
+    expect(comando.input).toEqual({
+      Bucket: 'bucket',
+      Key: 'relatorios/u1/a.xlsx',
+      ResponseContentType: 'application/pdf',
+      ResponseContentDisposition: 'attachment; filename="relatorio.xlsx"',
+    });
+    expect(segundos).toBe(900);
+  });
+
+  it('urlTemporaria sem assinador injetado usa o SDK (assinatura local, sem rede)', async () => {
+    const { S3Client } = await import('@aws-sdk/client-s3');
+    const cliente = new S3Client({
+      region: 'sa-east-1',
+      credentials: { accessKeyId: 'AKIATESTE', secretAccessKey: 'segredo-de-teste' },
+    });
+    const url = await new ArmazenamentoS3('bucket', cliente).urlTemporaria('relatorios/a.pdf', {
+      nome: 'a.pdf',
+      mimetype: 'application/pdf',
+      segundos: 900,
+    });
+    expect(url).toContain('relatorios/a.pdf');
+    expect(url).toContain('X-Amz-Expires=900');
+    expect(url).toContain('X-Amz-Signature=');
+  });
+
   it('opções: role da instância sem chave; endpoint compatível com path style', () => {
     const role = opcoesS3(
       configTeste({ STORAGE_DRIVER: 's3', S3_BUCKET: 'b', S3_REGION: 'sa-east-1' }),

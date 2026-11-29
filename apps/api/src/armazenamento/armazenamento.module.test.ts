@@ -5,6 +5,7 @@ import { CoreModule } from '../core/core.module';
 import type { Conexao } from '../core/tokens';
 import { Armazenamento, ArmazenamentoLocal } from './armazenamento';
 import { ArmazenamentoModule } from './armazenamento.module';
+import { ArquivosTemporariosService } from './arquivos-temporarios';
 import { EvidenciasService } from './evidencias.service';
 
 describe('ArmazenamentoModule', () => {
@@ -15,6 +16,7 @@ describe('ArmazenamentoModule', () => {
     }).compile();
     expect(modulo.get(Armazenamento)).toBeInstanceOf(ArmazenamentoLocal);
     expect(modulo.get(EvidenciasService)).toBeInstanceOf(EvidenciasService);
+    expect(modulo.get(ArquivosTemporariosService)).toBeInstanceOf(ArquivosTemporariosService);
     await modulo.close();
   });
 });
