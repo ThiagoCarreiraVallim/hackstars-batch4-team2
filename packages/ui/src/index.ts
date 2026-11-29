@@ -37,7 +37,6 @@ export * from './dashboard/pagina-cabecalho';
 
 // FrotAI: componentes de tela
 export * from './abas-nav';
-export * from './aviso-simulado';
 export * from './cx';
 export * from './data-table';
 export * from './estado-vazio';

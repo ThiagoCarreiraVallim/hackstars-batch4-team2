@@ -326,7 +326,7 @@ export default async function PassagemPage({
             href={urlPassagem({ modo: e.modo, etapa: etapas[0]!.id, quem: e.quem, fotos: 0 })}
             className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
           >
-            Ver de novo (demonstração)
+            Ver de novo
           </Link>
         </section>
       ) : e.etapa === 'fotos' && faltamFotos > 0 ? (

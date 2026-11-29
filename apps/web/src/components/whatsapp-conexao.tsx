@@ -108,8 +108,7 @@ export function WhatsappConexao({
         <StatusBadge tom={info.tom}>{info.rotulo}</StatusBadge>
         {status && (
           <span className="text-sm text-muted-foreground">
-            {status.instancia} · modo{' '}
-            {status.modo === 'mock' ? 'demonstração (mock)' : 'Evolution API'}
+            {status.instancia} · modo {status.modo === 'mock' ? 'mock' : 'Evolution API'}
           </span>
         )}
       </div>

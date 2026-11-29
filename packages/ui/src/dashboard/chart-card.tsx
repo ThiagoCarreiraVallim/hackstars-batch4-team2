@@ -1,6 +1,5 @@
 import { ArrowRightIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { AvisoSimulado } from '../aviso-simulado';
 import { buttonVariants } from '../components/ui/button';
 import {
   Card,
@@ -45,8 +44,6 @@ export interface ChartCardProps {
   detalhar?: { href: string; rotulo?: string };
   /** Ações extras no cabeçalho (botão, selo). */
   acoes?: ReactNode;
-  /** Marca o card como dado simulado (seed da demo). */
-  simulado?: boolean;
   rodape?: ReactNode;
   Link?: LinkComponent;
   className?: string;
@@ -140,14 +137,13 @@ export function ChartCard({
   onVisaoChange,
   detalhar,
   acoes,
-  simulado = false,
   rodape,
   Link = LinkPadrao,
   className,
   children,
 }: ChartCardProps) {
   const comLinks = !!visoes?.some((v) => v.href);
-  const temAcoes = !!visoes?.length || !!acoes || !!detalhar || simulado;
+  const temAcoes = !!visoes?.length || !!acoes || !!detalhar;
   return (
     <Card className={cn('@container/card gap-4', className)}>
       <CardHeader className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -159,7 +155,6 @@ export function ChartCard({
         </div>
         {temAcoes && (
           <CardAction className="flex flex-wrap items-center gap-2">
-            {simulado && <AvisoSimulado texto="simulado" />}
             {visoes?.length && comLinks ? (
               <VisoesLink visoes={visoes} visao={visao} Link={Link} />
             ) : null}

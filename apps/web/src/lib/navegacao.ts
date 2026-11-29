@@ -73,7 +73,7 @@ const MENU_GESTAO: ItemMenu[] = [
   },
   {
     href: '/telao',
-    rotulo: 'Telão da demo',
+    rotulo: 'Telão da operação',
     icone: 'telao',
     secao: 'Visão geral',
     escopo: 'painel:ler',

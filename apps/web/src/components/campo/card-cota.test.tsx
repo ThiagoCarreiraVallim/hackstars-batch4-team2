@@ -49,6 +49,6 @@ describe('CardCota', () => {
     expect(html).toContain('Acima da cota');
     expect(html).toContain('aria-valuenow="100"');
     expect(html).toContain('Km registrados no mês: —');
-    expect(html).toContain('dados simulados');
+    expect(html).not.toContain('simulad');
   });
 });
