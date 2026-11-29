@@ -1,7 +1,9 @@
+import { mascararCelular } from '@frota/auth';
 import type { Papel } from '@frota/domain';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   GestaoUsuariosRepositorio,
+  type DadosAlterados,
   type NovoUsuario,
 } from '../gestao-usuarios/gestao-usuarios.repositorio';
 import type { FiltrosUsuarios, UsuarioGerido } from '../gestao-usuarios/gestao-usuarios.schema';
@@ -20,6 +22,7 @@ export class GestaoUsuariosRepositorioFalso extends GestaoUsuariosRepositorio {
         username: null,
         nome: null,
         email: null,
+        telefone: null,
         suspenso: false,
         papeis: [],
         ultimoAcessoEm: null,
@@ -56,17 +59,25 @@ export class GestaoUsuariosRepositorioFalso extends GestaoUsuariosRepositorio {
     if (this.usuarios.some((u) => u.username === novo.username)) {
       throw new ConflictException('Nome de usuário já em uso.');
     }
-    this.semear({ username: novo.username, nome: novo.nome, email: novo.email ?? null });
+    this.semear({
+      username: novo.username,
+      nome: novo.nome,
+      email: novo.email ?? null,
+      telefone: novo.telefone ? mascararCelular(novo.telefone) : null,
+    });
     const criado = this.usuarios.at(-1)!;
     this.senhas.set(criado.id, novo.senha);
     this.escritas.push(`criar:${criado.id}`);
     return { ...criado };
   }
 
-  async alterar(id: string, dados: { nome?: string; email?: string | null }) {
+  async alterar(id: string, dados: DadosAlterados) {
     const u = this.achar(id);
     if (dados.nome !== undefined) u.nome = dados.nome;
     if (dados.email !== undefined) u.email = dados.email;
+    if (dados.telefone !== undefined) {
+      u.telefone = dados.telefone ? mascararCelular(dados.telefone) : null;
+    }
     this.escritas.push(`alterar:${id}`);
   }
 

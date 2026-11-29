@@ -10,6 +10,8 @@ export const usuarioSchema = z
     username: z.string().nullable(),
     nome: z.string().nullable(),
     email: z.string().nullable(),
+    /** WhatsApp do agente, sempre mascarado pela API. */
+    telefone: z.string().nullable().default(null),
     suspenso: z.boolean(),
     papeis: z.array(z.enum(ROLES)),
     ultimo_acesso_em: z.string().nullable(),
@@ -30,6 +32,8 @@ export interface NovoUsuarioDados {
   username: string;
   nome: string;
   email?: string;
+  /** WhatsApp do agente em E.164. */
+  telefone?: string;
   senha: string;
   papeis: string[];
 }
@@ -37,6 +41,8 @@ export interface NovoUsuarioDados {
 export interface AlteracaoUsuarioDados {
   nome?: string;
   email?: string | null;
+  /** E.164; null remove. */
+  telefone?: string | null;
   senha?: string;
   suspenso?: boolean;
   papeis?: string[];

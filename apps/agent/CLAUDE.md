@@ -18,3 +18,7 @@ Serviço Python 3.12 com uv, fora do workspace pnpm. A Evolution API v2 chama o 
 - LGPD: log só com id da mensagem, etapa e tipo do erro. Nunca número, nome ou texto.
 - Variável nova vai no `.env.example`; não leia o `.env` real.
 - Commits com escopo `agente`.
+- Gestores (#100): quem não é condutor (`pessoa_por_telefone` = None) passa por
+  `core/gestores.py` (`GET /agente/identidade`): termo LGPD no 1º contato, SIM ativa e SAIR
+  revoga, `AGENTE_LIMITE_PERGUNTAS_HORA` (30) por usuário e `agente.pergunta` na auditoria.
+  As respostas vêm do `ResponderUsuario` (o grafo analítico é da #101). O condutor não muda.

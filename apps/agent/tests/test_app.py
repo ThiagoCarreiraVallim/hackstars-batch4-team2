@@ -150,7 +150,7 @@ def _evento(numero: str, id_: str) -> dict:
 def test_ambiente_teste_so_responde_aos_numeros_de_teste():
     http, _, recebidas = montar(agente_ambiente="teste", mock_telefones="5565988887777=p-thiago")
     saude = http.get("/saude").json()
-    assert saude["ambiente"] == "teste" and saude["numeros_aceitos"] == 7  # 1 real + 6 do mock
+    assert saude["ambiente"] == "teste" and saude["numeros_aceitos"] == 8  # 1 real + 7 do mock
     r1 = http.post("/webhook/evolution", json=_evento("5565988887777", "t1")).json()
     r2 = http.post("/webhook/evolution", json=_evento("5511912345678", "t2")).json()
     r3 = http.post("/webhook/evolution", json=_evento("5566999990004", "t3")).json()

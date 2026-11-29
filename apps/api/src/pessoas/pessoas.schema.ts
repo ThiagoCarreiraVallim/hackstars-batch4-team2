@@ -44,7 +44,7 @@ export type PessoaResposta = z.output<typeof pessoaRespostaSchema>;
 export const telefoneRespostaSchema = z.object({
   id: z.uuid(),
   pessoaId: z.uuid(),
-  /** E.164 */
+  /** E.164 (token de serviço ou `revelar` com escopo); senão mascarado: `(66) •••••-0001`. */
   telefone: z.string(),
   principal: z.boolean(),
   verificado: z.boolean(),

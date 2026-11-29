@@ -19,6 +19,8 @@ describeComBanco('PessoasRepositorioDrizzle (Postgres real)', () => {
     expect(await repo.porTelefones(['+5511000000000'])).toBeNull();
     expect(await repo.porTelefones([])).toBeNull();
     expect(await repo.existe(PESSOAS.joao)).toBe(true);
+    expect((await repo.pessoa(PESSOAS.joao))?.filialId).toEqual(expect.any(String));
+    expect(await repo.pessoa('00000000-0000-4000-8000-000000000999')).toBeNull();
   });
 
   it('ficha: cadastro com filial, telefones (principal primeiro) e veículos vinculados', async () => {

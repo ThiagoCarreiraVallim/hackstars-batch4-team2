@@ -50,6 +50,7 @@ describe('GestaoUsuariosRepositorioLogto', () => {
           username: 'ana',
           nome: 'Ana',
           email: 'ana@frota.local',
+          telefone: null,
           suspenso: true,
           papeis: ['gestao_frota'],
           ultimoAcessoEm: new Date('2026-11-20T00:00:00Z'),
@@ -81,10 +82,28 @@ describe('GestaoUsuariosRepositorioLogto', () => {
     await repo.alterar('ana1', { email: null });
     await repo.alterar('ana1', { nome: 'Ana B' });
     await repo.alterar('ana1', {});
+    await repo.alterar('ana1', { telefone: '+5566999990001' });
+    await repo.alterar('ana1', { telefone: null });
     expect(logto.alterarUsuario.mock.calls).toEqual([
       ['ana1', { primaryEmail: null }],
       ['ana1', { name: 'Ana B' }],
+      ['ana1', { primaryPhone: '5566999990001' }],
+      ['ana1', { primaryPhone: null }],
     ]);
+  });
+
+  it('cria com o WhatsApp só em dígitos e devolve o número mascarado', async () => {
+    const { repo, logto } = montar({
+      criarUsuario: vi.fn().mockResolvedValue({ ...ANA, primaryPhone: '5566999990001' }),
+    });
+    const criado = await repo.criar({
+      username: 'ana',
+      nome: 'Ana',
+      senha: 'senha-forte-1',
+      telefone: '+5566999990001',
+    });
+    expect(logto.criarUsuario.mock.calls[0]?.[0]).toMatchObject({ primaryPhone: '5566999990001' });
+    expect(criado.telefone).toBe('(66) •••••-0001');
   });
 
   it('senha, suspensão e exclusão delegam ao cliente', async () => {

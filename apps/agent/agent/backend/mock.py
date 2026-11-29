@@ -22,6 +22,7 @@ from agent.backend.modelos import (
     CotaPessoa,
     Filial,
     GastoCategoria,
+    IdentidadeAgente,
     Multa,
     NovaUtilizacao,
     NovoAtendimento,
@@ -29,6 +30,7 @@ from agent.backend.modelos import (
     NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
+    PerguntaAgente,
     Pessoa,
     Posto,
     RegistroKm,
@@ -42,6 +44,16 @@ from agent.backend.modelos import (
 
 ARQUIVO_PADRAO = Path(__file__).with_name("dados_simulados.json")
 FUSO_MT = timezone(timedelta(hours=-4))  # Cuiabá (igual a core.contexto; backend não importa core)
+
+# Usuários do sistema que não são condutores (#100): diretoria fala com o agente. SIMULADO.
+USUARIOS_SIMULADOS: tuple[dict[str, Any], ...] = (
+    {
+        "id": "u-diretoria",
+        "nome": "Helena Prado",
+        "telefone": "5566999990090",
+        "papeis": ["diretoria"],
+    },
+)
 
 
 def variantes_telefone(numero: str) -> set[str]:
@@ -87,6 +99,9 @@ class MockBackend:
         self.atendimentos: list[Atendimento] = []
         self.departamentos_ = {d["id"]: d["nome"] for d in dados.get("departamentos", [])}
         self.relogio: Callable[[], datetime] = _agora  # testes fixam o relógio do C2
+        self.usuarios_agente = [dict(u) for u in USUARIOS_SIMULADOS]
+        self.consentimentos: dict[str, bool] = {}
+        self.perguntas: list[PerguntaAgente] = []
 
     # --- consulta ---
     async def pessoa_por_telefone(self, telefone: str) -> Pessoa | None:
@@ -395,6 +410,34 @@ class MockBackend:
 
     async def regra_abastecimento_vigente(self, veiculo_id: str) -> RegraAbastecimento | None:
         return self.regras_.get(veiculo_id) or self.regras_.get("geral")
+
+    # --- quem fala com o agente (#100) ---
+    async def identidade(self, telefone: str) -> IdentidadeAgente:
+        pessoa = await self.pessoa_por_telefone(telefone)
+        if pessoa is not None:
+            return IdentidadeAgente(
+                tipo="condutor",
+                condutor_id=pessoa.id,
+                papeis=[pessoa.papel],
+                nome_curto=pessoa.nome.split()[0],
+            )
+        alvo = variantes_telefone(telefone)
+        u = next((u for u in self.usuarios_agente if u["telefone"] in alvo), None)
+        if u is None:
+            return IdentidadeAgente(tipo="desconhecido")
+        return IdentidadeAgente(
+            tipo="usuario",
+            usuario_id=u["id"],
+            papeis=list(u["papeis"]),
+            nome_curto=u["nome"].split()[0],
+            consentimento=self.consentimentos.get(u["id"], False),
+        )
+
+    async def definir_consentimento(self, usuario_id: str, aceito: bool) -> None:
+        self.consentimentos[usuario_id] = aceito
+
+    async def registrar_pergunta(self, pergunta: PerguntaAgente) -> None:
+        self.perguntas.append(pergunta)
 
 
 def _sem_acento(texto: str) -> str:

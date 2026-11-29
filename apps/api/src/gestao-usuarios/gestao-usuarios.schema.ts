@@ -2,6 +2,10 @@
 // @frota/domain (= ROLES de @frota/auth). No JSON os campos chegam e saem em snake_case.
 import { PAPEIS } from '@frota/domain';
 import { z } from 'zod';
+import { telefoneE164Schema } from '../pessoas/pessoas.schema';
+
+/** WhatsApp do agente (#100): E.164, único entre usuários ativos. */
+const telefone = telefoneE164Schema;
 
 const papeis = z.array(z.enum(PAPEIS)).max(PAPEIS.length);
 const senha = z.string().min(8, 'A senha precisa de 8+ caracteres').max(128);
@@ -25,6 +29,7 @@ export const criarUsuarioSchema = z.object({
     .max(60),
   nome,
   email: z.email().optional(),
+  telefone: telefone.optional(),
   senha,
   papeis: papeis.default([]),
 });
@@ -35,6 +40,8 @@ export const atualizarUsuarioSchema = z
     nome,
     /** null remove o e-mail. */
     email: z.email().nullable(),
+    /** null remove o WhatsApp do agente. */
+    telefone: telefone.nullable(),
     senha,
     suspenso: z.boolean(),
     /** Lista completa: o usuário fica com exatamente estes papéis. */
@@ -50,6 +57,8 @@ export const usuarioGeridoSchema = z.object({
   username: z.string().nullable(),
   nome: z.string().nullable(),
   email: z.string().nullable(),
+  /** WhatsApp do agente, sempre mascarado (`(66) •••••-0001`). */
+  telefone: z.string().nullable(),
   suspenso: z.boolean(),
   papeis: z.array(z.enum(PAPEIS)),
   ultimoAcessoEm: z.date().nullable(),

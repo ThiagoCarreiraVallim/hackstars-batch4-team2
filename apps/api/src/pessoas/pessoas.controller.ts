@@ -69,10 +69,22 @@ export class PessoasController {
   }
 
   @Get(':id/telefones')
-  @ApiOperation({ summary: 'Telefones da pessoa (o principal primeiro)' })
+  @ApiOperation({
+    summary: 'Telefones da pessoa (o principal primeiro)',
+    description:
+      'Token de serviço (agente): número em E.164. Sessão: C4 (fora da área = 404, salvo o ' +
+      'próprio cadastro) e número mascarado; `revelar=true` com `dados_pessoais:ler` devolve ' +
+      'em E.164 e grava no audit_log.',
+  })
+  @ApiConsultaZod(consultaFichaSchema)
   @ApiOkResponse({ schema: { type: 'array', items: telefoneDoc } })
-  telefones(@Param('id', idPipe) id: string) {
-    return this.pessoas.telefones(id);
+  @ApiNotFoundResponse({ description: 'Pessoa não existe ou está fora da sua área.' })
+  telefones(
+    @Param('id', idPipe) id: string,
+    @Query(new ZodPipe(consultaFichaSchema)) consulta: ConsultaFicha,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.pessoas.telefones(id, usuario, escopoDaSessao(usuario), consulta.revelar);
   }
 
   @Post(':id/telefones')

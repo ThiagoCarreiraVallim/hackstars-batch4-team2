@@ -77,3 +77,11 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
   resposta-problema ficam nas regras `abrir_chamado` do jsonb `checklist_modelos.regras` (o que
   `src/checklists` já lê). `GET /antes-depois/indicadores` (`painel:ler`) mede checklists em dia
   (status C2), chamados com responsável e no prazo (30 dias).
+- **Identidade do agente (#100)** (`src/agente-identidade/`, só token de serviço; sessão = 403):
+  `GET /agente/identidade?telefone=` (usuário por `usuarios.telefone`, condutor por
+  `telefones_pessoa`, ligados por `usuarios.condutor_id`; suspenso não conta),
+  `POST /agente/consentimento` (`usuarios.agente_consentimento_em`, auditado) e
+  `POST /agente/perguntas` (`agente.pergunta`: tamanho e ferramentas, nunca o texto). O WhatsApp
+  do agente de um usuário é o `primaryPhone` do Logto (`/usuarios`, único entre ativos, auditoria
+  `usuario.telefone_alterado`). `GET /pessoas/:id/telefones`: E.164 só para o token de serviço;
+  sessão com C4 e mascarado (`revelar` + `dados_pessoais:ler`, auditado).

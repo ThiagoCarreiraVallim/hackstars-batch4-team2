@@ -141,3 +141,13 @@ describe('UsuariosService.sincronizarUm', () => {
     expect(eu.papel).toBe('admin_ti');
   });
 });
+
+describe('UsuariosService.whatsappEmUso', () => {
+  it('procura com e sem o nono dígito, fora o próprio', async () => {
+    const { repo, servico } = montar();
+    await repo.salvarDoLogto({ logtoId: 'sub-a', telefone: '556699990001', papeisLogto: [] });
+    expect(await servico.whatsappEmUso('+5566999990001')).toBe(true);
+    expect(await servico.whatsappEmUso('+5566999990001', 'sub-a')).toBe(false);
+    expect(await servico.whatsappEmUso('+5566999990002')).toBe(false);
+  });
+});

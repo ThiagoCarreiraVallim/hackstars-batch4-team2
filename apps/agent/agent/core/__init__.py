@@ -33,6 +33,7 @@ from agent.core.contexto import (
     rotulo_midia,
 )
 from agent.core.formato import para_whatsapp
+from agent.core.gestores import AtendimentoGestor, LimitePorHora, ResponderUsuario
 from agent.core.grafo import construir_grafo
 from agent.core.memoria import Fechar, criar_checkpointer
 from agent.core.prompt import (
@@ -143,6 +144,8 @@ class Agente:
         parametros: Parametros = PADRAO,
         setor: SetorFrota | None = None,
         inatividade: timedelta = timedelta(hours=6),
+        limite_perguntas_hora: int = 30,
+        responder_usuario: ResponderUsuario | None = None,
     ) -> None:
         self.backend = backend
         self.modelo = modelo
@@ -152,6 +155,12 @@ class Agente:
         self.inatividade = inatividade
         tools = criar_tools(backend, parametros, setor)
         self.grafo = construir_grafo(modelo, tools, checkpointer or MemorySaver())
+        # usuários do sistema que não são condutores (#100): consentimento, limite e auditoria
+        self.gestores = AtendimentoGestor(
+            backend,
+            responder=responder_usuario,
+            limite=LimitePorHora(maximo=limite_perguntas_hora),
+        )
         self.sessoes: dict[str, Sessao] = {}
         self._respondidas: OrderedDict[str, str] = OrderedDict()
         self._fechar: Fechar | None = None
@@ -247,7 +256,8 @@ class Agente:
     async def _responder(self, msg: MensagemRecebida) -> str:
         pessoa = await self.backend.pessoa_por_telefone(msg.numero)
         if pessoa is None:
-            return MSG_DESCONHECIDO
+            # não é condutor: talvez um usuário do sistema (gestor, diretoria, TI...)
+            return await self.gestores.responder(msg) or MSG_DESCONHECIDO
         sessao = await self._sessao(pessoa.id, pessoa.telefone)
         agora = self.agora()
         await self._garantir_atendimento(pessoa, sessao, msg, agora)
@@ -316,6 +326,7 @@ def _opcoes(settings: Settings) -> dict:
         "parametros": Parametros.de_janela(settings.abastecimento_janela),
         "setor": SetorFrota.de_texto(settings.setor_frota_contato, settings.setor_frota_horario),
         "inatividade": timedelta(hours=settings.atendimento_inatividade_h),
+        "limite_perguntas_hora": settings.agente_limite_perguntas_hora,
     }
 
 
