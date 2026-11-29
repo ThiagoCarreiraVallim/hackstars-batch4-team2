@@ -6,12 +6,15 @@ import { AuditoriaService } from '../core/auditoria.service';
 import { CotasRepositorio } from './cotas.repositorio';
 import type { CotaResposta } from './cotas.schema';
 
-/** Ler a cota: token de serviço (agente) ou escopo `veiculos:ler`. */
-function podeLer(usuario: Autenticado): boolean {
-  return (
-    usuario.tipo === 'servico' ||
-    can({ scopes: usuario.escopos, roles: usuario.papeis }, 'veiculos:ler')
-  );
+/**
+ * Ler a cota: token de serviço (agente), gestão (`checklists:ler` ou `painel:ler`, vê qualquer
+ * pessoa) ou a própria pessoa (`condutorId` do login igual ao `pessoaId`).
+ */
+function podeLer(usuario: Autenticado, pessoaId: string): boolean {
+  if (usuario.tipo === 'servico') return true;
+  const perfil = { scopes: usuario.escopos, roles: usuario.papeis };
+  if (can(perfil, 'checklists:ler') || can(perfil, 'painel:ler')) return true;
+  return usuario.condutorId !== null && usuario.condutorId === pessoaId;
 }
 
 @Injectable()
@@ -27,8 +30,8 @@ export class CotasService {
     usuario: Autenticado,
     agora = new Date(),
   ): Promise<CotaResposta> {
-    if (!podeLer(usuario)) {
-      throw new ForbiddenException('Seu perfil não tem a permissão veiculos:ler.');
+    if (!podeLer(usuario, pessoaId)) {
+      throw new ForbiddenException('Você só pode consultar a sua própria cota de combustível.');
     }
     return this.montar(pessoaId, mes ?? mesCuiaba(agora));
   }

@@ -61,13 +61,28 @@ describe('CotasService', () => {
     );
   });
 
-  it('leitura: serviço ou veiculos:ler', async () => {
-    await expect(servico.consultar(PESSOA_COM_COTA, '2026-11', pessoa([]))).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+  it('leitura: serviço, gestão (checklists:ler/painel:ler) ou a própria pessoa', async () => {
+    const ok = { cotaLitrosMes: 120 };
+    await expect(servico.consultar(PESSOA_COM_COTA, '2026-11', SERVICO)).resolves.toMatchObject(ok);
+    for (const escopo of ['checklists:ler', 'painel:ler']) {
+      await expect(
+        servico.consultar(PESSOA_COM_COTA, '2026-11', pessoa([escopo])),
+      ).resolves.toMatchObject(ok);
+    }
+    const condutor = (condutorId: string | null): Autenticado => ({
+      ...pessoa(['veiculos:ler']),
+      papel: 'condutor',
+      papeis: ['condutor'],
+      condutorId,
+    });
     await expect(
-      servico.consultar(PESSOA_COM_COTA, '2026-11', pessoa(['veiculos:ler'])),
-    ).resolves.toMatchObject({ cotaLitrosMes: 120 });
+      servico.consultar(PESSOA_COM_COTA, '2026-11', condutor(PESSOA_COM_COTA)),
+    ).resolves.toMatchObject(ok);
+    for (const outro of [condutor(PESSOA_SEM_COTA), condutor(null), pessoa([])]) {
+      await expect(servico.consultar(PESSOA_COM_COTA, '2026-11', outro)).rejects.toThrow(
+        new ForbiddenException('Você só pode consultar a sua própria cota de combustível.'),
+      );
+    }
   });
 
   it('definir grava a cota e audita antes/depois', async () => {

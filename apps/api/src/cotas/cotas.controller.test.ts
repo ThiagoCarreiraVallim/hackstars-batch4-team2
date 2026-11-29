@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TOKEN_SERVICO, criarAppModulo, type AppModulo } from '../__fixtures__/modulo';
-import { CotasRepositorioFalso, PESSOA_COM_COTA, PESSOA_INEXISTENTE } from './__fixtures__/cotas';
+import { UsuariosRepositorioFalso } from '../__fixtures__/usuarios';
+import { UsuariosRepositorio } from '../auth/usuarios.repositorio';
+import {
+  CotasRepositorioFalso,
+  PESSOA_COM_COTA,
+  PESSOA_INEXISTENTE,
+  PESSOA_SEM_COTA,
+} from './__fixtures__/cotas';
 import { CotasModule } from './cotas.module';
 import { CotasRepositorio } from './cotas.repositorio';
 
@@ -9,9 +16,16 @@ describe('CotasController (HTTP)', () => {
   const rota = (id = PESSOA_COM_COTA) => `/pessoas/${id}/cota-combustivel`;
   const EDITOR = 'Bearer jwt:sub-gestor:gestao_frota';
   const LEITOR = 'Bearer jwt:sub-leitor:gestor_filial';
+  // login de condutor ligado à pessoa PESSOA_COM_COTA (usuarios.condutor_id)
+  const CONDUTOR = 'Bearer jwt:sub-condutor:condutor';
 
   beforeAll(async () => {
-    t = await criarAppModulo(CotasModule, [[CotasRepositorio, new CotasRepositorioFalso()]]);
+    const usuarios = new UsuariosRepositorioFalso();
+    await usuarios.salvarDoLogto({ logtoId: 'sub-condutor', condutorId: PESSOA_COM_COTA });
+    t = await criarAppModulo(CotasModule, [
+      [CotasRepositorio, new CotasRepositorioFalso()],
+      [UsuariosRepositorio, usuarios],
+    ]);
   });
   afterAll(() => t.fechar());
 
@@ -38,8 +52,17 @@ describe('CotasController (HTTP)', () => {
     expect(nf.body.mensagem ?? nf.body.message).toBe('Pessoa não encontrada.');
     expect((await get(`${rota()}?mes=2026-13`)).status).toBe(400);
     expect((await get('/pessoas/xyz/cota-combustivel')).status).toBe(400);
-    expect((await get(rota(), 'Bearer jwt:sub-x:financeiro')).status).toBe(403);
+    expect((await get(rota(), 'Bearer jwt:sub-x:prestador')).status).toBe(403);
+    expect((await get(rota(), 'Bearer jwt:sub-y:financeiro')).status).toBe(200);
     expect((await get(`${rota()}?mes=2026-11`, LEITOR)).status).toBe(200);
+  });
+
+  it('GET: condutor lê só a própria cota', async () => {
+    const get = (id: string) => t.http().get(rota(id)).set('Authorization', CONDUTOR);
+    expect((await get(PESSOA_COM_COTA)).status).toBe(200);
+    const outro = await get(PESSOA_SEM_COTA);
+    expect(outro.status).toBe(403);
+    expect(JSON.stringify(outro.body)).toContain('sua própria cota');
   });
 
   it('PATCH exige veiculos:editar e valida o corpo', async () => {
