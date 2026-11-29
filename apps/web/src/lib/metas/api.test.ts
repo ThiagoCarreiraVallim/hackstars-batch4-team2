@@ -70,6 +70,20 @@ describe('IndicadoresApi', () => {
     await expect(api(fora).get('/x', metaSchema)).rejects.toThrow(/Ela está no ar/);
   });
 
+  it('POST manda o corpo JSON e valida a resposta', async () => {
+    let enviado: RequestInit | undefined;
+    const http = (async (_url: string, init?: RequestInit) => {
+      enviado = init;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const { z } = await import('zod');
+    expect(await api(http).post('/x', { a: 1 }, z.object({ ok: z.boolean() }))).toEqual({
+      ok: true,
+    });
+    expect(enviado).toMatchObject({ method: 'POST', body: '{"a":1}' });
+    expect(enviado?.headers).toMatchObject({ 'content-type': 'application/json' });
+  });
+
   it('schemas: metas, nota e opções dos filtros em camelCase', async () => {
     expect(metasListaSchema.parse(METAS)[0]).toMatchObject({
       filialId: null,

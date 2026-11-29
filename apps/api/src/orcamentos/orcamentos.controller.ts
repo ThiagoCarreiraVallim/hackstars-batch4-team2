@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { escopoDaSessao } from '../auth/escopo';
+import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { idPipe, respostaLista, respostaUm } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
 import { OrcamentosService } from './orcamentos.service';
@@ -23,18 +24,28 @@ export class OrcamentosController {
   constructor(private readonly orcamentos: OrcamentosService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Linhas do orçamento (unidade × área × categoria × mês)' })
+  @ExigeEscopo('painel:ler')
+  @ApiOperation({
+    summary: 'Linhas do orçamento (unidade × área × categoria × mês) na área da sessão (C4)',
+  })
   @ApiConsultaZod(filtrosOrcamentoSchema)
   @ApiOkResponse(respostaLista(linhaOrcamentoSchema))
-  listar(@Query(new ZodPipe(filtrosOrcamentoSchema)) filtros: FiltrosOrcamento) {
-    return this.orcamentos.listar(filtros);
+  listar(
+    @Query(new ZodPipe(filtrosOrcamentoSchema)) filtros: FiltrosOrcamento,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.orcamentos.listar(filtros, new Date(), escopoDaSessao(usuario));
   }
 
   @Get('resumo')
+  @ExigeEscopo('painel:ler')
   @ApiOperation({ summary: 'Previsto × realizado, desvio e % da meta por área, categoria, mês...' })
   @ApiConsultaZod(resumoOrcamentoSchema)
-  resumo(@Query(new ZodPipe(resumoOrcamentoSchema)) filtros: ResumoOrcamento) {
-    return this.orcamentos.resumo(filtros);
+  resumo(
+    @Query(new ZodPipe(resumoOrcamentoSchema)) filtros: ResumoOrcamento,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.orcamentos.resumo(filtros, new Date(), escopoDaSessao(usuario));
   }
 
   @Post()

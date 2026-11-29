@@ -11,6 +11,7 @@ import { ChecklistsIaModule } from './checklists/ia/checklists-ia.module';
 import { ChamadosModule } from './chamados/chamados.module';
 import { ComprovantesModule } from './comprovantes/comprovantes.module';
 import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
+import { ConciliacaoModule } from './conciliacao/conciliacao.module';
 import { CondutoresModule } from './condutores/condutores.module';
 import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.module';
 import { CoreModule, type OpcoesCore } from './core/core.module';
@@ -19,6 +20,7 @@ import { EconomiaModule } from './economia/economia.module';
 import { DiretoriaModule } from './diretoria/diretoria.module';
 import { EscopoModule } from './escopo/escopo.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
+import { FechamentosModule } from './fechamentos/fechamentos.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
 import { IndicadoresModule } from './indicadores/indicadores.module';
@@ -69,6 +71,8 @@ export class AppModule {
         RelatoriosModule,
         ImportacoesModule,
         OrcamentosModule,
+        ConciliacaoModule,
+        FechamentosModule,
         ManutencaoModule,
         MultasDocumentosModule,
         PostosModule,
