@@ -4,6 +4,8 @@ pessoa, conversa fria, cancelamento e o mesmo grafo servindo WhatsApp e web."""
 from __future__ import annotations
 
 import asyncio
+import os
+import uuid
 from typing import Any
 
 import httpx
@@ -23,6 +25,8 @@ from agent.analitico.web import (
     thread_web,
 )
 from agent.backend.modelos import IdentidadeAgente
+from agent.config import Settings
+from agent.core.memoria import criar_checkpointer
 from tests.apoio_agente import chamar, mensagem, modelo
 from tests.apoio_analitico import (
     DIRETORIA,
@@ -40,6 +44,7 @@ from tests.apoio_analitico import (
 )
 from tests.test_analitico_grafo import SEMANA
 
+URL_TESTE = os.environ.get("CHECKPOINT_DB_URL_TESTE", "")
 OK_GASTOS = ResultadoMcp(texto="Diesel em outubro: R$ 12.345,67.", artefato=GASTOS)
 RESPOSTA = "Em outubro, o diesel custou R$ 12.345,67."
 ARQUIVO = {
@@ -302,26 +307,43 @@ async def test_conversa_de_outra_pessoa_e_uma_thread_vazia():
     assert ana["mensagens"][1]["artefatos"] == [{"toolCallId": "call-1", **GASTOS}]
 
 
-async def test_conversa_fria_continua_do_checkpoint_em_outro_processo():
-    checkpointer = MemorySaver()
-    primeiro = chat_web(modelo(chamar("gastos_por_periodo"), RESPOSTA), checkpointer)
+async def _conversa_fria(checkpointer_1, checkpointer_2, conversa: str = "c1"):
+    primeiro = chat_web(modelo(chamar("gastos_por_periodo"), RESPOSTA), checkpointer_1)
     api = ApiFalsa({"gastos_por_periodo": [OK_GASTOS]})
-    await turno(primeiro, api, "quanto de diesel em outubro?")
+    await turno(primeiro, api, "quanto de diesel em outubro?", conversa=conversa)
 
     # outro processo (grafo novo, mesmo Postgres): hidrata com o histórico
     m = modelo("Em setembro foi menos.")
-    depois = ChatWeb(construir_grafo(m, checkpointer), hoje=lambda: HOJE, novo_id=ids_fixos("p2"))
-    quadros = await turno(depois, api, "e em setembro?")
+    depois = ChatWeb(construir_grafo(m, checkpointer_2), hoje=lambda: HOJE, novo_id=ids_fixos("p2"))
+    quadros = await turno(depois, api, "e em setembro?", conversa=conversa)
     vistas = [str(x.content) for x in m.recebidas[0]]
     assert "quanto de diesel em outubro?" in vistas and RESPOSTA in vistas
     assert dados(quadros, "messages/complete")[0][0]["content"] == "Em setembro foi menos."
-    historico = await depois.historico("u-ana", "c1")
+    historico = await depois.historico("u-ana", conversa)
     assert [x["texto"] for x in historico["mensagens"]] == [
         "quanto de diesel em outubro?",
         RESPOSTA,
         "e em setembro?",
         "Em setembro foi menos.",
     ]
+    assert historico["mensagens"][1]["artefatos"] == [{"toolCallId": "call-1", **GASTOS}]
+
+
+async def test_conversa_fria_continua_do_checkpoint_em_outro_processo():
+    checkpointer = MemorySaver()
+    await _conversa_fria(checkpointer, checkpointer)
+
+
+@pytest.mark.skipif(not URL_TESTE, reason="defina CHECKPOINT_DB_URL_TESTE (Postgres)")
+async def test_conversa_fria_no_postgres():
+    settings = Settings(_env_file=None, checkpoint_db_url=URL_TESTE)
+    cp1, fechar1 = await criar_checkpointer(settings)
+    cp2, fechar2 = await criar_checkpointer(settings)  # outro pool = outro processo
+    try:
+        await _conversa_fria(cp1, cp2, conversa=str(uuid.uuid4()))
+    finally:
+        await fechar1()
+        await fechar2()
 
 
 async def test_token_delegado_nao_vai_para_o_checkpoint_nem_para_o_fio():

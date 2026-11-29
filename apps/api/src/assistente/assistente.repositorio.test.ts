@@ -3,7 +3,6 @@ import { usuarios } from '@frota/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco, sufixo } from '../__fixtures__/banco';
-import { erroPostgres } from '../comum/pg-erros.filter';
 import { AssistenteConversasRepositorioDrizzle } from './assistente.repositorio';
 
 describe('AssistenteConversasRepositorioDrizzle', () => {
@@ -59,7 +58,8 @@ describeComBanco('AssistenteConversasRepositorioDrizzle (Postgres real)', () => 
     const dono = await usuario();
     for (const titulo of ['', 'x'.repeat(61)]) {
       const erro = await repo.criar(dono, titulo).catch((e) => e);
-      expect(erroPostgres(erro)?.code).toBe('23514');
+      // check_violation (o Drizzle embrulha o erro do driver em cause)
+      expect(erro.cause?.code ?? erro.code).toBe('23514');
     }
     const c = await repo.criar(dono, 'vai junto');
     await conexao.db.delete(usuarios).where(eq(usuarios.id, dono));
