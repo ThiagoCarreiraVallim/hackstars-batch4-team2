@@ -18,6 +18,7 @@ import {
   type FotoCapturada,
   type Rascunho,
 } from '@/lib/campo/checklist/rascunho';
+import { resumoFotos, statusMiniatura } from '@/lib/campo/checklist/captura';
 import { hora, type SituacaoSemana } from '@/lib/campo/checklist/semana';
 import {
   INTERVALO_VALIDACAO_MS,
@@ -25,7 +26,7 @@ import {
   validacaoPendente,
   type Validacao,
 } from '@/lib/campo/checklist/validacao';
-import { PassoFoto } from './passo-foto';
+import { CameraChecklist, type ResultadoCamera } from './camera-checklist';
 import { Perguntas } from './perguntas';
 import { ResultadoValidacao } from './resultado-validacao';
 import { SituacaoChecklist } from './situacao-checklist';
@@ -70,6 +71,90 @@ function Miniatura({ foto }: { foto: FotoCapturada | undefined }) {
   return <img src={url} alt="" className="aspect-[4/3] w-full rounded-md object-cover" />;
 }
 
+const ROTULO_STATUS = {
+  aprovada: 'aprovada',
+  atencao: 'gestão confere',
+  conferir: 'conferir depois',
+  vazia: 'falta',
+} as const;
+
+export interface EtapaFotosProps {
+  rascunho: Rascunho;
+  modelo: ModeloCampo;
+  veiculoId: string;
+  cameraAberta: boolean;
+  indiceInicial: number;
+  onAbrir: (indice: number) => void;
+  onCamera: (r: ResultadoCamera, concluiu: boolean) => void;
+  onSeguir: () => void;
+  onVoltar: () => void;
+}
+
+/** Passo das fotos: resumo e miniaturas; a câmera abre em tela cheia por cima. */
+export function EtapaFotos({
+  rascunho,
+  modelo,
+  veiculoId,
+  cameraAberta,
+  indiceInicial,
+  onAbrir,
+  onCamera,
+  onSeguir,
+  onVoltar,
+}: EtapaFotosProps) {
+  const faltando = modelo.fotos.findIndex((f) => !rascunho.fotos[f.posicao]);
+  const completas = faltando < 0;
+  const algumaTirada = modelo.fotos.some((f) => rascunho.fotos[f.posicao]);
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="text-lg font-bold text-ink">Fotos do veículo</h2>
+      <p className="text-sm text-muted-foreground">
+        A câmera abre na tela toda. Cada foto é conferida na hora.
+      </p>
+      <ul className="grid grid-cols-3 gap-2" aria-label="Fotos">
+        {modelo.fotos.map((f, i) => (
+          <li key={f.posicao}>
+            <button
+              type="button"
+              className="flex w-full flex-col gap-1 text-left"
+              aria-label={`${f.rotulo}: ${ROTULO_STATUS[statusMiniatura(rascunho.fotos[f.posicao])]}`}
+              onClick={() => onAbrir(i)}
+            >
+              <Miniatura foto={rascunho.fotos[f.posicao]} />
+              <span className="text-xs text-muted-foreground">{f.rotulo}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p role="status" className="font-semibold text-ink">
+        {resumoFotos(rascunho.fotos, modelo)}
+      </p>
+      {completas ? (
+        <Button className="min-h-14 w-full text-base" onClick={onSeguir}>
+          Continuar
+        </Button>
+      ) : (
+        <Button className="min-h-14 w-full text-base" onClick={() => onAbrir(faltando)}>
+          {algumaTirada ? 'Continuar fotos' : 'Tirar fotos'}
+        </Button>
+      )}
+      <Button variant="outline" onClick={onVoltar}>
+        Voltar
+      </Button>
+      {cameraAberta && (
+        <CameraChecklist
+          fotos={modelo.fotos}
+          veiculoId={veiculoId}
+          inicial={rascunho.fotos}
+          indiceInicial={indiceInicial}
+          onFechar={(r) => onCamera(r, false)}
+          onConcluir={(r) => onCamera(r, true)}
+        />
+      )}
+    </div>
+  );
+}
+
 export interface RevisarProps {
   rascunho: Rascunho;
   modelo: ModeloCampo;
@@ -100,10 +185,15 @@ export function Revisar({
             {modelo.fotos.map((f) => (
               <li key={f.posicao} className="flex flex-col gap-1">
                 <Miniatura foto={rascunho.fotos[f.posicao]} />
-                <span className="text-xs text-muted-foreground">{f.rotulo}</span>
+                <span className="text-xs text-muted-foreground">
+                  {f.rotulo}
+                  {rascunho.fotos[f.posicao] &&
+                    ` · ${ROTULO_STATUS[statusMiniatura(rascunho.fotos[f.posicao])]}`}
+                </span>
               </li>
             ))}
           </ul>
+          <p className="font-semibold text-ink">{resumoFotos(rascunho.fotos, modelo)}</p>
           <p>
             <span className="text-muted-foreground">Hodômetro: </span>
             <strong className="tabular-nums">
@@ -162,6 +252,7 @@ export function Resultado({ enviado, rascunho, modelo, validacaoInicial }: Resul
   const [esgotado, setEsgotado] = useState(false);
   const [rodada, setRodada] = useState(0);
   const [refazendo, setRefazendo] = useState<string | null>(null);
+  const [enviandoRefeita, setEnviandoRefeita] = useState(false);
   const [kmEscolhido, setKmEscolhido] = useState<number | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const inicio = useRef(0);
@@ -190,16 +281,22 @@ export function Resultado({ enviado, rascunho, modelo, validacaoInicial }: Resul
   }, [enviado.id, posicoes, rodada]);
 
   async function enviarRefeita(foto: FotoCapturada) {
+    setEnviandoRefeita(true);
     const form = new FormData();
     form.set('checklist_id', enviado.id);
     form.set('posicao', foto.posicao);
     form.set('sha256', foto.sha256);
+    if (foto.validacao?.token) form.set('validacao_token', foto.validacao.token);
     form.set('arquivo', foto.blob, `${foto.posicao}.jpg`);
     const r = await acaoRefazerFoto(form).catch(() => ({
       ok: false as const,
       mensagem: ERRO_REDE,
     }));
-    if (!r.ok) return setAviso(r.mensagem);
+    setEnviandoRefeita(false);
+    if (!r.ok) {
+      setRefazendo(null);
+      return setAviso(r.mensagem);
+    }
     setAviso(null);
     setRefazendo(null);
     setEsgotado(false);
@@ -227,14 +324,21 @@ export function Resultado({ enviado, rascunho, modelo, validacaoInicial }: Resul
     return (
       <div className="flex flex-col gap-3">
         {aviso && <AlertaCritico texto={aviso} />}
-        <PassoFoto
-          foto={f}
-          indice={modelo.fotos.indexOf(f)}
-          total={modelo.fotos.length}
-          rotuloUsar="Enviar foto refeita"
-          onPronta={enviarRefeita}
-          onVoltar={() => setRefazendo(null)}
-        />
+        {enviandoRefeita ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Enviando a foto refeita de {f.rotulo}…
+          </p>
+        ) : (
+          <CameraChecklist
+            fotos={[f]}
+            veiculoId={rascunho.veiculoId}
+            onFechar={() => setRefazendo(null)}
+            onConcluir={(r) => {
+              const foto = r.fotos[f.posicao];
+              if (foto) void enviarRefeita(foto);
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -297,6 +401,7 @@ export function FluxoChecklist({
   const [passo, setPasso] = useState<Passo>('entrada');
   const [rascunho, setRascunho] = useState<Rascunho>(() => novoRascunho(veiculo.id));
   const [indiceFoto, setIndiceFoto] = useState(0);
+  const [cameraAberta, setCameraAberta] = useState(false);
   const [erros, setErros] = useState<ErroRascunho[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
@@ -310,6 +415,8 @@ export function FluxoChecklist({
     setIndiceFoto(0);
     setErros([]);
     setPasso(fotos.length ? 'fotos' : 'km');
+    // a câmera já abre em tela cheia na primeira foto
+    setCameraAberta(fotos.length > 0);
   };
 
   async function enviar() {
@@ -355,20 +462,28 @@ export function FluxoChecklist({
     );
 
   if (passo === 'fotos') {
-    const f = fotos[indiceFoto]!;
     return (
-      <PassoFoto
-        key={f.posicao}
-        foto={f}
-        indice={indiceFoto}
-        total={fotos.length}
-        capturada={rascunho.fotos[f.posicao]}
-        onPronta={(foto) => {
-          atualizar((r) => ({ ...r, fotos: { ...r.fotos, [foto.posicao]: foto } }));
-          if (indiceFoto + 1 < fotos.length) setIndiceFoto(indiceFoto + 1);
-          else setPasso('km');
+      <EtapaFotos
+        rascunho={rascunho}
+        modelo={modelo}
+        veiculoId={veiculo.id}
+        cameraAberta={cameraAberta}
+        indiceInicial={indiceFoto}
+        onAbrir={(i) => {
+          setIndiceFoto(i);
+          setCameraAberta(true);
         }}
-        onVoltar={() => (indiceFoto > 0 ? setIndiceFoto(indiceFoto - 1) : setPasso('entrada'))}
+        onCamera={(r, concluiu) => {
+          atualizar((x) => ({
+            ...x,
+            fotos: r.fotos,
+            preValidacoesReprovadas: x.preValidacoesReprovadas + r.reprovadas,
+          }));
+          setCameraAberta(false);
+          if (concluiu) setPasso('km');
+        }}
+        onSeguir={() => setPasso('km')}
+        onVoltar={() => setPasso('entrada')}
       />
     );
   }
@@ -382,6 +497,11 @@ export function FluxoChecklist({
     return (
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-ink">Hodômetro</h2>
+        {fotos.length > 0 && (
+          <p role="status" className="rounded-lg bg-ok-suave p-3 text-sm font-semibold text-ink">
+            {resumoFotos(rascunho.fotos, modelo)}
+          </p>
+        )}
         <div className="flex flex-col gap-1">
           <Label htmlFor="km">Hodômetro (km)</Label>
           <Input

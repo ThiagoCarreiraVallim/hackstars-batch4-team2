@@ -122,6 +122,23 @@ describe('processarEnvio', () => {
       sha256: hash('img-frente'),
       latitude: -11.8,
     });
+    expect(corpo).not.toHaveProperty('pre_validacoes_reprovadas');
+    expect(corpo.fotos[0]).not.toHaveProperty('validacao_token');
+  });
+
+  it('#86: repassa o token de cada foto e a contagem de pré-validações reprovadas', async () => {
+    const f = form();
+    const dados = JSON.parse(String(f.get('dados')));
+    dados.fotos[0].validacao_token = 'tok.sig';
+    dados.pre_validacoes_reprovadas = 3;
+    f.set('dados', JSON.stringify(dados));
+    expect(
+      await processarEnvio(f, { sessao: CONDUTORA as never, api, agora: AGORA }),
+    ).toMatchObject({ ok: true });
+    const [corpo] = criarChecklist.mock.calls[0]!;
+    expect(corpo.pre_validacoes_reprovadas).toBe(3);
+    expect(corpo.fotos[0].validacao_token).toBe('tok.sig');
+    expect(corpo.fotos[1]).not.toHaveProperty('validacao_token');
   });
 
   it('fora do prazo (sábado): em aprovação por até 10 min', async () => {
@@ -238,6 +255,11 @@ describe('validação, refazer foto e km', () => {
     expect(id).toBe('22222222-2222-4222-8222-222222222222');
     expect(enviado.get('posicao')).toBe('traseira');
     expect(enviado.get('sha256')).toBe(hash('nova'));
+    expect(enviado.get('validacao_token')).toBeNull();
+
+    f.set('validacao_token', 'tok.sig');
+    expect(await refazerFoto(f, { sessao: CONDUTORA as never, api })).toEqual({ ok: true });
+    expect(vi.mocked(api.enviarFoto).mock.calls[1]![1].get('validacao_token')).toBe('tok.sig');
 
     f.set('sha256', hash('outra'));
     expect(await refazerFoto(f, { sessao: CONDUTORA as never, api })).toMatchObject({ ok: false });

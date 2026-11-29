@@ -40,6 +40,31 @@ describe('ChecklistCampoApi', () => {
     expect(http.mock.calls[0]![1]!.headers).toMatchObject({ authorization: 'Bearer tk' });
   });
 
+  it('#86: pré-validação multipart e id da foto exigida no modelo', async () => {
+    const { api: a, http } = api({
+      'POST /checklists/fotos/pre-validacao': {
+        corpo: {
+          situacao: 'reprovada',
+          motivo: 'Foto escura.',
+          dicas: ['Acenda a luz.'],
+          validacao_token: 't.s',
+        },
+      },
+      'GET /checklist-modelos/vigente': {
+        corpo: { ...MODELO_API, fotos: [{ ...MODELO_API.fotos[0]!, id: 'fe1' }] },
+      },
+    });
+    const form = new FormData();
+    expect(await a.preValidarFoto(form)).toEqual({
+      situacao: 'reprovada',
+      motivo: 'Foto escura.',
+      dicas: ['Acenda a luz.'],
+      token: 't.s',
+    });
+    expect(http.mock.calls[0]![1]!.body).toBe(form);
+    expect((await a.modeloVigente())!.fotos[0]!.id).toBe('fe1');
+  });
+
   it('404 vira null (veículo, modelo, semana do C2, validação)', async () => {
     const nf = { status: 404, corpo: { message: 'não' } };
     const { api: a } = api({

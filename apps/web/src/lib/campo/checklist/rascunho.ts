@@ -1,6 +1,7 @@
 // Rascunho do checklist no celular (fotos em memória até o envio; nada de localStorage para
 // imagem) e as validações do cliente. As mesmas regras de km rodam no servidor (envio.ts).
 import type { ModeloCampo } from './api';
+import type { SituacaoPreValidacao } from './pre-validacao';
 
 export type SimNao = 'sim' | 'nao';
 
@@ -12,6 +13,16 @@ export interface FotoCapturada {
   capturadaEm: string;
   latitude: number | null;
   longitude: number | null;
+  /** Resultado da pré-validação logo depois da captura (#86). */
+  validacao?: ValidacaoFoto;
+}
+
+export interface ValidacaoFoto {
+  situacao: SituacaoPreValidacao;
+  /** validacao_token da API; null = sem análise (a foto vai para o worker). */
+  token: string | null;
+  /** Reprovada e o condutor tocou em "Usar assim mesmo" (a gestão confere). */
+  usadaAssimMesmo?: boolean;
 }
 
 export interface Rascunho {
@@ -23,6 +34,8 @@ export interface Rascunho {
   respostas: Record<string, SimNao>;
   itensNok: string[];
   fotos: Record<string, FotoCapturada>;
+  /** Pré-validações reprovadas até o envio (só a contagem vai para a auditoria). */
+  preValidacoesReprovadas: number;
 }
 
 export function novoRascunho(
@@ -38,6 +51,7 @@ export function novoRascunho(
     respostas: {},
     itensNok: [],
     fotos: {},
+    preValidacoesReprovadas: 0,
   };
 }
 
@@ -117,6 +131,7 @@ export function dadosDoEnvio(r: Rascunho, modelo: Pick<ModeloCampo, 'fotos'>) {
       respostas: Object.entries(r.respostas).map(([item, valor]) => ({ item, valor })),
       itens_nok: r.itensNok,
       realizado_em: r.realizadoEm,
+      pre_validacoes_reprovadas: r.preValidacoesReprovadas,
       fotos: fotos.map((f) => ({
         posicao: f.posicao,
         sha256: f.sha256,
@@ -124,6 +139,7 @@ export function dadosDoEnvio(r: Rascunho, modelo: Pick<ModeloCampo, 'fotos'>) {
         capturada_em: f.capturadaEm,
         latitude: f.latitude,
         longitude: f.longitude,
+        ...(f.validacao?.token ? { validacao_token: f.validacao.token } : {}),
       })),
     },
     arquivos: fotos.map((f) => f.blob),

@@ -6,6 +6,7 @@ import { getLogtoConfig } from '../../logto';
 import { sessaoSimuladaAtiva } from '../../sessao';
 import { ApiError } from '../../usuarios/api';
 import { urlDaApi } from '../../usuarios/cliente';
+import { preValidacaoSchema, type PreValidacao } from './pre-validacao';
 
 export { ApiError };
 
@@ -25,6 +26,11 @@ export const modeloSchema = z
     nome: z.string(),
     fotos: z.array(
       z.object({
+        /** checklist_fotos_exigidas.id (foto_exigida_id da pré-validação). */
+        id: z
+          .string()
+          .nullish()
+          .transform((v) => v ?? null),
         posicao: z.string(),
         rotulo: z.string(),
         instrucao: z.string(),
@@ -149,6 +155,13 @@ export class ChecklistCampoApi {
       .parse(
         await this.chamar('POST', `/checklists/${encodeURIComponent(checklistId)}/fotos`, form),
       );
+  }
+
+  /** #86: análise da foto logo depois da captura (nada é gravado). */
+  async preValidarFoto(form: FormData): Promise<PreValidacao> {
+    return preValidacaoSchema.parse(
+      await this.chamar('POST', '/checklists/fotos/pre-validacao', form),
+    );
   }
 
   async corrigirKm(checklistId: string, km: number, fonte: 'ia' | 'condutor') {
