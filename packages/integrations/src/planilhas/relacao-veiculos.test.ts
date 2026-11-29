@@ -151,6 +151,25 @@ describe('importarRelacaoVeiculos', () => {
     ]);
     expect(r.validos[0]).toMatchObject({ marca: 'Fiat', modelo: 'Strada', ano: 2024 });
     expect(r.erros[0]!.mensagens[0]).toMatch(/^ano:/);
+    expect(r.avisos).toEqual([]);
+  });
+
+  it('coluna desconhecida do cabeçalho vira aviso, não erro', () => {
+    const r = importarRelacaoVeiculos([
+      {
+        nome: 'Amazonia',
+        linhas: [
+          [...CAB, null, 'Observação', 'PLACA'],
+          ['TST9Z97', 'Sorriso - Comercial', 'X', null, null, 'Propria', null, null, 'oi', 'Y'],
+        ],
+      },
+    ]);
+    expect(r.erros).toEqual([]);
+    expect(r.validos.map((v) => v.placa)).toEqual(['TST9Z97']);
+    expect(r.avisos).toEqual([
+      'coluna ignorada: "Observação" (aba Amazonia)',
+      'coluna ignorada: "PLACA" (aba Amazonia)',
+    ]);
   });
 
   it('aba sem cabeçalho, aba de outra empresa e coluna obrigatória ausente', () => {

@@ -36,6 +36,14 @@ describe('menuGestao', () => {
     expect(hrefs('admin_ti')).not.toContain('/pessoas-senhas');
   });
 
+  it('Integrações só para quem importa (veiculos:editar ou integracoes:gerir)', () => {
+    expect(hrefs('gestao_frota')).toContain('/importacao');
+    expect(hrefs('admin_ti')).toContain('/importacao');
+    expect(hrefs('diretoria')).not.toContain('/importacao');
+    expect(hrefs('gestor_filial')).not.toContain('/importacao');
+    expect(hrefs('financeiro')).not.toContain('/importacao');
+  });
+
   it('Cadastro para a gestão de frota e o gestor de filial (pelo papel)', () => {
     expect(hrefs('gestao_frota')).toContain('/cadastro');
     expect(hrefs('gestor_filial')).toContain('/cadastro');
@@ -104,8 +112,19 @@ describe('itemAtivo', () => {
     expect(itemAtivo('/campo', itens)).toBe('/campo');
     expect(itemAtivo('/campoX', itens)).toBeUndefined();
   });
-  it('menu do campo tem 4 itens', () => {
-    expect(MENU_CAMPO).toHaveLength(4);
+  it('menu do campo: 5 abas fixas, sem "Peguei/devolvi"; Postos, Chamados e Cadastro travam', () => {
+    expect(MENU_CAMPO.map((i) => i.href)).toEqual([
+      '/campo',
+      '/campo/checklist',
+      '/campo/postos',
+      '/campo/chamado',
+      '/campo/cadastro',
+    ]);
+    expect(MENU_CAMPO.filter((i) => i.travavel).map((i) => i.rotulo)).toEqual([
+      'Postos',
+      'Chamados',
+      'Cadastro',
+    ]);
   });
 });
 

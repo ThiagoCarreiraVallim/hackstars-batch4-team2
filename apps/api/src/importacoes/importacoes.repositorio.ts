@@ -315,6 +315,11 @@ export class ImportacoesRepositorioDrizzle extends ImportacoesRepositorio {
           area = s!.id;
           areas.set(l.area, area);
         }
+        // só o que veio: reimportar o realizado não apaga o previsto (e vice-versa)
+        const valores = {
+          ...(l.previsto !== null && { previsto: l.previsto }),
+          ...(l.realizado !== null && { realizado: l.realizado }),
+        };
         const [gravada] = await tx
           .insert(orcamentos)
           .values({
@@ -324,9 +329,10 @@ export class ImportacoesRepositorioDrizzle extends ImportacoesRepositorio {
             categoria: l.categoria,
             origem: l.origem,
             competencia: l.competencia,
-            previsto: l.previsto,
+            ...valores,
             importacaoId,
             atualizadoPor: atorId,
+            simulado: false,
             criadoEm: agora,
             atualizadoEm: agora,
           })
@@ -338,7 +344,13 @@ export class ImportacoesRepositorioDrizzle extends ImportacoesRepositorio {
               orcamentos.origem,
               orcamentos.competencia,
             ],
-            set: { previsto: l.previsto, importacaoId, atualizadoPor: atorId, atualizadoEm: agora },
+            set: {
+              ...valores,
+              importacaoId,
+              simulado: false,
+              atualizadoPor: atorId,
+              atualizadoEm: agora,
+            },
           })
           .returning({ novo: sql<boolean>`(xmax = 0)` });
         if (gravada?.novo) r.criados++;

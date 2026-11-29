@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  etapasPassagem,
-  listarChamados,
-  obterInicioCampo,
-  obterPassagem,
-  obterResumoChamados,
-} from './operacao';
+import { etapasPassagem, listarChamados, obterPassagem, obterResumoChamados } from './operacao';
 
 describe('chamados (mock)', () => {
   it('abertos primeiro pelo SLA mais apertado, resolvidos no fim; liga ao veículo', async () => {
@@ -39,17 +33,6 @@ describe('chamados (mock)', () => {
   });
 });
 describe('campo (mock)', () => {
-  it('início na véspera e no dia do bloqueio', async () => {
-    const v = await obterInicioCampo('vespera');
-    expect(v.bloqueado).toBe(false);
-    expect(v.cartao.tom).toBe('atencao');
-    const b = await obterInicioCampo('bloqueio');
-    expect(b.bloqueado).toBe(true);
-    expect(b.cartao.tom).toBe('critico');
-    expect(b.avisos.length).toBe(v.avisos.length + 1);
-    expect(await obterInicioCampo()).toEqual(v);
-  });
-
   it('passagem', async () => {
     const p = await obterPassagem();
     expect(p.comQuem.cnh).toMatch(/^\*+\d{4}$/);

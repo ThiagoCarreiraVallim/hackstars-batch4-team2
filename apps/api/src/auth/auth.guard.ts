@@ -66,9 +66,11 @@ export class AuthGuard implements CanActivate {
 
     // TODO(RBAC): por enquanto só as rotas com @ExigeEscopo checam permissão. Quando houver
     // RBAC geral, marcar o escopo em cada controller (ROLE_SCOPES de @frota/auth).
-    const escopo = this.reflector.getAllAndOverride<Scope | undefined>(ESCOPO, alvos);
-    if (escopo && !can({ scopes: req.usuario.escopos, roles: req.usuario.papeis }, escopo)) {
-      throw new ForbiddenException(`Seu perfil não tem a permissão ${escopo}.`);
+    const escopo = this.reflector.getAllAndOverride<Scope | Scope[] | undefined>(ESCOPO, alvos);
+    const aceitos = escopo === undefined ? [] : Array.isArray(escopo) ? escopo : [escopo];
+    const quem = { scopes: req.usuario.escopos, roles: req.usuario.papeis };
+    if (aceitos.length > 0 && !aceitos.some((e) => can(quem, e))) {
+      throw new ForbiddenException(`Seu perfil não tem a permissão ${aceitos.join(' ou ')}.`);
     }
     return true;
   }

@@ -7,6 +7,8 @@ import { podeGerirWhatsapp, type Sessao } from './sessao';
 /** Ícone do item na sidebar (o componente lucide é escolhido em components/casca). */
 export type IconeMenu =
   | 'painel'
+  | 'gastos'
+  | 'bloqueios'
   | 'veiculos'
   | 'cadastro'
   | 'usuarios'
@@ -29,7 +31,8 @@ export interface ItemMenuGestao extends NavItem {
 }
 
 interface ItemMenu extends ItemMenuGestao {
-  escopo?: Scope;
+  /** Com lista, basta ter qualquer um dos escopos. */
+  escopo?: Scope | readonly Scope[];
   /** Papéis que veem o item mesmo sem o escopo. */
   papeis?: Role[];
   whatsapp?: boolean;
@@ -40,6 +43,20 @@ const MENU_GESTAO: ItemMenu[] = [
     href: '/painel',
     rotulo: 'Painel',
     icone: 'painel',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/gastos/total',
+    rotulo: 'Gastos',
+    icone: 'gastos',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/bloqueios',
+    rotulo: 'Bloqueios',
+    icone: 'bloqueios',
     secao: 'Visão geral',
     escopo: 'painel:ler',
   },
@@ -119,7 +136,7 @@ const MENU_GESTAO: ItemMenu[] = [
     rotulo: 'Integrações',
     icone: 'integracoes',
     secao: 'Dados e sistema',
-    escopo: 'painel:ler',
+    escopo: ['veiculos:editar', 'integracoes:gerir'],
   },
   {
     href: '/usuarios',
@@ -143,12 +160,16 @@ export function hrefConfiguracoes(sessao: Sessao | null): string | null {
   return podeGerirWhatsapp(sessao) ? '/configuracoes/whatsapp' : null;
 }
 
+function temEscopo(sessao: Sessao | null, escopo: ItemMenu['escopo']): boolean {
+  if (!escopo) return true;
+  const lista: readonly Scope[] = typeof escopo === 'string' ? [escopo] : escopo;
+  return lista.some((e) => can(sessao, e));
+}
+
 export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
   const visivel = (i: ItemMenu) =>
-    !i.escopo ||
-    can(sessao, i.escopo) ||
-    (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false);
+    temEscopo(sessao, i.escopo) || (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false);
   return MENU_GESTAO.filter((i) => (i.whatsapp ? config : visivel(i))).map(
     ({ href, rotulo, icone, secao, whatsapp }) => ({
       href: whatsapp ? config! : href,
@@ -182,11 +203,21 @@ export function itemAtivo(caminho: string, itens: NavItem[]): string | undefined
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
-export const MENU_CAMPO: NavItem[] = [
-  { href: '/campo', rotulo: 'Início', icone: '⌂' },
-  { href: '/campo/checklist', rotulo: 'Checklist', icone: '✓' },
-  { href: '/campo/passagem', rotulo: 'Peguei/devolvi', icone: '⇆' },
-  { href: '/campo/chamado', rotulo: 'Chamados', icone: '✉' },
+/** Ícone da aba do /campo (o componente lucide é escolhido em components/campo/abas-campo). */
+export type IconeCampo = 'inicio' | 'checklist' | 'postos' | 'chamados' | 'cadastro';
+
+export interface ItemMenuCampo extends NavItem {
+  icone: IconeCampo;
+  /** Trava com o veículo bloqueado ou em aprovação (C2); a rota também redireciona. */
+  travavel: boolean;
+}
+
+export const MENU_CAMPO: ItemMenuCampo[] = [
+  { href: '/campo', rotulo: 'Início', icone: 'inicio', travavel: false },
+  { href: '/campo/checklist', rotulo: 'Checklist', icone: 'checklist', travavel: false },
+  { href: '/campo/postos', rotulo: 'Postos', icone: 'postos', travavel: true },
+  { href: '/campo/chamado', rotulo: 'Chamados', icone: 'chamados', travavel: true },
+  { href: '/campo/cadastro', rotulo: 'Cadastro', icone: 'cadastro', travavel: true },
 ];
 
 /** Tela inicial pelo papel: só condutor vai para o PWA (/campo); o resto, para o painel. */
