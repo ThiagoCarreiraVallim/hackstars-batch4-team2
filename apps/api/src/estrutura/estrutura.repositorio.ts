@@ -80,6 +80,7 @@ export class EstruturaRepositorioDrizzle extends EstruturaRepositorio {
         nome: filiais.nome,
         cidade: filiais.cidade,
         uf: filiais.uf,
+        unidadePrime: filiais.unidadePrime,
         veiculos: contar('veiculos', 'filial_id', 'filiais'),
         simulado: filiais.simulado,
         criadoEm: filiais.criadoEm,

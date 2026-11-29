@@ -1,6 +1,11 @@
 // Normalização dos textos livres das planilhas do cliente (caixa, acento, abreviações).
 // Tabelas pequenas e explícitas: grafia nova = linha nova aqui + teste.
-import type { ContratoTipo, DepartamentoCodigo, EmpresaCodigo } from '@frota/domain';
+import {
+  UNIDADES_INEXISTENTES,
+  type ContratoTipo,
+  type DepartamentoCodigo,
+  type EmpresaCodigo,
+} from '@frota/domain';
 import type { Celula } from './xlsx';
 
 /** "  Serviços  CORPORATIVO " → "servicos corporativo". */
@@ -63,6 +68,23 @@ export function normalizarDepartamento(valor: string): DepartamentoCodigo | null
   const k = chave(valor);
   return k in DEPARTAMENTOS ? DEPARTAMENTOS[k] : undefined;
 }
+
+/**
+ * Código da unidade: primeiro bloco antes de espaço ou hífen, maiúsculo.
+ * "X01 - SERVICOS", "x01  servicos" e "X01-SERV" → "X01". Vazio → "".
+ */
+export function codigoUnidade(unidade: string): string {
+  return texto(unidade)
+    .replace(/^[\s\-–]+/, '')
+    .split(/[\s\-–]+/)[0]!
+    .toUpperCase();
+}
+
+/**
+ * Unidades que não existem (decisão do cliente; a lista fica em @frota/domain): linha com uma
+ * delas é ignorada com aviso.
+ */
+export const CODIGOS_UNIDADE_INEXISTENTE: ReadonlySet<string> = new Set(UNIDADES_INEXISTENTES);
 
 /** "Locação das Americas", "Trans America", "Alugada (TransAmerica)", "Propia"... */
 export function normalizarContrato(valor: string): ContratoTipo | null {

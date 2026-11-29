@@ -33,6 +33,7 @@ export const THIAGO: LinhaPessoa = {
   cnh: '06677889900',
   cnhValidade: new Date('2030-08-15T00:00:00Z'),
   filialId: FILIAL_SINOP,
+  departamentoId: null,
   telefone: '5566999990004',
   email: null,
   papel: 'condutor',
