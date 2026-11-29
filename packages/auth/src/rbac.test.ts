@@ -40,6 +40,14 @@ describe('RBAC', () => {
     expect(can({ roles: ['diretoria'] }, 'fechamento:aprovar')).toBe(true);
   });
 
+  it('checklists:aprovar só para gestor de filial e gestão de frota (C2)', () => {
+    expect(can({ roles: ['gestor_filial'] }, 'checklists:aprovar')).toBe(true);
+    expect(can({ roles: ['gestao_frota'] }, 'checklists:aprovar')).toBe(true);
+    for (const role of ROLES.filter((r) => r !== 'gestor_filial' && r !== 'gestao_frota')) {
+      expect(can({ roles: [role] }, 'checklists:aprovar')).toBe(false);
+    }
+  });
+
   it('can() prioriza escopos do access token', () => {
     expect(can({ roles: ['admin_ti'], scopes: ['painel:ler'] }, 'usuarios:gerir')).toBe(false);
     expect(can({ scopes: ['painel:ler'] }, 'painel:ler')).toBe(true);

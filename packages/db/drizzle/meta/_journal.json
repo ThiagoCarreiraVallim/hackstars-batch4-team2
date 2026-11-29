@@ -29,6 +29,55 @@
       "when": 1795892851639,
       "tag": "0003_telefones_pessoa",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795908154756,
+      "tag": "0004_dados_prime",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795908155953,
+      "tag": "0005_origem_dado_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795912836828,
+      "tag": "0006_veiculos_chaves",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795912844258,
+      "tag": "0007_veiculos_chaves_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795918976973,
+      "tag": "0008_validacao_fotos_ia",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795924149381,
+      "tag": "0009_deep_the_executioner",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795926207169,
+      "tag": "0010_concerned_quasimodo",
+      "breakpoints": true
     }
   ]
 }

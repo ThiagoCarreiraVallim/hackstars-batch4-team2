@@ -6,6 +6,7 @@ import {
   CHAMADO_STATUS,
   CHECKLIST_CATEGORIAS,
   CHECKLIST_ITEM_TIPOS,
+  CHECKLIST_PRAZO_SITUACOES,
   COMBUSTIVEIS,
   CONTRATO_TIPOS,
   DEPARTAMENTOS,
@@ -23,8 +24,10 @@ import {
   ORDEM_SERVICO_SITUACOES,
   ORDEM_SERVICO_TIPOS,
   ORIGENS,
+  ORIGENS_DADO,
   PAPEIS,
   PRIORIDADES,
+  PRODUTOS_POSTO,
   REGRA_ESCOPOS,
   REVISAO_SITUACOES,
   SUBUNIDADE_TIPOS,
@@ -33,6 +36,7 @@ import {
   VEICULO_SITUACOES,
   VEICULO_TIPOS,
   VEICULO_USOS,
+  VINCULOS_PRIME,
 } from '@frota/domain';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
@@ -61,6 +65,11 @@ describe('schema do banco × domínio', () => {
     ['checklist_item_tipo', schema.checklistItemTipo.enumValues, CHECKLIST_ITEM_TIPOS],
     ['validacao_ia_situacao', schema.validacaoIaSituacao.enumValues, VALIDACAO_IA_SITUACOES],
     ['revisao_situacao', schema.revisaoSituacao.enumValues, REVISAO_SITUACOES],
+    [
+      'checklist_prazo_situacao',
+      schema.checklistPrazoSituacao.enumValues,
+      CHECKLIST_PRAZO_SITUACOES,
+    ],
     ['subunidade_tipo', schema.subunidadeTipo.enumValues, SUBUNIDADE_TIPOS],
     ['ordem_servico_tipo', schema.ordemServicoTipo.enumValues, ORDEM_SERVICO_TIPOS],
     ['ordem_servico_situacao', schema.ordemServicoSituacao.enumValues, ORDEM_SERVICO_SITUACOES],
@@ -74,6 +83,9 @@ describe('schema do banco × domínio', () => {
     ['veiculo_tipo', schema.veiculoTipo.enumValues, VEICULO_TIPOS],
     ['orcamento_categoria', schema.orcamentoCategoria.enumValues, ORCAMENTO_CATEGORIAS],
     ['orcamento_origem', schema.orcamentoOrigem.enumValues, ORCAMENTO_ORIGENS],
+    ['origem_dado', schema.origemDado.enumValues, ORIGENS_DADO],
+    ['vinculo_prime', schema.vinculoPrime.enumValues, VINCULOS_PRIME],
+    ['produto_posto', schema.produtoPosto.enumValues, PRODUTOS_POSTO],
   ])('enum %s igual ao domínio', (_nome, banco, dominio) => {
     expect(banco).toEqual([...dominio]);
   });

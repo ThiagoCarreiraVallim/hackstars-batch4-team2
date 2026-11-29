@@ -19,6 +19,8 @@ import {
   filiais,
   multas,
   orcamentos,
+  postos,
+  precosPostos,
   regrasAbastecimento,
   revisoesProgramadas,
   subunidades,
@@ -27,6 +29,8 @@ import {
   veiculos,
 } from './schema';
 import { SEMENTE_PADRAO, gerarSeed } from './seed';
+import { aplicarSeedChecklistSemanal } from './seed-checklist-semanal';
+import { aplicarSeedCotas } from './seed-cotas';
 
 const excluded = (coluna: string) => sqlTag.raw(`excluded."${coluna}"`);
 
@@ -38,16 +42,34 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
     await tx
       .insert(filiais)
       .values(dados.filiais)
-      .onConflictDoUpdate({ target: filiais.id, set: { empresaId: excluded('empresa_id') } });
+      .onConflictDoUpdate({
+        target: filiais.id,
+        set: {
+          empresaId: excluded('empresa_id'),
+          unidadePrime: excluded('unidade_prime'),
+          origemDado: excluded('origem_dado'),
+        },
+      });
     await tx.insert(departamentos).values(dados.departamentos).onConflictDoNothing();
-    await tx.insert(subunidades).values(dados.subunidades).onConflictDoNothing();
+    await tx
+      .insert(subunidades)
+      .values(dados.subunidades)
+      .onConflictDoUpdate({ target: subunidades.id, set: { origemDado: excluded('origem_dado') } });
     // condutores e veículos de seeds antigos ganham as colunas novas (telefone, cartão...)
     await tx
       .insert(condutores)
       .values(dados.condutores)
       .onConflictDoUpdate({
         target: condutores.id,
-        set: { telefone: excluded('telefone'), papel: excluded('papel') },
+        set: {
+          telefone: excluded('telefone'),
+          papel: excluded('papel'),
+          codigoPrime: excluded('codigo_prime'),
+          empresaId: excluded('empresa_id'),
+          cargo: excluded('cargo'),
+          cnhCategoria: excluded('cnh_categoria'),
+          origemDado: excluded('origem_dado'),
+        },
       });
     // o trigger da migração 0003 já cria o principal a partir de condutores.telefone;
     // aqui entram os extras (e o principal de bancos sem o trigger)
@@ -67,6 +89,15 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
           empresaId: excluded('empresa_id'),
           uso: excluded('uso'),
           tipo: excluded('tipo'),
+          codigoPrime: excluded('codigo_prime'),
+          centroCustoId: excluded('centro_custo_id'),
+          vinculoPrime: excluded('vinculo_prime'),
+          tipoPrime: excluded('tipo_prime'),
+          prefixo: excluded('prefixo'),
+          saldoContratado: excluded('saldo_contratado'),
+          saldoRestante: excluded('saldo_restante'),
+          primeAtualizadoEm: excluded('prime_atualizado_em'),
+          origemDado: excluded('origem_dado'),
         },
       });
     await tx.insert(contratos).values(dados.contratos).onConflictDoNothing();
@@ -79,11 +110,29 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
       .values(dados.checklistFotosExigidas)
       .onConflictDoNothing();
     await tx.insert(checklists).values(dados.checklists).onConflictDoNothing();
-    await tx.insert(abastecimentos).values(dados.abastecimentos).onConflictDoNothing();
+    await tx.insert(postos).values(dados.postos).onConflictDoNothing();
+    await tx.insert(precosPostos).values(dados.precosPostos).onConflictDoNothing();
+    await tx
+      .insert(abastecimentos)
+      .values(dados.abastecimentos)
+      .onConflictDoUpdate({
+        target: abastecimentos.id,
+        set: {
+          postoId: excluded('posto_id'),
+          precoLitro: excluded('preco_litro'),
+          kmAnterior: excluded('km_anterior'),
+          produtoPrime: excluded('produto_prime'),
+          tipoVendaPrime: excluded('tipo_venda_prime'),
+          emissaoCo2Kg: excluded('emissao_co2_kg'),
+          origemDado: excluded('origem_dado'),
+        },
+      });
     await tx.insert(chamados).values(dados.chamados).onConflictDoNothing();
     await tx.insert(multas).values(dados.multas).onConflictDoNothing();
     await tx.insert(revisoesProgramadas).values(dados.revisoesProgramadas).onConflictDoNothing();
     await tx.insert(orcamentos).values(dados.orcamentos).onConflictDoNothing();
+    await aplicarSeedChecklistSemanal(tx, dados);
+    await aplicarSeedCotas(tx);
     await tx.insert(auditLog).values({
       atorId: 'seed',
       acao: 'seed.executado',

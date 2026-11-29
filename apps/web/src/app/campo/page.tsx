@@ -1,4 +1,12 @@
-import { Card, SelectField, StatusBadge, buttonClassName, cx, type LinkComponent } from '@frota/ui';
+import {
+  Secao,
+  SelectField,
+  StatusBadge,
+  cx,
+  type LinkComponent,
+  buttonVariants,
+  cn,
+} from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ModalQrVeiculo } from '@/components/modal-qr';
@@ -39,7 +47,7 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
         />
       )}
       <nav aria-label="Cenário da demonstração" className="flex items-center gap-2 text-sm">
-        <span className="text-muted">Demo</span>
+        <span className="text-muted-foreground">Demo</span>
         {(['vespera', 'bloqueio'] as const).map((c) => (
           <Link
             key={c}
@@ -49,7 +57,7 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
               'inline-flex min-h-11 items-center rounded-full border px-3 font-semibold',
               c === cenario
                 ? 'border-primary bg-primary text-white'
-                : 'border-border bg-white text-muted',
+                : 'border-border bg-white text-muted-foreground',
             )}
           >
             {c === 'vespera' ? '26/11 véspera' : '28/11 bloqueio'}
@@ -59,15 +67,17 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
 
       <div>
         <h1 className="text-2xl font-bold text-ink">Olá, {d.condutor.primeiroNome}</h1>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           {d.condutor.filial} · {d.condutor.departamento} · {d.dataTexto}
         </p>
       </div>
 
-      <Card className="flex flex-col gap-3 p-4">
-        <span className="text-sm font-semibold text-muted">Seu veículo nesta semana</span>
+      <Secao className="flex flex-col gap-3 p-4">
+        <span className="text-sm font-semibold text-muted-foreground">
+          Seu veículo nesta semana
+        </span>
         <span className="text-2xl font-bold text-ink">{d.veiculo.placa}</span>
-        <span className="text-sm text-muted">
+        <span className="text-sm text-muted-foreground">
           {d.veiculo.descricao} · {formatarKm(d.veiculo.km)}
         </span>
         <div
@@ -84,12 +94,12 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
           </span>
           <span className="text-sm text-foreground">{d.cartao.texto}</span>
         </div>
-      </Card>
+      </Secao>
 
       <Link
         href={urlInicio(cenario, { qr: 'mirar' })}
         scroll={false}
-        className={buttonClassName('accent', 'min-h-16 w-full flex-col gap-0 text-base')}
+        className={cn(buttonVariants(), 'min-h-16 w-full flex-col gap-0 text-base')}
       >
         Escanear QR e fazer checklist
         <span className="text-xs font-normal">
@@ -98,15 +108,18 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
       </Link>
 
       {d.bloqueado && !emergencia && (
-        <Link href={`${base}&emergencia=pedir`} className={buttonClassName('ghost', 'w-full')}>
+        <Link
+          href={`${base}&emergencia=pedir`}
+          className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
+        >
           Longe da filial? Pedir liberação de emergência
         </Link>
       )}
 
       {emergencia === 'pedir' && (
-        <Card className="flex flex-col gap-3 p-4">
+        <Secao className="flex flex-col gap-3 p-4">
           <h2 className="font-bold text-ink">Liberação de emergência</h2>
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             Para quando você está longe da filial e precisa abastecer agora. Vale para um
             abastecimento; o checklist continua pendente.
           </p>
@@ -132,31 +145,36 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
                 { valor: '60', rotulo: 'Até 60 L' },
               ]}
             />
-            <p className="text-sm text-muted">Local pelo GPS: MT-220, a 38 km de Sinop</p>
-            <button type="submit" className={buttonClassName('primary', 'w-full')}>
+            <p className="text-sm text-muted-foreground">
+              Local pelo GPS: MT-220, a 38 km de Sinop
+            </p>
+            <button type="submit" className={cn(buttonVariants(), 'w-full')}>
               Enviar pedido para Carla Mendes
             </button>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground">
               Gestora da filial Sinop · aprova com um toque no WhatsApp
             </p>
           </form>
-        </Card>
+        </Secao>
       )}
 
       {emergencia === 'enviado' && (
-        <Card className="flex flex-col gap-2 p-4" role="status">
+        <Secao className="flex flex-col gap-2 p-4" role="status">
           <StatusBadge tom="info">Pedido enviado às 07:52</StatusBadge>
           <p className="text-sm">
             Carla Mendes recebeu no WhatsApp. A resposta chega aqui e por mensagem.
           </p>
-          <Link href={`${base}&emergencia=aprovado`} className={buttonClassName('ghost', 'w-full')}>
+          <Link
+            href={`${base}&emergencia=aprovado`}
+            className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
+          >
             Simular aprovação da gestora (demonstração)
           </Link>
-        </Card>
+        </Secao>
       )}
 
       {emergencia === 'aprovado' && (
-        <Card className="flex flex-col gap-2 p-4" role="status">
+        <Secao className="flex flex-col gap-2 p-4" role="status">
           <StatusBadge tom="sucesso">Liberado no Prime: 1 abastecimento até 40 L</StatusBadge>
           <p className="text-sm">
             Vale até 18:00 de hoje. Aprovado por Carla Mendes às 07:55 e registrado na auditoria.
@@ -164,34 +182,38 @@ export default async function CampoPage({ searchParams }: { searchParams: Promis
           <p className="text-sm font-semibold text-atencao">
             O checklist continua pendente. Faça assim que parar num lugar seguro.
           </p>
-          <Link href={base} className={buttonClassName('primary', 'w-full')}>
+          <Link href={base} className={cn(buttonVariants(), 'w-full')}>
             Entendi
           </Link>
-        </Card>
+        </Secao>
       )}
 
-      <Card className="p-4">
+      <Secao className="p-4">
         <h2 className="mb-2 font-bold text-ink">Avisos do checklist</h2>
         <ul className="flex flex-col divide-y divide-border">
           {d.avisos.map((a) => (
             <li key={a.titulo} className="py-2">
               <span className="block text-sm font-semibold">{a.titulo}</span>
-              <span className="text-xs text-muted">{a.meta}</span>
+              <span className="text-xs text-muted-foreground">{a.meta}</span>
             </li>
           ))}
         </ul>
-      </Card>
+      </Secao>
 
       <div className="grid grid-cols-2 gap-3">
         <Link
           href="/campo/passagem"
-          className={buttonClassName('ghost', 'min-h-16 flex-col gap-0')}
+          className={cn(buttonVariants({ variant: 'outline' }), 'min-h-16 flex-col gap-0')}
         >
           Peguei ou devolvi
-          <span className="text-xs font-normal text-muted">início e fim do uso</span>
+          <span className="text-xs font-normal text-muted-foreground">início e fim do uso</span>
         </Link>
-        <Link href="/campo/chamado" className={buttonClassName('ghost', 'min-h-16 flex-col gap-0')}>
-          Abrir chamado<span className="text-xs font-normal text-muted">{d.chamadoAberto}</span>
+        <Link
+          href="/campo/chamado"
+          className={cn(buttonVariants({ variant: 'outline' }), 'min-h-16 flex-col gap-0')}
+        >
+          Abrir chamado
+          <span className="text-xs font-normal text-muted-foreground">{d.chamadoAberto}</span>
         </Link>
       </div>
     </>

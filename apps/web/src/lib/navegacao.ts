@@ -4,22 +4,119 @@ import { can, type Scope } from '@frota/auth';
 import type { NavItem } from '@frota/ui';
 import { podeGerirWhatsapp, type Sessao } from './sessao';
 
-interface ItemMenu extends NavItem {
+/** Ícone do item na sidebar (o componente lucide é escolhido em components/casca). */
+export type IconeMenu =
+  | 'painel'
+  | 'veiculos'
+  | 'usuarios'
+  | 'integracoes'
+  | 'precos-rede'
+  | 'fechamento'
+  | 'conciliacao'
+  | 'chamados'
+  | 'antes-depois'
+  | 'telao'
+  | 'relatorios'
+  | 'configuracoes';
+
+export const SECOES_MENU = ['Visão geral', 'Operação', 'Financeiro', 'Dados e sistema'] as const;
+export type SecaoMenu = (typeof SECOES_MENU)[number];
+
+export interface ItemMenuGestao extends NavItem {
+  icone: IconeMenu;
+  secao: SecaoMenu;
+}
+
+interface ItemMenu extends ItemMenuGestao {
   escopo?: Scope;
   whatsapp?: boolean;
 }
 
 const MENU_GESTAO: ItemMenu[] = [
-  { href: '/painel', rotulo: 'Painel', icone: '▦', escopo: 'painel:ler' },
-  { href: '/veiculos', rotulo: 'Veículos', icone: '⛟', escopo: 'veiculos:ler' },
-  { href: '/usuarios', rotulo: 'Usuários', icone: '☺', escopo: 'usuarios:gerir' },
-  { href: '/importacao', rotulo: 'Integrações', icone: '⇅', escopo: 'painel:ler' },
-  { href: '/fechamento', rotulo: 'Fechamento mensal', icone: '▤', escopo: 'fechamento:gerar' },
-  { href: '/conciliacao', rotulo: 'Conciliação de km', icone: '⇄', escopo: 'painel:ler' },
-  { href: '/chamados', rotulo: 'Chamados', icone: '✉', escopo: 'chamados:gerir' },
-  { href: '/antes-depois', rotulo: 'Antes × Depois', icone: '◐', escopo: 'painel:ler' },
-  { href: '/telao', rotulo: 'Telão da demo', icone: '▣', escopo: 'painel:ler' },
-  { href: '/configuracoes', rotulo: 'Configurações', icone: '⚙', whatsapp: true },
+  {
+    href: '/painel',
+    rotulo: 'Painel',
+    icone: 'painel',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/antes-depois',
+    rotulo: 'Antes × Depois',
+    icone: 'antes-depois',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/telao',
+    rotulo: 'Telão da demo',
+    icone: 'telao',
+    secao: 'Visão geral',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/veiculos',
+    rotulo: 'Veículos',
+    icone: 'veiculos',
+    secao: 'Operação',
+    escopo: 'veiculos:ler',
+  },
+  {
+    href: '/chamados',
+    rotulo: 'Chamados',
+    icone: 'chamados',
+    secao: 'Operação',
+    escopo: 'chamados:gerir',
+  },
+  {
+    href: '/conciliacao',
+    rotulo: 'Conciliação de km',
+    icone: 'conciliacao',
+    secao: 'Operação',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/relatorios',
+    rotulo: 'Relatórios',
+    icone: 'relatorios',
+    secao: 'Financeiro',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/fechamento',
+    rotulo: 'Fechamento mensal',
+    icone: 'fechamento',
+    secao: 'Financeiro',
+    escopo: 'fechamento:gerar',
+  },
+  {
+    href: '/precos-rede',
+    rotulo: 'Preços da rede',
+    icone: 'precos-rede',
+    secao: 'Financeiro',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/importacao',
+    rotulo: 'Integrações',
+    icone: 'integracoes',
+    secao: 'Dados e sistema',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/usuarios',
+    rotulo: 'Usuários',
+    icone: 'usuarios',
+    secao: 'Dados e sistema',
+    escopo: 'usuarios:gerir',
+  },
+  {
+    href: '/configuracoes',
+    rotulo: 'Configurações',
+    icone: 'configuracoes',
+    secao: 'Dados e sistema',
+    whatsapp: true,
+  },
 ];
 
 /** Configurações: regras e cadastros (veiculos:editar) e/ou WhatsApp (TI e gestão de frota). */
@@ -28,11 +125,32 @@ export function hrefConfiguracoes(sessao: Sessao | null): string | null {
   return podeGerirWhatsapp(sessao) ? '/configuracoes/whatsapp' : null;
 }
 
-export function menuGestao(sessao: Sessao | null): NavItem[] {
+export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
   return MENU_GESTAO.filter((i) => (i.whatsapp ? config : !i.escopo || can(sessao, i.escopo))).map(
-    ({ href, rotulo, icone, whatsapp }) => ({ href: whatsapp ? config! : href, rotulo, icone }),
+    ({ href, rotulo, icone, secao, whatsapp }) => ({
+      href: whatsapp ? config! : href,
+      rotulo,
+      icone,
+      secao,
+    }),
   );
+}
+
+/** Agrupa o menu nas seções da sidebar, na ordem de SECOES_MENU, sem seção vazia. */
+export function agruparMenu(
+  itens: ItemMenuGestao[],
+): { secao: SecaoMenu; itens: ItemMenuGestao[] }[] {
+  return SECOES_MENU.map((secao) => ({
+    secao,
+    itens: itens.filter((i) => i.secao === secao),
+  })).filter((g) => g.itens.length > 0);
+}
+
+/** Título da página atual pelo menu (para o cabeçalho); fora do menu, `padrao`. */
+export function tituloDaPagina(caminho: string, itens: NavItem[], padrao = 'FrotAI'): string {
+  const ativo = itemAtivo(caminho, itens);
+  return itens.find((i) => i.href === ativo)?.rotulo ?? padrao;
 }
 
 /** href do menu que corresponde ao caminho atual (prefixo mais longo). */

@@ -49,6 +49,11 @@ Exceções da guarda (lista em `check-tests-lib.mjs › ALLOWLIST`):
 | `schema.ts`, `schemas.ts`, `schema(s)/**`, `*.schema.ts`                                               | schema declarativo (zod/Drizzle)       |
 | `*.cli.ts`                                                                                             | entrypoint de CLI: só lê env e faz I/O |
 | `__fixtures__/`, `__mocks__/`                                                                          | dados de teste                         |
+| `packages/ui/src/components/ui/**`                                                                     | código gerado pelo CLI do shadcn/ui    |
+
+Componentes próprios do `packages/ui` (`KpiCard`, `ChartCard`, `FiltroBar`, gráficos) e a casca
+do web (`AppSidebar`, `SiteHeader`) **têm** teste. Mexeu num arquivo gerado do shadcn? Prefira
+embrulhar num componente próprio, com teste.
 
 Regra prática: lógica fora dessas exceções. Se um `page.tsx` cresceu, extraia a lógica para
 `src/lib/` e teste lá. **Nunca use `git commit --no-verify`.**

@@ -113,10 +113,29 @@ export const CHECKLIST_ITEM_TIPOS = [
   'foto',
   'assinatura',
 ] as const;
-/** Conferência automática da foto contra a foto-modelo. */
-export const VALIDACAO_IA_SITUACOES = ['pendente', 'aprovada', 'recusada'] as const;
+/** Conferência automática da foto (F03). `alerta` = aceita, mas a gestão confere. */
+export const VALIDACAO_IA_SITUACOES = ['pendente', 'aprovada', 'alerta', 'recusada'] as const;
 /** R10/F15: nada vira registro oficial sem a revisão de uma pessoa. */
 export const REVISAO_SITUACOES = ['pendente', 'aprovado', 'recusado'] as const;
+/**
+ * F04/C2: como o checklist semanal entrou em relação ao prazo (sexta 17h). Fora do prazo fica
+ * `em_aprovacao` e vira `aprovado_automatico` em 10 min (ou `aprovado_gestor` antes disso).
+ * Independe da revisão R10 (`REVISAO_SITUACOES`).
+ */
+export const CHECKLIST_PRAZO_SITUACOES = [
+  'no_prazo',
+  'em_aprovacao',
+  'aprovado_automatico',
+  'aprovado_gestor',
+] as const;
+/** F04/C2: status do checklist semanal de um veículo, calculado na hora da leitura. */
+export const CHECKLIST_SEMANA_STATUS = [
+  'entregue',
+  'pendente',
+  'vence_24h',
+  'em_aprovacao',
+  'bloqueado',
+] as const;
 export const SUBUNIDADE_TIPOS = [
   'regional',
   'filial',
@@ -167,6 +186,25 @@ export const ORCAMENTO_CATEGORIAS = [
 ] as const;
 /** Quem lança o valor: cartão Prime (gestão de frota), financeiro local ou locadora. */
 export const ORCAMENTO_ORIGENS = ['cartao_prime', 'financeiro_local', 'locadora'] as const;
+/**
+ * De onde veio o dado, além do booleano `simulado`: cadastro feito no sistema (tela, API,
+ * agente), seed simulado ou export do Prime já pseudonimizado (importar:prime). O valor
+ * `prime_anonimizado` ficou da 1ª versão: é pseudonimização (LGPD art. 13 §4), não anonimização.
+ */
+export const ORIGENS_DADO = ['sistema', 'simulado', 'prime_anonimizado'] as const;
+/** Vínculo do veículo no Prime (`vloc_veiculo`); `INDISPONIVEL` vira null. */
+export const VINCULOS_PRIME = ['proprio', 'locado', 'emprestado'] as const;
+/** Produtos com preço na tabela da rede do Prime (precos_rede). */
+export const PRODUTOS_POSTO = ['gasolina', 'etanol', 'diesel', 'diesel_s10'] as const;
+/** Motivo do bloqueio no Prime (`ParametroBloqueio`), classificado por classificarBloqueioPrime. */
+export const BLOQUEIOS_PRIME = [
+  'media_km',
+  'venda_cancelada',
+  'condutor_nao_autorizado',
+  'combustivel_nao_autorizado',
+  'capacidade_tanque',
+  'outro',
+] as const;
 export const POSICOES_FOTO = [
   'frente',
   'traseira',
@@ -198,11 +236,15 @@ export const departamentoSchema = z.object({
 export const condutorSchema = z.object({
   id,
   nome: z.string().min(1),
-  /** Dado pessoal (LGPD): exibir com mascararCpf. */
-  cpf: z.string().regex(/^\d{11}$/),
+  /** Dado pessoal (LGPD): exibir com mascararCpf. Null = o Prime não tem o CPF. */
+  cpf: z
+    .string()
+    .regex(/^\d{11}$/)
+    .nullable(),
   /** Dado pessoal (LGPD): exibir com mascararCnh. */
   cnh: z.string().regex(/^\d{11}$/),
-  cnhValidade: z.coerce.date(),
+  /** Null = sem validade no cadastro (o Prime usa 01/01/2300 para "sem data"). */
+  cnhValidade: z.coerce.date().nullable(),
   filialId: id,
   ativo: z.boolean(),
 });
@@ -212,7 +254,8 @@ export const veiculoSchema = z.object({
   placa: placaSchema,
   marca: z.string().min(1),
   modelo: z.string().min(1),
-  ano: z.number().int().min(1990).max(2100),
+  /** Ano do modelo; null = o Prime traz "INDISPONIVEL". */
+  ano: z.number().int().min(1950).max(2100).nullable(),
   filialId: id,
   /** Null = sem departamento fixo (a planilha traz "LRV - SEM DEPARTAMENTO FIXO"). */
   departamentoId: id.nullable(),
@@ -320,6 +363,31 @@ export const documentoSchema = z.object({
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
 });
 
+/** Posto da rede credenciada do Prime. Empresa: CNPJ e endereço são públicos (não é LGPD). */
+export const postoSchema = z.object({
+  id,
+  /** Só dígitos. */
+  cnpj: z.string().regex(/^\d{14}$/),
+  nome: z.string().min(1),
+  razaoSocial: z.string().nullable(),
+  endereco: z.string().nullable(),
+  bairro: z.string().nullable(),
+  cidade: z.string().nullable(),
+  uf: z.string().length(2).nullable(),
+  telefone: z.string().nullable(),
+  latitude: z.number().min(-90).max(90).nullable(),
+  longitude: z.number().min(-180).max(180).nullable(),
+  horarioFuncionamento: z.string().nullable(),
+});
+
+/** Preço de um produto num posto, como o posto informou ao Prime em `atualizadoEm`. */
+export const precoPostoSchema = z.object({
+  postoId: id,
+  produto: z.enum(PRODUTOS_POSTO),
+  preco: z.number().positive(),
+  atualizadoEm: dataHora,
+});
+
 export type ContratoTipo = (typeof CONTRATO_TIPOS)[number];
 export type VeiculoSituacao = (typeof VEICULO_SITUACOES)[number];
 export type DepartamentoCodigo = (typeof DEPARTAMENTOS)[number];
@@ -327,6 +395,8 @@ export type EmpresaCodigo = (typeof EMPRESAS)[number];
 export type VeiculoUso = (typeof VEICULO_USOS)[number];
 export type VeiculoTipo = (typeof VEICULO_TIPOS)[number];
 export type OrcamentoCategoria = (typeof ORCAMENTO_CATEGORIAS)[number];
+export type ChecklistPrazoSituacao = (typeof CHECKLIST_PRAZO_SITUACOES)[number];
+export type ChecklistSemanaStatus = (typeof CHECKLIST_SEMANA_STATUS)[number];
 export type Filial = z.infer<typeof filialSchema>;
 export type Departamento = z.infer<typeof departamentoSchema>;
 export type Condutor = z.infer<typeof condutorSchema>;
@@ -345,3 +415,10 @@ export type Combustivel = (typeof COMBUSTIVEIS)[number];
 export type AtendimentoSituacao = (typeof ATENDIMENTO_SITUACOES)[number];
 export type NivelCombustivel = (typeof NIVEIS_COMBUSTIVEL)[number];
 export type RevisaoSituacao = (typeof REVISAO_SITUACOES)[number];
+export type OrigemDado = (typeof ORIGENS_DADO)[number];
+export type AbastecimentoStatus = (typeof ABASTECIMENTO_STATUS)[number];
+export type VinculoPrime = (typeof VINCULOS_PRIME)[number];
+export type ProdutoPosto = (typeof PRODUTOS_POSTO)[number];
+export type BloqueioPrime = (typeof BLOQUEIOS_PRIME)[number];
+export type Posto = z.infer<typeof postoSchema>;
+export type PrecoPosto = z.infer<typeof precoPostoSchema>;

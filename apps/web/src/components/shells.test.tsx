@@ -1,31 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-let caminho = '/veiculos/QBX4F21';
+const caminho = '/campo/checklist';
 vi.mock('next/navigation', () => ({ usePathname: () => caminho }));
 
-const { ShellCampo, ShellGestao } = await import('./shells');
+const { ShellCampo } = await import('./shells');
 
-describe('shells', () => {
-  it('gestão marca o item do caminho atual', () => {
-    const html = renderToStaticMarkup(
-      <ShellGestao
-        nav={[
-          { href: '/painel', rotulo: 'Painel' },
-          { href: '/veiculos', rotulo: 'Veículos' },
-        ]}
-        topo={<span>Ana</span>}
-      >
-        <p>x</p>
-      </ShellGestao>,
-    );
-    expect(html).toMatch(/<a(?=[^>]*href="\/veiculos")(?=[^>]*aria-current="page")/);
-    expect(html).not.toMatch(/<a(?=[^>]*href="\/painel")(?=[^>]*aria-current)/);
-    expect(html).toContain('Ana');
-  });
-
-  it('campo marca o item do caminho atual', () => {
-    caminho = '/campo/checklist';
+describe('ShellCampo', () => {
+  it('mostra a marca FrotAI e marca o item do caminho atual', () => {
     const html = renderToStaticMarkup(
       <ShellCampo
         nav={[
@@ -36,6 +18,8 @@ describe('shells', () => {
         <p>y</p>
       </ShellCampo>,
     );
+    expect(html).toContain('FrotAI');
+    expect(html).toContain('frotai-icone.png');
     expect(html).toMatch(/<a(?=[^>]*href="\/campo\/checklist")(?=[^>]*aria-current="page")/);
   });
 });

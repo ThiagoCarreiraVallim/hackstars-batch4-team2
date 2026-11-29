@@ -2,18 +2,18 @@ import { can } from '@frota/auth';
 import { MANUTENCAO_TIPOS } from '@frota/domain';
 import {
   AvisoSimulado,
-  Card,
-  CardHeader,
+  Secao,
+  SecaoCabecalho,
   DataTable,
-  EmptyState,
-  PageHeader,
+  EstadoVazio,
+  PaginaCabecalho,
   SelectField,
-  StatTile,
+  KpiCard,
   StatusBadge,
   TextAreaField,
   TextField,
-  buttonClassName,
   cx,
+  buttonVariants,
 } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -55,7 +55,7 @@ export default async function ChamadosPage({
 }) {
   const { sessao, permitido } = await exigirEscopo('chamados:gerir');
   if (!permitido)
-    return <EmptyState titulo="Sem permissão" descricao="Seu perfil não atende chamados." />;
+    return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não atende chamados." />;
   const { grupo: g, sel } = await searchParams;
   const grupo = GRUPOS_CHAMADO.find((x) => x === g);
   const [chamados, todos, resumo, ordens] = await Promise.all([
@@ -78,7 +78,7 @@ export default async function ChamadosPage({
 
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Chamados de frota"
         subtitulo="Mensagens do WhatsApp e do app do condutor viram chamados com categoria, prioridade, prazo e responsável."
         acoes={<AvisoSimulado />}
@@ -105,10 +105,10 @@ export default async function ChamadosPage({
       </nav>
 
       <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile rotulo="Abertos" valor={String(resumo.abertos)} />
-        <StatTile rotulo="Primeira resposta" valor={resumo.primeiraResposta} variacao="média" />
-        <StatTile rotulo="Dentro do prazo" valor={resumo.dentroDoPrazo} tom="sucesso" />
-        <StatTile rotulo="Causa mais comum" valor={resumo.causaMaisComum} />
+        <KpiCard rotulo="Abertos" valor={String(resumo.abertos)} />
+        <KpiCard rotulo="Primeira resposta" valor={resumo.primeiraResposta} destaque="média" />
+        <KpiCard rotulo="Dentro do prazo" valor={resumo.dentroDoPrazo} tom="sucesso" />
+        <KpiCard rotulo="Causa mais comum" valor={resumo.causaMaisComum} />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
@@ -125,11 +125,13 @@ export default async function ChamadosPage({
                   <h2 id={`col-${col.id}`} className="font-bold text-ink">
                     {col.rotulo}
                   </h2>
-                  <span className="rounded-full bg-background px-2 text-sm font-semibold text-muted">
+                  <span className="rounded-full bg-background px-2 text-sm font-semibold text-muted-foreground">
                     {cards.length}
                   </span>
                 </div>
-                {cards.length === 0 && <p className="text-sm text-muted">Nenhum chamado.</p>}
+                {cards.length === 0 && (
+                  <p className="text-sm text-muted-foreground">Nenhum chamado.</p>
+                )}
                 {cards.map((c) => (
                   <Link
                     key={c.id}
@@ -143,17 +145,17 @@ export default async function ChamadosPage({
                         : 'border-2 border-transparent hover:border-border',
                     )}
                   >
-                    <span className="flex items-center justify-between gap-2 text-xs text-muted">
+                    <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       #{c.numero} · {CANAIS[c.canal]}
                       <StatusBadge tom={PRIORIDADE_CHAMADO[c.prioridade].tom}>
                         {PRIORIDADE_CHAMADO[c.prioridade].rotulo}
                       </StatusBadge>
                     </span>
                     <span className="font-semibold text-ink">{c.titulo}</span>
-                    <span className="text-xs text-muted">
+                    <span className="text-xs text-muted-foreground">
                       {c.placa ? formatarPlaca(c.placa) : 'sem veículo'} · {c.filial ?? '—'}
                     </span>
-                    <span className="text-xs text-muted">
+                    <span className="text-xs text-muted-foreground">
                       {c.categoria} · {c.prazo}
                     </span>
                   </Link>
@@ -163,7 +165,7 @@ export default async function ChamadosPage({
           })}
         </div>
 
-        <Card className="flex flex-col gap-4">
+        <Secao className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xl font-bold text-ink">Chamado #{atual.numero}</h2>
             <StatusBadge tom={PRIORIDADE_CHAMADO[atual.prioridade].tom}>
@@ -171,29 +173,29 @@ export default async function ChamadosPage({
             </StatusBadge>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-muted">
+            <span className="text-xs font-semibold text-muted-foreground">
               Mensagem original · {CANAIS[atual.canal]}
             </span>
             <p className="rounded-lg bg-background p-3 text-sm">{atual.descricao}</p>
-            <span className="text-xs text-muted">
+            <span className="text-xs text-muted-foreground">
               {atual.abertoPor} · {formatarDataHora(atual.abertoEm)}
             </span>
           </div>
           <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">
-            <dt className="text-muted">Categoria</dt>
+            <dt className="text-muted-foreground">Categoria</dt>
             <dd className="flex flex-wrap items-center gap-2 font-semibold">
               {atual.categoria} <StatusBadge tom="ia">sugerida pela IA</StatusBadge>
             </dd>
-            <dt className="text-muted">Veículo</dt>
+            <dt className="text-muted-foreground">Veículo</dt>
             <dd className="font-semibold">
               {atual.placa ? formatarPlaca(atual.placa) : '—'} · {atual.filial ?? '—'}
             </dd>
-            <dt className="text-muted">Prazo</dt>
+            <dt className="text-muted-foreground">Prazo</dt>
             <dd className="font-semibold">{atual.prazo}</dd>
-            <dt className="text-muted">Responsável</dt>
+            <dt className="text-muted-foreground">Responsável</dt>
             <dd className="font-semibold">{atual.responsavel ?? 'sem responsável'}</dd>
           </dl>
-          <p className="text-xs text-muted">
+          <p className="text-xs text-muted-foreground">
             R10: a categoria sugerida só vale depois que a gestão confirma.
           </p>
           <TextAreaField
@@ -203,20 +205,20 @@ export default async function ChamadosPage({
             defaultValue={`Oi, ${atual.abertoPor.split(' ')[0]}. Já estamos cuidando do seu chamado.`}
           />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonClassName('primary')}>
+            <button type="button" className={buttonVariants()}>
               Enviar e mover para andamento
             </button>
             {podeOs && (
-              <Link href={`${url({})}#nova-os`} className={buttonClassName('ghost')}>
+              <Link href={`${url({})}#nova-os`} className={buttonVariants({ variant: 'outline' })}>
                 Abrir OS deste chamado
               </Link>
             )}
           </div>
-        </Card>
+        </Secao>
       </div>
 
-      <Card>
-        <CardHeader
+      <Secao>
+        <SecaoCabecalho
           titulo="Ordens de serviço"
           descricao="Cadastro manual pela gestão de frota. Cada OS liga o serviço ao veículo e ao chamado de origem."
           acao={<AvisoSimulado texto="lista simulada" />}
@@ -248,7 +250,7 @@ export default async function ChamadosPage({
                 render: (o) => (
                   <span className="flex flex-col">
                     <span className="font-semibold">{o.descricao}</span>
-                    <span className="text-xs text-muted">
+                    <span className="text-xs text-muted-foreground">
                       {TIPO_OS_ROTULOS[o.tipo]} · {o.prestador ?? 'sem prestador'}
                     </span>
                   </span>
@@ -331,10 +333,12 @@ export default async function ChamadosPage({
               </FormAcao>
             </section>
           ) : (
-            <p className="text-sm text-muted">Seu perfil só consulta as ordens de serviço.</p>
+            <p className="text-sm text-muted-foreground">
+              Seu perfil só consulta as ordens de serviço.
+            </p>
           )}
         </div>
-      </Card>
+      </Secao>
     </>
   );
 }

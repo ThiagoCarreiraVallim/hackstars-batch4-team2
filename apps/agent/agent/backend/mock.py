@@ -1,19 +1,27 @@
 """Backend em memória com dados SIMULADOS (dados_simulados.json, simulado = true)."""
 
 import json
+import unicodedata
 import uuid
-from datetime import UTC, date, datetime
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from agent.backend.base import JaAprovado
 from agent.backend.modelos import (
     Abastecimento,
+    AprovacaoChecklist,
     Atendimento,
     AtualizacaoAtendimento,
     Chamado,
     Checklist,
+    ChecklistAprovado,
+    ChecklistSemana,
     Comprovante,
+    CotaPessoa,
     Filial,
+    GastoCategoria,
     Multa,
     NovaUtilizacao,
     NovoAtendimento,
@@ -22,14 +30,18 @@ from agent.backend.modelos import (
     NovoComprovante,
     NovoRegistroKm,
     Pessoa,
+    Posto,
     RegistroKm,
+    RegraAbastecimento,
     Revisao,
+    UsuarioVeiculo,
     Utilizacao,
     Veiculo,
     normalizar_placa,
 )
 
 ARQUIVO_PADRAO = Path(__file__).with_name("dados_simulados.json")
+FUSO_MT = timezone(timedelta(hours=-4))  # Cuiabá (igual a core.contexto; backend não importa core)
 
 
 def variantes_telefone(numero: str) -> set[str]:
@@ -63,10 +75,18 @@ class MockBackend:
         self.chamados_ = [Chamado(**c) for c in dados["chamados"]]
         self.multas_ = [Multa(**m) for m in dados["multas"]]
         self.revisoes_ = [Revisao(**r) for r in dados["revisoes"]]
+        # cota pessoal (litros/mês), postos da rede e regras F14: tudo SIMULADO
+        self.cotas_ = {p["id"]: p.get("cota_litros_mes") for p in dados["pessoas"]}
+        self.postos_ = [Posto(**p) for p in dados.get("postos", [])]
+        self.regras_ = {
+            k: RegraAbastecimento(**r) for k, r in dados.get("regras_abastecimento", {}).items()
+        }
         self.registros_km: list[RegistroKm] = []
         self.comprovantes: list[Comprovante] = []
         self.utilizacoes: list[Utilizacao] = []
         self.atendimentos: list[Atendimento] = []
+        self.departamentos_ = {d["id"]: d["nome"] for d in dados.get("departamentos", [])}
+        self.relogio: Callable[[], datetime] = _agora  # testes fixam o relógio do C2
 
     # --- consulta ---
     async def pessoa_por_telefone(self, telefone: str) -> Pessoa | None:
@@ -171,19 +191,26 @@ class MockBackend:
             if c.id == f"ck-{novo.id_mensagem}":
                 return c
         veiculo = next((v for v in self.veiculos if v.id == novo.veiculo_id), None)
+        agora = self.relogio()
+        status, _, aprovacao_ate = self._situacao(novo.veiculo_id, agora)
+        if status == "bloqueado":
+            aprovacao_ate = agora + timedelta(minutes=10)  # APROVACAO_AUTOMATICA do C2
         ck = Checklist(
             id=f"ck-{novo.id_mensagem}",
             veiculo_id=novo.veiculo_id,
             condutor_id=novo.condutor_id,
-            realizado_em=_agora(),
+            realizado_em=agora,
             km=novo.km if novo.km is not None else (veiculo.km_atual if veiculo else 0),
             itens_nok=novo.itens_nok,
+            prazo_situacao="em_aprovacao" if aprovacao_ate else "no_prazo",
+            aprovacao_ate=aprovacao_ate,
         )
         self.checklists.append(ck)
         if veiculo is not None:
-            # checklist em dia libera na hora o cartão travado por checklist vencido
+            # no prazo libera na hora o cartão travado por checklist vencido; fora do prazo
+            # espera a aprovação (do gestor ou automática em 10 min)
             cartao = veiculo.cartao
-            if cartao and "checklist" in (cartao.motivo or ""):
+            if aprovacao_ate is None and cartao and "checklist" in (cartao.motivo or ""):
                 veiculo.cartao = cartao.model_copy(update={"status": "liberado", "motivo": None})
             if novo.km and novo.km > veiculo.km_atual:
                 veiculo.km_atual = novo.km
@@ -228,6 +255,151 @@ class MockBackend:
                 self.atendimentos[i] = a.model_copy(update={**campos, "atualizado_em": _agora()})
                 return self.atendimentos[i]
         raise KeyError(atendimento_id)
+
+    # --- C2: checklist semanal (regra copiada do domain) e C3: gastos simulados ---
+    def _situacao(self, veiculo_id: str, agora: datetime):
+        # import tardio: agent.core importa agent.backend (ciclo no carregamento)
+        from agent.core.checklist_semanal import situacao_semana
+
+        do_veiculo = [c for c in self.checklists if c.veiculo_id == veiculo_id]
+        entregues = [c.realizado_em for c in do_veiculo if c.prazo_situacao != "em_aprovacao"]
+        em_aprovacao = [c for c in do_veiculo if c.prazo_situacao == "em_aprovacao"]
+        pendente = max(em_aprovacao, key=lambda c: c.realizado_em, default=None)
+        par = (pendente.realizado_em, pendente.aprovacao_ate) if pendente else None
+        return situacao_semana(entregues, par, agora)  # type: ignore[arg-type]
+
+    async def checklists_semana(
+        self,
+        *,
+        filial_id: str | None = None,
+        departamento: str | None = None,
+        veiculo_id: str | None = None,
+    ) -> list[ChecklistSemana]:
+        agora = self.relogio()
+        linhas = []
+        for v in self.veiculos:
+            if (
+                (filial_id and v.filial_id != filial_id)
+                or (departamento and v.departamento_id != departamento)
+                or (veiculo_id and v.id != veiculo_id)
+            ):
+                continue
+            status, prazo, aprovacao_ate = self._situacao(v.id, agora)
+            ultimo = await self.ultimo_checklist(v.id)
+            condutor = next((p for p in self.pessoas if p.id == v.condutor_id), None)
+            linhas.append(
+                ChecklistSemana(
+                    veiculo_id=v.id,
+                    placa=v.placa,
+                    modelo=v.modelo,
+                    departamento=self.departamentos_.get(v.departamento_id or ""),
+                    usuarios=[UsuarioVeiculo(pessoa_id=condutor.id, nome=condutor.nome)]
+                    if condutor
+                    else [],
+                    status=status,
+                    prazo=prazo,
+                    ultimo_checklist_em=ultimo.realizado_em if ultimo else None,
+                    aprovacao_ate=aprovacao_ate,
+                    checklist_id=ultimo.id if ultimo else None,
+                )
+            )
+        return linhas
+
+    async def aprovar_checklist(
+        self, checklist_id: str, aprovacao: AprovacaoChecklist
+    ) -> ChecklistAprovado:
+        i, ck = next((i, c) for i, c in enumerate(self.checklists) if c.id == checklist_id)
+        veiculo = next(v for v in self.veiculos if v.id == ck.veiculo_id)
+        agora = self.relogio()
+        ainda = ck.prazo_situacao == "em_aprovacao" and (
+            ck.aprovacao_ate is None or ck.aprovacao_ate > agora
+        )
+        if not ainda:
+            raise JaAprovado(checklist_id)
+        self.checklists[i] = ck.model_copy(update={"prazo_situacao": "aprovado_gestor"})
+        cartao = veiculo.cartao
+        if cartao and "checklist" in (cartao.motivo or ""):
+            veiculo.cartao = cartao.model_copy(update={"status": "liberado", "motivo": None})
+        return ChecklistAprovado(
+            id=ck.id,
+            veiculo_id=veiculo.id,
+            placa=veiculo.placa,
+            prazo_situacao="aprovado_gestor",
+            aprovado_em=agora,
+        )
+
+    async def gastos_mes(
+        self, *, mes: str, filial_id: str | None, departamento: str | None = None
+    ) -> list[GastoCategoria] | None:
+        veiculos = [
+            v
+            for v in self.veiculos
+            if (filial_id is None or v.filial_id == filial_id)
+            and (departamento is None or v.departamento_id == departamento)
+        ]
+        ids = {v.id for v in veiculos}
+        combustivel = sum(
+            a.valor
+            for a in self.abastecimentos_
+            if a.veiculo_id in ids and a.status == "aprovado" and f"{a.data:%Y-%m}" == mes
+        )
+        # simulado: manutenção fixa por veículo e locação só dos locados
+        manutencao = 420.0 * len(veiculos)
+        locacao = 3_150.0 * sum(1 for v in veiculos if v.contrato not in (None, "proprio"))
+        return [
+            GastoCategoria(categoria="combustivel", valor=round(combustivel, 2)),
+            GastoCategoria(categoria="manutencao", valor=manutencao),
+            GastoCategoria(categoria="locacao", valor=locacao),
+        ]
+
+    # --- cota, postos e regra vigente (dados SIMULADOS) ---
+    async def cota_pessoa(self, pessoa_id: str, mes: str) -> CotaPessoa | None:
+        if pessoa_id not in self.cotas_:
+            return None
+        # o mock não guarda o condutor do abastecimento: usa o condutor do veículo
+        veiculos = {v.id for v in self.veiculos if v.condutor_id == pessoa_id}
+        do_mes = [
+            a
+            for a in self.abastecimentos_
+            if a.veiculo_id in veiculos
+            and a.status == "aprovado"
+            and a.data.astimezone(FUSO_MT).strftime("%Y-%m") == mes
+        ]
+        consumido = round(sum(a.litros for a in do_mes), 2)
+        cota = self.cotas_[pessoa_id]
+        if cota is None:
+            situacao, restante, percentual = "sem_cota", None, None
+        else:
+            restante = max(0.0, round(cota - consumido, 2))
+            percentual = round(consumido / cota * 100, 1)
+            situacao = "esgotada" if restante <= 0 else "atencao" if percentual >= 80 else "ok"
+        return CotaPessoa(
+            pessoa_id=pessoa_id,
+            mes=mes,
+            cota_litros_mes=cota,
+            consumido_litros=consumido,
+            restante_litros=restante,
+            percentual_usado=percentual,
+            situacao=situacao,
+            abastecimentos=len(do_mes),
+        )
+
+    async def postos(self, *, produto: str, cidade: str, limite: int = 10) -> list[Posto]:
+        alvo = _sem_acento(cidade)
+        com_preco = [
+            p
+            for p in self.postos_
+            if alvo in _sem_acento(p.cidade or "") and p.preco(produto) is not None
+        ]
+        return sorted(com_preco, key=lambda p: p.preco(produto).preco)[:limite]  # type: ignore[union-attr]
+
+    async def regra_abastecimento_vigente(self, veiculo_id: str) -> RegraAbastecimento | None:
+        return self.regras_.get(veiculo_id) or self.regras_.get("geral")
+
+
+def _sem_acento(texto: str) -> str:
+    sem = unicodedata.normalize("NFD", texto.casefold())
+    return "".join(c for c in sem if not unicodedata.combining(c))
 
 
 def _agora() -> datetime:

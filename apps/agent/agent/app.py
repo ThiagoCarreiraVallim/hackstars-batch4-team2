@@ -5,6 +5,7 @@ Rodar: `uv run uvicorn agent.app:app --port 8000`.
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import os
@@ -22,6 +23,13 @@ from agent.lembretes import (
     ProcessarLembretes,
     processar_lembretes,
 )
+from agent.notificacoes import (
+    ItemNotificacao,
+    PedidoNotificacoes,
+    ProcessarNotificacoes,
+    processar_notificacoes,
+)
+from agent.notificacoes_registro import RegistroNotificacoes, criar_registro
 from agent.whatsapp.evolution import EvolutionClient
 from agent.whatsapp.processamento import CacheDedupe, ClienteWhatsApp, processar
 from agent.whatsapp.webhook import numero_permitido, parse_webhook
@@ -44,6 +52,14 @@ async def _lembretes_padrao(itens: list[CondutorLembrete], cliente: ClienteWhats
     await processar_lembretes(itens, cliente, obter_agente)
 
 
+async def _notificacoes_padrao(
+    itens: list[ItemNotificacao], cliente: ClienteWhatsApp, registro: RegistroNotificacoes
+) -> None:
+    from agent.core import obter_agente
+
+    await processar_notificacoes(itens, cliente, registro, obter_agente)
+
+
 def _hoje_mt() -> str:
     from agent.core.contexto import FUSO_MT
 
@@ -57,6 +73,8 @@ def criar_app(
     responder: Responder | None = None,
     dedupe: CacheDedupe | None = None,
     lembretes: ProcessarLembretes | None = None,
+    notificacoes: ProcessarNotificacoes | None = None,
+    registro: RegistroNotificacoes | None = None,
     hoje: Callable[[], str] = _hoje_mt,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -64,6 +82,10 @@ def criar_app(
     responder = responder or _responder_padrao
     dedupe = dedupe or CacheDedupe()
     lembretes = lembretes or _lembretes_padrao
+    notificacoes = notificacoes or _notificacoes_padrao
+    # idempotência do C1; sem injeção, criado no primeiro pedido (Postgres ou memória)
+    registros: list[RegistroNotificacoes] = [registro] if registro else []
+    trava_registro = asyncio.Lock()
     # um lembrete por número por dia: o comando rodado de novo no mesmo dia não repete
     dedupe_lembretes = CacheDedupe(ttl_s=2 * DIA_S)
     aceitos = settings.numeros_aceitos  # None = todos (produção sem allowlist)
@@ -74,9 +96,16 @@ def criar_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        if registros and registro is None:
+            await registros[0].fechar()
         if isinstance(evolution, EvolutionClient):
             await evolution.fechar()
-        if responder is _responder_padrao or lembretes is _lembretes_padrao:
+        padroes = (
+            responder is _responder_padrao,
+            lembretes is _lembretes_padrao,
+            notificacoes is _notificacoes_padrao,
+        )
+        if any(padroes):
             from agent.core import encerrar
 
             await encerrar()  # fecha o pool do Postgres do checkpointer
@@ -97,6 +126,20 @@ def criar_app(
         recebido = request.headers.get("x-lembrete-token")
         if not recebido or not hmac.compare_digest(recebido, settings.lembrete_token):
             raise HTTPException(status_code=401, detail="token invalido")
+
+    def conferir_token_notificacao(request: Request) -> None:
+        # dependência: roda antes da validação do corpo (401/503 antes de 422)
+        if not settings.notificacao_token:
+            raise HTTPException(status_code=503, detail="notificacoes desligadas")
+        recebido = request.headers.get("x-notificacao-token")
+        if not recebido or not hmac.compare_digest(recebido, settings.notificacao_token):
+            raise HTTPException(status_code=401, detail="token invalido")
+
+    async def obter_registro() -> RegistroNotificacoes:
+        async with trava_registro:
+            if not registros:
+                registros.append(await criar_registro(settings))
+        return registros[0]
 
     @app.get("/saude")
     async def saude() -> dict[str, str | int]:
@@ -147,6 +190,25 @@ def criar_app(
             tarefas.add_task(lembretes, lote, evolution)
         ignorados = len(pedido.condutores) - len(lote)
         log.info("lembretes aceitos=%s ignorados=%s", len(lote), ignorados)
+        return {"aceitos": len(lote), "ignorados": ignorados}
+
+    @app.post("/notificacoes", dependencies=[Depends(conferir_token_notificacao)])
+    async def notificacoes_c1(
+        pedido: PedidoNotificacoes, tarefas: BackgroundTasks
+    ) -> dict[str, int]:
+        reg = await obter_registro()
+        lote: list[ItemNotificacao] = []
+        vistos: set[str] = set()
+        for item in pedido.itens:
+            if item.id_evento in vistos or not aceita(item.telefone):
+                continue
+            vistos.add(item.id_evento)
+            if await reg.reservar(item.id_evento, item.tipo):
+                lote.append(item)
+        if lote:
+            tarefas.add_task(notificacoes, lote, evolution, reg)
+        ignorados = len(pedido.itens) - len(lote)
+        log.info("avisos aceitos=%s ignorados=%s", len(lote), ignorados)
         return {"aceitos": len(lote), "ignorados": ignorados}
 
     return app

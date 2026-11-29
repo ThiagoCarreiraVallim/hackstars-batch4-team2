@@ -1,0 +1,31 @@
+{
+  "event": "messages.upsert",
+  "instance": "frota",
+  "data": {
+    "key": {
+      "remoteJid": "5566999990001@s.whatsapp.net",
+      "fromMe": false,
+      "id": "3EB0B2"
+    },
+    "pushName": "Condutor Simulado",
+    "message": {
+      "documentWithCaptionMessage": {
+        "message": {
+          "documentMessage": {
+            "url": "https://mmg.whatsapp.net/simulado",
+            "mimetype": "image/png",
+            "fileName": "porta-amassada.png",
+            "caption": "amassado na porta"
+          }
+        }
+      }
+    },
+    "messageType": "documentWithCaptionMessage",
+    "messageTimestamp": 1795867211
+  },
+  "destination": "http://agente:8000/webhook/evolution",
+  "date_time": "2026-11-28T10:00:00.000Z",
+  "sender": "5566900000000@s.whatsapp.net",
+  "server_url": "http://evolution:8080",
+  "apikey": "simulado"
+}

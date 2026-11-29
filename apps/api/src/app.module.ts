@@ -5,12 +5,14 @@ import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
 import { AuthModule } from './auth/auth.module';
 import { ChecklistsModule } from './checklists/checklists.module';
+import { ChecklistsIaModule } from './checklists/ia/checklists-ia.module';
 import { ChamadosModule } from './chamados/chamados.module';
 import { ComprovantesModule } from './comprovantes/comprovantes.module';
 import { SnakeCaseInterceptor } from './comum/snake-case.interceptor';
 import { CondutoresModule } from './condutores/condutores.module';
 import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.module';
 import { CoreModule, type OpcoesCore } from './core/core.module';
+import { CotasModule } from './cotas/cotas.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
@@ -20,6 +22,8 @@ import { MultasDocumentosModule } from './multas-documentos/multas-documentos.mo
 import { OrcamentosModule } from './orcamentos/orcamentos.module';
 import { PainelModule } from './painel/painel.module';
 import { PessoasModule } from './pessoas/pessoas.module';
+import { PostosModule } from './postos/postos.module';
+import { RelatoriosModule } from './relatorios/relatorios.module';
 import { RegrasAbastecimentoModule } from './regras-abastecimento/regras-abastecimento.module';
 import { SaudeController } from './saude/saude.controller';
 import { UtilizacoesModule } from './utilizacoes/utilizacoes.module';
@@ -44,16 +48,20 @@ export class AppModule {
         ConsultasAgenteModule,
         UtilizacoesModule,
         ChecklistsModule,
+        ChecklistsIaModule,
         GestaoUsuariosModule,
         EstruturaModule,
         CondutoresModule,
         AbastecimentosModule,
         RegrasAbastecimentoModule,
         PainelModule,
+        RelatoriosModule,
         ImportacoesModule,
         OrcamentosModule,
         ManutencaoModule,
         MultasDocumentosModule,
+        PostosModule,
+        CotasModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

@@ -61,13 +61,43 @@ export const configSchema = z
     /** API do Prime para liberar o cartão quando o checklist chega. Vazio = só no banco. */
     PRIME_API_URL: opcional(z.url()),
     PRIME_API_TOKEN: opcional(z.string().min(1)),
-    /** Agente de WhatsApp (apps/agent): recebe o lembrete diário do checklist semanal. */
+    /** Agente de WhatsApp (apps/agent): recebe os avisos do checklist semanal (C1). */
     AGENTE_URL: z
       .url()
       .default('http://localhost:8000')
       .transform((v) => v.replace(/\/+$/, '')),
-    /** Igual ao LEMBRETE_TOKEN do agente. Vazio = `pnpm lembretes:checklist` falha com 503. */
-    AGENTE_LEMBRETE_TOKEN: opcional(z.string().min(1)),
+    /**
+     * Token do C1 (POST {AGENTE_URL}/notificacoes, header x-notificacao-token), igual ao
+     * NOTIFICACAO_TOKEN do agente. Vazio = o aviso só vai para o log.
+     */
+    AGENTE_NOTIFICACAO_TOKEN: opcional(z.string().min(1)),
+    /** F03: `1` liga o worker que valida as fotos do checklist no AWS Rekognition. */
+    VALIDACAO_IA_ATIVA: z
+      .preprocess((v) => (v === '' ? undefined : v), z.enum(['0', '1']).default('0'))
+      .transform((v) => v === '1'),
+    /** Intervalo entre as rodadas do worker de validação, em segundos. */
+    VALIDACAO_IA_INTERVALO_S: z.coerce.number().int().min(1).max(3600).default(5),
+    /** Região do Rekognition (não existe em todas as regiões; o bucket pode estar em outra). */
+    REKOGNITION_REGION: z.string().min(1).default('us-east-1'),
+    /**
+     * Segundos entre execuções do tick do checklist semanal dentro da API. 0 = desligado (o
+     * agendamento externo roda `pnpm checklists:tick`).
+     */
+    CHECKLIST_TICK_INTERVALO_S: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.coerce.number().int().min(0).max(86_400).default(0),
+    ),
+    /**
+     * Virada da política do checklist semanal (AAAA-MM-DD, 00:00 em Cuiabá): prazos anteriores
+     * não bloqueiam. Vazio = todo prazo vencido sem entrega bloqueia.
+     */
+    CHECKLIST_POLITICA_INICIO: opcional(
+      z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use AAAA-MM-DD')
+        .transform((v) => new Date(`${v}T00:00:00-04:00`))
+        .refine((d) => !Number.isNaN(d.getTime()), 'Data inválida'),
+    ),
   })
   .superRefine((c, ctx) => {
     if (c.STORAGE_DRIVER === 's3' && !c.S3_BUCKET) {

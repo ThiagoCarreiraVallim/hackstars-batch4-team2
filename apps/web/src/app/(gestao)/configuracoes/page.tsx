@@ -1,12 +1,12 @@
 import {
   AvisoSimulado,
-  Card,
-  CardHeader,
+  Secao,
+  SecaoCabecalho,
   DataTable,
-  EmptyState,
-  PageHeader,
+  EstadoVazio,
+  PaginaCabecalho,
   SelectField,
-  Tabs,
+  AbasNav,
   TextField,
   cx,
   type LinkComponent,
@@ -42,7 +42,7 @@ export default async function ConfiguracoesPage({
   if (!permitido) {
     if (podeGerirWhatsapp(sessao)) redirect('/configuracoes/whatsapp');
     return (
-      <EmptyState titulo="Sem permissão" descricao="Seu perfil não altera as configurações." />
+      <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não altera as configurações." />
     );
   }
   const { aba: a, tipo: t } = await searchParams;
@@ -56,12 +56,12 @@ export default async function ConfiguracoesPage({
 
   return (
     <>
-      <PageHeader
+      <PaginaCabecalho
         titulo="Configurações"
         subtitulo="A gestão de frota muda regras e cadastros aqui, sem novo deploy."
         acoes={<AvisoSimulado />}
       />
-      <Tabs
+      <AbasNav
         rotulo="Seções de configurações"
         ativo={aba}
         Link={Link as LinkComponent}
@@ -75,8 +75,8 @@ export default async function ConfiguracoesPage({
       />
 
       {aba === 'regras' && (
-        <Card>
-          <CardHeader
+        <Secao>
+          <SecaoCabecalho
             titulo="Abastecimento fora do normal · F14"
             descricao={`Fora destas regras, o abastecimento vira alerta de divergência para a gestão confirmar. Última alteração: ${regras.atualizadoPor}, ${formatarDataHora(regras.atualizadoEm)}.`}
           />
@@ -165,13 +165,13 @@ export default async function ConfiguracoesPage({
               ))}
             </fieldset>
           </FormAcao>
-        </Card>
+        </Secao>
       )}
 
       {aba === 'subunidades' && (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <Card>
-            <CardHeader
+          <Secao>
+            <SecaoCabecalho
               titulo="Subunidades"
               descricao="Filiais, departamentos e centros de custo usados nos filtros dos painéis e no agrupamento do fechamento mensal."
             />
@@ -210,9 +210,9 @@ export default async function ConfiguracoesPage({
                 },
               ]}
             />
-          </Card>
-          <Card>
-            <CardHeader titulo="Nova subunidade" nivel={2} />
+          </Secao>
+          <Secao>
+            <SecaoCabecalho titulo="Nova subunidade" nivel={2} />
             <FormAcao
               acao={acaoCadastrarSubunidade}
               botao="Cadastrar"
@@ -237,7 +237,7 @@ export default async function ConfiguracoesPage({
               />
               <TextField id="sub-nome" name="nome" rotulo="Nome" />
             </FormAcao>
-          </Card>
+          </Secao>
         </div>
       )}
     </>

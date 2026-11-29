@@ -1,4 +1,4 @@
-/** Junta classes CSS ignorando valores falsos. */
-export function cx(...classes: (string | false | null | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+import { cn } from './lib/utils';
+
+/** Nome antigo de `cn` (mantido para o código existente). Em código novo, use `cn`. */
+export const cx = cn;

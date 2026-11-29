@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
   ChecklistsRepositorio,
-  type EventoLiberacao,
+  type Aprovacao,
+  type EventoCartao,
+  type HistoricoSemanal,
   type FotoNova,
   type ModeloChecklist,
   type NovoChecklist,
@@ -14,6 +16,7 @@ import type {
   RevisarChecklist,
 } from '../checklists/checklists.schema';
 import { MODELO_C1, VEICULOS } from './cenario';
+import { FILIAL_SINOP } from './veiculos';
 
 export const MODELO_FALSO: ModeloChecklist = {
   id: MODELO_C1,
@@ -30,8 +33,10 @@ export const MODELO_FALSO: ModeloChecklist = {
 export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
   readonly linhas: ChecklistResposta[] = [];
   readonly chaves = new Map<string, string>();
-  readonly eventos: EventoLiberacao[] = [];
+  readonly eventos: EventoCartao[] = [];
   readonly kms: number[] = [];
+  /** criado_em de cada checklist (o `agora` do service). */
+  readonly criadosEm = new Map<string, Date>();
   readonly veiculos: VeiculoChecklist[] = [
     {
       id: VEICULOS.polo,
@@ -39,6 +44,8 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
       kmAtual: 18_240,
       cartaoStatus: 'liberado',
       cartaoMotivo: null,
+      filialId: FILIAL_SINOP,
+      departamentoId: null,
     },
     {
       id: VEICULOS.strada,
@@ -46,6 +53,8 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
       kmAtual: 31_780,
       cartaoStatus: 'bloqueado',
       cartaoMotivo: 'checklist semanal vencido',
+      filialId: FILIAL_SINOP,
+      departamentoId: null,
     },
     {
       id: VEICULOS.uno,
@@ -53,6 +62,8 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
       kmAtual: 88_410,
       cartaoStatus: 'bloqueado',
       cartaoMotivo: 'multa',
+      filialId: FILIAL_SINOP,
+      departamentoId: null,
     },
   ];
 
@@ -100,8 +111,9 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
     };
   }
 
-  async criar(d: NovoChecklist) {
+  async criar(d: NovoChecklist, agora: Date) {
     if (d.kmInformado) this.kms.push(d.km);
+    this.criadosEm.set(d.id, agora);
     const c: ChecklistResposta = {
       id: d.id,
       veiculoId: d.veiculoId,
@@ -122,6 +134,10 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
       revisadoPor: null,
       revisadoEm: null,
       revisaoObservacao: null,
+      prazoSituacao: d.prazoSituacao,
+      aprovacaoAte: d.aprovacaoAte,
+      aprovadoEm: null,
+      aprovadoPor: null,
       fotos: d.fotos.map((f) => this.paraFoto(f)),
       danos: [],
     };
@@ -167,9 +183,48 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
     return structuredClone(c);
   }
 
-  async liberarCartao(e: EventoLiberacao) {
+  async historicoSemanal(veiculoId: string, desde: Date): Promise<HistoricoSemanal> {
+    const doVeiculo = this.linhas
+      .filter((c) => c.veiculoId === veiculoId)
+      .map((c) => ({ c, em: this.criadosEm.get(c.id)! }))
+      .sort((a, b) => b.em.getTime() - a.em.getTime());
+    const pendente = doVeiculo.find((x) => x.c.prazoSituacao === 'em_aprovacao');
+    return {
+      entreguesEm: doVeiculo
+        .filter((x) => x.c.prazoSituacao !== 'em_aprovacao' && x.em >= desde)
+        .map((x) => x.em),
+      ...(pendente
+        ? {
+            pendente: {
+              checklistId: pendente.c.id,
+              enviadoEm: pendente.em,
+              aprovacaoAte: pendente.c.aprovacaoAte!,
+            },
+          }
+        : {}),
+    };
+  }
+
+  async aprovar(id: string, a: Aprovacao) {
+    const c = this.linhas.find((x) => x.id === id);
+    if (!c || c.prazoSituacao !== 'em_aprovacao') return false;
+    Object.assign(c, {
+      prazoSituacao: a.prazoSituacao,
+      aprovadoEm: a.agora,
+      aprovadoPor: a.aprovadoPor,
+    });
+    return true;
+  }
+
+  async registrarEventoCartao(e: EventoCartao) {
     this.eventos.push(e);
     const v = this.veiculos.find((x) => x.id === e.veiculoId);
-    if (v && e.sucesso) Object.assign(v, { cartaoStatus: 'liberado', cartaoMotivo: null });
+    if (!v || !e.sucesso) return;
+    Object.assign(
+      v,
+      e.acao === 'bloquear'
+        ? { cartaoStatus: 'bloqueado', cartaoMotivo: e.motivo }
+        : { cartaoStatus: 'liberado', cartaoMotivo: null },
+    );
   }
 }

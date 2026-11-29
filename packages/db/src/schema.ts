@@ -134,9 +134,16 @@ export const checklistItemTipo = pgEnum('checklist_item_tipo', [
 export const validacaoIaSituacao = pgEnum('validacao_ia_situacao', [
   'pendente',
   'aprovada',
+  'alerta',
   'recusada',
 ]);
 export const revisaoSituacao = pgEnum('revisao_situacao', ['pendente', 'aprovado', 'recusado']);
+export const checklistPrazoSituacao = pgEnum('checklist_prazo_situacao', [
+  'no_prazo',
+  'em_aprovacao',
+  'aprovado_automatico',
+  'aprovado_gestor',
+]);
 export const subunidadeTipo = pgEnum('subunidade_tipo', [
   'regional',
   'filial',
@@ -199,6 +206,9 @@ export const orcamentoOrigem = pgEnum('orcamento_origem', [
   'financeiro_local',
   'locadora',
 ]);
+export const origemDado = pgEnum('origem_dado', ['sistema', 'simulado', 'prime_anonimizado']);
+export const vinculoPrime = pgEnum('vinculo_prime', ['proprio', 'locado', 'emprestado']);
+export const produtoPosto = pgEnum('produto_posto', ['gasolina', 'etanol', 'diesel', 'diesel_s10']);
 
 // --- colunas comuns ---------------------------------------------------------------------
 
@@ -208,6 +218,13 @@ const timestamps = {
 };
 /** true = dado gerado pelo seed (simulado), nunca dado real. */
 const simulado = boolean().notNull().default(false);
+/**
+ * De onde veio a linha (detalha o `simulado`): 'sistema' (cadastro na tela/API/agente),
+ * 'simulado' (seed) ou 'prime_anonimizado' (importar:prime). O nome do valor ficou da 1ª versão:
+ * o dado é PSEUDONIMIZADO (HMAC com chave), não anonimizado, e continua sendo dado pessoal
+ * para a LGPD (docs/DADOS-REAIS.md §4).
+ */
+const origemDoDado = () => origemDado().notNull().default('sistema');
 /** Litros, km/l e valores: numeric no banco, number no TypeScript. */
 const litros = () => numeric({ precision: 10, scale: 2, mode: 'number' });
 const dinheiro = () => numeric({ precision: 12, scale: 2, mode: 'number' });
@@ -238,20 +255,33 @@ export const empresas = pgTable('empresas', {
   id: uuid().primaryKey().defaultRandom(),
   codigo: empresaCodigo().notNull().unique(),
   nome: text().notNull(),
+  /** Código do cliente no Prime (o mesmo do login do RPA). Chave da importação. */
+  codigoPrime: integer().unique(),
   simulado,
   ...timestamps,
 });
 
-/** Filial = cidade de uma empresa do grupo. O departamento fica separado (departamentos). */
-export const filiais = pgTable('filiais', {
-  id: uuid().primaryKey().defaultRandom(),
-  empresaId: uuid().references(() => empresas.id),
-  nome: text().notNull(),
-  cidade: text().notNull(),
-  uf: char({ length: 2 }).notNull().default('MT'),
-  simulado,
-  ...timestamps,
-});
+/**
+ * Filial = cidade de uma empresa do grupo. O departamento fica separado (departamentos).
+ * Vinda do Prime, a filial é a `unidade` (texto do Prime em `unidadePrime`); o Prime não diz
+ * a cidade, que fica "Não informada" até uma pessoa ajustar.
+ */
+export const filiais = pgTable(
+  'filiais',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    empresaId: uuid().references(() => empresas.id),
+    nome: text().notNull(),
+    cidade: text().notNull(),
+    uf: char({ length: 2 }).notNull().default('MT'),
+    /** Nome da unidade no Prime (ex.: "SNP01 - SERVICOS"), espaços normalizados. */
+    unidadePrime: text(),
+    origemDado: origemDoDado(),
+    simulado,
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('filiais_empresa_unidade_prime_uq').on(t.empresaId, t.unidadePrime)],
+);
 
 export const departamentos = pgTable('departamentos', {
   id: uuid().primaryKey().defaultRandom(),
@@ -262,6 +292,7 @@ export const departamentos = pgTable('departamentos', {
 /**
  * Entidades de agrupamento para filtros e orçamento: regional, centro de custo / área
  * (ADM, Corporativo, Negócios Digitais, Máquinas, Peças, Serviços...). Árvore por `paiId`.
+ * A `subunidade` do Prime entra como centro_custo com código `prime:<empresa>:<nome>`.
  */
 export const subunidades = pgTable(
   'subunidades',
@@ -273,6 +304,7 @@ export const subunidades = pgTable(
     paiId: uuid().references((): AnyPgColumn => subunidades.id),
     filialId: uuid().references(() => filiais.id),
     ativo: boolean().notNull().default(true),
+    origemDado: origemDoDado(),
     simulado,
     ...timestamps,
   },
@@ -290,14 +322,29 @@ export const condutores = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     nome: text().notNull(),
-    /** LGPD: só dígitos; exibir mascarado (mascararCpf). */
-    cpf: char({ length: 11 }).notNull().unique(),
+    /** LGPD: só dígitos; exibir mascarado (mascararCpf). Null = sem CPF no Prime. */
+    cpf: char({ length: 11 }).unique(),
     /** LGPD: só dígitos; exibir mascarado (mascararCnh). */
     cnh: char({ length: 11 }).notNull(),
-    cnhValidade: date({ mode: 'date' }).notNull(),
+    /** Null = sem validade informada. */
+    cnhValidade: date({ mode: 'date' }),
+    /** Categoria da CNH como o Prime traz (A, B, AB, D, AE...). */
+    cnhCategoria: text(),
     filialId: uuid()
       .notNull()
       .references(() => filiais.id),
+    /** Subunidade do Prime (centro de custo) da pessoa. */
+    subunidadeId: uuid().references(() => subunidades.id),
+    /** Empresa onde a pessoa foi importada do Prime (com `codigoPrime` = reg_condutor). */
+    empresaId: uuid().references(() => empresas.id),
+    codigoPrime: integer(),
+    /**
+     * Importação do Prime: HMAC do CPF (ou empresa + registro) original. Identifica a pessoa
+     * entre empresas e execuções sem guardar o dado real. Pseudônimo: sem a chave não se volta
+     * ao original; com a chave, um CPF dá para achar por força bruta.
+     */
+    chaveAnonima: text().unique(),
+    cargo: text(),
     /**
      * @deprecated espelho do telefone principal (só dígitos com DDI, ex.: 5566999990001).
      * Fonte da verdade: telefones_pessoa (um trigger sincroniza o principal).
@@ -307,13 +354,23 @@ export const condutores = pgTable(
     papel: papel().notNull().default('condutor'),
     /** F17: o gestor liga a exigência de documentação por cadastro. */
     exigirDocumentacao: boolean().notNull().default(false),
+    /** Cota pessoal de combustível em litros por mês (Cuiabá). Null = sem cota pessoal. */
+    cotaLitrosMes: litros(),
     cadastroBloqueado: boolean().notNull().default(false),
     motivoBloqueio: text(),
     ativo: boolean().notNull().default(true),
+    origemDado: origemDoDado(),
     simulado,
     ...timestamps,
   },
-  (t) => [index('condutores_filial_idx').on(t.filialId)],
+  (t) => [
+    index('condutores_filial_idx').on(t.filialId),
+    uniqueIndex('condutores_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
+    check(
+      'condutores_cota_litros_mes_ck',
+      sql`${t.cotaLitrosMes} IS NULL OR ${t.cotaLitrosMes} > 0`,
+    ),
+  ],
 );
 
 /**
@@ -387,7 +444,8 @@ export const veiculos = pgTable(
     placa: text().notNull().unique(),
     marca: text().notNull(),
     modelo: text().notNull(),
-    ano: integer().notNull(),
+    /** Ano do modelo; null = o Prime não informa ("INDISPONIVEL"). */
+    ano: integer(),
     empresaId: uuid().references(() => empresas.id),
     filialId: uuid()
       .notNull()
@@ -413,13 +471,56 @@ export const veiculos = pgTable(
     cartaoAtualizadoEm: timestamp({ withTimezone: true }),
     /** F17: o gestor liga a exigência de documentação por cadastro. */
     exigirDocumentacao: boolean().notNull().default(false),
+    // --- Prime (export de veículos) ---
+    /** `cod_veiculo` do Prime; único por empresa. */
+    codigoPrime: integer(),
+    /**
+     * Importação do Prime: HMAC da placa original no formato Mercosul (a placa gravada é
+     * fictícia). As outras chaves do mesmo veículo ficam em `veiculos_chaves`.
+     */
+    chaveAnonima: text().unique(),
+    /** Prefixo/apelido da frota no Prime (`prefixo_veiculo`). */
+    prefixo: text(),
+    /** `vloc_veiculo`: próprio, locado ou emprestado (o Prime não diz qual locadora). */
+    vinculoPrime: vinculoPrime(),
+    /** `tipo_veiculo` como veio (LEVE, PASSEIO, UTILITARIO, PESADO, MOTO). */
+    tipoPrime: text(),
+    /** Saldo do cartão no ciclo (R$): contratado e restante. */
+    saldoContratado: dinheiro(),
+    saldoRestante: dinheiro(),
+    /** Campos de controle do Prime sem uso direto ainda (sem dado pessoal). */
+    dadosPrime: jsonb().$type<Record<string, string | number | boolean | null>>(),
+    /** Quando a linha foi atualizada pela última importação do Prime. */
+    primeAtualizadoEm: timestamp({ withTimezone: true }),
+    origemDado: origemDoDado(),
     simulado,
     ...timestamps,
   },
   (t) => [
     index('veiculos_filial_idx').on(t.filialId),
     index('veiculos_condutor_idx').on(t.condutorId),
+    uniqueIndex('veiculos_empresa_codigo_prime_uq').on(t.empresaId, t.codigoPrime),
   ],
+);
+
+/**
+ * Importação do Prime: todas as chaves HMAC que já identificaram o veículo (placa no formato
+ * Mercosul, placa como veio, chassi, RENAVAM). Troca de placa (AAA9999 → AAA9A99 ou placa
+ * nova) não perde o histórico: as transações antigas acham o veículo pela chave antiga. A
+ * chave principal continua em `veiculos.chave_anonima`. Sem dado real: só HMAC.
+ */
+export const veiculosChaves = pgTable(
+  'veiculos_chaves',
+  {
+    chave: text().primaryKey(),
+    veiculoId: uuid()
+      .notNull()
+      .references(() => veiculos.id, { onDelete: 'cascade' }),
+    /** placa, chassi ou renavam. */
+    tipo: text().notNull(),
+    criadoEm: timestamps.criadoEm,
+  },
+  (t) => [index('veiculos_chaves_veiculo_idx').on(t.veiculoId)],
 );
 
 export const contratos = pgTable(
@@ -659,6 +760,18 @@ export interface FotoChecklist {
   longitude: number | null;
 }
 
+/** Resultado da validação por IA de uma foto (checklist_fotos.validacao_ia_detalhe). */
+export interface ValidacaoIaDetalhe {
+  motivos: { codigo: string; mensagem: string }[];
+  rotulos: { nome: string; confianca: number }[];
+  qualidade: { brilho: number; nitidez: number; contraste: number } | null;
+  placa_lida: string | null;
+  km_lido: number | null;
+  km_anterior: number | null;
+  sha256: string;
+  provedor: 'rekognition';
+}
+
 /** Checklist realizado. */
 export const checklists = pgTable(
   'checklists',
@@ -687,10 +800,24 @@ export const checklists = pgTable(
     longitude: doublePrecision(),
     ...doAgente(),
     ...revisao(),
+    /**
+     * F04/C2: entrega em relação ao prazo semanal (sexta 17h). Independe da revisão R10:
+     * fora do prazo entra `em_aprovacao` e vira `aprovado_automatico` em `aprovacaoAte`.
+     */
+    prazoSituacao: checklistPrazoSituacao().notNull().default('no_prazo'),
+    aprovacaoAte: timestamp({ withTimezone: true }),
+    aprovadoEm: timestamp({ withTimezone: true }),
+    /** `sub` do Logto, `pessoa:<id>` (aprovação pelo agente) ou `sistema` (automática). */
+    aprovadoPor: text(),
     simulado,
     criadoEm: timestamps.criadoEm,
   },
-  (t) => [index('checklists_veiculo_realizado_idx').on(t.veiculoId, t.realizadoEm)],
+  (t) => [
+    index('checklists_veiculo_realizado_idx').on(t.veiculoId, t.realizadoEm),
+    index('checklists_aprovacao_ate_idx')
+      .on(t.aprovacaoAte)
+      .where(sql`${t.prazoSituacao} = 'em_aprovacao'`),
+  ],
 );
 
 /** Foto do checklist. R5: chave no storage + SHA-256 + data + GPS; nunca o arquivo. */
@@ -710,14 +837,28 @@ export const checklistFotos = pgTable(
     capturadaEm: timestamp({ withTimezone: true }).notNull(),
     latitude: doublePrecision(),
     longitude: doublePrecision(),
+    /** F03: a própria coluna é a fila do worker de validação (toda foto nasce `pendente`). */
     validacaoIa: validacaoIaSituacao().notNull().default('pendente'),
+    /** Resumo curto: mensagem do 1º motivo, `ok` ou o código de quem desistiu (ia_indisponivel). */
     validacaoIaMotivo: text(),
     validacaoIaEm: timestamp({ withTimezone: true }),
+    /** Resultado da IA: motivos, rótulos, qualidade, placa e km lidos (sem o texto da foto). */
+    validacaoIaDetalhe: jsonb().$type<ValidacaoIaDetalhe>(),
+    validacaoIaTentativas: integer().notNull().default(0),
+    /** Retentativa com espera crescente depois de erro do provedor. */
+    validacaoIaProximaEm: timestamp({ withTimezone: true }),
+    /** Reserva do worker (FOR UPDATE SKIP LOCKED); vencida em 5 min, outra instância pega. */
+    validacaoIaProcessandoDesde: timestamp({ withTimezone: true }),
     ...revisao(),
     simulado,
     criadoEm: timestamps.criadoEm,
   },
-  (t) => [index('checklist_fotos_checklist_idx').on(t.checklistId)],
+  (t) => [
+    index('checklist_fotos_checklist_idx').on(t.checklistId),
+    index('checklist_fotos_validacao_fila_idx')
+      .on(t.validacaoIaProximaEm)
+      .where(sql`${t.validacaoIa} = 'pendente'`),
+  ],
 );
 
 /** Dano visto no checklist ou na passagem (F07). IA sugere, pessoa confirma. */
@@ -807,27 +948,94 @@ export const abastecimentos = pgTable(
       .references(() => veiculos.id),
     condutorId: uuid().references(() => condutores.id),
     ocorridoEm: timestamp({ withTimezone: true }).notNull(),
+    /** Nome do posto como veio (o cadastro fica em `postos`). */
     posto: text().notNull(),
+    postoId: uuid().references((): AnyPgColumn => postos.id),
     cidade: text(),
     litros: litros().notNull(),
     valor: dinheiro().notNull(),
+    /** R$/L cobrado (o Prime manda com muitas casas; guardamos 3). */
+    precoLitro: numeric({ precision: 10, scale: 3, mode: 'number' }),
     km: integer(),
+    /** Km da transação anterior do veículo, segundo o Prime. */
+    kmAnterior: integer(),
     combustivel: combustivel().notNull(),
+    /** Produto exato do Prime (ex.: "DIESEL S10", "GASOLINA ADITIVADA"). */
+    produtoPrime: text(),
     status: abastecimentoStatus().notNull().default('aprovado'),
     motivoRecusa: text(),
-    /** Código da regra que bloqueou (ex.: capacidade_tanque). */
+    /** Código da regra que bloqueou (BLOQUEIOS_PRIME ou regra local, ex.: capacidade_tanque). */
     codigoBloqueio: text(),
-    /** Texto exato da maquininha. */
+    /** Texto exato da maquininha / `ParametroBloqueio` do Prime. */
     mensagemPrime: text(),
+    /** `TipoVenda` do Prime (TEF, POS_NOVO, CANCELADO, ERRO 1234...). */
+    tipoVendaPrime: text(),
+    /** km/l calculado pelo próprio Prime (comparação com o nosso). */
+    kmPorLitroPrime: litros(),
+    emissaoCo2Kg: litros(),
     cartaoFinal: char({ length: 4 }),
     /** Id da transação no Prime (idempotência da importação). */
     transacaoPrimeId: text().unique(),
     origem: origem().notNull().default('prime'),
     importacaoId: uuid().references((): AnyPgColumn => importacoes.id),
+    origemDado: origemDoDado(),
     simulado,
     ...timestamps,
   },
-  (t) => [index('abastecimentos_veiculo_ocorrido_idx').on(t.veiculoId, t.ocorridoEm)],
+  (t) => [
+    index('abastecimentos_veiculo_ocorrido_idx').on(t.veiculoId, t.ocorridoEm),
+    index('abastecimentos_posto_idx').on(t.postoId),
+  ],
+);
+
+/**
+ * Posto da rede credenciada do Prime (vem do relatório de abastecimentos e da tabela de
+ * preços da rede). É empresa: CNPJ, endereço e telefone são públicos, ficam como vieram.
+ */
+export const postos = pgTable('postos', {
+  id: uuid().primaryKey().defaultRandom(),
+  /** Só dígitos. */
+  cnpj: char({ length: 14 }).notNull().unique(),
+  nome: text().notNull(),
+  razaoSocial: text(),
+  endereco: text(),
+  bairro: text(),
+  cidade: text(),
+  uf: char({ length: 2 }),
+  telefone: text(),
+  latitude: doublePrecision(),
+  longitude: doublePrecision(),
+  horarioFuncionamento: text(),
+  /** STATUS da tabela da rede (ATIVO...). */
+  situacaoRede: text(),
+  origemDado: origemDoDado(),
+  simulado,
+  ...timestamps,
+});
+
+/** Preço por produto informado pelo posto ao Prime (tabela "Preços da Rede"). */
+export const precosPostos = pgTable(
+  'precos_postos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    postoId: uuid()
+      .notNull()
+      .references(() => postos.id),
+    produto: produtoPosto().notNull(),
+    preco: numeric({ precision: 10, scale: 3, mode: 'number' }).notNull(),
+    /** "DATA ATUALIZAÇÃO POSTO": quando o posto mudou o preço. */
+    atualizadoEm: timestamp({ withTimezone: true }).notNull(),
+    /** Dia da coleta do relatório (pasta precos_rede/AAAA-MM-DD). */
+    coletadoEm: date({ mode: 'date' }).notNull(),
+    importacaoId: uuid().references((): AnyPgColumn => importacoes.id),
+    origemDado: origemDoDado(),
+    simulado,
+    criadoEm: timestamps.criadoEm,
+  },
+  (t) => [
+    unique('precos_postos_posto_produto_atualizado_uq').on(t.postoId, t.produto, t.atualizadoEm),
+    index('precos_postos_produto_idx').on(t.produto, t.atualizadoEm),
+  ],
 );
 
 /** Comprovante enviado pelo condutor (foto do cupom), para conferir com o Prime. */
@@ -937,6 +1145,19 @@ export const eventosCartao = pgTable(
   (t) => [index('eventos_cartao_veiculo_idx').on(t.veiculoId, t.executadoEm)],
 );
 
+/**
+ * Avisos do checklist semanal já mandados ao agente (C1): `idEvento` determinístico evita
+ * repetir o aviso. Não guarda telefone nem nome (LGPD).
+ */
+export const checklistAvisos = pgTable('checklist_avisos', {
+  idEvento: text().primaryKey(),
+  tipo: text().notNull(),
+  veiculoId: uuid()
+    .notNull()
+    .references(() => veiculos.id),
+  criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
 // --- manutenção, multas, documentos -----------------------------------------------------
 
 export const manutencoes = pgTable('manutencoes', {
@@ -1042,6 +1263,8 @@ export const importacoes = pgTable(
     linhasErro: integer().notNull().default(0),
     linhasDuplicadas: integer().notNull().default(0),
     erros: jsonb().$type<ErroImportacao[]>().notNull().default([]),
+    /** Linhas gravadas com ressalva (campo descartado, valor fora do limite); sem valor pessoal. */
+    avisos: jsonb().$type<ErroImportacao[]>().notNull().default([]),
     mapeamento: jsonb().$type<Record<string, string>>(),
     enviadoPor: text().notNull(),
     simulado,

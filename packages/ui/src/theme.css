@@ -1,26 +1,180 @@
-/* Tokens da marca para o Tailwind v4. Uso: bg-primary, text-muted, border-border, bg-accent. */
-@theme {
-  --color-ink: #1a093f;
-  --color-primary: #2b2173;
-  --color-primary-suave: #f1effa;
-  --color-accent: #ffcc00;
-  --color-background: #f5f5f8;
-  --color-surface: #ffffff;
-  --color-border: #e3e2ea;
-  --color-foreground: #17142b;
-  --color-muted: #5d5a6e;
+/*
+ * Tema FrotAI (shadcn/ui + Tailwind v4). As variáveis seguem o padrão do shadcn
+ * (--primary, --muted-foreground, --sidebar…) e o bloco @theme inline gera as classes
+ * (bg-primary, text-muted-foreground, bg-sidebar, fill-chart-1…).
+ * Modo escuro definido em .dark, ainda sem toggle.
+ */
+@import 'tw-animate-css';
 
-  /* Status: sempre com texto junto (nunca só a cor). Contraste >= 4.5:1 sobre o fundo suave. */
-  --color-sucesso: #17663f;
-  --color-sucesso-suave: #e3f4ea;
-  --color-atencao: #7a4a00;
-  --color-atencao-suave: #fff1cc;
-  --color-critico: #a61e25;
-  --color-critico-suave: #fbe7e8;
-  --color-info: #1f4e9e;
-  --color-info-suave: #e6eefb;
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem; /* botões 12 px (rounded-lg); cards 16 px (rounded-xl) */
+
+  --background: #f6f7fb;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #ecfeff;
+  --secondary-foreground: #0e7490;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #ecfeff;
+  --accent-foreground: #0e7490;
+  --destructive: #dc2626;
+  --border: #e6e8f0;
+  --input: #e6e8f0;
+  --ring: #4f46e5;
+
+  /* Paleta de gráficos: 1 Combustível, 2 Manutenção, 3 Locação, 4 Etanol, 5 Gasolina, 6 Diesel */
+  --chart-1: #06b6d4;
+  --chart-2: #f59e0b;
+  --chart-3: #4f46e5;
+  --chart-4: #10b981;
+  --chart-5: #f5c518;
+  --chart-6: #334155;
+
+  --sidebar: #0b1020;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #22d3ee;
+  --sidebar-primary-foreground: #0b1020;
+  --sidebar-accent: #161d33;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e2640;
+  --sidebar-ring: #22d3ee;
+
+  /* FrotAI: extras fora do padrão shadcn */
+  --ink: #0f172a;
+  --primary-suave: #eef2ff;
+  --ciano: #06b6d4;
+  --ciano-claro: #22d3ee;
+  --gradiente-primario: linear-gradient(135deg, #4f46e5, #06b6d4);
+  --ok: #0e9f6e;
+  --ok-suave: #e7f7f0;
+  --atencao: #b45309;
+  --atencao-suave: #fef3e2;
+  --critico: #dc2626;
+  --critico-suave: #fdecec;
+  --info: #4f46e5;
+  --info-suave: #eef2ff;
   /* Sugestão de IA: borda tracejada, só vale depois que uma pessoa confirma (R10). */
-  --color-ia: #8a4b00;
+  --ia: #8a4b00;
+}
 
-  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+.dark {
+  --background: #0b1020;
+  --foreground: #e2e8f0;
+  --card: #111830;
+  --card-foreground: #e2e8f0;
+  --popover: #111830;
+  --popover-foreground: #e2e8f0;
+  --primary: #818cf8;
+  --primary-foreground: #0b1020;
+  --secondary: #164e63;
+  --secondary-foreground: #cffafe;
+  --muted: #1e2640;
+  --muted-foreground: #94a3b8;
+  --accent: #164e63;
+  --accent-foreground: #cffafe;
+  --destructive: #f87171;
+  --border: #1e2640;
+  --input: #2a3352;
+  --ring: #818cf8;
+  --chart-1: #22d3ee;
+  --chart-2: #fbbf24;
+  --chart-3: #818cf8;
+  --chart-4: #34d399;
+  --chart-5: #fde047;
+  --chart-6: #94a3b8;
+  --sidebar: #070b17;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #22d3ee;
+  --sidebar-primary-foreground: #070b17;
+  --sidebar-accent: #131a2e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e2640;
+  --sidebar-ring: #22d3ee;
+  --ink: #f8fafc;
+  --primary-suave: #1e1b4b;
+  --ok: #34d399;
+  --ok-suave: #064e3b;
+  --atencao: #fbbf24;
+  --atencao-suave: #451a03;
+  --critico: #f87171;
+  --critico-suave: #450a0a;
+  --info: #a5b4fc;
+  --info-suave: #1e1b4b;
+  --ia: #fbbf24;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-ink: var(--ink);
+  --color-primary-suave: var(--primary-suave);
+  --color-ciano: var(--ciano);
+  --color-ciano-claro: var(--ciano-claro);
+  --color-ok: var(--ok);
+  --color-ok-suave: var(--ok-suave);
+  --color-atencao: var(--atencao);
+  --color-atencao-suave: var(--atencao-suave);
+  --color-critico: var(--critico);
+  --color-critico-suave: var(--critico-suave);
+  --color-info: var(--info);
+  --color-info-suave: var(--info-suave);
+  --color-ia: var(--ia);
+  /* nomes antigos (StatusBadge tom="sucesso"): mesmo valor de ok */
+  --color-sucesso: var(--ok);
+  --color-sucesso-suave: var(--ok-suave);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }

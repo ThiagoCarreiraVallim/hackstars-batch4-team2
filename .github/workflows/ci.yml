@@ -15,11 +15,25 @@ permissions:
 jobs:
   ci:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    # Postgres só de teste (dado sintético): os testes com banco da API usam o seed e os da carga
+    # do Prime (packages/db) criam um banco descartável neste mesmo servidor.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: frota
+          POSTGRES_PASSWORD: frota
+          POSTGRES_DB: frota_teste
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U frota -d frota_teste"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       HUSKY: 0
       NEXT_TELEMETRY_DISABLED: 1
       TURBO_TELEMETRY_DISABLED: 1
+      DATABASE_URL_TESTE: postgres://frota:frota@localhost:5432/frota_teste
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +47,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: banco de teste (migrações e seed simulado)
+        run: pnpm db:migrate && pnpm db:seed
+        env:
+          DATABASE_URL: postgres://frota:frota@localhost:5432/frota_teste
       # domain, integrations e auth rodam com --coverage: abaixo de 80 % de linhas, falha
       - run: pnpm test
       - run: pnpm build

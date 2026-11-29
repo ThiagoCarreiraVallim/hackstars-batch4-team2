@@ -1,7 +1,8 @@
 # Identidade do app com menor privilégio.
 #   - Política "evidencias": listar, ler e enviar objetos só no bucket de evidências. Sem
 #     Delete*, sem Put*Acl/Policy e sem PutObjectRetention: o app não apaga nem encurta a
-#     proteção de uma evidência (R5).
+#     proteção de uma evidência (R5). Inclui o Rekognition (DetectLabels/DetectText) para
+#     validar as fotos do checklist (F03).
 #   - Usuário IAM (opcional): para o app fora da AWS e para dev (S3_ACCESS_KEY_ID). A chave
 #     de acesso é criada à mão, fora do Terraform, para o segredo não ir para o state.
 #   - Role (opcional): para o app rodando na AWS; criada quando trusted_services não é vazio.
@@ -38,6 +39,14 @@ data "aws_iam_policy_document" "evidencias" {
       "s3:ListMultipartUploadParts",
     ]
     resources = ["${var.bucket_arn}/*"]
+  }
+
+  # F03: validação das fotos do checklist (DetectLabels + DetectText). O Rekognition não aceita
+  # ARN de recurso nessas ações; com S3Object ele lê a foto com esta mesma credencial.
+  statement {
+    sid       = "ValidarFotosRekognition"
+    actions   = ["rekognition:DetectLabels", "rekognition:DetectText"]
+    resources = ["*"]
   }
 }
 

@@ -61,7 +61,7 @@ export class CondutoresService {
     return linhas.map((l) => {
       const resposta: CondutorResposta = {
         ...l,
-        cnhValidade: dataIso(l.cnhValidade)!,
+        cnhValidade: dataIso(l.cnhValidade),
         alertaCnh: situacaoVencimento(l.cnhValidade, agora, diasAlerta),
       };
       return semMascara ? resposta : mascararDadosPessoais(resposta);

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArmazenamentoMemoria, fotoFalsa } from '../__fixtures__/armazenamento';
 import { NAO_EXISTE, PESSOAS, VEICULOS } from '../__fixtures__/cenario';
+import { montarSemanal } from '../__fixtures__/checklist-semanal';
 import { ChecklistsRepositorioFalso, MODELO_FALSO } from '../__fixtures__/checklists';
 import { EvidenciasService } from '../armazenamento/evidencias.service';
 import { Repetido } from '../comum/idempotencia.interceptor';
@@ -15,12 +16,13 @@ describe('ChecklistsService', () => {
   let repo: ChecklistsRepositorioFalso;
   let mem: ArmazenamentoMemoria;
   let registrar: ReturnType<typeof vi.fn>;
-  const criar = (prime: unknown = null) =>
+  // politicaInicio = AGORA: o prazo de sexta 27/11 não conta, então a entrega é no prazo
+  const criar = (prime: unknown = null, politicaInicio: Date | undefined = AGORA) =>
     new ChecklistsService(
       repo,
       new EvidenciasService(mem),
       { registrar } as unknown as AuditoriaService,
-      prime as never,
+      montarSemanal({ prime, checklists: repo, registrar, politica: { politicaInicio } }).servico,
     );
 
   beforeEach(() => {

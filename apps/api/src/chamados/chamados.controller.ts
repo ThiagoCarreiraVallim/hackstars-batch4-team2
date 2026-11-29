@@ -30,7 +30,9 @@ export class ChamadosController {
 
   @Post()
   @Idempotente()
-  @ApiOperation({ summary: 'Abre chamado (foto opcional em base64, com SHA-256 conferido)' })
+  @ApiOperation({
+    summary: 'Abre chamado (foto em base64, com SHA-256 conferido; obrigatória se origem=whatsapp)',
+  })
   @ApiCorpoZod(criarChamadoSchema)
   @ApiOkResponse({ schema: chamadoDoc })
   abrir(

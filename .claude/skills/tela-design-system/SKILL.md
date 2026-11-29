@@ -18,11 +18,13 @@ description: Cria ou altera telas e componentes React em apps/web e packages/ui 
 
 ## Visual
 
-- Cores só por token: `bg-primary` e `text-ink` (marca), `bg-accent text-ink` (destaque
-  amarelo), `bg-background` (fundo), `bg-white border-border` (cartão), `text-foreground`,
-  `text-muted`.
-- Cartão: `rounded-xl border border-border bg-white p-6`. Botão: `Button` de `@frota/ui`
-  (`primary`, `accent`, `ghost`) ou `buttonClassName()` em link.
+- Design system FrotAI = shadcn/ui em `@frota/ui`. Cores só por token: `bg-primary`
+  (índigo), `text-ink`, `text-muted-foreground`, `bg-background`, `bg-card border-border`
+  (cartão), `bg-sidebar`, estados `ok`/`atencao`/`critico`/`info`, gráficos `var(--chart-N)`.
+- Cartão: `Card` + `CardHeader`/`CardTitle`/`CardContent`. Botão: `Button` (`default` com
+  gradiente, `outline`, `secondary`, `ghost`) ou `buttonVariants()` em link. Selo: `Badge`.
+- Painel: `KpiCard`, `ChartCard` + `GraficoBarras`/`GraficoLinha`/`GraficoArea`/`GraficoDonut`
+  (sobre `ChartContainer`), `FiltroBar`, `PaginaCabecalho`. Exemplo em `/painel`.
 - `/campo` (condutor no celular): uma coluna, `w-full`, alvo `min-h-11` (≥ 44 px, R9), poucos
   campos por tela, linguagem simples.
 - Gestão (desktop): tabela com filtro por filial, departamento e período; mostre origem e

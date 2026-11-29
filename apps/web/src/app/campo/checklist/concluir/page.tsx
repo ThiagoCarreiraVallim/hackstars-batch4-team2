@@ -1,4 +1,4 @@
-import { Card, OrigemBadge, StatusBadge, buttonClassName, cx } from '@frota/ui';
+import { Secao, OrigemBadge, StatusBadge, cx, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { alternarProblema, lerProblemas, obterConclusao } from '@/lib/dados';
@@ -35,9 +35,11 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
             ✓
           </span>
           <h1 className="text-2xl font-bold text-ink">Checklist concluído</h1>
-          <p className="text-muted">Abastecimento liberado no Prime. Pode seguir para o posto.</p>
+          <p className="text-muted-foreground">
+            Abastecimento liberado no Prime. Pode seguir para o posto.
+          </p>
         </div>
-        <Card className="p-4">
+        <Secao className="p-4">
           <ol className="flex flex-col gap-2">
             {c.liberacao.map((l) => (
               <li key={l.etapa} className="flex items-center justify-between text-sm">
@@ -47,12 +49,12 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
                   </span>
                   {l.etapa}
                 </span>
-                <span className="text-muted tabular-nums">{l.hora}</span>
+                <span className="text-muted-foreground tabular-nums">{l.hora}</span>
               </li>
             ))}
           </ol>
-        </Card>
-        <Card className="p-4">
+        </Secao>
+        <Secao className="p-4">
           <dl className="flex flex-col divide-y divide-border text-sm">
             {[
               ['Fotos', `5 · ${refeitas} ${refeitas === 1 ? 'refeita' : 'refeitas'} no celular`],
@@ -68,19 +70,22 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
               ['Próximo checklist', c.proximoChecklist],
             ].map(([k, v]) => (
               <div key={k} className="flex items-center justify-between gap-3 py-2">
-                <dt className="text-muted">{k}</dt>
+                <dt className="text-muted-foreground">{k}</dt>
                 <dd className="text-right font-semibold">{v}</dd>
               </div>
             ))}
           </dl>
-        </Card>{' '}
-        <p className="text-center text-xs text-muted">
+        </Secao>{' '}
+        <p className="text-center text-xs text-muted-foreground">
           Enviado às 07:44 · fotos com hash SHA-256 · registrado na auditoria
         </p>
-        <Link href="/campo" className={buttonClassName('primary', 'w-full')}>
+        <Link href="/campo" className={cn(buttonVariants(), 'w-full')}>
           Voltar ao início
         </Link>
-        <Link href="/campo/checklist" className={buttonClassName('ghost', 'w-full')}>
+        <Link
+          href="/campo/checklist"
+          className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
+        >
           Ver de novo (demonstração)
         </Link>
       </>
@@ -102,7 +107,7 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
     <>
       <h1 className="text-xl font-bold text-ink">Revisar e concluir · {c.placa}</h1>
 
-      <Card className="flex flex-col gap-3 p-4">
+      <Secao className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-bold text-ink">Km do painel</h2>
           <StatusBadge tom="ia">Sugestão IA · revisar</StatusBadge>
@@ -112,7 +117,7 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
             <li key={f.rotulo} className="flex items-center justify-between py-2">
               <span>
                 {f.rotulo}
-                <span className="block text-xs text-muted">{f.nota}</span>
+                <span className="block text-xs text-muted-foreground">{f.nota}</span>
               </span>
               <span className="font-bold tabular-nums">{formatarKm(f.valor)}</span>
             </li>
@@ -125,7 +130,10 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
               href={url({ km: k })}
               scroll={false}
               aria-current={(b.km ?? 'foto') === k ? 'true' : undefined}
-              className={buttonClassName((b.km ?? 'foto') === k ? 'primary' : 'ghost', 'w-full')}
+              className={cn(
+                buttonVariants({ variant: (b.km ?? 'foto') === k ? 'default' : 'outline' }),
+                'w-full',
+              )}
             >
               {k === 'foto'
                 ? `Usar ${c.km.foto.toLocaleString('pt-BR')} (foto)`
@@ -137,13 +145,15 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
           <strong>Luz acesa: {c.luzes.acesa}</strong> · a foto vai para o chamado {c.luzes.chamado}.{' '}
           {c.luzes.apagadas}.
         </p>
-      </Card>
+      </Secao>
 
-      <Card className="flex flex-col gap-3 p-4">
+      <Secao className="flex flex-col gap-3 p-4">
         <h2 className="flex items-center gap-2 font-bold text-ink">
           <StatusBadge tom="ia">IA</StatusBadge> Mudou algo na lateral esquerda?
         </h2>
-        <p className="text-sm text-muted">Perto da porta traseira, comparado com 21/11.</p>
+        <p className="text-sm text-muted-foreground">
+          Perto da porta traseira, comparado com 21/11.
+        </p>
         <div className="grid grid-cols-2 gap-2">
           {(['sim', 'nao'] as const).map((d) => (
             <Link
@@ -151,17 +161,22 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
               href={url({ dano: d })}
               scroll={false}
               aria-current={b.dano === d ? 'true' : undefined}
-              className={buttonClassName(b.dano === d ? 'primary' : 'ghost', 'w-full')}
+              className={cn(
+                buttonVariants({ variant: b.dano === d ? 'default' : 'outline' }),
+                'w-full',
+              )}
             >
               {d === 'sim' ? 'Sim, tem dano' : 'Não mudou nada'}
             </Link>
           ))}
         </div>
-      </Card>
+      </Secao>
 
-      <Card className="p-4">
+      <Secao className="p-4">
         <h2 className="font-bold text-ink">Algum item com problema?</h2>
-        <p className="mb-2 text-sm text-muted">Toque só no que tiver problema. O resto fica OK.</p>
+        <p className="mb-2 text-sm text-muted-foreground">
+          Toque só no que tiver problema. O resto fica OK.
+        </p>
         <ul className="grid grid-cols-2 gap-2">
           {c.itens.map((i) => {
             const ruim = problemas.includes(i.id);
@@ -188,7 +203,7 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
             );
           })}
         </ul>
-      </Card>
+      </Secao>
       <div className="flex flex-wrap gap-1.5">
         <OrigemBadge origem="prime" atualizado="27/11" />
         <OrigemBadge origem="mobi7" atualizado="hoje 06:00" />
@@ -197,15 +212,17 @@ export default async function ConcluirPage({ searchParams }: { searchParams: Pro
       <Link
         href={b.dano ? url({ feito: '1' }) : url({})}
         aria-disabled={!b.dano}
-        className={buttonClassName(
-          'accent',
+        className={cn(
+          buttonVariants(),
           cx('min-h-14 w-full text-base', !b.dano && 'pointer-events-none opacity-50'),
         )}
       >
         Assinar e liberar abastecimento
       </Link>
       {!b.dano && (
-        <p className="text-center text-xs text-muted">Responda a pergunta do dano para concluir.</p>
+        <p className="text-center text-xs text-muted-foreground">
+          Responda a pergunta do dano para concluir.
+        </p>
       )}
     </>
   );

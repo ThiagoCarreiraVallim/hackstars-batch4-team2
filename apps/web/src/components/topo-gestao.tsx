@@ -1,27 +1,35 @@
 import { ROLES, ROLE_LABELS } from '@frota/auth';
-import { Button } from '@frota/ui';
-import Link from 'next/link';
+import { Badge, Button } from '@frota/ui';
+import { Building2Icon } from 'lucide-react';
 import { trocarPapelDemo } from '@/lib/acoes-demo';
 import type { Sessao } from '@/lib/sessao';
 
-/** Topo da gestão: filial, usuário e, na sessão simulada, troca de papel para testes. */
+/**
+ * Ações do cabeçalho da gestão: filial e, na sessão simulada, troca de papel para testes.
+ * Nome e papel de quem está logado ficam no rodapé da sidebar (NavUser).
+ */
 export function TopoGestao({ sessao, filiais }: { sessao: Sessao; filiais: number }) {
   return (
     <>
-      <span className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm">
-        <span className="text-muted">Filial:</span>
-        <span className="ml-1 font-semibold text-ink">Todas ({filiais})</span>
-      </span>
+      <Badge
+        variant="outline"
+        className="hidden h-9 gap-1.5 rounded-lg px-3 text-sm lg:inline-flex"
+      >
+        <Building2Icon aria-hidden="true" className="size-4! text-muted-foreground" />
+        <span className="text-muted-foreground">Filial:</span>
+        <span className="font-semibold text-ink">Todas ({filiais})</span>
+      </Badge>
       {sessao.simulada && (
         <form action={trocarPapelDemo} className="flex items-center gap-2">
-          <label htmlFor="papel-demo" className="text-sm text-muted">
+          <label htmlFor="papel-demo" className="hidden text-sm text-muted-foreground sm:inline">
             Papel (demo)
           </label>
           <select
             id="papel-demo"
             name="papel"
+            aria-label="Papel (demo)"
             defaultValue={sessao.papeis[0]}
-            className="min-h-11 rounded-lg border border-border bg-white px-2 text-sm"
+            className="h-11 max-w-36 rounded-lg border border-input bg-card px-2 text-sm shadow-xs md:h-9 md:max-w-none"
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
@@ -29,18 +37,11 @@ export function TopoGestao({ sessao, filiais }: { sessao: Sessao; filiais: numbe
               </option>
             ))}
           </select>
-          <Button type="submit" variant="ghost">
+          <Button type="submit" variant="outline" size="sm" className="h-11 md:h-9">
             Trocar
           </Button>
         </form>
       )}
-      <Link
-        href="/conta"
-        className="flex min-h-11 flex-col justify-center rounded-lg px-2 text-right hover:bg-background"
-      >
-        <span className="text-sm font-semibold text-ink">{sessao.nome}</span>
-        <span className="text-xs text-muted">{sessao.papelRotulo}</span>
-      </Link>
     </>
   );
 }

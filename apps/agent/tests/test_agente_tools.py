@@ -2,9 +2,8 @@ import base64
 import hashlib
 
 import pytest
-from apoio_agente import ANA, JOAO, LUCAS, MARIA, contexto
+from apoio_agente import ANA, JOAO, LUCAS, MARIA, backend_mock, contexto
 
-from agent.backend.mock import MockBackend
 from agent.backend.modelos import Foto
 from agent.core.contexto import Sessao
 from agent.core.formato import (
@@ -19,7 +18,7 @@ from agent.core.tools import criar_tools
 
 @pytest.fixture
 def backend():
-    return MockBackend()
+    return backend_mock()
 
 
 @pytest.fixture
@@ -46,9 +45,13 @@ def test_formato():
 
 async def test_meu_veiculo_condutor(tools, backend):
     r = await rodar(tools, "meu_veiculo", await contexto(backend, JOAO))
-    assert "RQX1A23" in r and "LIBERADO" in r and "em dia" in r and "Localiza" in r
+    assert "RQX1A23" in r and "LIBERADO" in r and "entregue nesta semana" in r and "Localiza" in r
     r = await rodar(tools, "meu_veiculo", await contexto(backend, MARIA))
-    assert "BLOQUEADO" in r and "checklist semanal vencido" in r and "VENCIDO" in r
+    assert (
+        "BLOQUEADO" in r
+        and "checklist semanal vencido" in r
+        and "não entregue até sexta, 27/11" in r
+    )
 
 
 async def test_condutor_nao_ve_outro_veiculo(tools, backend):
@@ -66,7 +69,7 @@ async def test_gestor_filial(tools, backend):
     assert "Não encontrei" in await rodar(tools, "buscar_veiculo", ctx, placa="SBR2C34")
     assert "Informe a placa" in await rodar(tools, "meu_veiculo", ctx)
     r = await rodar(tools, "resumo_filial", ctx)
-    assert "Sinop" in r and "Veículos: 3" in r and "QBF3D45" in r
+    assert "Sinop" in r and "Veículos: 5" in r and "QBF3D45" in r
     assert "Chamados em aberto: 2" in r
     assert "Acesso negado" in await rodar(tools, "resumo_filial", ctx, cidade="Sorriso")
     assert "Não encontrei filial" in await rodar(tools, "resumo_filial", ctx, cidade="Marte")
@@ -87,7 +90,7 @@ async def test_vencimentos_mascara_cnh(tools, backend):
     assert "Revisão 50.000 km" in r and "*******5678" in r and "04512345678" not in r
     assert "faltam 12 dias" in r
     r = await rodar(tools, "proximos_vencimentos", await contexto(backend, ANA), placa="QBF3D45")
-    assert "ATRASADA" in r and "VENCIDO" in r
+    assert "ATRASADA" in r and "BLOQUEADO: não entregue" in r
     r = await rodar(tools, "proximos_vencimentos", await contexto(backend, LUCAS))
     assert r == "Nenhum vencimento encontrado."
     r = await rodar(tools, "proximos_vencimentos", ctx, placa="SBR2C34")
@@ -147,7 +150,6 @@ async def test_chamado_com_foto_e_cancelamento(tools, backend):
         categoria="Funilaria",
         descricao="Amassado na porta",
         prioridade="urgente",
-        anexar_foto=True,
     )
     assert "com foto" in r and "prioridade media" in r
     ctx2 = await contexto(backend, JOAO, "m2", sessao)

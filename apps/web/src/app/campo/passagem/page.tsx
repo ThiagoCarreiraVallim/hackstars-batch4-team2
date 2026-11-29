@@ -1,4 +1,4 @@
-import { Card, StatusBadge, buttonClassName, cx } from '@frota/ui';
+import { Secao, StatusBadge, cx, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MODOS_PASSAGEM, etapasPassagem, obterPassagem } from '@/lib/dados';
@@ -28,7 +28,7 @@ export default async function PassagemPage({
     <>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-ink">Veículo · {p.placa}</h1>
-        <span className="text-sm font-semibold text-muted tabular-nums">
+        <span className="text-sm font-semibold text-muted-foreground tabular-nums">
           {e.etapa === 'feito' ? 'feito' : `${idx + 1}/${etapas.length}`}
         </span>
       </div>
@@ -43,7 +43,7 @@ export default async function PassagemPage({
               'flex min-h-14 flex-col items-center justify-center rounded-lg px-1 text-center text-xs font-semibold',
               m === e.modo
                 ? 'border-2 border-primary bg-primary-suave text-ink'
-                : 'border border-border bg-white text-muted',
+                : 'border border-border bg-white text-muted-foreground',
             )}
           >
             {MODOS_PASSAGEM[m].rotulo}
@@ -51,18 +51,20 @@ export default async function PassagemPage({
         ))}
       </nav>
 
-      <Card className="flex items-center justify-between gap-3 p-4">
+      <Secao className="flex items-center justify-between gap-3 p-4">
         <div className="flex flex-col">
           <strong className="text-ink">{p.placa}</strong>
-          <span className="text-xs text-muted">{p.descricao}</span>
+          <span className="text-xs text-muted-foreground">{p.descricao}</span>
         </div>
         <div className="flex flex-col text-right text-xs">
-          <span className="text-muted">{e.modo === 'peguei' ? 'Estava com' : 'Com'}</span>
+          <span className="text-muted-foreground">
+            {e.modo === 'peguei' ? 'Estava com' : 'Com'}
+          </span>
           <strong>
             {p.comQuem.nome} · desde {p.comQuem.desde}
           </strong>
         </div>
-      </Card>
+      </Secao>
 
       {e.etapa !== 'feito' && (
         <nav aria-label="Etapas" className="flex gap-1">
@@ -77,7 +79,7 @@ export default async function PassagemPage({
                   ? 'bg-ink font-bold text-white'
                   : i < idx
                     ? 'bg-sucesso-suave font-semibold text-sucesso'
-                    : 'bg-background font-semibold text-muted',
+                    : 'bg-background font-semibold text-muted-foreground',
               )}
             >
               {i + 1} · {x.rotulo}
@@ -107,7 +109,7 @@ export default async function PassagemPage({
               >
                 <span className="flex flex-col">
                   <span className="font-semibold">{c.nome}</span>
-                  <span className="text-xs text-muted">
+                  <span className="text-xs text-muted-foreground">
                     CNH {c.cnh} · {c.validade}
                   </span>
                 </span>
@@ -121,7 +123,7 @@ export default async function PassagemPage({
               >
                 <span className="flex flex-col">
                   <span className="font-semibold">{c.nome}</span>
-                  <span className="text-xs text-muted">
+                  <span className="text-xs text-muted-foreground">
                     CNH {c.cnh} · {c.validade}
                   </span>
                 </span>
@@ -129,7 +131,7 @@ export default async function PassagemPage({
               </div>
             ),
           )}
-          <p className="text-xs text-muted">
+          <p className="text-xs text-muted-foreground">
             Os dois ficam junto do veículo e usam este celular. CNH aparece mascarada; a validade
             vem do cadastro.
           </p>
@@ -165,14 +167,14 @@ export default async function PassagemPage({
               );
             })}
           </div>
-          <Card className="flex flex-col gap-1 p-4 text-sm">
-            <span className="text-muted">Hodômetro (km)</span>
+          <Secao className="flex flex-col gap-1 p-4 text-sm">
+            <span className="text-muted-foreground">Hodômetro (km)</span>
             <strong className="text-lg">{formatarKm(p.km)}</strong>
-            <span className="text-xs text-muted">
+            <span className="text-xs text-muted-foreground">
               {p.kmChecklist.quando}: {formatarKm(p.kmChecklist.valor)} · +
               {p.km - p.kmChecklist.valor} km no dia
             </span>
-          </Card>
+          </Secao>
           <div role="group" aria-label="Combustível no tanque" className="flex flex-col gap-1">
             <span className="text-sm font-semibold">Combustível no tanque</span>
             <div className="grid grid-cols-4 gap-2">
@@ -205,7 +207,10 @@ export default async function PassagemPage({
                   href={url({ dano: d })}
                   scroll={false}
                   aria-pressed={d === e.dano}
-                  className={buttonClassName(d === e.dano ? 'primary' : 'ghost', 'w-full')}
+                  className={cn(
+                    buttonVariants({ variant: d === e.dano ? 'default' : 'outline' }),
+                    'w-full',
+                  )}
                 >
                   {d === 'sim' ? 'Sim, registrar' : 'Não'}
                 </Link>
@@ -227,18 +232,18 @@ export default async function PassagemPage({
           <h2 id="ass-titulo" className="text-lg font-bold text-ink">
             {e.modo === 'passar' ? 'Os dois confirmam' : 'Confirme'}
           </h2>
-          <Card className="flex flex-col divide-y divide-border p-4 text-sm">
+          <Secao className="flex flex-col divide-y divide-border p-4 text-sm">
             {[
               ['Fotos', `${fotosFeitas} de ${p.fotos.length}`],
               ['Hodômetro · combustível', `${formatarKm(p.km)} · ${e.combustivel}`],
               ['Dano novo', e.dano === 'sim' ? 'sim · período anterior' : 'não'],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2 py-1.5">
-                <span className="text-muted">{k}</span>
+                <span className="text-muted-foreground">{k}</span>
                 <strong>{v}</strong>
               </div>
             ))}
-          </Card>
+          </Secao>
           {assinantes.map((nome, i) => {
             const assinado = e.assinou > i;
             return (
@@ -281,7 +286,7 @@ export default async function PassagemPage({
                   ? 'Devolução registrada'
                   : 'Passagem registrada'}
             </h2>
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               {e.modo === 'peguei'
                 ? `Seu período de uso do ${p.placa} começou agora.`
                 : e.modo === 'devolvi'
@@ -289,12 +294,14 @@ export default async function PassagemPage({
                   : `${recebe.nome} está com o ${p.placa} desde agora.`}
             </p>
           </div>
-          <Card className="flex flex-col gap-2 p-4 text-sm">
-            <span className="font-semibold text-muted">Períodos de posse</span>
+          <Secao className="flex flex-col gap-2 p-4 text-sm">
+            <span className="font-semibold text-muted-foreground">Períodos de posse</span>
             <div className="flex items-center justify-between">
               <span>
                 <strong>{p.comQuem.nome}</strong>
-                <span className="block text-xs text-muted">{p.comQuem.desde} → agora</span>
+                <span className="block text-xs text-muted-foreground">
+                  {p.comQuem.desde} → agora
+                </span>
               </span>
               <StatusBadge tom="neutro">encerrado</StatusBadge>
             </div>
@@ -302,22 +309,22 @@ export default async function PassagemPage({
               <div className="flex items-center justify-between">
                 <span>
                   <strong>{e.modo === 'passar' ? recebe.nome : 'Você'}</strong>
-                  <span className="block text-xs text-muted">agora → em aberto</span>
+                  <span className="block text-xs text-muted-foreground">agora → em aberto</span>
                 </span>
                 <StatusBadge tom="sucesso">aberto</StatusBadge>
               </div>
             )}
-          </Card>
-          <p className="text-xs text-muted">
+          </Secao>
+          <p className="text-xs text-muted-foreground">
             Danos e multas passam a ser sugeridos pelo período de posse. Termo em PDF · SHA-256{' '}
             {p.termoHash}.
           </p>
-          <Link href="/campo" className={buttonClassName('primary', 'w-full')}>
+          <Link href="/campo" className={cn(buttonVariants(), 'w-full')}>
             Voltar ao início
           </Link>
           <Link
             href={urlPassagem({ modo: e.modo, etapa: etapas[0]!.id, quem: e.quem, fotos: 0 })}
-            className={buttonClassName('ghost', 'w-full')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
           >
             Ver de novo (demonstração)
           </Link>
@@ -325,21 +332,21 @@ export default async function PassagemPage({
       ) : e.etapa === 'fotos' && faltamFotos > 0 ? (
         <span
           aria-disabled="true"
-          className={buttonClassName('accent', 'pointer-events-none min-h-14 w-full opacity-50')}
+          className={cn(buttonVariants(), 'pointer-events-none min-h-14 w-full opacity-50')}
         >
           {faltamFotos === 1 ? 'Falta 1 foto' : `Faltam ${faltamFotos} fotos`}
         </span>
       ) : e.etapa === 'assinaturas' && e.assinou < assinantes.length ? (
         <span
           aria-disabled="true"
-          className={buttonClassName('accent', 'pointer-events-none min-h-14 w-full opacity-50')}
+          className={cn(buttonVariants(), 'pointer-events-none min-h-14 w-full opacity-50')}
         >
           {assinantes.length - e.assinou === 1 ? 'Falta 1 assinatura' : 'Faltam as assinaturas'}
         </span>
       ) : (
         <Link
           href={url({ etapa: proxima })}
-          className={buttonClassName('accent', 'min-h-14 w-full text-base')}
+          className={cn(buttonVariants(), 'min-h-14 w-full text-base')}
         >
           {proxima === 'feito' ? 'Concluir' : 'Continuar'}
         </Link>

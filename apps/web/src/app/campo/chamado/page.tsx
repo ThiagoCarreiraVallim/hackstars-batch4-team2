@@ -1,4 +1,4 @@
-import { Card, EmptyState, StatusBadge, buttonClassName } from '@frota/ui';
+import { Secao, EstadoVazio, StatusBadge, buttonVariants, cn } from '@frota/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChamadoCampoForm } from '@/components/chamado-campo-form';
@@ -23,7 +23,7 @@ export default async function ChamadoCampoPage({
   searchParams: Promise<{ aberto?: string }>;
 }) {
   const { permitido } = await exigirEscopo('chamados:criar');
-  if (!permitido) return <EmptyState titulo="Sem permissão para abrir chamados" />;
+  if (!permitido) return <EstadoVazio titulo="Sem permissão para abrir chamados" />;
   const { aberto } = await searchParams;
   const [inicio, confirmado] = await Promise.all([
     obterInicioCampo(),
@@ -50,7 +50,7 @@ export default async function ChamadoCampoPage({
               também no WhatsApp.
             </p>
           </div>
-          <Card className="flex flex-col gap-2 p-4 text-sm">
+          <Secao className="flex flex-col gap-2 p-4 text-sm">
             {[
               ['Categoria', confirmado.categoria.rotulo],
               ['Veículo', formatarPlaca(confirmado.placa)],
@@ -65,15 +65,18 @@ export default async function ChamadoCampoPage({
               ['Local', confirmado.gps === 'ok' ? 'GPS gravado' : 'sem GPS'],
             ].map(([rotulo, valor]) => (
               <div key={rotulo} className="flex justify-between gap-3">
-                <span className="text-muted">{rotulo}</span>
+                <span className="text-muted-foreground">{rotulo}</span>
                 <strong className="text-right text-ink">{valor}</strong>
               </div>
             ))}
-          </Card>
-          <Link href="/campo" className={buttonClassName('primary', 'min-h-13 w-full text-base')}>
+          </Secao>
+          <Link href="/campo" className={cn(buttonVariants(), 'min-h-13 w-full text-base')}>
             Voltar ao início
           </Link>
-          <Link href="/campo/chamado" className={buttonClassName('ghost', 'w-full')}>
+          <Link
+            href="/campo/chamado"
+            className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
+          >
             Abrir outro chamado
           </Link>
         </section>
@@ -92,14 +95,14 @@ export default async function ChamadoCampoPage({
           }}
         />
       )}
-      <Card className="p-4">
+      <Secao className="p-4">
         <h2 className="mb-2 font-bold text-ink">Seus chamados</h2>
         <ul className="flex flex-col divide-y divide-border">
           {meus.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               <span>
                 #{c.numero} · {c.titulo}
-                <span className="block text-xs text-muted">
+                <span className="block text-xs text-muted-foreground">
                   {c.placa && formatarPlaca(c.placa)} · {c.categoria}
                 </span>
               </span>
@@ -109,7 +112,7 @@ export default async function ChamadoCampoPage({
             </li>
           ))}
         </ul>
-      </Card>
+      </Secao>
     </>
   );
 }

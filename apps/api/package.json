@@ -8,11 +8,13 @@
     "dev": "tsup --watch --onSuccess \"node --env-file-if-exists=.env --enable-source-maps dist/main.js\"",
     "build": "tsup",
     "start": "node --enable-source-maps dist/main.js",
-    "lembretes:checklist": "node --env-file-if-exists=.env --import tsx src/lembrete-checklist.cli.ts",
+    "checklists:tick": "node --env-file-if-exists=.env --import tsx src/checklist-semanal.cli.ts",
+    "lembretes:checklist": "pnpm checklists:tick",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-rekognition": "^3.1179.0",
     "@aws-sdk/client-s3": "^3.1178.0",
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",

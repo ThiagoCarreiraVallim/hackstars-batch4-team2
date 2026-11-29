@@ -1,9 +1,12 @@
 export * from './placa';
 export * from './schemas';
 export * from './regras/bloqueio-abastecimento';
+export * from './regras/bloqueio-prime';
+export * from './regras/checklist-semanal';
 export * from './regras/codigo-os';
 export * from './regras/conciliacao-km';
 export * from './regras/consumo';
+export * from './regras/documentos';
 export * from './regras/lgpd';
 export * from './regras/telefone';
 export * from './regras/posse';
@@ -11,3 +14,4 @@ export * from './regras/nota-frota';
 export * from './regras/orcamento';
 export * from './regras/regra-abastecimento';
 export * from './regras/vencimentos';
+export * from './regras/cota-combustivel';

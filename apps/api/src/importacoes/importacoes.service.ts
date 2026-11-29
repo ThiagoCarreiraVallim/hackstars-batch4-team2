@@ -19,6 +19,16 @@ import type { ArquivoEnviado, EnviarImportacao, FiltrosImportacoes } from './imp
 
 export const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 
+/**
+ * A planilha "Relação de veículos" traz placa e CNH reais e casa veículo pela placa e pessoa
+ * pela CNH. Num banco que já recebeu o Prime pseudonimizado ela recriaria a frota com placas
+ * reais ao lado da fictícia: aí a atualização é pelo importar:prime.
+ */
+export const PLANILHA_FROTA_COM_PRIME =
+  'Este banco já tem a frota carregada do Prime (pseudonimizada). A planilha "Relação de ' +
+  'veículos" traz placas e CNHs reais e criaria a frota de novo com dado real; atualize os ' +
+  'veículos pelo importar:prime (docs/DADOS-REAIS.md).';
+
 /** Erro da planilha → formato do `importacoes.erros` (aba no texto). */
 export function paraErros(erros: ErroPlanilha[]): ErroImportacao[] {
   return erros.map((e) => ({ linha: e.linha, mensagem: `[${e.aba}] ${e.mensagens.join('; ')}` }));
@@ -50,6 +60,9 @@ export class ImportacoesService {
     if (!arquivo?.buffer?.length)
       throw new BadRequestException('Envie o arquivo no campo "arquivo".');
     if (arquivo.size > TAMANHO_MAXIMO) throw new BadRequestException('Arquivo acima de 5 MB.');
+    if (dados.fonte === 'planilha_frota' && (await this.repo.temDadosPrime())) {
+      throw new ConflictException(PLANILHA_FROTA_COM_PRIME);
+    }
     const sha256 = createHash('sha256').update(arquivo.buffer).digest('hex');
     if (dados.aplicar) {
       const anterior = await this.repo.jaImportado(sha256);

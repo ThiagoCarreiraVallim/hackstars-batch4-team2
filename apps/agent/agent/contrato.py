@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 
 
 class Midia(BaseModel):
-    tipo: Literal["imagem", "audio", "documento", "video", "localizacao"]
+    # figurinha = sticker do WhatsApp (image/webp): chega ao agente, mas não vale como foto
+    tipo: Literal["imagem", "audio", "documento", "video", "localizacao", "figurinha"]
     mimetype: str | None = None
     base64: str | None = None  # preenchido quando a integração baixa a mídia
     legenda: str | None = None

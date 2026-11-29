@@ -40,6 +40,8 @@ export abstract class ImportacoesRepositorio {
   abstract jaImportado(sha256: string): Promise<ImportacaoResposta | null>;
   abstract registrar(dados: NovaImportacao, agora: Date): Promise<ImportacaoResposta>;
   abstract filialExiste(id: string): Promise<boolean>;
+  /** true = o banco já tem frota ou pessoas carregadas pelo importar:prime (pseudonimizadas). */
+  abstract temDadosPrime(): Promise<boolean>;
   abstract aplicarRelacaoVeiculos(
     linhas: LinhaRelacaoVeiculo[],
     importacaoId: string,
@@ -123,6 +125,22 @@ export class ImportacoesRepositorioDrizzle extends ImportacoesRepositorio {
   async filialExiste(id: string) {
     const [f] = await this.db.select({ id: filiais.id }).from(filiais).where(eq(filiais.id, id));
     return !!f;
+  }
+
+  async temDadosPrime() {
+    const prime = 'prime_anonimizado' as const;
+    const [v] = await this.db
+      .select({ id: veiculos.id })
+      .from(veiculos)
+      .where(eq(veiculos.origemDado, prime))
+      .limit(1);
+    if (v) return true;
+    const [c] = await this.db
+      .select({ id: condutores.id })
+      .from(condutores)
+      .where(eq(condutores.origemDado, prime))
+      .limit(1);
+    return !!c;
   }
 
   async aplicarRelacaoVeiculos(linhas: LinhaRelacaoVeiculo[], _importacaoId: string, agora: Date) {

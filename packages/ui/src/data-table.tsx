@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
-import { cx } from './cx';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/ui/table';
+import { cn } from './lib/utils';
 
 export interface Coluna<T> {
   chave: string;
@@ -20,7 +29,10 @@ export interface DataTableProps<T> {
   className?: string;
 }
 
-/** Tabela simples e acessível (cabeçalho com `scope="col"`, legenda obrigatória). */
+/**
+ * Tabela simples e acessível montada com o `Table` do shadcn (cabeçalho com `scope="col"`,
+ * legenda obrigatória). Para ordenar/paginar no cliente, monte com `Table*` direto.
+ */
 export function DataTable<T>({
   colunas,
   linhas,
@@ -31,56 +43,62 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   return (
-    <div className={cx('overflow-x-auto', className)}>
-      <table className="w-full border-collapse text-sm">
-        <caption
-          className={cx('text-left', legendaVisivel ? 'mb-2 font-semibold text-ink' : 'sr-only')}
+    <div className={cn('overflow-hidden rounded-lg border', className)}>
+      <Table>
+        <TableCaption
+          className={cn(
+            'caption-top text-left',
+            legendaVisivel ? 'mt-0 mb-2 px-3 pt-3 font-semibold text-ink' : 'sr-only',
+          )}
         >
           {legenda}
-        </caption>
-        <thead>
-          <tr className="border-b border-border text-muted">
+        </TableCaption>
+        <TableHeader className="bg-muted">
+          <TableRow>
             {colunas.map((c) => (
-              <th
+              <TableHead
                 key={c.chave}
                 scope="col"
-                className={cx(
-                  'px-3 py-2 font-semibold whitespace-nowrap',
+                className={cn(
+                  'px-3 font-semibold text-muted-foreground',
                   c.alinhar === 'direita' ? 'text-right' : 'text-left',
                 )}
               >
                 {c.titulo}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {linhas.length === 0 ? (
-            <tr>
-              <td colSpan={colunas.length} className="px-3 py-6 text-center text-muted">
+            <TableRow>
+              <TableCell
+                colSpan={colunas.length}
+                className="px-3 py-6 text-center text-muted-foreground"
+              >
                 {vazio}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ) : (
             linhas.map((linha) => (
-              <tr key={chaveLinha(linha)} className="border-b border-border last:border-0">
+              <TableRow key={chaveLinha(linha)}>
                 {colunas.map((c) => (
-                  <td
+                  <TableCell
                     key={c.chave}
-                    className={cx(
-                      'px-3 py-2.5 align-middle',
+                    className={cn(
+                      'px-3 py-2.5 whitespace-normal',
                       c.alinhar === 'direita' && 'text-right tabular-nums',
                       c.className,
                     )}
                   >
                     {c.render(linha)}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))
           )}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

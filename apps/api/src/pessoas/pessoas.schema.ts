@@ -28,8 +28,8 @@ export const pessoaRespostaSchema = z.object({
   email: z.string().nullable(),
   papel: z.enum(PAPEIS),
   filialId: z.uuid(),
-  /** Mascarado: ***.982.247-** */
-  cpf: z.string(),
+  /** Mascarado: ***.982.247-**; null = cadastro sem CPF (vem assim do Prime). */
+  cpf: z.string().nullable(),
   /** Mascarado: *******5678 */
   cnh: z.string(),
   /** AAAA-MM-DD */

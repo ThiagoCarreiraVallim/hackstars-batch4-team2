@@ -32,7 +32,19 @@ export const POLO: VeiculoResposta = {
   chassi: null,
   contrato: 'localiza',
   cartao: { final: '5093', status: 'liberado', motivo: null },
+  prime: {
+    codigo: 5,
+    unidade: 'SIN01',
+    subunidade: 'SIN01 - SERVICOS',
+    vinculo: 'locado',
+    tipo: 'PASSEIO',
+    prefixo: null,
+    saldoContratado: 800,
+    saldoRestante: 120,
+    atualizadoEm: new Date('2026-11-01T12:00:00Z'),
+  },
   exigirDocumentacao: false,
+  origemDado: 'simulado',
   simulado: true,
   criadoEm: new Date('2026-11-01T12:00:00Z'),
   atualizadoEm: new Date('2026-11-01T12:00:00Z'),
@@ -107,6 +119,8 @@ export class VeiculosRepositorioFalso extends VeiculosRepositorio {
       cartao: dados.cartaoFinal
         ? { final: dados.cartaoFinal, status: 'liberado', motivo: null }
         : null,
+      prime: null,
+      origemDado: 'sistema',
       simulado: false,
       criadoEm: agora,
       atualizadoEm: agora,
