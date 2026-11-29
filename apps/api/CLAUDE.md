@@ -40,9 +40,15 @@ Decisão e motivos: `docs/adr/0005-backend-nestjs.md`. Porta 4000, Swagger em `/
 - Teste HTTP de um módulo só: `criarAppModulo(Modulo, [[Repositorio, dublê]])` em
   `src/__fixtures__/modulo.ts` (token `jwt:sub:papel:escopos`). Colunas `date` saem como
   `AAAA-MM-DD` (`dataIso`); subconsulta correlacionada sem join: nomes por extenso.
-- **Lembrete do checklist** (`pnpm lembretes:checklist`, `src/lembrete-checklist.cli.ts`, fora
-  do NestJS): `LembreteChecklistService` → `ChecklistPendenteRepository` (mock, `TODO(F03)`) +
-  `AgenteClient` (`POST /lembretes/checklist` do `apps/agent`, `AGENTE_URL` e
-  `AGENTE_LEMBRETE_TOKEN`) + `AuditoriaService`. Agendamento diário externo (crontab/EventBridge).
+- **Checklist semanal (F04/C2)** (`src/checklists/semanal/`): prazo sexta 17h em Cuiabá, regra
+  em `@frota/domain` (`situacaoChecklistSemanal`, calculada na leitura). `GET /checklists/semana`,
+  `POST /checklists/:id/aprovar` (escopo `checklists:aprovar`, checado no service; token de
+  serviço manda `pessoa_id`) e o tick `pnpm checklists:tick` (`src/checklist-semanal.cli.ts`,
+  alias `pnpm lembretes:checklist`; ou `CHECKLIST_TICK_INTERVALO_S` na API): aprovação
+  automática em 10 min, bloqueio/liberação do cartão (Prime ou só no banco, `eventos_cartao`),
+  lembrete com menos de 24 h. Avisos C1 pelo `AgenteClient.enviarNotificacoes`
+  (`AGENTE_URL`, `AGENTE_NOTIFICACAO_TOKEN`), deduplicados em `checklist_avisos`. Advisory lock:
+  um tick por vez. Escopo C4 ainda é stub (`escopo.stub.ts`). `CHECKLIST_POLITICA_INICIO`
+  evita bloquear a frota inteira na virada.
 - Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
   Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.

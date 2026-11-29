@@ -9,6 +9,10 @@ export interface PoliticaChecklist {
   toleranciaHoras: number;
 }
 
+/**
+ * @deprecated 7 dias corridos. A política vigente é a do checklist semanal (sexta 17h):
+ * `situacaoChecklistSemanal` em `checklist-semanal.ts`. Fica até o painel migrar.
+ */
 export const POLITICA_CHECKLIST_PADRAO: PoliticaChecklist = {
   periodicidadeDias: 7,
   toleranciaHoras: 0,
@@ -34,7 +38,10 @@ export type DecisaoBloqueio =
   | { acao: 'liberar'; motivo: string }
   | { acao: 'nenhuma'; motivo: string };
 
-/** Momento a partir do qual o veículo pode ser bloqueado (vencimento + tolerância). */
+/**
+ * Momento a partir do qual o veículo pode ser bloqueado (vencimento + tolerância).
+ * @deprecated use `prazoDaSemana`/`ultimoPrazoVencido` (checklist-semanal.ts).
+ */
 export function limiteChecklist(
   ultimoChecklistEm: Date,
   politica = POLITICA_CHECKLIST_PADRAO,
@@ -43,6 +50,7 @@ export function limiteChecklist(
   return new Date(ultimoChecklistEm.getTime() + prazoMs);
 }
 
+/** @deprecated use `situacaoChecklistSemanal` (checklist-semanal.ts). */
 export function checklistVencido(
   ultimoChecklistEm: Date | null,
   agora: Date,

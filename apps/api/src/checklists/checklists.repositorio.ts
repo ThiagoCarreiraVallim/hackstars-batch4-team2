@@ -28,6 +28,8 @@ export interface VeiculoChecklist {
   id: string;
   placa: string;
   kmAtual: number;
+  filialId: string;
+  departamentoId: string | null;
   cartaoStatus: 'liberado' | 'bloqueado';
   cartaoMotivo: string | null;
 }
@@ -54,14 +56,36 @@ export type NovoChecklist = Omit<CriarChecklist, 'fotos' | 'km' | 'modeloId' | '
   modelo: ModeloChecklist | null;
   realizadoEm: Date;
   fotos: FotoNova[];
+  /** F04/C2: decidido por `decidirRecebimento` com a hora do servidor. */
+  prazoSituacao: 'no_prazo' | 'em_aprovacao';
+  aprovacaoAte: Date | null;
 };
 
-export interface EventoLiberacao {
+/** Bloqueio ou liberação do cartão (Prime ou só no banco), gravado em eventos_cartao. */
+export interface EventoCartao {
   veiculoId: string;
+  acao: 'bloquear' | 'liberar';
   motivo: string;
   sucesso: boolean;
   respostaPrime: unknown;
+  /** `sub` do Logto, 'servico' ou 'sistema'. */
+  executadoPor: string;
 }
+
+/** Entregas do veículo que contam para o prazo semanal e o checklist em aprovação. */
+export interface HistoricoSemanal {
+  entreguesEm: Date[];
+  pendente?: { checklistId: string; enviadoEm: Date; aprovacaoAte: Date };
+}
+
+export interface Aprovacao {
+  prazoSituacao: 'aprovado_gestor' | 'aprovado_automatico';
+  aprovadoPor: string;
+  agora: Date;
+}
+
+/** prazo_situacao que conta como entregue. */
+export const SITUACOES_ENTREGUE = ['no_prazo', 'aprovado_automatico', 'aprovado_gestor'] as const;
 
 export abstract class ChecklistsRepositorio {
   abstract veiculo(veiculoId: string): Promise<VeiculoChecklist | null>;
@@ -80,8 +104,12 @@ export abstract class ChecklistsRepositorio {
     revisadoPor: string,
     agora: Date,
   ): Promise<ChecklistResposta | null>;
-  /** Cartão liberado no banco + evento em eventos_cartao. */
-  abstract liberarCartao(evento: EventoLiberacao, agora: Date): Promise<void>;
+  /** Entregas com `criado_em >= desde` e o checklist em aprovação mais recente. */
+  abstract historicoSemanal(veiculoId: string, desde: Date): Promise<HistoricoSemanal>;
+  /** `em_aprovacao` para aprovado. false = já não estava em aprovação (outro aprovou antes). */
+  abstract aprovar(id: string, aprovacao: Aprovacao): Promise<boolean>;
+  /** Evento em eventos_cartao; com sucesso, o cartão do veículo muda junto. */
+  abstract registrarEventoCartao(evento: EventoCartao, agora: Date): Promise<void>;
 }
 
 const urlFoto = (id: string) => `/checklists/fotos/${id}/arquivo`;
@@ -128,6 +156,8 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
         kmAtual: veiculos.kmAtual,
         cartaoStatus: veiculos.cartaoStatus,
         cartaoMotivo: veiculos.cartaoMotivo,
+        filialId: veiculos.filialId,
+        departamentoId: veiculos.departamentoId,
       })
       .from(veiculos)
       .where(eq(veiculos.id, veiculoId));
@@ -198,6 +228,10 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
       revisadoPor: c.revisadoPor,
       revisadoEm: c.revisadoEm,
       revisaoObservacao: c.revisaoObservacao,
+      prazoSituacao: c.prazoSituacao,
+      aprovacaoAte: c.aprovacaoAte,
+      aprovadoEm: c.aprovadoEm,
+      aprovadoPor: c.aprovadoPor,
       fotos: fotos.filter((f) => f.checklistId === c.id).map(paraFoto),
       danos: ds.filter((d) => d.checklistId === c.id).map(paraDano),
     }));
@@ -268,6 +302,8 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
         origem: d.origem,
         idMensagem: d.idMensagem ?? null,
         atendimentoId: d.atendimentoId ?? null,
+        prazoSituacao: d.prazoSituacao,
+        aprovacaoAte: d.aprovacaoAte,
         criadoEm: agora,
       });
       if (d.fotos.length) await this.inserirFotos(tx, d.id, d.fotos, agora);
@@ -358,14 +394,61 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
     return this.porId(id);
   }
 
-  async liberarCartao(e: EventoLiberacao, agora: Date) {
+  async historicoSemanal(veiculoId: string, desde: Date): Promise<HistoricoSemanal> {
+    const linhas = await this.db
+      .select({
+        id: checklists.id,
+        criadoEm: checklists.criadoEm,
+        prazoSituacao: checklists.prazoSituacao,
+        aprovacaoAte: checklists.aprovacaoAte,
+      })
+      .from(checklists)
+      .where(
+        and(
+          eq(checklists.veiculoId, veiculoId),
+          or(
+            and(
+              gte(checklists.criadoEm, desde),
+              inArray(checklists.prazoSituacao, [...SITUACOES_ENTREGUE]),
+            ),
+            eq(checklists.prazoSituacao, 'em_aprovacao'),
+          ),
+        ),
+      )
+      .orderBy(desc(checklists.criadoEm));
+    const pendente = linhas.find((l) => l.prazoSituacao === 'em_aprovacao' && l.aprovacaoAte);
+    return {
+      entreguesEm: linhas.filter((l) => l.prazoSituacao !== 'em_aprovacao').map((l) => l.criadoEm),
+      ...(pendente
+        ? {
+            pendente: {
+              checklistId: pendente.id,
+              enviadoEm: pendente.criadoEm,
+              aprovacaoAte: pendente.aprovacaoAte!,
+            },
+          }
+        : {}),
+    };
+  }
+
+  async aprovar(id: string, a: Aprovacao) {
+    const linhas = await this.db
+      .update(checklists)
+      .set({ prazoSituacao: a.prazoSituacao, aprovadoEm: a.agora, aprovadoPor: a.aprovadoPor })
+      .where(and(eq(checklists.id, id), eq(checklists.prazoSituacao, 'em_aprovacao')))
+      .returning({ id: checklists.id });
+    return linhas.length > 0;
+  }
+
+  async registrarEventoCartao(e: EventoCartao, agora: Date) {
     await this.db.transaction(async (tx) => {
       if (e.sucesso) {
+        const bloquear = e.acao === 'bloquear';
         await tx
           .update(veiculos)
           .set({
-            cartaoStatus: 'liberado',
-            cartaoMotivo: null,
+            cartaoStatus: bloquear ? 'bloqueado' : 'liberado',
+            cartaoMotivo: bloquear ? e.motivo : null,
             cartaoAtualizadoEm: agora,
             atualizadoEm: agora,
           })
@@ -373,10 +456,10 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
       }
       await tx.insert(eventosCartao).values({
         veiculoId: e.veiculoId,
-        acao: 'liberar',
+        acao: e.acao,
         motivo: e.motivo,
         origem: 'sistema',
-        executadoPor: 'checklist',
+        executadoPor: e.executadoPor,
         executadoEm: agora,
         sucesso: e.sucesso,
         respostaPrime: e.respostaPrime ?? null,

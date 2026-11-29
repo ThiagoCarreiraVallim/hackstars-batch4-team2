@@ -1,7 +1,13 @@
 // Checklist (F03): o condutor manda as fotos e os itens com problema; o checklist LIBERA o
 // veículo na hora (cartão travado por checklist vencido volta a liberar) e a gestão revisa
 // depois (R10). Contrato do agente: modelos.py → NovoChecklist / Checklist.
-import { ORIGENS, REVISAO_SITUACOES, VALIDACAO_IA_SITUACOES } from '@frota/domain';
+import {
+  CHECKLIST_PRAZO_SITUACOES,
+  CHECKLIST_SEMANA_STATUS,
+  ORIGENS,
+  REVISAO_SITUACOES,
+  VALIDACAO_IA_SITUACOES,
+} from '@frota/domain';
 import { z } from 'zod';
 import { fotoBase64Schema, sha256Schema } from '../armazenamento/evidencias.schema';
 import { idMensagemSchema } from '../atendimentos/atendimentos.schema';
@@ -124,6 +130,13 @@ export const danoRespostaSchema = z.object({
 });
 export type DanoResposta = z.output<typeof danoRespostaSchema>;
 
+/** O que aconteceu com o cartão (null = nada a fazer). */
+export const liberacaoSchema = z.object({
+  cartao: z.enum(['liberado', 'mantido']),
+  motivo: z.string(),
+  prime: z.boolean(),
+});
+
 export const checklistRespostaSchema = z.object({
   id: z.uuid(),
   veiculoId: z.uuid(),
@@ -150,13 +163,63 @@ export const checklistRespostaSchema = z.object({
   revisadoPor: z.string().nullable(),
   revisadoEm: z.date().nullable(),
   revisaoObservacao: z.string().nullable(),
+  /** F04/C2: entrega em relação ao prazo semanal (independe da revisão R10). */
+  prazoSituacao: z.enum(CHECKLIST_PRAZO_SITUACOES),
+  aprovacaoAte: z.date().nullable(),
+  aprovadoEm: z.date().nullable(),
+  aprovadoPor: z.string().nullable(),
   fotos: z.array(fotoRespostaSchema),
   danos: z.array(danoRespostaSchema),
   /** Só no POST: o que aconteceu com o cartão (null = nada a fazer). */
-  liberacao: z
-    .object({ cartao: z.enum(['liberado', 'mantido']), motivo: z.string(), prime: z.boolean() })
-    .nullable()
-    .optional(),
+  liberacao: liberacaoSchema.nullable().optional(),
 });
 export type ChecklistResposta = z.output<typeof checklistRespostaSchema>;
-export type Liberacao = NonNullable<ChecklistResposta['liberacao']>;
+export type Liberacao = z.output<typeof liberacaoSchema>;
+
+// --- C2: checklist semanal ---------------------------------------------------------------
+
+export const filtrosSemanaSchema = z.object({
+  filialId: z.uuid().optional(),
+  /** Id do departamento. */
+  departamento: z.uuid().optional(),
+  veiculoId: z.uuid().optional(),
+});
+export type FiltrosSemana = z.output<typeof filtrosSemanaSchema>;
+
+export const linhaSemanaSchema = z.object({
+  veiculoId: z.uuid(),
+  placa: z.string(),
+  modelo: z.string(),
+  departamento: z.string().nullable(),
+  /** Condutor fixo + posses abertas, sem repetição (sem CPF/CNH). */
+  usuarios: z.array(z.object({ pessoaId: z.uuid(), nome: z.string() })),
+  status: z.enum(CHECKLIST_SEMANA_STATUS),
+  prazo: z.date(),
+  ultimoChecklistEm: z.date().nullable(),
+  aprovacaoAte: z.date().nullable(),
+  /** Aditivo ao C2: o checklist mais recente do veículo. */
+  checklistId: z.uuid().nullable(),
+  /** Aditivo ao C2: posições do último checklist com foto recusada pela IA (#53). */
+  fotosRefazer: z.array(z.string()),
+});
+export type LinhaSemana = z.output<typeof linhaSemanaSchema>;
+
+export const aprovarChecklistSchema = z.object({
+  /** Obrigatório pelo token de serviço (agente): o gestor que aprovou no WhatsApp. */
+  pessoaId: z.uuid().optional(),
+  origem: z.enum(['web', 'whatsapp']).default('web'),
+  idMensagem: idMensagemSchema.optional(),
+  observacao: z.string().trim().max(500).optional(),
+});
+export type AprovarChecklist = z.output<typeof aprovarChecklistSchema>;
+
+export const aprovacaoRespostaSchema = z.object({
+  id: z.uuid(),
+  veiculoId: z.uuid(),
+  placa: z.string(),
+  prazoSituacao: z.enum(CHECKLIST_PRAZO_SITUACOES),
+  aprovadoEm: z.date().nullable(),
+  aprovadoPor: z.string().nullable(),
+  liberacao: liberacaoSchema.nullable(),
+});
+export type AprovacaoResposta = z.output<typeof aprovacaoRespostaSchema>;

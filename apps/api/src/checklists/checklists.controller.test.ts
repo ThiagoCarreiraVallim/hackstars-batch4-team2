@@ -3,16 +3,29 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fotoFalsa } from '../__fixtures__/armazenamento';
 import { TOKEN_SERVICO, criarAppTeste, tokenPessoa, type AppTeste } from '../__fixtures__/app';
 import { PESSOAS, VEICULOS } from '../__fixtures__/cenario';
+import { ChecklistSemanalRepositorioFalso, agenteFalso } from '../__fixtures__/checklist-semanal';
 import { ChecklistsRepositorioFalso } from '../__fixtures__/checklists';
+import { ChecklistSemanalRepositorio } from './semanal/checklist-semanal.repositorio';
+import { AGENTE } from './semanal/checklist-semanal.service';
 import { ChecklistsRepositorio } from './checklists.repositorio';
 
 describe('ChecklistsController (HTTP)', () => {
   let t: AppTeste;
   const repo = new ChecklistsRepositorioFalso();
+  const semanalRepo = new ChecklistSemanalRepositorioFalso(repo);
+  const agente = agenteFalso();
   const http = () => request(t.app.getHttpServer());
 
   beforeAll(async () => {
-    t = await criarAppTeste({ provedores: [[ChecklistsRepositorio, repo]] });
+    t = await criarAppTeste({
+      provedores: [
+        [ChecklistsRepositorio, repo],
+        [ChecklistSemanalRepositorio, semanalRepo],
+        [AGENTE, agente],
+      ],
+      // sem prazo vencido que conte: as entregas deste teste (relógio real) são no prazo
+      env: { CHECKLIST_POLITICA_INICIO: '2999-01-01' },
+    });
   });
   afterAll(() => t.app.close());
 
@@ -126,5 +139,77 @@ describe('ChecklistsController (HTTP)', () => {
       .set('Authorization', TOKEN_SERVICO)
       .send({ situacao: 'talvez' })
       .expect(400);
+  });
+
+  it('GET /checklists/semana no formato do C2 (snake_case); filtro inválido = 400', async () => {
+    const r = await http()
+      .get(`/checklists/semana?veiculo_id=${VEICULOS.strada}`)
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(200);
+    expect(r.body).toEqual([
+      {
+        veiculo_id: VEICULOS.strada,
+        placa: 'SBR2C34',
+        modelo: expect.any(String),
+        departamento: null,
+        usuarios: [],
+        status: expect.stringMatching(/entregue|pendente|vence_24h/),
+        prazo: expect.any(String),
+        ultimo_checklist_em: expect.any(String),
+        aprovacao_ate: null,
+        checklist_id: expect.any(String),
+        fotos_refazer: [],
+      },
+    ]);
+    await http()
+      .get('/checklists/semana?filial_id=x')
+      .set('Authorization', TOKEN_SERVICO)
+      .expect(400);
+    // condutor sem vínculo de cadastro (sem condutor_id) não vê nada
+    const condutor = await http()
+      .get('/checklists/semana')
+      .set('Authorization', tokenPessoa('sub-condutor', 'condutor'))
+      .expect(200);
+    expect(condutor.body).toEqual([]);
+  });
+
+  it('POST /checklists/:id/aprovar: 400 sem pessoa_id pelo serviço, 403 sem escopo, 409 fora', async () => {
+    const [ck] = repo.linhas;
+    await http()
+      .post(`/checklists/${ck!.id}/aprovar`)
+      .set('Authorization', TOKEN_SERVICO)
+      .send({ origem: 'whatsapp' })
+      .expect(400);
+    await http()
+      .post(`/checklists/${ck!.id}/aprovar`)
+      .set('Authorization', tokenPessoa('sub-condutor', 'condutor'))
+      .send({})
+      .expect(403);
+    const r = await http()
+      .post(`/checklists/${ck!.id}/aprovar`)
+      .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
+      .send({ observacao: 'ok' })
+      .expect(409);
+    expect(r.body.message).toBe('Checklist não está em aprovação.');
+    // em aprovação → 200 com o formato do C2
+    Object.assign(ck!, { prazoSituacao: 'em_aprovacao', aprovacaoAte: new Date() });
+    const ok = await http()
+      .post(`/checklists/${ck!.id}/aprovar`)
+      .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
+      .send({})
+      .expect(200);
+    expect(ok.body).toMatchObject({
+      id: ck!.id,
+      veiculo_id: VEICULOS.strada,
+      placa: 'SBR2C34',
+      prazo_situacao: 'aprovado_gestor',
+      aprovado_por: 'sub-lucas',
+      aprovado_em: expect.any(String),
+    });
+    await http()
+      .post(`/checklists/${ck!.id}/aprovar`)
+      .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
+      .send({})
+      .expect(200);
   });
 });

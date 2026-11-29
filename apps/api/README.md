@@ -51,26 +51,37 @@ curl -X POST http://localhost:4000/usuarios -H 'content-type: application/json' 
   -d '{"username":"maria","nome":"Maria","senha":"senha-forte-1","papeis":["gestao_frota"]}'
 ```
 
-## Lembrete diário do checklist semanal
+## Checklist semanal (F04/C2): prazo sexta 17h
 
 ```bash
-pnpm lembretes:checklist     # na raiz (ou pnpm --filter @frota/api lembretes:checklist)
+pnpm checklists:tick         # na raiz (alias antigo: pnpm lembretes:checklist)
 ```
 
-`LembreteChecklistService` lista quem não enviou o checklist da semana (segunda 00:00 em
-Cuiabá), chama `POST /lembretes/checklist` do agente, que redige com a LLM e manda pelo
-WhatsApp, e grava `checklist.lembrete_disparado` no `audit_log` (só contagens). Sai com
-código 1 em erro. Roda fora do NestJS (`src/lembrete-checklist.cli.ts`) com o mesmo `.env`
-da API (validado por `carregarConfig`), mais `AGENTE_URL` e `AGENTE_LEMBRETE_TOKEN`. Precisa
-do agente no ar com `LEMBRETE_TOKEN` e do Postgres (auditoria).
+O checklist semanal vence **sexta às 17h (America/Cuiaba)**. A regra fica em `@frota/domain`
+(`situacaoChecklistSemanal`) e o status é calculado na leitura, então fica certo mesmo com o
+job parado.
 
-- **Dados simulados:** `ChecklistPendenteRepository` devolve João e Maria do mock do agente.
-  O checklist semanal ainda não existe no banco (`TODO(F03)` no repositório).
-- **Agendamento:** fora do processo da API, uma vez por dia. Exemplo de crontab (08:00 em
-  Cuiabá = 12:00 UTC): `0 12 * * * cd /app && pnpm lembretes:checklist`. Na AWS, uma regra
-  do EventBridge rodando a mesma tarefa.
-- O agente manda no máximo um lembrete por número por dia: rodar de novo no mesmo dia
-  devolve os números como `ignorados`.
+- `POST /checklists`: no prazo grava `prazo_situacao = no_prazo` e libera o cartão travado por
+  checklist. Com o veículo já bloqueado, grava `em_aprovacao` com `aprovacao_ate = agora + 10
+min`, sem liberar, e avisa usuários e gestores (C1 `checklist_em_aprovacao`).
+- `GET /checklists/semana?filial_id=&departamento=&veiculo_id=`: um item por veículo
+  (bloqueado, em aprovação, vence em 24 h, pendente, entregue). Condutor sem `checklists:ler`
+  vê só os veículos que usa.
+- `POST /checklists/:id/aprovar`: gestor de filial (da filial do veículo) ou gestão de frota,
+  com `checklists:aprovar`. Pelo token de serviço, `pessoa_id` é obrigatório.
+- **Tick** (`src/checklist-semanal.cli.ts`, fora do NestJS, a cada minuto): aprovação automática
+  depois de 10 min, bloqueio do cartão sem entrega (`[checklist] ...`), liberação de quem ficou
+  em dia e lembrete com menos de 24 h. Uma execução por vez (`pg_try_advisory_lock`). Também
+  pode rodar dentro da API com `CHECKLIST_TICK_INTERVALO_S` (padrão 0 = desligado).
+- **Cartão:** sem `PRIME_API_URL`, o bloqueio e a liberação acontecem só no banco (Prime mock),
+  sempre com linha em `eventos_cartao`. Bloqueio de outro motivo nunca é tocado.
+- **Avisos (C1):** `POST {AGENTE_URL}/notificacoes` com `AGENTE_NOTIFICACAO_TOKEN` (mesmo valor
+  de `NOTIFICACAO_TOKEN` no agente). Sem o token, os avisos são pulados. `checklist_avisos`
+  guarda o `id_evento` de cada aviso: rodar o tick de novo não repete.
+- **Virada:** `CHECKLIST_POLITICA_INICIO=AAAA-MM-DD` faz os prazos anteriores não bloquearem.
+- **Agendamento:** crontab `* * * * * cd /app && pnpm checklists:tick` ou uma regra do
+  EventBridge. Seed simulado: `packages/db/src/seed-checklist-semanal.ts` (placas `CKS...`, um
+  veículo em cada status).
 
 ## Problemas comuns
 

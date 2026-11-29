@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -26,17 +27,24 @@ import { Idempotente } from '../comum/idempotencia.interceptor';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe, esquemaOpenApi } from '../comum/zod';
 import { ChecklistsService, type ArquivoEnviado } from './checklists.service';
 import {
+  aprovacaoRespostaSchema,
+  aprovarChecklistSchema,
   checklistRespostaSchema,
   criarChecklistSchema,
   enviarFotoSchema,
   filtrosChecklistsSchema,
+  filtrosSemanaSchema,
   fotoRespostaSchema,
+  linhaSemanaSchema,
   revisarChecklistSchema,
+  type AprovarChecklist,
   type CriarChecklist,
   type EnviarFoto,
   type FiltrosChecklists,
+  type FiltrosSemana,
   type RevisarChecklist,
 } from './checklists.schema';
+import { ChecklistSemanalService } from './semanal/checklist-semanal.service';
 
 const checklistDoc = esquemaOpenApi(checklistRespostaSchema, 'output');
 
@@ -44,7 +52,10 @@ const checklistDoc = esquemaOpenApi(checklistRespostaSchema, 'output');
 @ApiBearerAuth()
 @Controller('checklists')
 export class ChecklistsController {
-  constructor(private readonly checklists: ChecklistsService) {}
+  constructor(
+    private readonly checklists: ChecklistsService,
+    private readonly semanal: ChecklistSemanalService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Checklists (ex.: ?revisao=pendente para a fila da gestão)' })
@@ -59,6 +70,22 @@ export class ChecklistsController {
   async arquivo(@Param('fotoId', idPipe) fotoId: string) {
     const { conteudo, mimetype } = await this.checklists.arquivoDaFoto(fotoId);
     return new StreamableFile(conteudo, { type: mimetype });
+  }
+
+  @Get('semana')
+  @ApiOperation({
+    summary: 'Checklist semanal por veículo (C2): prazo sexta 17h em Cuiabá',
+    description:
+      'Status calculado na leitura: bloqueado, em_aprovacao, vence_24h, pendente, entregue ' +
+      '(nessa ordem). Condutor sem checklists:ler vê só os veículos que usa.',
+  })
+  @ApiConsultaZod(filtrosSemanaSchema)
+  @ApiOkResponse({ schema: { type: 'array', items: esquemaOpenApi(linhaSemanaSchema, 'output') } })
+  semana(
+    @Query(new ZodPipe(filtrosSemanaSchema)) filtros: FiltrosSemana,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.semanal.semana(usuario, filtros);
   }
 
   @Get(':id')
@@ -109,6 +136,24 @@ export class ChecklistsController {
     @UsuarioAtual() usuario: Autenticado,
   ) {
     return this.checklists.enviarFoto(id, arquivo, campos, atorId(usuario));
+  }
+
+  @Post(':id/aprovar')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Aprova um checklist em aprovação (C2) e libera o cartão',
+    description:
+      'Gestor de filial (da filial do veículo) ou gestão de frota, com checklists:aprovar. ' +
+      'Pelo token de serviço (agente), pessoa_id é obrigatório. Reenvio do mesmo gestor = 200.',
+  })
+  @ApiCorpoZod(aprovarChecklistSchema)
+  @ApiOkResponse({ schema: esquemaOpenApi(aprovacaoRespostaSchema, 'output') })
+  aprovar(
+    @Param('id', idPipe) id: string,
+    @Body(new ZodPipe(aprovarChecklistSchema)) corpo: AprovarChecklist,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.semanal.aprovar(id, corpo, usuario);
   }
 
   @Patch(':id/revisao')

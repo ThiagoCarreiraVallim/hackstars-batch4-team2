@@ -28,6 +28,7 @@ export const SCOPES = {
   'veiculos:editar': 'Cadastrar e editar veículos',
   'checklists:criar': 'Realizar checklist',
   'checklists:ler': 'Ver checklists e evidências',
+  'checklists:aprovar': 'Aprovar checklist semanal entregue fora do prazo',
   'chamados:criar': 'Abrir chamados',
   'chamados:gerir': 'Atender e encerrar chamados',
   'manutencoes:ler': 'Ver manutenções',
@@ -54,6 +55,7 @@ export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
   gestor_filial: [
     'veiculos:ler',
     'checklists:ler',
+    'checklists:aprovar',
     'chamados:criar',
     'chamados:gerir',
     'manutencoes:ler',
@@ -67,6 +69,7 @@ export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
     'veiculos:editar',
     'checklists:criar',
     'checklists:ler',
+    'checklists:aprovar',
     'chamados:criar',
     'chamados:gerir',
     'manutencoes:ler',
