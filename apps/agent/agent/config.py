@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     setor_frota_horario: str = "07:00-11:30,13:00-17:00"  # seg a sex
     # sem mensagem por esse tempo, a próxima conversa abre uma OS nova
     atendimento_inatividade_h: float = 6
+    # agente de gestores (#100): perguntas por hora por usuário; acima disso, aviso em pt-BR
+    agente_limite_perguntas_hora: int = 30
 
     @property
     def mapa_mock_telefones(self) -> dict[str, str]:
@@ -69,7 +71,7 @@ class Settings(BaseSettings):
         return {n.strip() for n in self.numeros_permitidos.split(",") if n.strip()}
 
 
-# telefones fictícios de dados_simulados.json (condutores, gestora e gestão de frota)
+# telefones fictícios do mock (condutores, gestora, gestão de frota e diretoria)
 TELEFONES_DO_MOCK = frozenset(
     {
         "5566999990001",
@@ -78,6 +80,7 @@ TELEFONES_DO_MOCK = frozenset(
         "5566999990004",
         "5566999990010",
         "5566999990099",
+        "5566999990090",  # diretoria (usuário sem cadastro de condutor, #100)
     }
 )
 

@@ -28,6 +28,9 @@ Rotas assumidas (JSON, campos iguais a `backend/modelos.py`):
                                                        (C2; 409 = JaAprovado)
     GET  /indicadores/gastos?de=&ate=&filial_id=&departamento=&agrupar=categoria
                                                     -> {linhas:[{categoria, valor}]} (C3)
+    GET  /agente/identidade?telefone={digitos}     -> IdentidadeAgente  (404 = desconhecido)
+    POST /agente/consentimento                     <- {usuario_id, aceito} (SIM / SAIR, LGPD)
+    POST /agente/perguntas                         <- PerguntaAgente  (audit_log, sem texto)
 
 Toda gravação manda o header `Idempotency-Key: {id_mensagem}`; o backend deve devolver
 o mesmo registro se a chave se repetir.
@@ -53,6 +56,7 @@ from agent.backend.modelos import (
     CotaPessoa,
     Filial,
     GastoCategoria,
+    IdentidadeAgente,
     Multa,
     NovaUtilizacao,
     NovoAtendimento,
@@ -60,6 +64,7 @@ from agent.backend.modelos import (
     NovoChecklist,
     NovoComprovante,
     NovoRegistroKm,
+    PerguntaAgente,
     Pessoa,
     Posto,
     RegistroKm,
@@ -232,3 +237,21 @@ class HttpBackend:
         for linha in linhas:
             soma[linha.categoria] = soma.get(linha.categoria, 0.0) + linha.valor
         return [GastoCategoria(categoria=c, valor=v) for c, v in soma.items()]
+
+    # --- quem fala com o agente (#100) ---
+    async def identidade(self, telefone: str) -> IdentidadeAgente:
+        digitos = "".join(c for c in telefone if c.isdigit())
+        dados = await self._get("/agente/identidade", {"telefone": digitos})
+        if dados is None:
+            return IdentidadeAgente(tipo="desconhecido")
+        return IdentidadeAgente.model_validate(dados)
+
+    async def definir_consentimento(self, usuario_id: str, aceito: bool) -> None:
+        r = await self._client.post(
+            "/agente/consentimento", json={"usuario_id": usuario_id, "aceito": aceito}
+        )
+        r.raise_for_status()
+
+    async def registrar_pergunta(self, pergunta: PerguntaAgente) -> None:
+        r = await self._client.post("/agente/perguntas", json=pergunta.model_dump(mode="json"))
+        r.raise_for_status()
