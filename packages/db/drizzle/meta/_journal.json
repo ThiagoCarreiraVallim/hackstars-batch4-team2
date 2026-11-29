@@ -92,6 +92,13 @@
       "when": 1795929809415,
       "tag": "0012_cidades_unidades_amaz",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795931118676,
+      "tag": "0013_departamentos_editaveis",
+      "breakpoints": true
     }
   ]
 }
