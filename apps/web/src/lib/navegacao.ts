@@ -124,6 +124,13 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: 'chamados:gerir',
   },
   {
+    href: '/emprestimos',
+    rotulo: 'Empréstimos',
+    icone: 'veiculos',
+    secao: 'Operação',
+    somentePapeis: ['gestor_filial', 'gestao_frota', 'diretoria'],
+  },
+  {
     href: '/pessoas-senhas',
     rotulo: 'Pessoas e senhas',
     icone: 'usuarios',
