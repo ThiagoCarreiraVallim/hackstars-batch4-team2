@@ -20,6 +20,11 @@ Rotas assumidas (JSON, campos iguais a `backend/modelos.py`):
     POST /utilizacoes                               <- NovaUtilizacao  -> Utilizacao
     POST /atendimentos                              <- NovoAtendimento -> Atendimento (OS)
     PATCH /atendimentos/{id}                        <- AtualizacaoAtendimento -> Atendimento
+    GET  /checklists/semana?filial_id=&departamento=&veiculo_id= -> [ChecklistSemana] (C2)
+    POST /checklists/{id}/aprovar                   <- AprovacaoChecklist -> ChecklistAprovado
+                                                       (C2; 409 = JaAprovado)
+    GET  /indicadores/gastos?de=&ate=&filial_id=&departamento=&agrupar=categoria
+                                                    -> {linhas:[{categoria, valor}]} (C3)
 
 Toda gravação manda o header `Idempotency-Key: {id_mensagem}`; o backend deve devolver
 o mesmo registro se a chave se repetir.
@@ -31,14 +36,19 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, TypeAdapter
 
+from agent.backend.base import JaAprovado
 from agent.backend.modelos import (
     Abastecimento,
+    AprovacaoChecklist,
     Atendimento,
     AtualizacaoAtendimento,
     Chamado,
     Checklist,
+    ChecklistAprovado,
+    ChecklistSemana,
     Comprovante,
     Filial,
+    GastoCategoria,
     Multa,
     NovaUtilizacao,
     NovoAtendimento,
@@ -162,3 +172,44 @@ class HttpBackend:
     ) -> Atendimento:
         dados = await self._patch(f"/atendimentos/{atendimento_id}", mudanca)
         return Atendimento.model_validate(dados)
+
+    # --- C2: checklist semanal e C3: gastos do mês ---
+    async def checklists_semana(
+        self,
+        *,
+        filial_id: str | None = None,
+        departamento: str | None = None,
+        veiculo_id: str | None = None,
+    ) -> list[ChecklistSemana]:
+        filtros = {"filial_id": filial_id, "departamento": departamento, "veiculo_id": veiculo_id}
+        return self._lista(ChecklistSemana, await self._get("/checklists/semana", filtros))
+
+    async def aprovar_checklist(
+        self, checklist_id: str, aprovacao: AprovacaoChecklist
+    ) -> ChecklistAprovado:
+        try:
+            dados = await self._post(f"/checklists/{checklist_id}/aprovar", aprovacao)
+        except httpx.HTTPStatusError as erro:
+            if erro.response.status_code == 409:
+                raise JaAprovado(checklist_id) from erro
+            raise
+        return ChecklistAprovado.model_validate(dados)
+
+    async def gastos_mes(
+        self, *, mes: str, filial_id: str | None, departamento: str | None = None
+    ) -> list[GastoCategoria] | None:
+        params = {
+            "de": mes,
+            "ate": mes,
+            "filial_id": filial_id,
+            "departamento": departamento,
+            "agrupar": "categoria",
+        }
+        dados = await self._get("/indicadores/gastos", params)
+        if dados is None:
+            return None
+        linhas = TypeAdapter(list[GastoCategoria]).validate_python(dados.get("linhas") or [])
+        soma: dict[str, float] = {}
+        for linha in linhas:
+            soma[linha.categoria] = soma.get(linha.categoria, 0.0) + linha.valor
+        return [GastoCategoria(categoria=c, valor=v) for c, v in soma.items()]

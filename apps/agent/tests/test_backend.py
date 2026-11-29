@@ -68,7 +68,7 @@ async def test_mock_consultas():
     assert (await b.veiculo_do_condutor(joao.id)).placa == "RQX1A23"
     assert (await b.veiculo_por_placa("rqx-1a23")).id == "v-hilux"
     assert await b.veiculo_por_placa("ZZZ9Z99") is None
-    assert len(await b.veiculos_da_filial("f-sinop")) == 3
+    assert len(await b.veiculos_da_filial("f-sinop")) == 5
     assert len(await b.filiais()) == 3
     assert (await b.filial("f-sinop")).cidade == "Sinop"
     assert (await b.ultimo_checklist("v-hilux")).km == 47950
