@@ -1,10 +1,10 @@
-// C3: resolve período (fuso de Cuiabá), escopo (C4, por stub) e origem; junta combustível
+// C3: resolve período (fuso de Cuiabá), escopo da sessão (C4) e origem; junta combustível
 // (Prime) com manutenção e locação (orçamento realizado) e arredonda.
 import { ROTULOS_BLOQUEIO_PRIME, classificarBloqueioPrime } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
+import type { Escopo } from '../auth/escopo';
 import type { Autenticado } from '../auth/usuario-atual';
 import { FUSO_CUIABA } from '../comum/datas';
-import { ESCOPO_INDICADORES, type PortaEscopoIndicadores } from './escopo.stub';
 import { IndicadoresRepositorio } from './indicadores.repositorio';
 import {
   itensDaLista,
@@ -67,6 +67,10 @@ function ordenar(linhas: LinhaBruta[], medida: 'valor' | 'quantidade') {
     return Number(b[medida]) - Number(a[medida]);
   });
 }
+
+/** Porta injetável do escopo (C4): o módulo liga ao `escopoDaSessao`; o teste troca por um dublê. */
+export const ESCOPO_INDICADORES = Symbol('ESCOPO_INDICADORES');
+export type PortaEscopoIndicadores = (usuario: Autenticado) => Escopo;
 
 @Injectable()
 export class IndicadoresService {

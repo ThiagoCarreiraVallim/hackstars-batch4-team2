@@ -83,6 +83,73 @@ describe('IndicadoresController (HTTP)', () => {
     expect(o.body.filiais[0]).toMatchObject({ unidade_prime: 'AMAZ01' });
   });
 
+  it('gestor de filial (C4): travado na filial e nos setores dele em /indicadores/*', async () => {
+    const filial = '7a000000-0000-4000-8000-000000000001';
+    const outraFilial = '7a000000-0000-4000-8000-000000000002';
+    const setor = '7d000000-0000-4000-8000-000000000001';
+    const u = await t.usuarios.salvarDoLogto({
+      logtoId: 'sub-gestor',
+      papel: 'gestor_filial',
+      papeisLogto: ['gestor_filial'],
+      filialId: filial,
+    });
+    t.usuarios.setores.set(u.id, [setor]);
+    const gestor = tokenPessoa('sub-gestor', 'gestor_filial');
+    const consultas = () =>
+      [repo.combustivel, repo.custos, repo.bloqueios, repo.empresas].reduce(
+        (n, f) => n + f.mock.calls.length,
+        0,
+      );
+    for (const f of [repo.combustivel, repo.custos, repo.bloqueios, repo.empresas, repo.opcoes]) {
+      f.mockClear();
+    }
+
+    await t
+      .http()
+      .get('/indicadores/gastos?de=2026-01&ate=2026-01&agrupar=mes')
+      .set('Authorization', gestor)
+      .expect(200);
+    expect(repo.combustivel.mock.calls[0]![1]).toMatchObject({
+      filialIds: [filial],
+      departamentoIds: [setor],
+    });
+    await t
+      .http()
+      .get('/indicadores/bloqueios?de=2026-01&ate=2026-01&agrupar=regra')
+      .set('Authorization', gestor)
+      .expect(200);
+    expect(repo.bloqueios.mock.calls[0]![1]).toMatchObject({
+      filialIds: [filial],
+      departamentoIds: [setor],
+    });
+    await t
+      .http()
+      .get('/indicadores/empresas?de=2026-01&ate=2026-01')
+      .set('Authorization', gestor)
+      .expect(200);
+    expect(repo.empresas.mock.calls[0]![0]).toMatchObject({
+      filialIds: [filial],
+      departamentoIds: [setor],
+    });
+    await t.http().get('/indicadores/opcoes').set('Authorization', gestor).expect(200);
+    expect(repo.opcoes).toHaveBeenLastCalledWith({ filialIds: [filial], departamentoIds: [setor] });
+
+    // pedir outra filial ou outro setor = sem linhas, sem ir ao banco
+    const antes = consultas();
+    for (const q of [
+      `filial_id=${outraFilial}`,
+      'departamento=7d000000-0000-4000-8000-000000000002',
+    ]) {
+      const r = await t
+        .http()
+        .get(`/indicadores/gastos?de=2026-01&ate=2026-01&agrupar=mes&${q}`)
+        .set('Authorization', gestor)
+        .expect(200);
+      expect(r.body.linhas).toEqual([]);
+    }
+    expect(consultas()).toBe(antes);
+  });
+
   it('sem painel:ler → 403; sem token → 401', async () => {
     await t.http().get('/indicadores/gastos?de=2026-01&ate=2026-01&agrupar=mes').expect(401);
     await t

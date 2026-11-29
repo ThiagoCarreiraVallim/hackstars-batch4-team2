@@ -166,6 +166,8 @@ export const importacaoFonte = pgEnum('importacao_fonte', [
   'outro',
   'planilha_frota',
   'planilha_orcamento',
+  'planilha_pessoas',
+  'planilha_unidades',
 ]);
 export const importacaoSituacao = pgEnum('importacao_situacao', [
   'recebida',
@@ -191,6 +193,7 @@ export const orcamentoCategoria = pgEnum('orcamento_categoria', [
   'locacao_caminhao',
   'locacao_manutencao_multa',
   'rastreador',
+  'manutencao_frota',
 ]);
 export const orcamentoOrigem = pgEnum('orcamento_origem', [
   'cartao_prime',

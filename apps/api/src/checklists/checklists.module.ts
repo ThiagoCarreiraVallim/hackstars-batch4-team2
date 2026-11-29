@@ -1,7 +1,8 @@
+import type { Db } from '@frota/db';
 import { Module } from '@nestjs/common';
 import { ChamadosModule } from '../chamados/chamados.module';
 import type { Config } from '../config/config';
-import { CONFIG } from '../core/tokens';
+import { CONFIG, DB } from '../core/tokens';
 import { ChecklistKmController } from './checklist-km.controller';
 import { ChecklistKmRepositorio, ChecklistKmRepositorioDrizzle } from './checklist-km.repositorio';
 import { ChecklistKmService } from './checklist-km.service';
@@ -25,7 +26,7 @@ import {
   criarAgente,
   opcoesSemanal,
 } from './semanal/checklist-semanal.service';
-import { ESCOPO, ESCOPO_STUB } from './semanal/escopo.stub';
+import { ESCOPO, criarEscopo } from './semanal/escopo';
 
 @Module({
   imports: [ChamadosModule],
@@ -43,7 +44,7 @@ import { ESCOPO, ESCOPO_STUB } from './semanal/escopo.stub';
     { provide: PRIME, useFactory: (c: Config) => criarPrime(c), inject: [CONFIG] },
     { provide: AGENTE, useFactory: (c: Config) => criarAgente(c), inject: [CONFIG] },
     { provide: OPCOES_SEMANAL, useFactory: (c: Config) => opcoesSemanal(c), inject: [CONFIG] },
-    { provide: ESCOPO, useValue: ESCOPO_STUB },
+    { provide: ESCOPO, useFactory: (db: Db) => criarEscopo(db), inject: [DB] },
     ChecklistSemanalService,
     ChecklistsService,
     ChecklistKmService,

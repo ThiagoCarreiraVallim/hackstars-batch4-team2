@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { ESCOPO_INDICADORES, escopoDaSessao } from './escopo.stub';
+import { escopoDaSessao } from '../auth/escopo';
 import { IndicadoresController } from './indicadores.controller';
 import { IndicadoresRepositorio, IndicadoresRepositorioDrizzle } from './indicadores.repositorio';
-import { IndicadoresService } from './indicadores.service';
+import { ESCOPO_INDICADORES, IndicadoresService } from './indicadores.service';
 
 @Module({
   controllers: [IndicadoresController],

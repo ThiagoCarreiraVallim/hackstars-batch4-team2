@@ -117,6 +117,8 @@ export const filialRespostaSchema = z.object({
   nome: z.string(),
   cidade: z.string(),
   uf: z.string(),
+  /** Unidade no Prime (ex.: "X01 - SERVICOS"); a cidade vem do mapa de unidades. */
+  unidadePrime: z.string().nullable(),
   /** Veículos cadastrados na filial (todas as situações). */
   veiculos: z.number().int(),
   simulado: z.boolean(),

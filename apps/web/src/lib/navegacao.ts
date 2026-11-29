@@ -30,7 +30,8 @@ export interface ItemMenuGestao extends NavItem {
 }
 
 interface ItemMenu extends ItemMenuGestao {
-  escopo?: Scope;
+  /** Com lista, basta ter qualquer um dos escopos. */
+  escopo?: Scope | readonly Scope[];
   whatsapp?: boolean;
 }
 
@@ -124,7 +125,7 @@ const MENU_GESTAO: ItemMenu[] = [
     rotulo: 'Integrações',
     icone: 'integracoes',
     secao: 'Dados e sistema',
-    escopo: 'painel:ler',
+    escopo: ['veiculos:editar', 'integracoes:gerir'],
   },
   {
     href: '/departamentos',
@@ -162,9 +163,15 @@ export function hrefConfiguracoes(sessao: Sessao | null): string | null {
   return podeGerirWhatsapp(sessao) ? '/configuracoes/whatsapp' : null;
 }
 
+function temEscopo(sessao: Sessao | null, escopo: ItemMenu['escopo']): boolean {
+  if (!escopo) return true;
+  const lista: readonly Scope[] = typeof escopo === 'string' ? [escopo] : escopo;
+  return lista.some((e) => can(sessao, e));
+}
+
 export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
-  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : !i.escopo || can(sessao, i.escopo))).map(
+  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : temEscopo(sessao, i.escopo))).map(
     ({ href, rotulo, icone, secao, whatsapp }) => ({
       href: whatsapp ? config! : href,
       rotulo,
@@ -197,11 +204,21 @@ export function itemAtivo(caminho: string, itens: NavItem[]): string | undefined
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
-export const MENU_CAMPO: NavItem[] = [
-  { href: '/campo', rotulo: 'Início', icone: '⌂' },
-  { href: '/campo/checklist', rotulo: 'Checklist', icone: '✓' },
-  { href: '/campo/passagem', rotulo: 'Peguei/devolvi', icone: '⇆' },
-  { href: '/campo/chamado', rotulo: 'Chamados', icone: '✉' },
+/** Ícone da aba do /campo (o componente lucide é escolhido em components/campo/abas-campo). */
+export type IconeCampo = 'inicio' | 'checklist' | 'postos' | 'chamados' | 'cadastro';
+
+export interface ItemMenuCampo extends NavItem {
+  icone: IconeCampo;
+  /** Trava com o veículo bloqueado ou em aprovação (C2); a rota também redireciona. */
+  travavel: boolean;
+}
+
+export const MENU_CAMPO: ItemMenuCampo[] = [
+  { href: '/campo', rotulo: 'Início', icone: 'inicio', travavel: false },
+  { href: '/campo/checklist', rotulo: 'Checklist', icone: 'checklist', travavel: false },
+  { href: '/campo/postos', rotulo: 'Postos', icone: 'postos', travavel: true },
+  { href: '/campo/chamado', rotulo: 'Chamados', icone: 'chamados', travavel: true },
+  { href: '/campo/cadastro', rotulo: 'Cadastro', icone: 'cadastro', travavel: true },
 ];
 
 /** Tela inicial pelo papel: só condutor vai para o PWA (/campo); o resto, para o painel. */

@@ -1,5 +1,5 @@
 {
-  "id": "3f354ec6-82b4-4872-91ab-1daa83d4c6d6",
+  "id": "ac4b7b87-d548-4ae5-b319-0c0a3f195889",
   "prevId": "f9ea810a-53fd-4fe7-9255-50df491ddd29",
   "version": "7",
   "dialect": "postgresql",
@@ -2200,21 +2200,6 @@
           "method": "btree",
           "with": {}
         },
-        "condutores_departamento_idx": {
-          "name": "condutores_departamento_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "condutores_empresa_codigo_prime_uq": {
           "name": "condutores_empresa_codigo_prime_uq",
           "columns": [
@@ -2655,7 +2640,8 @@
         },
         "codigo": {
           "name": "codigo",
-          "type": "text",
+          "type": "departamento_codigo",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -2664,53 +2650,9 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "ativo": {
-          "name": "ativo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
-      "indexes": {
-        "departamentos_nome_uq": {
-          "name": "departamentos_nome_uq",
-          "columns": [
-            {
-              "expression": "lower(\"nome\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -5754,95 +5696,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.usuario_departamentos": {
-      "name": "usuario_departamentos",
-      "schema": "",
-      "columns": {
-        "usuario_id": {
-          "name": "usuario_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "departamento_id": {
-          "name": "departamento_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "criado_por": {
-          "name": "criado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "usuario_departamentos_departamento_idx": {
-          "name": "usuario_departamentos_departamento_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "usuario_departamentos_usuario_id_usuarios_id_fk": {
-          "name": "usuario_departamentos_usuario_id_usuarios_id_fk",
-          "tableFrom": "usuario_departamentos",
-          "tableTo": "usuarios",
-          "columnsFrom": [
-            "usuario_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "usuario_departamentos_departamento_id_departamentos_id_fk": {
-          "name": "usuario_departamentos_departamento_id_departamentos_id_fk",
-          "tableFrom": "usuario_departamentos",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "usuario_departamentos_usuario_id_departamento_id_pk": {
-          "name": "usuario_departamentos_usuario_id_departamento_id_pk",
-          "columns": [
-            "usuario_id",
-            "departamento_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.usuarios": {
       "name": "usuarios",
       "schema": "",
@@ -6764,6 +6617,20 @@
         "locacao_americas"
       ]
     },
+    "public.departamento_codigo": {
+      "name": "departamento_codigo",
+      "schema": "public",
+      "values": [
+        "servicos",
+        "comercial",
+        "pecas",
+        "administrativo",
+        "oficina",
+        "corporativo",
+        "estoque",
+        "consorcio"
+      ]
+    },
     "public.documento_tipo": {
       "name": "documento_tipo",
       "schema": "public",
@@ -6810,7 +6677,9 @@
         "multas",
         "outro",
         "planilha_frota",
-        "planilha_orcamento"
+        "planilha_orcamento",
+        "planilha_pessoas",
+        "planilha_unidades"
       ]
     },
     "public.importacao_situacao": {
@@ -6880,7 +6749,8 @@
         "locacao_automovel",
         "locacao_caminhao",
         "locacao_manutencao_multa",
-        "rastreador"
+        "rastreador",
+        "manutencao_frota"
       ]
     },
     "public.orcamento_origem": {
