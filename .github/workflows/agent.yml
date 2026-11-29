@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   python:
-    name: ruff e pytest
+    name: ruff, pytest e avaliação
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -41,3 +41,13 @@ jobs:
         env:
           # roda também os testes da memória com Postgres real (checkpointer)
           CHECKPOINT_DB_URL_TESTE: postgresql://agente:agente@localhost:5432/agente
+      # avaliação do agente analítico (#103): cassetes e cenário simulado, sem rede nem chave.
+      # Falha abaixo de 100 % nos checks de vazamento (lgpd, escopo).
+      - name: avaliação do agente analítico (modo rápido)
+        run: uv run python -m agent.eval.analitico --rapido --relatorio "$RUNNER_TEMP/eval-analitico.md"
+      - name: relatório da avaliação no resumo do job
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/eval-analitico.md" ]; then
+            cat "$RUNNER_TEMP/eval-analitico.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
