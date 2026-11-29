@@ -2,12 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiConsultaZod, ZodPipe } from '../comum/zod';
 import { PainelService } from './painel.service';
-import {
-  filtrosNotaSchema,
-  filtrosPainelSchema,
-  type FiltrosNota,
-  type FiltrosPainel,
-} from './painel.schema';
+import { filtrosPainelSchema, type FiltrosPainel } from './painel.schema';
 
 @ApiTags('painel')
 @ApiBearerAuth()
@@ -23,14 +18,5 @@ export class PainelController {
   @ApiConsultaZod(filtrosPainelSchema)
   obter(@Query(new ZodPipe(filtrosPainelSchema)) filtros: FiltrosPainel) {
     return this.painel.painel(filtros);
-  }
-
-  @Get('nota-frota')
-  @ApiOperation({
-    summary: 'Nota da Frota (0 a 100) por filial e seus quatro componentes, pesos configuráveis',
-  })
-  @ApiConsultaZod(filtrosNotaSchema)
-  notaFrota(@Query(new ZodPipe(filtrosNotaSchema)) filtros: FiltrosNota) {
-    return this.painel.notaFrota(filtros);
   }
 }

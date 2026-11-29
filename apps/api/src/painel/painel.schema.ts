@@ -1,5 +1,5 @@
-// GET /painel (três visões) e GET /painel/nota-frota. Formato dos KPIs, exceções e alertas
-// igual ao mock de apps/web/src/lib/dados/painel.ts, em snake_case.
+// GET /painel (três visões; a Nota da Frota fica em src/nota-frota). Formato dos KPIs,
+// exceções e alertas igual ao mock de apps/web/src/lib/dados/painel.ts, em snake_case.
 import type { PRIORIDADES } from '@frota/domain';
 import { z } from 'zod';
 import { diaSchema, mesSchema } from '../comum/consulta';
@@ -24,15 +24,6 @@ export const filtrosPainelSchema = z
     path: ['ate'],
   });
 export type FiltrosPainel = z.output<typeof filtrosPainelSchema>;
-
-const peso = z.coerce.number().min(0).max(100).default(25);
-export const filtrosNotaSchema = filtrosPainelSchema.safeExtend({
-  pesoChecklists: peso,
-  pesoChamados: peso,
-  pesoCadastros: peso,
-  pesoTempo: peso,
-});
-export type FiltrosNota = z.output<typeof filtrosNotaSchema>;
 
 /** Escopo resolvido: período [inicio, fim) em instantes UTC. */
 export interface Escopo {

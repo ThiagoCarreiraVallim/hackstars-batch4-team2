@@ -15,12 +15,15 @@ import { ConsultasAgenteModule } from './consultas-agente/consultas-agente.modul
 import { CoreModule, type OpcoesCore } from './core/core.module';
 import { CotasModule } from './cotas/cotas.module';
 import { EconomiaModule } from './economia/economia.module';
+import { DiretoriaModule } from './diretoria/diretoria.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
 import { KmRegistrosModule } from './km-registros/km-registros.module';
 import { ManutencaoModule } from './manutencao/manutencao.module';
+import { MetasModule } from './metas/metas.module';
 import { MultasDocumentosModule } from './multas-documentos/multas-documentos.module';
+import { NotaFrotaModule } from './nota-frota/nota-frota.module';
 import { OrcamentosModule } from './orcamentos/orcamentos.module';
 import { PainelModule } from './painel/painel.module';
 import { PessoasModule } from './pessoas/pessoas.module';
@@ -66,6 +69,9 @@ export class AppModule {
         AcessosModule,
         CotasModule,
         EconomiaModule,
+        MetasModule,
+        NotaFrotaModule,
+        DiretoriaModule,
       ],
       controllers: [SaudeController],
       providers: [{ provide: APP_INTERCEPTOR, useClass: SnakeCaseInterceptor }],

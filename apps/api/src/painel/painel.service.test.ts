@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AbastecimentosService } from '../abastecimentos/abastecimentos.service';
 import type { PainelRepositorio } from './painel.repositorio';
-import { filtrosNotaSchema, filtrosPainelSchema, type VeiculoPainel } from './painel.schema';
+import type { NotaFrotaService } from '../nota-frota/nota-frota.service';
+import { filtrosPainelSchema, type VeiculoPainel } from './painel.schema';
 import { PainelService, resolverEscopo, totalConsumo, veiculoCompleto } from './painel.service';
 
 const AGORA = new Date('2026-11-28T15:00:00Z');
@@ -172,11 +173,18 @@ function criar() {
       },
     ]),
   };
+  const notas = {
+    porFilial: vi.fn().mockResolvedValue({
+      geral: { nota: 80, faixa: 'atencao', componentes: [], motivo: 'Nota 80' },
+      filiais: [{ filialId: F1, nota: 90, faixa: 'boa' }],
+    }),
+  };
   const servico = new PainelService(
     repo as unknown as PainelRepositorio,
     abastecimentos as unknown as AbastecimentosService,
+    notas as unknown as NotaFrotaService,
   );
-  return { repo, abastecimentos, servico };
+  return { repo, abastecimentos, notas, servico };
 }
 
 describe('resolverEscopo', () => {
@@ -280,9 +288,15 @@ describe('PainelService', () => {
   });
 
   it('diretoria: agregados por empresa e filial com a nota', async () => {
-    const { servico } = criar();
+    const { servico, notas } = criar();
     const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'diretoria' }), AGORA);
+    // a nota vem do NotaFrotaService (pesos padrão), com o recorte do mês do painel
+    expect(notas.porFilial).toHaveBeenCalledWith(
+      expect.objectContaining({ meses: [new Date('2026-11-01T00:00:00Z')], vazio: false }),
+      AGORA,
+    );
     if (!('porEmpresa' in p)) throw new Error('visão errada');
+    expect(p.porFilial.find((f) => f.filialId === F1)).toMatchObject({ nota: 90, faixa: 'boa' });
     expect(p.kpis.map((k) => k.rotulo)).toEqual([
       'Nota da Frota',
       'Custo por km',
@@ -295,24 +309,7 @@ describe('PainelService', () => {
     expect(p.porEmpresa).toEqual([
       expect.objectContaining({ empresa: 'Amazônia Máquinas', veiculos: 3, gastoCombustivel: 900 }),
     ]);
-    expect(p.notaFrota.nota).toEqual(expect.any(Number));
-  });
-
-  it('nota da frota por filial com os quatro componentes e pesos', async () => {
-    const { servico } = criar();
-    const n = await servico.notaFrota(filtrosNotaSchema.parse({ pesoTempo: '0' }), AGORA);
-    expect(n.pesos.tempo_resposta).toBe(0);
-    const sinop = n.filiais.find((f) => f.filial === 'Sinop')!;
-    expect(sinop.componentes.map((c) => [c.codigo, c.valor])).toEqual([
-      ['checklists_em_dia', 0.5],
-      ['chamados_no_prazo', 1],
-      ['cadastros_completos', 1],
-      ['tempo_resposta', 1],
-    ]);
-    // (0,5 + 1 + 1) ÷ 3 × 100, tempo com peso zero
-    expect(sinop.nota).toBe(83.3);
-    const sorriso = n.filiais.find((f) => f.filial === 'Sorriso')!;
-    expect(sorriso.componentes[2]!.valor).toBe(0);
+    expect(p.notaFrota.nota).toBe(80);
   });
 });
 
