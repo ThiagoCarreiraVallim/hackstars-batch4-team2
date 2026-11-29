@@ -30,3 +30,4 @@ export * from './artefatos';
 export * from './assistente';
 export * from './regras/resumos-agendados';
 export * from './dashboards';
+export * from './regras/visual-grafico';

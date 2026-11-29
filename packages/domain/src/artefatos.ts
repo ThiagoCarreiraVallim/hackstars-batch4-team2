@@ -49,6 +49,26 @@ export const UNIDADES_MOEDA: readonly UnidadeArtefato[] = ['centavos', 'centavos
 
 export const TONS_ARTEFATO = ['ok', 'alerta', 'critico', 'neutro'] as const;
 
+/**
+ * Tipo de gráfico pedido para um `bars` ou `series` (#134). Opcional: sem ele, o canal usa o
+ * padrão de hoje. É só um pedido: `visualEfetivo` (regras/visual-grafico.ts) cai no padrão
+ * quando o tipo não cabe nos dados. Espelho em `apps/agent/agent/analitico/artefatos.py`.
+ */
+export const VISUAIS_GRAFICO = [
+  'barras',
+  'barras_horizontais',
+  'barras_empilhadas',
+  'linha',
+  'area',
+  'area_empilhada',
+  'pizza',
+  'donut',
+  'radar',
+  'radial',
+] as const;
+export type VisualGrafico = (typeof VISUAIS_GRAFICO)[number];
+export const visualGraficoSchema = z.enum(VISUAIS_GRAFICO);
+
 const unidade = z.enum(UNIDADES_ARTEFATO);
 const numero = z.number().finite();
 const texto = (max: number) => z.string().min(1).max(max);
@@ -101,6 +121,8 @@ export const artefatoBarsSchema = z
     kind: z.literal('bars'),
     ...base,
     unit: unidade,
+    /** Tipo de gráfico pedido (#134); ausente = o padrão do canal. */
+    visual: visualGraficoSchema.optional(),
     /** Nomes das séries, na ordem da legenda (barras agrupadas ou empilhadas). */
     series: z.array(texto(60)).max(12).optional(),
     bars: z
@@ -125,6 +147,8 @@ export const artefatoSeriesSchema = z
     kind: z.literal('series'),
     ...base,
     unit: unidade,
+    /** Tipo de gráfico pedido (#134); ausente = linha. */
+    visual: visualGraficoSchema.optional(),
     series: z.array(texto(60)).max(12).optional(),
     points: z
       .array(

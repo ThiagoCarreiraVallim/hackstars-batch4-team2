@@ -16,7 +16,10 @@ import {
   podeUsarDashboards,
   posicaoWidgetSchema,
   proximaPosicao,
+  widgetAtualizacaoSchema,
   widgetNovoSchema,
+  aplicarVisualAoArtefato,
+  kindTemVisual,
 } from './dashboards';
 
 const EMPRESA = '7a000000-0000-4000-8000-0000000000e1';
@@ -175,5 +178,30 @@ describe('aplicarFiltrosAoWidget', () => {
 
   it('sem filtro, nada muda', () => {
     expect(aplicarFiltrosAoWidget(area, { de: '2026-01' }, {})).toEqual({ de: '2026-01' });
+  });
+});
+
+describe('tipo de gráfico do widget (#134)', () => {
+  it('widget novo aceita um tipo da lista; o update aceita null para voltar ao padrão', () => {
+    expect(
+      widgetNovoSchema.parse({ ferramenta: 'gastos_por_periodo', visual: 'donut' }),
+    ).toMatchObject({
+      visual: 'donut',
+    });
+    expect(widgetNovoSchema.safeParse({ ferramenta: 'x_y', visual: 'bolha' }).success).toBe(false);
+    expect(widgetAtualizacaoSchema.parse({ visual: null })).toEqual({ visual: null });
+    expect(widgetAtualizacaoSchema.parse({ visual: 'radar' })).toEqual({ visual: 'radar' });
+    expect(widgetAtualizacaoSchema.safeParse({}).success).toBe(false);
+    expect(widgetAtualizacaoSchema.parse({ titulo: ' Diesel ' })).toEqual({ titulo: 'Diesel' });
+  });
+
+  it('só bars e series levam o tipo para o artefato', () => {
+    const barras = { kind: 'bars' as const, title: 'G', unit: 'centavos' as const, bars: [] };
+    expect(aplicarVisualAoArtefato(barras, 'pizza')).toEqual({ ...barras, visual: 'pizza' });
+    expect(aplicarVisualAoArtefato(barras, null)).toBe(barras);
+    const metric = { kind: 'metric' as const, title: 'N', value: 1, unit: 'pontos' as const };
+    expect(aplicarVisualAoArtefato(metric, 'pizza')).toBe(metric);
+    expect(kindTemVisual('series')).toBe(true);
+    expect(kindTemVisual('report')).toBe(false);
   });
 });

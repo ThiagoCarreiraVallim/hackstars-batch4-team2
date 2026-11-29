@@ -4,7 +4,12 @@
 //
 // Grade de 12 colunas (react-grid-layout na web); no celular, uma coluna na ordem (y, x).
 import { z } from 'zod';
-import { artefatoSchema, type KindArtefato } from './artefatos';
+import {
+  artefatoSchema,
+  visualGraficoSchema,
+  type KindArtefato,
+  type VisualGrafico,
+} from './artefatos';
 import { PAPEIS_ASSISTENTE } from './assistente';
 
 /** Formatos que viram widget: todos menos `file` (link de 15 min não se atualiza). */
@@ -93,14 +98,48 @@ export const argumentosWidgetSchema = z
     message: `Argumentos demais (até ${MAX_ARGUMENTOS_WIDGET} caracteres).`,
   });
 
-/** Um widget novo: a consulta e, se quiser, o título e a posição (senão, a próxima vaga). */
+/** Formatos em que o widget guarda o tipo de gráfico (#134). */
+export const KINDS_COM_VISUAL = ['bars', 'series'] as const satisfies readonly KindWidget[];
+
+export function kindTemVisual(kind: string): kind is (typeof KINDS_COM_VISUAL)[number] {
+  return (KINDS_COM_VISUAL as readonly string[]).includes(kind);
+}
+
+/** Tipo de gráfico salvo no widget; `null` (no update) = volta ao padrão. */
+export const visualWidgetSchema = visualGraficoSchema.nullable();
+
+/** Um widget novo: a consulta e, se quiser, o título, o tipo de gráfico e a posição. */
 export const widgetNovoSchema = z.object({
   ferramenta: nomeFerramentaSchema,
   argumentos: argumentosWidgetSchema.default({}),
   titulo: tituloWidgetSchema.optional(),
+  visual: visualGraficoSchema.optional(),
   posicao: posicaoWidgetSchema.optional(),
 });
 export type WidgetNovo = z.output<typeof widgetNovoSchema>;
+
+/** Mudança num widget: título, posição ou tipo de gráfico (pelo menos um). */
+export const widgetAtualizacaoSchema = z
+  .object({
+    titulo: tituloWidgetSchema.optional(),
+    posicao: posicaoWidgetSchema.optional(),
+    visual: visualWidgetSchema.optional(),
+  })
+  .refine((d) => d.titulo !== undefined || d.posicao !== undefined || d.visual !== undefined, {
+    message: 'Informe o título, a posição ou o tipo de gráfico.',
+  });
+export type WidgetAtualizacao = z.output<typeof widgetAtualizacaoSchema>;
+
+/**
+ * O artefato de agora com o tipo salvo no widget. Só `bars` e `series` têm tipo; nos outros, e
+ * sem tipo salvo, o artefato segue como a ferramenta devolveu.
+ */
+export function aplicarVisualAoArtefato<A extends { kind: KindArtefato }>(
+  artefato: A,
+  visual: VisualGrafico | null | undefined,
+): A {
+  return visual && kindTemVisual(artefato.kind) ? { ...artefato, visual } : artefato;
+}
 
 /** Papéis que também veem o dashboard (só leitura, cada um com o próprio escopo). */
 export const compartilhadoComSchema = z
