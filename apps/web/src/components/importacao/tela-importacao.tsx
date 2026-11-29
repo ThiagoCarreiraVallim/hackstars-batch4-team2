@@ -24,7 +24,7 @@ export function SemPermissaoImportacao() {
       <Cabecalho />
       <EstadoVazio
         titulo={SEM_PERMISSAO_IMPORTAR}
-        descricao="Importar é tarefa da gestão de frota e da TI."
+        descricao="Importar é tarefa do Gestor de frota."
       />
     </>
   );

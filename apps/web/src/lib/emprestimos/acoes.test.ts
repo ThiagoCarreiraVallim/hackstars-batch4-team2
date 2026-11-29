@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 describe('ações de empréstimo', () => {
-  it('pedir: só gestor de filial; valida antes da API; devolve o código', async () => {
+  it('pedir: gestor de departamento e gestor de frota (#127); valida antes da API; devolve o código', async () => {
     mocks.api.pedir.mockResolvedValue({ codigo: 'EMP-0003' });
     expect(await pedirEmprestimoAcao(pedido)).toEqual({ ok: true, dado: { codigo: 'EMP-0003' } });
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/emprestimos');
@@ -58,9 +58,12 @@ describe('ações de empréstimo', () => {
       ok: false,
       erros: ['Este veículo já está em empréstimo.'],
     });
-    mocks.obterSessao.mockResolvedValue(sessao('gestao_frota'));
+    mocks.obterSessao.mockResolvedValue(sessao('diretoria'));
     expect(await pedirEmprestimoAcao(pedido)).toMatchObject({ ok: false });
     expect(mocks.api.pedir).toHaveBeenCalledTimes(2);
+    mocks.api.pedir.mockResolvedValue({ codigo: 'EMP-0004' });
+    mocks.obterSessao.mockResolvedValue(sessao('gestao_frota'));
+    expect(await pedirEmprestimoAcao(pedido)).toEqual({ ok: true, dado: { codigo: 'EMP-0004' } });
   });
 
   it('autorizar e recusar: só o Gestor de Frota; recusa exige motivo', async () => {

@@ -79,8 +79,8 @@ export function SetoresGestores({
     <div className="flex flex-col gap-3">
       {gestores.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nenhum gestor de filial ainda. Eles aparecem aqui depois do primeiro acesso ou do cadastro
-          em Usuários.
+          Nenhum gestor de departamento ainda. Eles aparecem aqui depois do primeiro acesso ou do
+          cadastro em Usuários.
         </p>
       ) : (
         <Table>

@@ -54,6 +54,6 @@ describe('SetoresGestores', () => {
   it('sem gestores: estado vazio', () => {
     expect(
       renderToStaticMarkup(<SetoresGestores gestores={[]} departamentos={opcoes} />),
-    ).toContain('Nenhum gestor de filial ainda.');
+    ).toContain('Nenhum gestor de departamento ainda.');
   });
 });

@@ -67,6 +67,6 @@ describe('apresentação', () => {
     });
     expect(seloCnh(a('em_dia'))).toEqual({ variante: 'ok', texto: 'CNH válida' });
     expect(seloCnh(a('sem_data')).variante).toBe('neutro');
-    expect(rotuloPapel('gestor_filial')).toBe('Gestor de filial');
+    expect(rotuloPapel('gestor_filial')).toBe('Gestor de departamento');
   });
 });

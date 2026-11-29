@@ -25,7 +25,8 @@ vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 import { ApiError } from './api';
 import { atualizarUsuarioAcao, criarUsuarioAcao } from './acoes';
 
-const admin = { roles: ['admin_ti'] };
+// #127: usuários e Logto ficam com o gestor de frota
+const admin = { roles: ['gestao_frota'] };
 function form(campos: Record<string, string>) {
   const f = new FormData();
   for (const [k, v] of Object.entries(campos)) f.append(k, v);

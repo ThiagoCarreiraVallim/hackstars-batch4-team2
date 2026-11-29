@@ -31,7 +31,7 @@ const abrir = async (q = {}) =>
 describe('página /fechamento', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    obterSessao.mockResolvedValue({ roles: ['financeiro'] });
+    obterSessao.mockResolvedValue({ roles: ['gestao_frota'] });
   });
 
   it('sem permissão (gestor de filial): aviso e nenhuma chamada à API', async () => {

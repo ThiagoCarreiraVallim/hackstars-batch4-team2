@@ -29,9 +29,9 @@ export function podeCorrigir(sessao: SessaoMin): boolean {
   return can(sessao, 'veiculos:editar');
 }
 
-/** Novo cadastro: gestão de frota e o gestor de filial (só na própria filial; a API confere). */
+/** Novo cadastro de pessoas e veículos: só o gestor de frota (#127; a API confere). */
 export function podeCadastrar(sessao: SessaoMin): boolean {
-  return podeCorrigir(sessao) || (sessao?.papeis.includes('gestor_filial') ?? false);
+  return podeCorrigir(sessao);
 }
 
 export function abasVisiveis(sessao: SessaoMin): AbaCadastro[] {

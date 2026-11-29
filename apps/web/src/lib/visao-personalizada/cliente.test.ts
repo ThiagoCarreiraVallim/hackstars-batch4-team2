@@ -16,11 +16,10 @@ describe('cliente da visão personalizada', () => {
     vi.unstubAllGlobals();
   });
 
-  it('só gestão de frota e diretoria usam a visão', () => {
+  it('só o gestor de frota monta visão própria (#127)', () => {
     expect(podeUsarVisao({ papeis: ['gestao_frota'] })).toBe(true);
-    expect(podeUsarVisao({ papeis: ['diretoria'] })).toBe(true);
+    expect(podeUsarVisao({ papeis: ['diretoria'] })).toBe(false);
     expect(podeUsarVisao({ papeis: ['gestor_filial'] })).toBe(false);
-    expect(podeUsarVisao({ papeis: ['admin_ti'] })).toBe(false);
     expect(podeUsarVisao(null)).toBe(false);
   });
 

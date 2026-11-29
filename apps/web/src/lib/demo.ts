@@ -1,7 +1,7 @@
 // Modo demonstração (#71): contas de teste `demo_<papel>` com entrada direta no login e troca
 // de usuário de teste na barra superior. Desligado por padrão; `DEMO_ACESSO_RAPIDO=1` liga.
 // A senha de demonstração nunca vai para a tela: a pessoa digita a senha no Logto. Sem I/O.
-import { isRole, type Role } from '@frota/auth';
+import { ROLE_LABELS, isRole, type Role } from '@frota/auth';
 
 type Env = Record<string, string | undefined>;
 
@@ -22,10 +22,10 @@ export interface ContaTeste {
 
 /** Um botão por perfil na tela de login, na ordem do protótipo. */
 export const CONTAS_TESTE: readonly ContaTeste[] = [
-  { papel: 'condutor', rotulo: 'Condutor', usuario: 'demo_condutor' },
-  { papel: 'gestor_filial', rotulo: 'Gestor de Filial', usuario: 'demo_gestor_filial' },
-  { papel: 'gestao_frota', rotulo: 'Gestor de Frota', usuario: 'demo_gestao_frota' },
-  { papel: 'diretoria', rotulo: 'Diretoria', usuario: 'demo_diretoria' },
+  { papel: 'condutor', rotulo: ROLE_LABELS.condutor, usuario: 'demo_condutor' },
+  { papel: 'gestor_filial', rotulo: ROLE_LABELS.gestor_filial, usuario: 'demo_gestor_filial' },
+  { papel: 'gestao_frota', rotulo: ROLE_LABELS.gestao_frota, usuario: 'demo_gestao_frota' },
+  { papel: 'diretoria', rotulo: ROLE_LABELS.diretoria, usuario: 'demo_diretoria' },
 ];
 
 /** Usuário de teste criado pelo `pnpm logto:bootstrap`: `demo_` + um papel válido. */

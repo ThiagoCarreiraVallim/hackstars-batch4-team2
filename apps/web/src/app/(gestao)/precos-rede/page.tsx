@@ -24,7 +24,8 @@ export default async function PrecosRedePage({
 }: {
   searchParams: Promise<{ produto?: string; cidade?: string }>;
 }) {
-  const { permitido } = await exigirEscopo('painel:ler');
+  // #127: postos e preços ficam com quem vê o extrato de abastecimento (sem a diretoria)
+  const { permitido } = await exigirEscopo('abastecimentos:ler');
   if (!permitido)
     return <EstadoVazio titulo="Sem permissão" descricao="Seu perfil não vê os preços da rede." />;
 

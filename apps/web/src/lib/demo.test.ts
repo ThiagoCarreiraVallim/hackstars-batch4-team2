@@ -20,9 +20,9 @@ describe('modo demonstração', () => {
 
   it('tem uma conta de teste por perfil, com o usuário demo_<papel>', () => {
     expect(CONTAS_TESTE.map((c) => c.rotulo)).toEqual([
-      'Condutor',
-      'Gestor de Filial',
-      'Gestor de Frota',
+      'Operacional',
+      'Gestor de departamento',
+      'Gestor de frota',
       'Diretoria',
     ]);
     for (const c of CONTAS_TESTE) expect(c.usuario).toBe(`demo_${c.papel}`);
@@ -30,7 +30,9 @@ describe('modo demonstração', () => {
 
   it('reconhece só demo_ seguido de papel válido', () => {
     expect(ehUsuarioTeste('demo_gestao_frota')).toBe(true);
-    expect(ehUsuarioTeste('demo_admin_ti')).toBe(true);
+    expect(ehUsuarioTeste('demo_diretoria')).toBe(true);
+    // #127: os demo_ dos papéis extintos não contam mais
+    expect(ehUsuarioTeste('demo_admin_ti')).toBe(false);
     expect(ehUsuarioTeste('demo_root')).toBe(false);
     expect(ehUsuarioTeste('gestao_frota')).toBe(false);
     expect(ehUsuarioTeste('p_c0000000000040008000000000000001')).toBe(false);

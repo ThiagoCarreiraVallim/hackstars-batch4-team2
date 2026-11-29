@@ -70,9 +70,10 @@ describe('AppSidebar', () => {
     expect(html).toContain('href="/painel"');
     expect(html).not.toContain('href="/chamados"');
     expect(html).not.toContain('href="/usuarios"');
-    const ti = trilho(render('admin_ti'));
-    expect(ti).toContain('Configuração');
-    expect(ti).not.toContain('Gestão');
+    // gestor de departamento: sem Configuração (usuários, integrações e regras são do gestor de frota)
+    const gestor = trilho(render('gestor_filial'));
+    expect(gestor).toContain('Gestão');
+    expect(gestor).not.toContain('Configuração');
   });
 
   it('links do menu levam o filtro global da URL (e nada mais)', () => {

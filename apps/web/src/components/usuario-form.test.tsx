@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { UsuarioForm } from './usuario-form';
 
 const papeis = [
-  { valor: 'admin_ti', rotulo: 'Administrador de TI' },
+  { valor: 'gestao_frota', rotulo: 'Gestor de frota' },
   { valor: 'diretoria', rotulo: 'Diretoria' },
 ];
 const acao = async () => ({});
@@ -13,7 +13,7 @@ describe('UsuarioForm', () => {
     const html = renderToStaticMarkup(<UsuarioForm modo="criar" papeis={papeis} acao={acao} />);
     expect(html).toContain('Usuário (login)');
     expect(html).toContain('Criar usuário');
-    expect(html).toContain('Administrador de TI');
+    expect(html).toContain('Gestor de frota');
     expect(html).not.toContain('Conta suspensa');
     expect(html).not.toMatch(/id="username"[^>]*\sdisabled=""/);
   });
@@ -31,7 +31,7 @@ describe('UsuarioForm', () => {
     expect(html).toContain('Salvar alterações');
     expect(html).toContain('Conta suspensa');
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="diretoria"/);
-    expect(html).not.toMatch(/<input[^>]*checked=""[^>]*value="admin_ti"/);
+    expect(html).not.toMatch(/<input[^>]*checked=""[^>]*value="gestao_frota"/);
   });
 
   it('WhatsApp do agente: no editar mostra o atual mascarado e a opção de remover', () => {

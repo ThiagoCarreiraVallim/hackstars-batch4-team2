@@ -48,14 +48,14 @@ describe('carregarPagina', () => {
     expect(Object.keys(r.dados.equipes)).toEqual([chaveEquipe(IDS.sinop, IDS.comercial)]);
   });
 
-  it('Gestor de Frota: pedidos para autorizar e sem formulário; erro da API vira mensagem', async () => {
+  it('Gestor de Frota: pedidos para autorizar e formulário (#127); erro da API vira mensagem', async () => {
     const { api, deptos } = apis();
     const r = await carregarPagina(['gestao_frota'], api, deptos);
     if (!r.ok) throw new Error(r.erro);
-    expect(r.dados.pedido).toBeNull();
+    expect(r.dados.pedido).not.toBeNull();
+    expect(r.dados.titulo).toBe('Todos os empréstimos');
     expect(r.dados.pendentes.map((e) => e.codigo)).toEqual(['EMP-0001']);
-    expect(deptos.meuEscopo).not.toHaveBeenCalled();
-    expect(api.disponiveis).not.toHaveBeenCalled();
+    expect(deptos.meuEscopo).toHaveBeenCalled();
 
     const multi = apis();
     multi.deptos.meuEscopo.mockResolvedValue(

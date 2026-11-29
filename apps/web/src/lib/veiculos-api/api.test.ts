@@ -102,6 +102,17 @@ describe('VeiculosApi', () => {
     expect(await api.idPorPlaca('ZZZ9Z99')).toBeNull();
   });
 
+  it('#127: nível sem extrato ou sem chamados (diretoria, 403) vê a aba vazia; outro erro sobe', async () => {
+    const { api } = montar(
+      resposta({ message: 'sem abastecimentos:ler' }, 403),
+      resposta({ message: 'sem chamados' }, 403),
+      resposta({ message: 'falhou' }, 500),
+    );
+    expect(await api.abastecimentos('v1')).toEqual([]);
+    expect(await api.chamados('v1')).toEqual([]);
+    await expect(api.chamados('v1')).rejects.toBeInstanceOf(ApiError);
+  });
+
   it('abas: checklists, abastecimentos, chamados (C5 opcional), departamentos e pessoas', async () => {
     const { http, api } = montar(
       resposta([CHECKLIST_JSON]),

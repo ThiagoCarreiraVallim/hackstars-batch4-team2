@@ -7,7 +7,7 @@ const usuario = {
   nome: 'Ana',
   email: null,
   suspenso: false,
-  papeis: ['admin_ti'],
+  papeis: ['gestao_frota'],
   ultimo_acesso_em: null,
   criado_em: '2026-01-01T00:00:00.000Z',
 };

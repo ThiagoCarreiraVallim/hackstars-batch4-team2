@@ -22,7 +22,7 @@ describe('FormPessoa', () => {
       />,
     );
     expect(html).toContain('Nível de acesso');
-    expect(html).toContain('Gestor de Frota');
+    expect(html).toContain('Gestor de frota');
     expect(html).toContain('Validade da CNH (mm/aaaa)');
     expect(html).toContain('ABC1D23');
     expect(html).not.toContain('OUT0A00');
@@ -32,11 +32,11 @@ describe('FormPessoa', () => {
     expect(html).toContain('O primeiro é o WhatsApp do agente.');
   });
 
-  it('gestor de filial cadastra só Operação', () => {
+  it('soOperacao: só o nível Operacional', () => {
     const html = renderToStaticMarkup(
       <FormPessoa modo="criar" acao={acao} filiais={filiais} setores={setores} soOperacao />,
     );
-    expect(html).not.toContain('Gestor de Frota');
+    expect(html).not.toContain('Gestor de frota');
   });
 
   it('correção: celulares atuais mascarados e sem veículo/cota', () => {

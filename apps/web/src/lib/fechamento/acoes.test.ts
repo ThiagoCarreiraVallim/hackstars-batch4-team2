@@ -21,7 +21,8 @@ function form(extra: Record<string, string> = {}) {
 describe('ações do fechamento', () => {
   beforeEach(() => {
     post.mockReset().mockResolvedValue({});
-    sessao.mockResolvedValue({ roles: ['financeiro'] });
+    // #127: o gestor de frota fecha; a diretoria reabre
+    sessao.mockResolvedValue({ roles: ['gestao_frota'] });
   });
 
   it('fecha (POST /fechamentos/fechar) com e sem justificativa', async () => {
@@ -44,6 +45,7 @@ describe('ações do fechamento', () => {
   });
 
   it('reabre com motivo (POST /fechamentos/reabrir); permissões por ação', async () => {
+    sessao.mockResolvedValue({ roles: ['diretoria'] });
     expect(await reabrirMesAcao({ ok: null }, form({ motivo: 'Nota corrigida' }))).toMatchObject({
       ok: true,
       mensagem: 'Mês reaberto para revisão.',

@@ -88,10 +88,10 @@ describe('rótulos do cartão', () => {
 });
 
 describe('permissões de tela', () => {
-  it('reabrir: gestão de frota e admin de TI', () => {
+  it('reabrir: só o gestor de frota (#127)', () => {
     expect(podeReabrirChamado({ papeis: ['gestao_frota'] })).toBe(true);
-    expect(podeReabrirChamado({ papeis: ['admin_ti'] })).toBe(true);
     expect(podeReabrirChamado({ papeis: ['gestor_filial'] })).toBe(false);
+    expect(podeReabrirChamado({ papeis: ['diretoria'] })).toBe(false);
     expect(podeReabrirChamado(null)).toBe(false);
   });
   it('filtro de filial/departamento: só gestão de frota', () => {

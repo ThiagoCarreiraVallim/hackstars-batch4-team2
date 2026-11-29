@@ -22,9 +22,6 @@ const NOMES_DEMO: Record<Role, string> = {
   gestor_filial: 'Carla Mendes',
   gestao_frota: 'Ana Ribeiro',
   diretoria: 'Paulo Andrade',
-  financeiro: 'Beatriz Costa',
-  prestador: 'Oficina credenciada',
-  admin_ti: 'Lucas Ferraz',
 };
 
 function logtoConfigurado(env: Env): boolean {
@@ -84,8 +81,11 @@ export async function obterSessao(): Promise<Sessao | null> {
   return isAuthenticated ? sessaoDeClaims(claims) : null;
 }
 
-/** Papéis que podem gerir o número do agente de WhatsApp (Configurações › WhatsApp). */
-export const PAPEIS_WHATSAPP: readonly Role[] = ['admin_ti', 'gestao_frota'];
+/**
+ * Quem gere o número do agente de WhatsApp (Configurações › WhatsApp): integrações são do
+ * gestor de frota (#127).
+ */
+export const PAPEIS_WHATSAPP: readonly Role[] = ['gestao_frota'];
 
 export function podeGerirWhatsapp(sessao: Pick<Sessao, 'papeis'> | null): boolean {
   return !!sessao && sessao.papeis.some((p) => PAPEIS_WHATSAPP.includes(p));

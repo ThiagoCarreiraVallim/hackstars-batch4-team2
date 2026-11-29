@@ -31,8 +31,8 @@ export const LIMITE_ABERTOS = 500;
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-/** Reabrir um resolvido é decisão da gestão de frota (o admin de TI também pode). */
-const PAPEIS_REABRIR: readonly Role[] = ['gestao_frota', 'admin_ti'];
+/** Reabrir um resolvido é decisão do gestor de frota. */
+const PAPEIS_REABRIR: readonly Role[] = ['gestao_frota'];
 
 export function podeReabrirChamado(sessao: { papeis: readonly Role[] } | null): boolean {
   return !!sessao && sessao.papeis.some((p) => PAPEIS_REABRIR.includes(p));

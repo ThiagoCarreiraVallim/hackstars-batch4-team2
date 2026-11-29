@@ -10,8 +10,8 @@ import { VisoesSalvasApi, VisoesSalvasMemoria, type RepositorioVisoes } from './
 
 type Contexto = 'pagina' | 'acao';
 
-/** Só gestão de frota e diretoria usam a visão personalizada (a API confere de novo). */
-export const PAPEIS_VISAO: readonly Role[] = ['gestao_frota', 'diretoria'];
+/** Só o gestor de frota monta uma visão própria (#127; a API confere de novo). */
+export const PAPEIS_VISAO: readonly Role[] = ['gestao_frota'];
 
 export function podeUsarVisao(sessao: Pick<Sessao, 'papeis'> | null): boolean {
   return !!sessao?.papeis.some((p) => PAPEIS_VISAO.includes(p));

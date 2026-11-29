@@ -22,16 +22,9 @@ const pedido = (corpo: unknown, signal?: AbortSignal) =>
 
 describe('podeConversar', () => {
   it('gestão, diretoria, financeiro e TI sim; condutor, prestador e sem sessão não', () => {
-    for (const p of [
-      'gestor_filial',
-      'gestao_frota',
-      'diretoria',
-      'financeiro',
-      'admin_ti',
-    ] as const)
+    for (const p of ['gestor_filial', 'gestao_frota', 'diretoria'] as const)
       expect(podeConversar({ papeis: [p] })).toBe(true);
     expect(podeConversar(condutor)).toBe(false);
-    expect(podeConversar({ papeis: ['prestador'] })).toBe(false);
     expect(podeConversar(null)).toBe(false);
   });
 });

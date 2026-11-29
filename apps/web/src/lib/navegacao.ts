@@ -1,6 +1,6 @@
 // Menus da gestão (desktop) e do /campo. Itens filtrados por permissão; a página ainda
 // checa no servidor (esconder link não é autorização).
-import { can, type Role, type Scope } from '@frota/auth';
+import { can, podeFuncao, type Funcao, type Role, type Scope } from '@frota/auth';
 import { PAPEIS_ASSISTENTE } from '@frota/domain';
 import type { NavItem } from '@frota/ui';
 import { podeGerirWhatsapp, type Sessao } from './sessao';
@@ -50,6 +50,8 @@ interface ItemMenu extends ItemMenuGestao {
   papeis?: Role[];
   /** Só estes papéis veem o item (além do escopo ou de `papeis`). */
   somentePapeis?: Role[];
+  /** Linha da matriz de acesso que depende só do nível (`podeFuncao`, #127). */
+  funcao?: Funcao;
   whatsapp?: boolean;
 }
 
@@ -88,14 +90,14 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'relatorios',
     secao: 'Painel',
     escopo: 'painel:ler',
-    somentePapeis: ['gestao_frota', 'diretoria'],
+    funcao: 'visao_propria',
   },
   {
     href: '/assistente',
     rotulo: 'Assistente',
     icone: 'assistente',
     secao: 'Painel',
-    // gestão, diretoria, financeiro e TI (condutor e prestador não conversam com o assistente)
+    // gestor de departamento, gestor de frota e diretoria (o Operacional não usa o assistente)
     somentePapeis: [...PAPEIS_ASSISTENTE],
   },
   {
@@ -104,6 +106,8 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'veiculos',
     secao: 'Gestão',
     escopo: 'veiculos:ler',
+    // o Operacional vê só os seus veículos, no /campo
+    somentePapeis: ['gestor_filial', 'gestao_frota', 'diretoria'],
   },
   {
     href: '/chamados',
@@ -117,7 +121,7 @@ const MENU_GESTAO: ItemMenu[] = [
     rotulo: 'Empréstimos',
     icone: 'veiculos',
     secao: 'Gestão',
-    somentePapeis: ['gestor_filial', 'gestao_frota', 'diretoria'],
+    funcao: 'pedir_emprestimo',
   },
   {
     href: '/pessoas-senhas',
@@ -132,7 +136,6 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'cadastro',
     secao: 'Gestão',
     escopo: 'veiculos:editar',
-    papeis: ['gestor_filial'],
   },
   {
     href: '/departamentos',
@@ -154,7 +157,7 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'metas',
     secao: 'Resultados',
     escopo: 'painel:ler',
-    somentePapeis: ['gestao_frota', 'diretoria'],
+    funcao: 'ranking_filiais',
   },
   {
     href: '/diretoria',
@@ -170,7 +173,7 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'diretoria',
     secao: 'Resultados',
     escopo: 'painel:ler',
-    somentePapeis: ['diretoria', 'gestao_frota'],
+    funcao: 'ranking_filiais',
   },
   {
     href: '/antes-depois',
@@ -178,6 +181,7 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'antes-depois',
     secao: 'Resultados',
     escopo: 'painel:ler',
+    funcao: 'antes_depois',
   },
   {
     href: '/telao',
@@ -205,14 +209,17 @@ const MENU_GESTAO: ItemMenu[] = [
     rotulo: 'Fechamento mensal',
     icone: 'fechamento',
     secao: 'Financeiro',
-    escopo: 'fechamento:gerar',
+    // o gestor de frota gera e fecha; a diretoria vê, aprova e reabre
+    escopo: ['fechamento:gerar', 'fechamento:aprovar'],
   },
   {
     href: '/precos-rede',
     rotulo: 'Preços da rede',
     icone: 'precos-rede',
     secao: 'Financeiro',
-    escopo: 'painel:ler',
+    // postos: a diretoria fica de fora (#127)
+    escopo: 'abastecimentos:ler',
+    somentePapeis: ['gestor_filial', 'gestao_frota'],
   },
   {
     href: '/importacao',
@@ -237,7 +244,7 @@ const MENU_GESTAO: ItemMenu[] = [
   },
 ];
 
-/** Configurações: regras e cadastros (veiculos:editar) e/ou WhatsApp (TI e gestão de frota). */
+/** Configurações: regras e cadastros (veiculos:editar) e WhatsApp, os dois do gestor de frota. */
 export function hrefConfiguracoes(sessao: Sessao | null): string | null {
   if (can(sessao, 'veiculos:editar')) return '/configuracoes';
   return podeGerirWhatsapp(sessao) ? '/configuracoes/whatsapp' : null;
@@ -258,7 +265,8 @@ export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
   const visivel = (i: ItemMenu) =>
     (temEscopo(sessao, i.escopo) || (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false)) &&
-    temPapel(sessao, i.somentePapeis);
+    temPapel(sessao, i.somentePapeis) &&
+    (!i.funcao || podeFuncao(sessao?.papeis, i.funcao));
   return MENU_GESTAO.filter((i) => (i.whatsapp ? config : visivel(i))).map(
     ({ href, rotulo, icone, secao, whatsapp }) => ({
       href: whatsapp ? config! : href,
