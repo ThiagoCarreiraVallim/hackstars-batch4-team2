@@ -4,6 +4,7 @@
 import { Card, CardContent, buttonVariants, cn } from '@frota/ui';
 import Link from 'next/link';
 import type { SemanaCampo } from '@/lib/campo/api';
+import { TITULO_RECUSA, recusaPendente } from '@/lib/campo/checklist/semana';
 import {
   AVISO_CHECKLIST,
   PRAZO_SEMANAL,
@@ -25,10 +26,21 @@ export function AvisoChecklist({
   const emDia = situacao.status === 'entregue';
   const falta = textoFalta(situacao.prazo, agora);
   const condutores = textoCondutoresDoVeiculo(situacao.usuarios);
+  const recusa = recusaPendente(situacao);
 
   return (
     <Card className="gap-3 py-4">
       <CardContent className="flex flex-col gap-3 px-4">
+        {recusa && (
+          <div
+            role="alert"
+            data-recusa
+            className="flex flex-col gap-1 rounded-lg border border-l-4 border-l-critico bg-critico-suave p-3"
+          >
+            <strong className="text-base text-critico">{TITULO_RECUSA}</strong>
+            <p className="text-sm text-foreground">Motivo: {recusa.motivo}</p>
+          </div>
+        )}
         <div
           role={situacao.status === 'bloqueado' ? 'alert' : 'status'}
           className={cn('flex gap-3 rounded-lg border border-l-4 bg-card p-3', aviso.cor)}

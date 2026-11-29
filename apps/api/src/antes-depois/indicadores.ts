@@ -46,7 +46,7 @@ export function veiculosEmDia(
 ): number {
   return veiculos.filter((v) => {
     const doVeiculo = checklists
-      .filter((c) => c.veiculoId === v.id)
+      .filter((c) => c.veiculoId === v.id && c.prazoSituacao !== 'recusado')
       .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime());
     const pendente = doVeiculo.find((c) => c.prazoSituacao === 'em_aprovacao' && c.aprovacaoAte);
     const situacao = situacaoChecklistSemanal({

@@ -38,6 +38,8 @@ import type {
   FiltrosSemana,
   Liberacao,
   LinhaSemana,
+  RecusaResposta,
+  RecusarChecklist,
 } from '../checklists.schema';
 import { PRIME, type PrimeOpcional } from '../prime';
 import {
@@ -77,6 +79,7 @@ export const ORDEM_STATUS: readonly ChecklistSemanaStatus[] = [
   'entregue',
 ];
 const SEM_PERMISSAO = 'Sem permissão para aprovar este checklist.';
+const SEM_PERMISSAO_RECUSA = 'Sem permissão para recusar este checklist.';
 
 export interface ResumoTick {
   aprovados: number;
@@ -177,7 +180,123 @@ export class ChecklistSemanalService implements OnApplicationBootstrap, OnModule
       aprovacaoAte: s.aprovacaoAte ?? null,
       checklistId: v.ultimoChecklistId,
       fotosRefazer: v.fotosRefazer,
+      recusa: v.recusa,
     };
+  }
+
+  // --- POST /checklists/:id/recusar --------------------------------------------------------
+
+  /**
+   * A gestão invalida um checklist já enviado (inclusive aprovado): fica no histórico, mas não
+   * conta mais. A semana do veículo volta a pendente e, se o prazo já passou, o cartão volta a
+   * ser bloqueado. Idempotente: recusar de novo devolve o estado atual (200).
+   */
+  async recusar(
+    id: string,
+    corpo: RecusarChecklist,
+    usuario: Autenticado,
+    agora = new Date(),
+  ): Promise<RecusaResposta> {
+    const ck = await this.checklists.porId(id);
+    if (!ck) throw new NotFoundException('Checklist não encontrado.');
+    const veiculo = await this.checklists.veiculo(ck.veiculoId);
+    if (!veiculo) throw new NotFoundException('Veículo não encontrado.');
+    this.autorizarRecusa(usuario, veiculo);
+    const ator = atorId(usuario);
+
+    let cartao: RecusaResposta['cartao'] = null;
+    const recusou =
+      ck.prazoSituacao !== 'recusado' &&
+      (await this.checklists.recusar(id, { recusadoPor: ator, motivo: corpo.motivo, agora }));
+    const atual = recusou ? null : await this.checklists.porId(id);
+    if (recusou) {
+      await this.auditoria.registrar({
+        atorId: ator,
+        acao: 'checklist.recusado',
+        entidade: 'checklist',
+        entidadeId: id,
+        dados: {
+          veiculoId: veiculo.id,
+          condutorId: ck.condutorId,
+          antes: ck.prazoSituacao,
+          motivo: corpo.motivo,
+        },
+      });
+    }
+    const [v] = await this.repo.veiculos({ veiculoId: veiculo.id }, desde(agora), agora);
+    const s = v ? this.situacao(v, agora) : null;
+    if (recusou && v && s?.status === 'bloqueado') {
+      // mesma regra do tick: prazo vencido sem entrega válida = cartão bloqueado
+      const estado = estadoBloqueioCartao({ status: v.cartaoStatus, motivo: v.cartaoMotivo });
+      if (estado === 'livre') {
+        const motivo = `${MOTIVO_CHECKLIST_PREFIXO} ${motivoBloqueioChecklist(s.prazo)}`;
+        const r = await this.alterarCartao('bloquear', v, motivo, ator, agora);
+        cartao = r.sucesso ? 'bloqueado' : 'falhou';
+      }
+    }
+    const motivo = atual?.motivoRecusa ?? corpo.motivo;
+    await this.avisarRecusa(id, ck.condutorId, veiculo, motivo);
+    return {
+      id,
+      veiculoId: veiculo.id,
+      placa: veiculo.placa,
+      prazoSituacao: 'recusado',
+      recusadoEm: atual?.recusadoEm ?? agora,
+      recusadoPor: atual?.recusadoPor ?? ator,
+      motivoRecusa: motivo,
+      status: s?.status ?? 'pendente',
+      cartao,
+    };
+  }
+
+  /** `gestao_frota` em tudo; `gestor_filial` só no escopo C4; os outros, 403. */
+  private autorizarRecusa(usuario: Autenticado, veiculo: VeiculoChecklist): void {
+    const gestor =
+      usuario.tipo === 'pessoa' &&
+      (usuario.papeis.includes('gestao_frota') || usuario.papeis.includes('gestor_filial')) &&
+      can({ scopes: usuario.escopos, roles: usuario.papeis }, 'checklists:aprovar');
+    if (!gestor) throw new ForbiddenException(SEM_PERMISSAO_RECUSA);
+    const soDaFilial = !usuario.papeis.includes('gestao_frota');
+    if (soDaFilial && !this.veiculoNoEscopo(usuario, veiculo)) {
+      throw new ForbiddenException(SEM_PERMISSAO_RECUSA);
+    }
+  }
+
+  /** Aviso C1 ao condutor que fez o checklist. Nunca lança: falha não desfaz a recusa. */
+  private async avisarRecusa(
+    checklistId: string,
+    condutorId: string,
+    veiculo: Pick<VeiculoChecklist, 'id' | 'placa'>,
+    motivo: string,
+  ): Promise<void> {
+    const tipo: TipoNotificacao = 'checklist_recusado';
+    if (!this.agente.configurado) {
+      this.log.warn(`aviso ${tipo} pulado: AGENTE_NOTIFICACAO_TOKEN não configurado`);
+      return;
+    }
+    let reservados: Notificacao[] = [];
+    try {
+      const itens = montarNotificacoes(
+        tipo,
+        checklistId,
+        [{ pessoaId: condutorId, nome: '' }],
+        await this.repo.telefones([condutorId]),
+        { placa: veiculo.placa, checklist_id: checklistId, motivo },
+      );
+      const novos = new Set(
+        await this.repo.reservarAvisos(
+          itens.map((i) => ({ idEvento: i.idEvento, tipo, veiculoId: veiculo.id })),
+        ),
+      );
+      reservados = itens.filter((i) => novos.has(i.idEvento));
+      if (reservados.length) await this.agente.enviarNotificacoes(reservados);
+    } catch (erro) {
+      const status = erro instanceof AgenteErro ? erro.status : (erro as Error).name;
+      this.log.error(`aviso ${tipo} falhou (${status}); recusar de novo tenta outra vez`);
+      if (reservados.length) {
+        await this.repo.desfazerAvisos(reservados.map((i) => i.idEvento)).catch(() => undefined);
+      }
+    }
   }
 
   // --- POST /checklists/:id/aprovar --------------------------------------------------------

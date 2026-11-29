@@ -12,7 +12,7 @@ import {
   type Db,
 } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
 import { CONEXAO, type Conexao } from '../../core/tokens';
 import { SITUACOES_ENTREGUE } from '../checklists.repositorio';
 import { usuariosDoVeiculo, type PessoaAviso } from './destinatarios';
@@ -48,6 +48,8 @@ export interface VeiculoSemana {
   pendente: PendenteSemana | null;
   ultimoChecklistId: string | null;
   fotosRefazer: string[];
+  /** Recusado pela gestão e ainda não refeito (nenhum checklist válido mais novo). */
+  recusa: { checklistId: string; motivo: string; recusadoEm: Date } | null;
 }
 
 export interface PessoaAprovadora {
@@ -152,7 +154,7 @@ export class ChecklistSemanalRepositorioDrizzle extends ChecklistSemanalReposito
     if (!linhas.length) return [];
     const ids = linhas.map((l) => l.id);
 
-    const [posses, recentes, ultimos] = await Promise.all([
+    const [posses, recentes, ultimos, recusados] = await Promise.all([
       this.db
         .select({
           veiculoId: possesVeiculo.veiculoId,
@@ -185,7 +187,8 @@ export class ChecklistSemanalRepositorioDrizzle extends ChecklistSemanalReposito
           ),
         )
         .orderBy(desc(checklists.criadoEm)),
-      // o mais recente de cada veículo, mesmo fora da janela (checklist_id e última entrega)
+      // o mais recente válido de cada veículo, mesmo fora da janela (checklist_id e última
+      // entrega); recusado pela gestão não conta
       this.db
         .selectDistinctOn([checklists.veiculoId], {
           id: checklists.id,
@@ -194,7 +197,25 @@ export class ChecklistSemanalRepositorioDrizzle extends ChecklistSemanalReposito
           prazoSituacao: checklists.prazoSituacao,
         })
         .from(checklists)
-        .where(inArray(checklists.veiculoId, ids))
+        .where(and(inArray(checklists.veiculoId, ids), ne(checklists.prazoSituacao, 'recusado')))
+        .orderBy(checklists.veiculoId, desc(checklists.criadoEm)),
+      // o recusado mais recente da janela (pendência "refaça" do condutor)
+      this.db
+        .selectDistinctOn([checklists.veiculoId], {
+          id: checklists.id,
+          veiculoId: checklists.veiculoId,
+          criadoEm: checklists.criadoEm,
+          recusadoEm: checklists.recusadoEm,
+          motivoRecusa: checklists.motivoRecusa,
+        })
+        .from(checklists)
+        .where(
+          and(
+            inArray(checklists.veiculoId, ids),
+            eq(checklists.prazoSituacao, 'recusado'),
+            gte(checklists.criadoEm, desde),
+          ),
+        )
         .orderBy(checklists.veiculoId, desc(checklists.criadoEm)),
     ]);
     const fotos = ultimos.length
@@ -217,6 +238,8 @@ export class ChecklistSemanalRepositorioDrizzle extends ChecklistSemanalReposito
     return linhas.map((l) => {
       const doVeiculo = recentes.filter((c) => c.veiculoId === l.id);
       const ultimo = ultimos.find((u) => u.veiculoId === l.id);
+      const recusado = recusados.find((r) => r.veiculoId === l.id);
+      const refeito = ultimo && recusado && ultimo.criadoEm > recusado.criadoEm;
       const pendente = doVeiculo.find((c) => c.prazoSituacao === 'em_aprovacao' && c.aprovacaoAte);
       const entreguesEm = doVeiculo
         .filter((c) => c.prazoSituacao !== 'em_aprovacao')
@@ -245,6 +268,14 @@ export class ChecklistSemanalRepositorioDrizzle extends ChecklistSemanalReposito
           : null,
         ultimoChecklistId: ultimo?.id ?? null,
         fotosRefazer: ultimo ? fotosARefazer(fotos.filter((x) => x.checklistId === ultimo.id)) : [],
+        recusa:
+          recusado && !refeito
+            ? {
+                checklistId: recusado.id,
+                motivo: recusado.motivoRecusa ?? '',
+                recusadoEm: recusado.recusadoEm ?? recusado.criadoEm,
+              }
+            : null,
       };
     });
   }

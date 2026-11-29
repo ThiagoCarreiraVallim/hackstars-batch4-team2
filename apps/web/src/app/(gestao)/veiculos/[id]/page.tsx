@@ -8,6 +8,7 @@ import {
   BotaoLiberarCrlv,
   EditarCondutores,
   EnviarCrlv,
+  RecusarChecklist,
 } from '@/components/veiculos/acoes-ficha';
 import { ErroApi } from '@/components/veiculos/estados';
 import {
@@ -19,9 +20,11 @@ import {
 import {
   enviarCrlvAcao,
   liberarCrlvAcao,
+  recusarChecklistAcao,
   salvarIntervaloAcao,
   vincularCondutoresAcao,
 } from '@/lib/acoes-veiculos';
+import { formatarDataHora } from '@/lib/formatar';
 import { exigirEscopo } from '@/lib/permissao';
 import { carregarFicha } from '@/lib/veiculos-api/paginas';
 
@@ -42,6 +45,8 @@ export default async function FichaPage({
   const [{ id }, { aba }] = await Promise.all([params, searchParams]);
   const podeEditar = can(sessao, 'veiculos:editar');
   const podeEnviar = can(sessao, 'documentos:enviar');
+  // a API confere de novo: gestor de filial só no escopo C4 dele
+  const podeRecusar = can(sessao, 'checklists:aprovar');
   const r = await carregarFicha(decodeURIComponent(id), { pessoas: podeEditar });
   if (!r.ok) {
     if (r.naoEncontrado) notFound();
@@ -88,6 +93,16 @@ export default async function FichaPage({
                 principal={principal}
               />
             ) : undefined
+          }
+          recusarChecklist={
+            podeRecusar
+              ? (c) => (
+                  <RecusarChecklist
+                    acao={recusarChecklistAcao.bind(null, ficha.id, c.id)}
+                    resumo={`Checklist de ${formatarDataHora(c.realizadoEm)} · ${c.condutorNome ?? 'condutor'} · ${ficha.placa}`}
+                  />
+                )
+              : undefined
           }
         />
         <CartaoCrlv

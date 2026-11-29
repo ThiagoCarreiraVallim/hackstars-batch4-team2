@@ -23,6 +23,7 @@ const situacao = (status: SituacaoSemana['status']): SituacaoSemana => ({
   prazo: new Date('2026-11-27T21:00:00Z'),
   ultimoChecklistEm: null,
   aprovacaoAte: null,
+  recusa: null,
 });
 const fluxo = (s: SituacaoSemana['status']) =>
   renderToStaticMarkup(

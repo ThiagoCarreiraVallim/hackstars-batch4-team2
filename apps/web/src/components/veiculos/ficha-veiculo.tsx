@@ -19,6 +19,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  cn,
 } from '@frota/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -32,7 +33,13 @@ import {
   formatarPlaca,
   tempoRelativo,
 } from '@/lib/formatar';
-import type { CondutorFicha, DadosAbas, Ficha, LinhaSemana } from '@/lib/veiculos-api/api';
+import type {
+  ChecklistResumo,
+  CondutorFicha,
+  DadosAbas,
+  Ficha,
+  LinhaSemana,
+} from '@/lib/veiculos-api/api';
 import {
   SELO_C2,
   SELO_CRLV,
@@ -218,6 +225,7 @@ export function AbasFicha({
   aba,
   agora,
   editarCondutores,
+  recusarChecklist,
 }: {
   ficha: Ficha;
   dados: DadosAbas;
@@ -225,6 +233,8 @@ export function AbasFicha({
   agora: Date;
   /** Diálogo de edição (gestão de frota); ausente = só o aviso de quem vincula. */
   editarCondutores?: ReactNode;
+  /** Botão "Recusar e pedir novo" por checklist (gestão com checklists:aprovar). */
+  recusarChecklist?: (checklist: ChecklistResumo) => ReactNode;
 }) {
   const bloqueios = dados.abastecimentos.filter((a) => a.status === 'recusado');
   const inicial = (ABAS as readonly string[]).includes(aba ?? '') ? aba! : 'condutores';
@@ -303,36 +313,63 @@ export function AbasFicha({
                 <TableHead>Problemas</TableHead>
                 <TableHead>Situação</TableHead>
                 <TableHead>Código</TableHead>
+                {recusarChecklist && <TableHead className="sr-only">Ações</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {dados.checklists.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell className="tabular-nums">{formatarDataHora(c.realizadoEm)}</TableCell>
-                  <TableCell>{c.condutorNome ?? '—'}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {c.km === null ? '—' : formatarKm(c.km)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{c.fotos.length}</TableCell>
-                  <TableCell>{c.itensNok.length ? c.itensNok.join(', ') : 'nenhum'}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        c.revisao === 'recusado'
-                          ? 'critico'
-                          : c.revisao === 'aprovado'
-                            ? 'ok'
-                            : 'atencao'
-                      }
+              {dados.checklists.map((c) => {
+                const recusado = c.prazoSituacao === 'recusado';
+                return (
+                  <TableRow key={c.id} data-recusado={recusado || undefined}>
+                    <TableCell
+                      className={cn(
+                        'tabular-nums',
+                        recusado && 'text-muted-foreground line-through',
+                      )}
                     >
-                      {c.revisao === 'pendente' ? 'em revisão' : c.revisao}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {c.fotos[0] ? c.fotos[0].sha256.slice(0, 8) : '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
+                      {formatarDataHora(c.realizadoEm)}
+                    </TableCell>
+                    <TableCell className={cn(recusado && 'text-muted-foreground line-through')}>
+                      {c.condutorNome ?? '—'}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {c.km === null ? '—' : formatarKm(c.km)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{c.fotos.length}</TableCell>
+                    <TableCell>{c.itensNok.length ? c.itensNok.join(', ') : 'nenhum'}</TableCell>
+                    <TableCell>
+                      {recusado ? (
+                        <div className="flex flex-col gap-1">
+                          <Badge variant="critico">Recusado</Badge>
+                          {c.motivoRecusa && (
+                            <span className="text-xs text-muted-foreground">{c.motivoRecusa}</span>
+                          )}
+                        </div>
+                      ) : (
+                        <Badge
+                          variant={
+                            c.revisao === 'recusado'
+                              ? 'critico'
+                              : c.revisao === 'aprovado'
+                                ? 'ok'
+                                : 'atencao'
+                          }
+                        >
+                          {c.revisao === 'pendente' ? 'em revisão' : c.revisao}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {c.fotos[0] ? c.fotos[0].sha256.slice(0, 8) : '—'}
+                    </TableCell>
+                    {recusarChecklist && (
+                      <TableCell className="text-right">
+                        {recusado ? null : recusarChecklist(c)}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}

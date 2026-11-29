@@ -136,6 +136,12 @@ export const checklistSchema = z.object({
   km: z.number().nullable(),
   itensNok: z.array(z.string()),
   prazoSituacao: z.string(),
+  /** Recusa da gestão (prazo_situacao = recusado): aditivo, ausente vira null. */
+  recusadoEm: data.nullish().transform((v) => v ?? null),
+  motivoRecusa: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? null),
   revisao: z.string(),
   fotos: z.array(z.object({ sha256: z.string() })),
 });
@@ -308,6 +314,13 @@ export class VeiculosApi {
       .parse(
         await this.json('GET', `/checklists${consulta({ veiculo_id: veiculoId, limite: 50 })}`),
       );
+  }
+
+  /** Recusa um checklist enviado e pede um novo ao condutor (idempotente). */
+  async recusarChecklist(checklistId: string, motivo: string) {
+    return z
+      .object({ id: z.string(), prazoSituacao: z.literal('recusado'), status: z.string() })
+      .parse(await this.json('POST', `/checklists/${id(checklistId)}/recusar`, { motivo }));
   }
 
   /** Extrato do veículo; nível sem `abastecimentos:ler` (diretoria, #127) recebe 403 = lista vazia. */

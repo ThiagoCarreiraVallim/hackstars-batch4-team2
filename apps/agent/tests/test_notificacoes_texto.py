@@ -74,6 +74,12 @@ CASOS = [
         CONDUTOR,
         ["As fotos da traseira, do painel e de teto", "não puderam ser validadas. Envie novas"],
     ),
+    (
+        "checklist_recusado",
+        {"placa": "ABC1D23", "checklist_id": "c1", "motivo": "Fotos borradas"},
+        CONDUTOR,
+        ["Seu checklist do veículo *ABC1D23* foi recusado: Fotos borradas. Faça um novo pelo app."],
+    ),
 ]
 
 

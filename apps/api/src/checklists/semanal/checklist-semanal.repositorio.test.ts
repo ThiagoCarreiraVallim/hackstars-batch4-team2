@@ -5,6 +5,7 @@ import { inArray } from 'drizzle-orm';
 import { afterAll, expect, it } from 'vitest';
 import { conectarTeste, describeComBanco } from '../../__fixtures__/banco';
 import { PESSOAS, VEICULOS } from '../../__fixtures__/cenario';
+import { ChecklistsRepositorioDrizzle } from '../checklists.repositorio';
 import { ChecklistSemanalRepositorioDrizzle } from './checklist-semanal.repositorio';
 
 // Veículos do seed do checklist semanal (packages/db/src/seed-checklist-semanal.ts).
@@ -130,5 +131,51 @@ describeComBanco('ChecklistSemanalRepositorioDrizzle (Postgres real)', () => {
     expect(primeira).toEqual({ executou: true, valor: 'ok' });
     expect(segunda).toEqual({ executou: false });
     expect(await repo.comTrava(async () => 1)).toEqual({ executou: true, valor: 1 });
+  });
+
+  it('recusado não conta como entrega nem como último; vira pendência até ser refeito', async () => {
+    const checklistsRepo = new ChecklistsRepositorioDrizzle(conexao.db);
+    const agora = new Date(Date.now() + 3_600_000); // depois de tudo o que o seed e os testes criaram
+    const desde = new Date(agora.getTime() - 21 * 86_400_000);
+    const novo = async (em: Date) => {
+      const id = randomUUID();
+      criados.push(id);
+      await conexao.db.insert(checklists).values({
+        id,
+        veiculoId: VEICULOS.polo,
+        condutorId: PESSOAS.thiago,
+        realizadoEm: em,
+        criadoEm: em,
+        prazoSituacao: 'no_prazo',
+      });
+      return id;
+    };
+    const id = await novo(agora);
+    const recusa = { recusadoPor: 'sub-teste', motivo: 'Fotos de outro veículo', agora };
+    expect(await checklistsRepo.recusar(id, recusa)).toBe(true);
+    expect(await checklistsRepo.recusar(id, recusa)).toBe(false);
+    expect(await checklistsRepo.porId(id)).toMatchObject({
+      prazoSituacao: 'recusado',
+      revisao: 'recusado',
+      recusadoPor: 'sub-teste',
+      motivoRecusa: 'Fotos de outro veículo',
+      recusadoEm: agora,
+    });
+    expect((await checklistsRepo.ultimoDoVeiculo(VEICULOS.polo))?.id).not.toBe(id);
+    const h = await checklistsRepo.historicoSemanal(VEICULOS.polo, desde);
+    expect(h.entreguesEm.map((d) => d.getTime())).not.toContain(agora.getTime());
+
+    const [antes] = await repo.veiculos({ veiculoId: VEICULOS.polo }, desde, agora);
+    expect(antes!.ultimoChecklistId).not.toBe(id);
+    expect(antes!.entreguesEm.map((d) => d.getTime())).not.toContain(agora.getTime());
+    expect(antes!.recusa).toEqual({
+      checklistId: id,
+      motivo: 'Fotos de outro veículo',
+      recusadoEm: agora,
+    });
+
+    const refeito = await novo(new Date(agora.getTime() + 60_000));
+    const [depois] = await repo.veiculos({ veiculoId: VEICULOS.polo }, desde, agora);
+    expect(depois).toMatchObject({ ultimoChecklistId: refeito, recusa: null });
   });
 });

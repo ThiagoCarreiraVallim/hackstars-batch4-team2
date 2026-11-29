@@ -16,6 +16,7 @@ const situacao = (status: StatusSemana, extra: Partial<SituacaoSemana> = {}): Si
   prazo: new Date('2026-11-27T21:00:00Z'),
   ultimoChecklistEm: new Date('2026-11-24T11:30:00Z'),
   aprovacaoAte: new Date('2026-11-24T11:40:00Z'),
+  recusa: null,
   ...extra,
 });
 const html = (s: SituacaoSemana) =>
@@ -56,6 +57,19 @@ describe('SituacaoChecklist (fixture do C2)', () => {
     const e = html(situacao('entregue'));
     expect(e).toContain('border-ok');
     expect(e).toContain('entregue em 24/11 07:30');
+  });
+
+  it('recusado: pendência "refaça" com o motivo acima do card e na tela cheia', () => {
+    const recusa = { checklistId: 'ck1', motivo: 'Fotos de outro veículo', recusadoEm: AGORA };
+    const p = html(situacao('pendente', { recusa }));
+    expect(p).toContain('Checklist recusado — refaça');
+    expect(p).toContain('Motivo: Fotos de outro veículo');
+    expect(p).toContain('data-status="pendente"');
+    expect(p).toContain('agir');
+    const b = html(situacao('bloqueado', { recusa }));
+    expect(b).toContain('Checklist recusado — refaça');
+    expect(b).toContain('data-status="bloqueado"');
+    expect(html(situacao('entregue', { recusa }))).not.toContain('data-recusa');
   });
 });
 

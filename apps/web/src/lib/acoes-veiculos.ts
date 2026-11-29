@@ -179,3 +179,37 @@ export async function salvarIntervaloAcao(
   await revalidar(veiculoId);
   return { ok: true, mensagem: `Intervalo de ${marca} ${modelo} salvo.` };
 }
+
+const motivoRecusaSchema = z
+  .string()
+  .trim()
+  .min(5, 'Escreva o motivo (mínimo de 5 caracteres).')
+  .max(500, 'Motivo com no máximo 500 caracteres.');
+
+/** Recusa um checklist já enviado: a semana volta a pendente e o condutor refaz (API confere C4). */
+export async function recusarChecklistAcao(
+  veiculoId: string,
+  checklistId: string,
+  _anterior: EstadoForm,
+  form: FormData,
+): Promise<EstadoForm> {
+  if (!(await permitido('checklists:aprovar'))) return semPermissao('recusar checklist');
+  const lido = motivoRecusaSchema.safeParse(String(form.get('motivo') ?? ''));
+  if (!lido.success) {
+    return {
+      ok: false,
+      erros: { motivo: lido.error.issues[0]!.message },
+      mensagem: 'Confira o motivo.',
+    };
+  }
+  if (form.get('confirmar') !== 'sim') {
+    return { ok: false, mensagem: 'Confirme que o condutor terá de refazer o checklist.' };
+  }
+  try {
+    await obterVeiculosApi('acao').recusarChecklist(checklistId, lido.data);
+  } catch (e) {
+    return falha(e);
+  }
+  await revalidar(veiculoId);
+  return { ok: true, mensagem: 'Checklist recusado. O condutor foi avisado para fazer um novo.' };
+}

@@ -141,6 +141,7 @@ export const checklistPrazoSituacao = pgEnum('checklist_prazo_situacao', [
   'em_aprovacao',
   'aprovado_automatico',
   'aprovado_gestor',
+  'recusado',
 ]);
 export const subunidadeTipo = pgEnum('subunidade_tipo', [
   'regional',
@@ -1247,6 +1248,11 @@ export const checklists = pgTable(
     aprovadoEm: timestamp({ withTimezone: true }),
     /** `sub` do Logto, `pessoa:<id>` (aprovação pelo agente) ou `sistema` (automática). */
     aprovadoPor: text(),
+    /** Recusa da gestão (`prazo_situacao = 'recusado'`): invalidação lógica, nunca DELETE. */
+    recusadoEm: timestamp({ withTimezone: true }),
+    /** `sub` do Logto de quem recusou. */
+    recusadoPor: text(),
+    motivoRecusa: text(),
     simulado,
     criadoEm: timestamps.criadoEm,
   },

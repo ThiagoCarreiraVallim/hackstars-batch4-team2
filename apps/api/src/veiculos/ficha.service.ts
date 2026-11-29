@@ -113,6 +113,7 @@ const ROTULOS_PRAZO: Record<string, string> = {
   em_aprovacao: 'em aprovação',
   aprovado_automatico: 'aprovado automaticamente',
   aprovado_gestor: 'aprovado pelo gestor',
+  recusado: 'recusado',
 };
 
 const litrosFmt = new Intl.NumberFormat('pt-BR', {

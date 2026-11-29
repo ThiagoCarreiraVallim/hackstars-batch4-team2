@@ -8,13 +8,19 @@ const api = {
   enviarCrlv: vi.fn(),
   liberarCrlv: vi.fn(),
   salvarIntervalo: vi.fn(),
+  recusarChecklist: vi.fn(),
 };
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('./sessao', () => ({ obterSessao }));
 vi.mock('./veiculos-api/cliente', () => ({ obterVeiculosApi: () => api }));
 
-const { enviarCrlvAcao, liberarCrlvAcao, salvarIntervaloAcao, vincularCondutoresAcao } =
-  await import('./acoes-veiculos');
+const {
+  enviarCrlvAcao,
+  liberarCrlvAcao,
+  recusarChecklistAcao,
+  salvarIntervaloAcao,
+  vincularCondutoresAcao,
+} = await import('./acoes-veiculos');
 const { ApiError } = await import('./veiculos-api/api');
 
 const V = 'c1000000-0000-4000-8000-000000000005';
@@ -132,5 +138,47 @@ describe('ações da ficha do veículo', () => {
   it('erro inesperado sobe', async () => {
     api.liberarCrlv.mockRejectedValueOnce(new Error('bug'));
     await expect(liberarCrlvAcao(V, true, inicial, form({}))).rejects.toThrow('bug');
+  });
+
+  it('recusar checklist: permissão, motivo, confirmação e erro da API', async () => {
+    const CK = 'c2000000-0000-4000-8000-000000000001';
+    obterSessao.mockResolvedValue({ id: 'u3', nome: 'Diretora Simulada', roles: ['diretoria'] });
+    expect(await recusarChecklistAcao(V, CK, inicial, form({ motivo: 'Fotos borradas' }))).toEqual({
+      ok: false,
+      mensagem: 'Seu perfil não pode recusar checklist.',
+    });
+    obterSessao.mockResolvedValue(filial);
+    const curto = await recusarChecklistAcao(V, CK, inicial, form({ motivo: ' ok ' }));
+    expect(curto.erros?.motivo).toBe('Escreva o motivo (mínimo de 5 caracteres).');
+    const semConfirmar = await recusarChecklistAcao(
+      V,
+      CK,
+      inicial,
+      form({ motivo: 'Fotos borradas' }),
+    );
+    expect(semConfirmar.ok).toBe(false);
+    expect(api.recusarChecklist).not.toHaveBeenCalled();
+    const ok = await recusarChecklistAcao(
+      V,
+      CK,
+      inicial,
+      form({ motivo: ' Fotos borradas ', confirmar: 'sim' }),
+    );
+    expect(ok.ok).toBe(true);
+    expect(api.recusarChecklist).toHaveBeenCalledWith(CK, 'Fotos borradas');
+    expect(revalidatePath).toHaveBeenCalledWith(`/veiculos/${V}`);
+    api.recusarChecklist.mockRejectedValueOnce(
+      new ApiError(403, 'Sem permissão para recusar este checklist.'),
+    );
+    expect(
+      (
+        await recusarChecklistAcao(
+          V,
+          CK,
+          inicial,
+          form({ motivo: 'Fotos borradas', confirmar: 'sim' }),
+        )
+      ).mensagem,
+    ).toBe('Sem permissão para recusar este checklist.');
   });
 });

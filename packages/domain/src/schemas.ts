@@ -125,13 +125,15 @@ export const REVISAO_SITUACOES = ['pendente', 'aprovado', 'recusado'] as const;
 /**
  * F04/C2: como o checklist semanal entrou em relação ao prazo (sexta 17h). Fora do prazo fica
  * `em_aprovacao` e vira `aprovado_automatico` em 10 min (ou `aprovado_gestor` antes disso).
- * Independe da revisão R10 (`REVISAO_SITUACOES`).
+ * Independe da revisão R10 (`REVISAO_SITUACOES`). `recusado` = a gestão invalidou o checklist
+ * (fica no histórico, mas não conta como entrega nem como último checklist).
  */
 export const CHECKLIST_PRAZO_SITUACOES = [
   'no_prazo',
   'em_aprovacao',
   'aprovado_automatico',
   'aprovado_gestor',
+  'recusado',
 ] as const;
 /** F04/C2: status do checklist semanal de um veículo, calculado na hora da leitura. */
 export const CHECKLIST_SEMANA_STATUS = [

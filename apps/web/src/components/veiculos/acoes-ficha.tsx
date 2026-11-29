@@ -267,3 +267,58 @@ export function AjustarIntervalo({
     </Dialog>
   );
 }
+
+/** Motivo e confirmação da recusa: o checklist deixa de contar e o condutor refaz. */
+export function FormRecusarChecklist({ acao, resumo }: { acao: Acao; resumo: string }) {
+  const [estado, enviar, pendente] = useActionState(acao, ESTADO_INICIAL);
+  if (estado.ok) return <Resultado estado={estado} />;
+  return (
+    <form action={enviar} className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">{resumo}</p>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-medium">Motivo (o condutor recebe pelo WhatsApp)</span>
+        <textarea
+          name="motivo"
+          required
+          minLength={5}
+          maxLength={500}
+          rows={3}
+          placeholder="Ex.: fotos de outro veículo"
+          className="min-h-11 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
+        />
+      </label>
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" name="confirmar" value="sim" required className="size-5" />
+        <span>
+          Entendo que este checklist deixa de contar e o condutor terá de fazer outro. Se o prazo já
+          passou, o cartão volta a ser bloqueado.
+        </span>
+      </label>
+      <Resultado estado={estado} />
+      <Button type="submit" variant="destructive" disabled={pendente} className="self-start">
+        {pendente ? 'Recusando…' : 'Recusar e pedir novo'}
+      </Button>
+    </form>
+  );
+}
+
+export function RecusarChecklist(props: Parameters<typeof FormRecusarChecklist>[0]) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="h-11">
+          Recusar e pedir novo
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Recusar checklist</DialogTitle>
+          <DialogDescription>
+            O checklist fica no histórico como recusado e a semana do veículo volta a pendente.
+          </DialogDescription>
+        </DialogHeader>
+        <FormRecusarChecklist {...props} />
+      </DialogContent>
+    </Dialog>
+  );
+}

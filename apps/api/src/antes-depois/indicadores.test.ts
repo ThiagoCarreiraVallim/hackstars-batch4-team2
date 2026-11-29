@@ -51,6 +51,13 @@ describe('veiculosEmDia (status C2 diferente de bloqueado)', () => {
     // política começando depois do último prazo: ninguém bloqueia ainda
     expect(veiculosEmDia(veiculos, checklists, AGORA, new Date('2026-11-23T04:00:00Z'))).toBe(4);
   });
+
+  it('checklist recusado pela gestão não conta como entrega', () => {
+    const veiculos = [{ id: 'v1', simulado: true }];
+    const recusado = [checklist({ veiculoId: 'v1', prazoSituacao: 'recusado' })];
+    expect(veiculosEmDia(veiculos, recusado, AGORA)).toBe(0);
+    expect(veiculosEmDia(veiculos, [...recusado, checklist({ veiculoId: 'v1' })], AGORA)).toBe(1);
+  });
 });
 
 describe('chamados', () => {

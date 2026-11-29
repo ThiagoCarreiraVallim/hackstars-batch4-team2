@@ -27,6 +27,7 @@ export const TIPOS_NOTIFICACAO = [
   'checklist_bloqueio',
   'checklist_em_aprovacao',
   'checklist_liberado',
+  'checklist_recusado',
   'chamado_atualizado',
   'emprestimo_atualizado',
 ] as const;

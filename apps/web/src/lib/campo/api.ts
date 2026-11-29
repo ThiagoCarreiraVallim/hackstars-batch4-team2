@@ -16,6 +16,7 @@ import { getLogtoConfig } from '../logto';
 import { sessaoSimuladaAtiva } from '../sessao';
 import { ApiError } from '../usuarios/api';
 import { urlDaApi } from '../usuarios/cliente';
+import { recusaSemanaSchema } from './checklist/semana';
 
 export { ApiError };
 
@@ -135,6 +136,7 @@ export const semanaSchema = z
     prazo: data,
     ultimo_checklist_em: dataOpcional,
     aprovacao_ate: dataOpcional,
+    recusa: recusaSemanaSchema,
   })
   .transform((s) => ({
     veiculoId: s.veiculo_id,
@@ -146,6 +148,7 @@ export const semanaSchema = z
     prazo: s.prazo,
     ultimoChecklistEm: s.ultimo_checklist_em,
     aprovacaoAte: s.aprovacao_ate,
+    recusa: s.recusa,
   }));
 export type SemanaCampo = z.output<typeof semanaSchema>;
 

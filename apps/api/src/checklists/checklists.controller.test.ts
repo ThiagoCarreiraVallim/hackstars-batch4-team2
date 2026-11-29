@@ -159,6 +159,7 @@ describe('ChecklistsController (HTTP)', () => {
         aprovacao_ate: null,
         checklist_id: expect.any(String),
         fotos_refazer: [],
+        recusa: null,
       },
     ]);
     await http()
@@ -211,5 +212,46 @@ describe('ChecklistsController (HTTP)', () => {
       .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
       .send({})
       .expect(200);
+  });
+
+  it('POST /checklists/:id/recusar: 400 sem motivo, 403 condutor/diretoria, 200 idempotente', async () => {
+    const [ck] = repo.linhas;
+    await http()
+      .post(`/checklists/${ck!.id}/recusar`)
+      .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
+      .send({ motivo: 'ruim' })
+      .expect(400);
+    for (const papel of ['condutor', 'diretoria']) {
+      await http()
+        .post(`/checklists/${ck!.id}/recusar`)
+        .set('Authorization', tokenPessoa('sub-x', papel))
+        .send({ motivo: 'Fotos borradas' })
+        .expect(403);
+    }
+    const r = await http()
+      .post(`/checklists/${ck!.id}/recusar`)
+      .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
+      .send({ motivo: '  Fotos borradas  ' })
+      .expect(200);
+    expect(r.body).toMatchObject({
+      id: ck!.id,
+      veiculo_id: VEICULOS.strada,
+      prazo_situacao: 'recusado',
+      recusado_por: 'sub-lucas',
+      motivo_recusa: 'Fotos borradas',
+      recusado_em: expect.any(String),
+    });
+    const de_novo = await http()
+      .post(`/checklists/${ck!.id}/recusar`)
+      .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
+      .send({ motivo: 'Outro motivo' })
+      .expect(200);
+    expect(de_novo.body.motivo_recusa).toBe('Fotos borradas');
+    // revisão R10 de um recusado = 409
+    await http()
+      .patch(`/checklists/${ck!.id}/revisao`)
+      .set('Authorization', tokenPessoa('sub-lucas', 'gestao_frota'))
+      .send({ situacao: 'aprovado', danos: [] })
+      .expect(409);
   });
 });
