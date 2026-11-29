@@ -142,6 +142,30 @@ export const CHECKLIST_SEMANA_STATUS = [
   'em_aprovacao',
   'bloqueado',
 ] as const;
+/**
+ * F01 (#45): empréstimo de veículo entre departamentos. O gestor do setor pede, o Gestor de
+ * Frota autoriza, o setor dono faz o checklist de saída e quem pegou, o de devolução.
+ */
+export const EMPRESTIMO_SITUACOES = [
+  'solicitado',
+  'recusado',
+  'saida_pendente',
+  'emprestado',
+  'devolucao_pendente',
+  'devolvido',
+  'cancelado',
+] as const;
+export type EmprestimoSituacao = (typeof EMPRESTIMO_SITUACOES)[number];
+/** Rótulos das situações do empréstimo (EST do protótipo). */
+export const EMPRESTIMO_SITUACAO_ROTULOS: Record<EmprestimoSituacao, string> = {
+  solicitado: 'Aguardando autorização',
+  recusado: 'Recusado',
+  saida_pendente: 'Checklist de saída pendente',
+  emprestado: 'Emprestado',
+  devolucao_pendente: 'Checklist de devolução pendente',
+  devolvido: 'Devolvido',
+  cancelado: 'Cancelado',
+};
 export const SUBUNIDADE_TIPOS = [
   'regional',
   'filial',

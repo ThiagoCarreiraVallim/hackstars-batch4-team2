@@ -59,6 +59,13 @@ describe('menuGestao', () => {
     expect(hrefs('diretoria')).not.toContain('/departamentos');
   });
 
+  it('Empréstimos para gestor de filial, gestão de frota e diretoria (#45)', () => {
+    for (const papel of ['gestor_filial', 'gestao_frota', 'diretoria'])
+      expect(hrefs(papel)).toContain('/emprestimos');
+    expect(hrefs('condutor')).not.toContain('/emprestimos');
+    expect(hrefs('admin_ti')).not.toContain('/emprestimos');
+  });
+
   it('Pessoas e senhas só para quem reseta senha (gestor de filial e gestão de frota)', () => {
     expect(hrefs('gestor_filial')).toContain('/pessoas-senhas');
     expect(hrefs('gestao_frota')).toContain('/pessoas-senhas');

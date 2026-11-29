@@ -32,6 +32,7 @@ import { SEMENTE_PADRAO, gerarSeed } from './seed';
 import { aplicarPerguntasChecklist } from './seed-checklist-perguntas';
 import { aplicarSeedChecklistSemanal } from './seed-checklist-semanal';
 import { aplicarSeedCotas } from './seed-cotas';
+import { aplicarSeedEmprestimos } from './seed-emprestimos';
 import { aplicarSeedEscopo } from './seed-escopo';
 import { aplicarSeedVeiculosFicha } from './seed-veiculos-ficha';
 import { aplicarSeedMetas } from './seed-metas';
@@ -141,6 +142,7 @@ export async function aplicarSeedSimulado(db: Db): Promise<string> {
     await aplicarSeedEscopo(tx);
     await aplicarSeedVeiculosFicha(tx);
     await aplicarSeedMetas(tx);
+    await aplicarSeedEmprestimos(tx, dados);
     await tx.insert(auditLog).values({
       atorId: 'seed',
       acao: 'seed.executado',

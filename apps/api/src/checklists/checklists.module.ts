@@ -50,5 +50,7 @@ import { ESCOPO, criarEscopo } from './semanal/escopo';
     ChecklistsService,
     ChecklistKmService,
   ],
+  // F01 (#45): o empréstimo grava o checklist de saída/devolução por aqui
+  exports: [ChecklistsService, ChecklistModelosRepositorio, ChecklistSemanalService],
 })
 export class ChecklistsModule {}
