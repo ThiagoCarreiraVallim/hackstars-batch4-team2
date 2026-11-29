@@ -1,5 +1,5 @@
 {
-  "_comentario": "Dados SIMULADOS (simulado = true) para o MockBackend. Telefones fictícios: 5566999990001, 5566999990002, 5566999990003 e 5566999990004 (condutores; o 4 é o Polo com abastecimento recusado), 5566999990010 (gestor_filial Sinop), 5566999990099 (gestao_frota).",
+  "_comentario": "Dados SIMULADOS (simulado = true) para o MockBackend. Telefones fictícios: 5566999990001, 5566999990002, 5566999990003 e 5566999990004 (condutores; o 4 é o Polo com abastecimento recusado), 5566999990010 (gestor_filial Sinop, só do departamento d-operacoes: a S10 QBF3D45, do d-comercial, fica fora), 5566999990099 (gestao_frota).",
   "filiais": [
     {
       "id": "f-sinop",
@@ -62,6 +62,7 @@
     },
     {
       "id": "p-ana",
+      "departamento_ids": ["d-operacoes"],
       "nome": "Ana Beatriz Rocha",
       "telefone": "5566999990010",
       "papel": "gestor_filial",
@@ -102,6 +103,7 @@
         "saldo_restante": 430,
         "atualizado_em": "2026-11-27T08:10:00-04:00"
       },
+      "departamento_id": "d-operacoes",
       "placa": "RQX1A23",
       "marca": "Toyota",
       "modelo": "Hilux",
@@ -123,6 +125,7 @@
         "saldo_restante": 0,
         "atualizado_em": "2026-11-27T08:10:00-04:00"
       },
+      "departamento_id": "d-operacoes",
       "placa": "SBR2C34",
       "marca": "Fiat",
       "modelo": "Strada",
@@ -144,6 +147,7 @@
         "saldo_restante": 120,
         "atualizado_em": "2026-11-27T08:10:00-04:00"
       },
+      "departamento_id": "d-comercial",
       "placa": "QBF3D45",
       "marca": "Chevrolet",
       "modelo": "S10",
@@ -160,6 +164,7 @@
     },
     {
       "id": "v-toro",
+      "departamento_id": "d-comercial",
       "placa": "RLV4E56",
       "marca": "Fiat",
       "modelo": "Toro",
@@ -176,6 +181,7 @@
     },
     {
       "id": "v-polo",
+      "departamento_id": "d-operacoes",
       "placa": "RQP3E45",
       "marca": "Volkswagen",
       "modelo": "Polo",
@@ -192,6 +198,7 @@
     },
     {
       "id": "v-uno",
+      "departamento_id": "d-comercial",
       "placa": "SBU5F67",
       "marca": "Fiat",
       "modelo": "Uno",
@@ -208,6 +215,7 @@
     },
     {
       "id": "v-oroch",
+      "departamento_id": "d-operacoes",
       "placa": "RLO6G78",
       "marca": "Renault",
       "modelo": "Oroch",

@@ -62,6 +62,7 @@ class Pessoa(BaseModel):
     cnh_validade: date | None = None
     ativo: bool = True
     simulado: bool = False
+    departamento_ids: list[str] | None = None  # C4; None = sem restrição
 
     @property
     def gestor(self) -> bool:
@@ -91,6 +92,7 @@ class Veiculo(BaseModel):
     simulado: bool = False
     # saldo do cartão no Prime (definido no fim do arquivo)
     prime: "PrimeVeiculo | None" = None
+    departamento_id: str | None = None
 
     @field_validator("placa")
     @classmethod

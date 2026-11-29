@@ -178,3 +178,163 @@ def test_configurar_logs_e_app_sob_demanda(monkeypatch):
     assert logging.getLogger("httpx").level == logging.WARNING
     with pytest.raises(AttributeError):
         modulo.nao_existe  # noqa: B018
+
+
+# --- POST /notificacoes (C1) ---
+
+TOKEN_C1 = "token-c1-teste"
+PRAZO_C1 = "2025-12-05T21:00:00.000Z"  # sexta, 17:00 em Cuiabá
+URL_PG_TESTE = __import__("os").environ.get("CHECKPOINT_DB_URL_TESTE", "")
+
+
+def _aviso(id_evento, telefone, pessoa_id, tipo="checklist_lembrete", **dados):
+    return {
+        "id_evento": id_evento,
+        "tipo": tipo,
+        "pessoa_id": pessoa_id,
+        "telefone": "+" + telefone,
+        "dados": dados or {"placa": "RQX1A23", "prazo": PRAZO_C1},
+    }
+
+
+LOTE_C1 = [
+    _aviso("checklist_lembrete:v-hilux:2025-12-05:p-joao", "5566999990001", "p-joao"),
+    _aviso(
+        "checklist_em_aprovacao:chk-1:p-ana",
+        "5566999990010",
+        "p-ana",
+        tipo="checklist_em_aprovacao",
+        placa="RQX1A23",
+        prazo=PRAZO_C1,
+        aprovacao_ate="2025-12-05T22:10:00.000Z",
+    ),
+    _aviso(
+        "checklist_foto_reprovada:chk-1:f1,f2",
+        "5566999990001",
+        "p-joao",
+        tipo="checklist_foto_reprovada",
+        placa="RQX1A23",
+        checklist_id="chk-1",
+        posicoes=["traseira", "painel_hodometro"],
+    ),
+]
+
+
+def montar_c1(registro=None, **config):
+    from apoio_agente import HOJE, modelo
+
+    from agent.backend.mock import MockBackend
+    from agent.core import Agente
+    from agent.notificacoes import processar_notificacoes
+    from agent.notificacoes_registro import RegistroMemoria
+
+    cliente = ClienteFalso()
+    agente = Agente(backend=MockBackend(), modelo=modelo(), hoje=lambda: HOJE)
+
+    async def obter():
+        return agente
+
+    async def notificacoes(itens, cli, reg):
+        await processar_notificacoes(itens, cli, reg, obter)
+
+    config.setdefault("agente_ambiente", "producao")
+    config.setdefault("notificacao_token", TOKEN_C1)
+    app = criar_app(
+        settings=Settings(**config),
+        cliente=cliente,
+        responder=lambda msg: None,
+        notificacoes=notificacoes,
+        registro=registro or RegistroMemoria(),
+    )
+    return TestClient(app), cliente
+
+
+def _post_c1(http, itens, token=TOKEN_C1):
+    return http.post("/notificacoes", json={"itens": itens}, headers={"x-notificacao-token": token})
+
+
+def test_c1_desligado_e_token():
+    http, _ = montar_c1(notificacao_token="")
+    r = _post_c1(http, LOTE_C1)
+    assert (r.status_code, r.json()) == (503, {"detail": "notificacoes desligadas"})
+    http, _ = montar_c1()
+    assert _post_c1(http, LOTE_C1, token="errado").status_code == 401
+    r = http.post("/notificacoes", json={"itens": []})
+    assert (r.status_code, r.json()) == (401, {"detail": "token invalido"})
+
+
+@pytest.mark.parametrize(
+    "itens",
+    [
+        [],
+        [_aviso("e1", "5566999990001", "p-joao", tipo="outro")],
+        [_aviso("e1", "5566999990001", "p-joao", placa="XX", prazo=PRAZO_C1)],
+        [_aviso("e1", "5566999990001", "p-joao", placa="RQX1A23", prazo="2025-12-05T17:00:00")],
+    ],
+)
+def test_c1_corpo_invalido(itens):
+    http, cliente = montar_c1()
+    assert _post_c1(http, itens).status_code == 422
+    assert cliente.textos == []
+
+
+def test_c1_lote_envia_e_nao_repete():
+    http, cliente = montar_c1()
+    r = _post_c1(http, LOTE_C1)
+    assert (r.status_code, r.json()) == (200, {"aceitos": 3, "ignorados": 0})
+    assert [n for n, _ in cliente.textos] == ["5566999990001", "5566999990010", "5566999990001"]
+    lembrete, aprovacao, foto = (t for _, t in cliente.textos)
+    assert lembrete.startswith("Olá, João. O checklist semanal do veículo *RQX1A23* vence")
+    assert "*sexta, 05/12 às 17:00*" in lembrete
+    assert "A aprovação automática acontece às *18:10*" in aprovacao
+    assert foto.startswith("As fotos da traseira e do painel do checklist do veículo *RQX1A23*")
+    r = _post_c1(http, LOTE_C1)
+    assert r.json() == {"aceitos": 0, "ignorados": 3}
+    assert len(cliente.textos) == 3
+
+
+def test_c1_repetido_no_lote_e_fora_da_lista():
+    http, cliente = montar_c1(numeros_permitidos="5566999990001")
+    lote = [LOTE_C1[0], LOTE_C1[0], LOTE_C1[1]]  # o 1 repete; a Ana está fora da lista
+    assert _post_c1(http, lote).json() == {"aceitos": 1, "ignorados": 2}
+    assert len(cliente.textos) == 1
+
+
+def test_c1_registro_padrao_em_memoria():
+    cliente = ClienteFalso()
+    app = criar_app(
+        settings=Settings(agente_ambiente="producao", notificacao_token=TOKEN_C1),
+        cliente=cliente,
+        responder=lambda msg: None,
+        notificacoes=_sem_envio,
+    )
+    with TestClient(app) as http:
+        assert _post_c1(http, LOTE_C1[:1]).json() == {"aceitos": 1, "ignorados": 0}
+        assert _post_c1(http, LOTE_C1[:1]).json() == {"aceitos": 0, "ignorados": 1}
+
+
+async def _sem_envio(itens, cliente, registro):
+    return None
+
+
+@pytest.mark.skipif(not URL_PG_TESTE, reason="CHECKPOINT_DB_URL_TESTE não definida")
+def test_c1_idempotencia_sobrevive_a_novo_app():
+    import uuid
+
+    lote = [dict(i, id_evento=f"{i['id_evento']}:{uuid.uuid4()}") for i in LOTE_C1]
+    vistos = []
+    for esperado in ({"aceitos": 3, "ignorados": 0}, {"aceitos": 0, "ignorados": 3}):
+        cliente = ClienteFalso()
+        app = criar_app(
+            settings=Settings(
+                agente_ambiente="producao",
+                notificacao_token=TOKEN_C1,
+                checkpoint_db_url=URL_PG_TESTE,
+            ),
+            cliente=cliente,
+            responder=lambda msg: None,
+            notificacoes=_sem_envio,
+        )
+        with TestClient(app) as http:  # o lifespan fecha o pool do registro
+            vistos.append(_post_c1(http, lote).json())
+            assert vistos[-1] == esperado

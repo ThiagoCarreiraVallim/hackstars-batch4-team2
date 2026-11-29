@@ -16,6 +16,7 @@ export type IconeMenu =
   | 'chamados'
   | 'antes-depois'
   | 'telao'
+  | 'relatorios'
   | 'configuracoes';
 
 export const SECOES_MENU = ['Visão geral', 'Operação', 'Financeiro', 'Dados e sistema'] as const;
@@ -72,6 +73,13 @@ const MENU_GESTAO: ItemMenu[] = [
     rotulo: 'Conciliação de km',
     icone: 'conciliacao',
     secao: 'Operação',
+    escopo: 'painel:ler',
+  },
+  {
+    href: '/relatorios',
+    rotulo: 'Relatórios',
+    icone: 'relatorios',
+    secao: 'Financeiro',
     escopo: 'painel:ler',
   },
   {

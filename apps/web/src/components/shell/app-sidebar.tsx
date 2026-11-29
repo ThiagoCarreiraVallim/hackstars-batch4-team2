@@ -21,6 +21,7 @@ import {
 import {
   ArrowLeftRightIcon,
   Columns2Icon,
+  FileBarChartIcon,
   FuelIcon,
   LayoutDashboardIcon,
   MessageSquareWarningIcon,
@@ -50,6 +51,7 @@ export const ICONES_MENU: Record<IconeMenu, LucideIcon> = {
   chamados: MessageSquareWarningIcon,
   'antes-depois': Columns2Icon,
   telao: TvIcon,
+  relatorios: FileBarChartIcon,
   configuracoes: SettingsIcon,
 };
 
