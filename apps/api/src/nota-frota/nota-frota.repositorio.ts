@@ -2,7 +2,7 @@ import { chamados, condutores, filiais, telefonesPessoa, veiculos, type Db } fro
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, gte, inArray, lt, ne } from 'drizzle-orm';
 import { DB } from '../core/tokens';
-import type { Recorte } from '../metas/recorte';
+import { condicaoDepartamento, type Recorte } from '../metas/recorte';
 import type { ChamadoNota, PessoaNota } from './nota-frota.schema';
 
 export abstract class NotaFrotaRepositorio {
@@ -42,7 +42,7 @@ export class NotaFrotaRepositorioDrizzle extends NotaFrotaRepositorio {
       .where(
         and(
           daFilial(r),
-          r.departamentoIds ? inArray(veiculos.departamentoId, r.departamentoIds) : undefined,
+          condicaoDepartamento(r, veiculos.departamentoId),
           ne(chamados.status, 'cancelado'),
           gte(chamados.abertoEm, r.inicio),
           lt(chamados.abertoEm, r.fim),

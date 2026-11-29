@@ -231,7 +231,7 @@ describeComBanco('IndicadoresRepositorioDrizzle (Postgres real)', () => {
     );
   });
 
-  it('escopo do stub (C4) restringe além da query: interseção vazia = sem linhas', async () => {
+  it('escopo da sessão (C4) restringe além da query: interseção vazia = sem linhas', async () => {
     const service = new IndicadoresService(repo, () => ({ filialIds: [outraFilialId] }));
     const r = await service.gastos(
       { de: '2026-01', ate: '2026-02', agrupar: 'mes', filialId },

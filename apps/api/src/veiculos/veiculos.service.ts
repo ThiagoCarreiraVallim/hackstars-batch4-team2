@@ -1,5 +1,7 @@
+import { dentroDoEscopo, restringir } from '@frota/auth';
 import { normalizarPlaca, placaValida } from '@frota/domain';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Escopo } from '../auth/escopo';
 import type { Autenticado } from '../auth/usuario-atual';
 import { podeVerDadosPessoais } from '../comum/dados-pessoais';
 import { AuditoriaService } from '../core/auditoria.service';
@@ -29,12 +31,22 @@ export class VeiculosService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  async listar(filtros: FiltrosVeiculos, usuario: Autenticado): Promise<VeiculoResposta[]> {
-    return (await this.repo.listar(filtros)).map((v) => paraUsuario(v, usuario));
+  /** `escopo` = área da sessão (C4, escopoDaSessao); filtro fora dela devolve lista vazia. */
+  async listar(
+    filtros: FiltrosVeiculos,
+    usuario: Autenticado,
+    escopo: Escopo = {},
+  ): Promise<VeiculoResposta[]> {
+    const area = restringir(filtros, escopo);
+    if (area.vazio) return [];
+    return (await this.repo.listar(filtros, area)).map((v) => paraUsuario(v, usuario));
   }
 
-  async detalhe(id: string, usuario: Autenticado): Promise<VeiculoResposta> {
-    return paraUsuario(await this.buscar(id), usuario);
+  /** Fora da área da sessão = 404 (não revela que existe). */
+  async detalhe(id: string, usuario: Autenticado, escopo: Escopo = {}): Promise<VeiculoResposta> {
+    const veiculo = await this.buscar(id);
+    if (!dentroDoEscopo(veiculo, escopo)) throw new NotFoundException('Veículo não encontrado.');
+    return paraUsuario(veiculo, usuario);
   }
 
   private async buscar(id: string): Promise<VeiculoResposta> {
@@ -43,10 +55,16 @@ export class VeiculosService {
     return veiculo;
   }
 
-  async porPlaca(placa: string, usuario: Autenticado): Promise<VeiculoResposta> {
+  async porPlaca(
+    placa: string,
+    usuario: Autenticado,
+    escopo: Escopo = {},
+  ): Promise<VeiculoResposta> {
     if (!placaValida(placa)) throw new BadRequestException('Placa inválida.');
     const veiculo = await this.repo.porPlaca(normalizarPlaca(placa));
-    if (!veiculo) throw new NotFoundException('Veículo não encontrado.');
+    if (!veiculo || !dentroDoEscopo(veiculo, escopo)) {
+      throw new NotFoundException('Veículo não encontrado.');
+    }
     return paraUsuario(veiculo, usuario);
   }
 

@@ -1,5 +1,6 @@
 // GET /painel (três visões; a Nota da Frota fica em src/nota-frota). Formato dos KPIs,
 // exceções e alertas igual ao mock de apps/web/src/lib/dados/painel.ts, em snake_case.
+import type { Restricao } from '@frota/auth';
 import type { PRIORIDADES } from '@frota/domain';
 import { z } from 'zod';
 import { diaSchema, mesSchema } from '../comum/consulta';
@@ -25,11 +26,11 @@ export const filtrosPainelSchema = z
   });
 export type FiltrosPainel = z.output<typeof filtrosPainelSchema>;
 
-/** Escopo resolvido: período [inicio, fim) em instantes UTC. */
-export interface Escopo {
-  empresaId?: string;
-  filialId?: string;
-  departamentoId?: string;
+/**
+ * Escopo resolvido: área (filtro pedido ∩ escopo da sessão, C4 `restringir`) e período
+ * [inicio, fim) em instantes UTC.
+ */
+export interface Escopo extends Restricao {
   veiculoId?: string;
   inicio: Date;
   fim: Date;

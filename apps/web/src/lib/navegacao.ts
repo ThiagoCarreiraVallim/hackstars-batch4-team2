@@ -10,6 +10,7 @@ export type IconeMenu =
   | 'gastos'
   | 'bloqueios'
   | 'veiculos'
+  | 'cadastro'
   | 'usuarios'
   | 'integracoes'
   | 'precos-rede'
@@ -34,8 +35,10 @@ export interface ItemMenuGestao extends NavItem {
 interface ItemMenu extends ItemMenuGestao {
   /** Com lista, basta ter qualquer um dos escopos. */
   escopo?: Scope | readonly Scope[];
-  /** Só estes papéis veem o item (além do escopo). */
+  /** Papéis que veem o item mesmo sem o escopo. */
   papeis?: Role[];
+  /** Só estes papéis veem o item (além do escopo ou de `papeis`). */
+  somentePapeis?: Role[];
   whatsapp?: boolean;
 }
 
@@ -88,7 +91,7 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'metas',
     secao: 'Visão geral',
     escopo: 'painel:ler',
-    papeis: ['gestao_frota', 'diretoria'],
+    somentePapeis: ['gestao_frota', 'diretoria'],
   },
   {
     href: '/diretoria',
@@ -96,7 +99,7 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'diretoria',
     secao: 'Visão geral',
     escopo: 'painel:ler',
-    papeis: ['diretoria', 'gestao_frota'],
+    somentePapeis: ['diretoria', 'gestao_frota'],
   },
   {
     href: '/diretoria/ranking',
@@ -104,7 +107,7 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'diretoria',
     secao: 'Visão geral',
     escopo: 'painel:ler',
-    papeis: ['diretoria', 'gestao_frota'],
+    somentePapeis: ['diretoria', 'gestao_frota'],
   },
   {
     href: '/veiculos',
@@ -126,6 +129,14 @@ const MENU_GESTAO: ItemMenu[] = [
     icone: 'usuarios',
     secao: 'Operação',
     escopo: 'acessos:resetar',
+  },
+  {
+    href: '/cadastro',
+    rotulo: 'Cadastro',
+    icone: 'cadastro',
+    secao: 'Operação',
+    escopo: 'veiculos:editar',
+    papeis: ['gestor_filial'],
   },
   {
     href: '/conciliacao',
@@ -163,9 +174,9 @@ const MENU_GESTAO: ItemMenu[] = [
     escopo: ['veiculos:editar', 'integracoes:gerir'],
   },
   {
-    href: '/cadastro',
-    rotulo: 'Cadastro',
-    icone: 'veiculos',
+    href: '/departamentos',
+    rotulo: 'Departamentos',
+    icone: 'configuracoes',
     secao: 'Dados e sistema',
     escopo: 'veiculos:editar',
   },
@@ -204,14 +215,17 @@ export function temPapel(sessao: Pick<Sessao, 'papeis'> | null, papeis?: readonl
 
 export function menuGestao(sessao: Sessao | null): ItemMenuGestao[] {
   const config = hrefConfiguracoes(sessao);
-  return MENU_GESTAO.filter((i) =>
-    i.whatsapp ? config : temEscopo(sessao, i.escopo) && temPapel(sessao, i.papeis),
-  ).map(({ href, rotulo, icone, secao, whatsapp }) => ({
-    href: whatsapp ? config! : href,
-    rotulo,
-    icone,
-    secao,
-  }));
+  const visivel = (i: ItemMenu) =>
+    (temEscopo(sessao, i.escopo) || (i.papeis?.some((p) => sessao?.papeis.includes(p)) ?? false)) &&
+    temPapel(sessao, i.somentePapeis);
+  return MENU_GESTAO.filter((i) => (i.whatsapp ? config : visivel(i))).map(
+    ({ href, rotulo, icone, secao, whatsapp }) => ({
+      href: whatsapp ? config! : href,
+      rotulo,
+      icone,
+      secao,
+    }),
+  );
 }
 
 /** Agrupa o menu nas seções da sidebar, na ordem de SECOES_MENU, sem seção vazia. */

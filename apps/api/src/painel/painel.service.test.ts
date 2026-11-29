@@ -3,7 +3,13 @@ import type { AbastecimentosService } from '../abastecimentos/abastecimentos.ser
 import type { PainelRepositorio } from './painel.repositorio';
 import type { NotaFrotaService } from '../nota-frota/nota-frota.service';
 import { filtrosPainelSchema, type VeiculoPainel } from './painel.schema';
-import { PainelService, resolverEscopo, totalConsumo, veiculoCompleto } from './painel.service';
+import {
+  PainelService,
+  escopoDaArea,
+  resolverEscopo,
+  totalConsumo,
+  veiculoCompleto,
+} from './painel.service';
 
 const AGORA = new Date('2026-11-28T15:00:00Z');
 const F1 = '7a000000-0000-4000-8000-000000000001';
@@ -219,10 +225,43 @@ describe('resolverEscopo', () => {
   });
 });
 
+describe('resolverEscopo com o escopo da sessão (C4)', () => {
+  const gestor = { filialIds: [F1], departamentoIds: ['d1'] };
+
+  it('gestor: a área dele, com os veículos sem departamento', () => {
+    expect(resolverEscopo(filtrosPainelSchema.parse({}), AGORA, gestor)).toMatchObject({
+      filialIds: [F1],
+      departamentoIds: ['d1'],
+      incluirSemDepartamento: true,
+      vazio: false,
+    });
+  });
+
+  it('filtro fora da área: vazio; dentro: o filtro', () => {
+    expect(resolverEscopo(filtrosPainelSchema.parse({ filialId: F2 }), AGORA, gestor).vazio).toBe(
+      true,
+    );
+    expect(
+      resolverEscopo(filtrosPainelSchema.parse({ filialId: F1 }), AGORA, gestor),
+    ).toMatchObject({ filialIds: [F1], vazio: false });
+  });
+
+  it('escopoDaArea devolve a área para os outros módulos', () => {
+    const e = resolverEscopo(filtrosPainelSchema.parse({}), AGORA, gestor);
+    expect(escopoDaArea(e)).toEqual({
+      empresaIds: undefined,
+      filialIds: [F1],
+      departamentoIds: ['d1'],
+    });
+    const vazio = resolverEscopo(filtrosPainelSchema.parse({ filialId: F2 }), AGORA, gestor);
+    expect(escopoDaArea(vazio)).toEqual({ filialIds: [] });
+  });
+});
+
 describe('PainelService', () => {
   it('operacional: exceções do dia, checklists atrasados, chamados e bloqueios', async () => {
     const { servico, abastecimentos } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'operacional' }), AGORA);
+    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'operacional' }), {}, AGORA);
     expect(p).toMatchObject({
       visao: 'operacional',
       mes: 'novembro/2026',
@@ -257,12 +296,13 @@ describe('PainelService', () => {
         desde: new Date('2026-11-01T00:00:00Z'),
         ate: new Date('2026-11-30T00:00:00Z'),
       }),
+      { empresaIds: undefined, filialIds: undefined, departamentoIds: undefined },
     );
   });
 
   it('estratégica: consumo, custo por km, orçado × realizado e desvios', async () => {
     const { servico } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'estrategica' }), AGORA);
+    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'estrategica' }), {}, AGORA);
     if (!('desvios' in p)) throw new Error('visão errada');
     // km/l total = 1000 km ÷ (80 + 50) L
     expect(p.consumo).toMatchObject({
@@ -289,7 +329,7 @@ describe('PainelService', () => {
 
   it('diretoria: agregados por empresa e filial com a nota', async () => {
     const { servico, notas } = criar();
-    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'diretoria' }), AGORA);
+    const p = await servico.painel(filtrosPainelSchema.parse({ visao: 'diretoria' }), {}, AGORA);
     // a nota vem do NotaFrotaService (pesos padrão), com o recorte do mês do painel
     expect(notas.porFilial).toHaveBeenCalledWith(
       expect.objectContaining({ meses: [new Date('2026-11-01T00:00:00Z')], vazio: false }),
@@ -310,6 +350,28 @@ describe('PainelService', () => {
       expect.objectContaining({ empresa: 'Amazônia Máquinas', veiculos: 3, gastoCombustivel: 900 }),
     ]);
     expect(p.notaFrota.nota).toBe(80);
+  });
+
+  it('diretoria: a Nota da Frota recebe a área da sessão (C4)', async () => {
+    const { servico, notas } = criar();
+    await servico.painel(
+      filtrosPainelSchema.parse({ visao: 'diretoria' }),
+      { filialIds: [F1], departamentoIds: ['d1'] },
+      AGORA,
+    );
+    expect(notas.porFilial).toHaveBeenCalledWith(
+      expect.objectContaining({ filialIds: [F1], departamentoIds: ['d1'], vazio: false }),
+      AGORA,
+    );
+    await servico.painel(
+      filtrosPainelSchema.parse({ visao: 'diretoria', filialId: F2 }),
+      { filialIds: [F1] },
+      AGORA,
+    );
+    expect(notas.porFilial).toHaveBeenLastCalledWith(
+      expect.objectContaining({ vazio: true }),
+      AGORA,
+    );
   });
 });
 

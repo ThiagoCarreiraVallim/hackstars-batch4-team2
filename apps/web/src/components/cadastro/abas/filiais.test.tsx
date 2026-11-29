@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/cadastro/filiais-postos-acoes', () => ({ acaoCorrigirFilial: vi.fn() }));
 
-const { AbaFiliais } = await import('./aba-filiais');
+const { AbaFiliais } = await import('./filiais');
 
 describe('AbaFiliais', () => {
   it('mostra empresa, nome, cidade, "a confirmar" e Corrigir', () => {

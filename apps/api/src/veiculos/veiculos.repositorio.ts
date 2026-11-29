@@ -1,7 +1,9 @@
 import { contratos, filiais, subunidades, tanquesModelo, veiculos, type Db } from '@frota/db';
 import type { ContratoTipo } from '@frota/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import type { Restricao } from '@frota/auth';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AtualizarVeiculo,
@@ -15,7 +17,8 @@ import type {
  * a implementação Drizzle fica abaixo e, nos testes, entra um repositório em memória.
  */
 export abstract class VeiculosRepositorio {
-  abstract listar(filtros: FiltrosVeiculos): Promise<VeiculoResposta[]>;
+  /** `area` = restrição C4 já resolvida (restringir); padrão sem restrição. */
+  abstract listar(filtros: FiltrosVeiculos, area?: Restricao): Promise<VeiculoResposta[]>;
   abstract porId(id: string): Promise<VeiculoResposta | null>;
   abstract porPlaca(placa: string): Promise<VeiculoResposta | null>;
   abstract criar(dados: CriarVeiculo, agora: Date): Promise<VeiculoResposta>;
@@ -80,6 +83,15 @@ export function paraResposta({ v, tanque, contrato, unidade, subunidade }: Linha
   };
 }
 
+/**
+ * Tipo do contrato vigente (o mais recente). Desempate pelo `criado_em`: a correção no Cadastro
+ * grava um contrato novo com o mesmo `inicio` (data) do anterior.
+ */
+const contratoVigente = () => sql<ContratoTipo | null>`(
+  select ${contratos.tipo} from ${contratos}
+  where ${contratos.veiculoId} = ${veiculos.id}
+  order by ${contratos.inicio} desc, ${contratos.criadoEm} desc limit 1)`;
+
 @Injectable()
 export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
   constructor(@Inject(DB) private readonly db: Db) {
@@ -88,15 +100,11 @@ export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
 
   /** veículo + tanque do modelo + tipo do contrato mais recente, numa consulta só. */
   private consulta(onde?: SQL) {
-    const contratoVigente = sql<ContratoTipo | null>`(
-      select ${contratos.tipo} from ${contratos}
-      where ${contratos.veiculoId} = ${veiculos.id}
-      order by ${contratos.inicio} desc limit 1)`;
     return this.db
       .select({
         v: veiculos,
         tanque: tanquesModelo.capacidadeL,
-        contrato: contratoVigente,
+        contrato: contratoVigente(),
         unidade: filiais.unidadePrime,
         subunidade: subunidades.nome,
       })
@@ -110,9 +118,14 @@ export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
       .where(onde);
   }
 
-  async listar(f: FiltrosVeiculos) {
+  async listar(f: FiltrosVeiculos, area: Restricao = SEM_RESTRICAO) {
     const busca = f.busca && `%${f.busca}%`;
     const onde = and(
+      condicaoDeArea(area, {
+        empresaId: veiculos.empresaId,
+        filialId: veiculos.filialId,
+        departamentoId: veiculos.departamentoId,
+      }),
       f.empresaId ? eq(veiculos.empresaId, f.empresaId) : undefined,
       f.filialId ? eq(veiculos.filialId, f.filialId) : undefined,
       f.centroCustoId ? eq(veiculos.centroCustoId, f.centroCustoId) : undefined,
@@ -120,15 +133,7 @@ export class VeiculosRepositorioDrizzle extends VeiculosRepositorio {
       f.departamentoId ? eq(veiculos.departamentoId, f.departamentoId) : undefined,
       f.condutorId ? eq(veiculos.condutorId, f.condutorId) : undefined,
       f.situacao ? eq(veiculos.situacao, f.situacao) : undefined,
-      f.contrato
-        ? inArray(
-            veiculos.id,
-            this.db
-              .select({ id: contratos.veiculoId })
-              .from(contratos)
-              .where(eq(contratos.tipo, f.contrato)),
-          )
-        : undefined,
+      f.contrato ? sql`${contratoVigente()} = ${f.contrato}` : undefined,
       busca
         ? or(
             ilike(veiculos.placa, `%${f.busca!.replace(/[\s-]/g, '')}%`),

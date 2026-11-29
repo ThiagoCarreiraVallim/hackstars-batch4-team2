@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { veiculos } from '@frota/db';
 import {
+  condicaoDepartamento,
   filtrosRecorteSchema,
   listarMeses,
   periodoAnterior,
@@ -21,6 +24,24 @@ describe('filtrosRecorteSchema', () => {
     expect(filtrosRecorteSchema.safeParse({ de: '2026-12', ate: '2026-11' }).success).toBe(false);
     expect(filtrosRecorteSchema.safeParse({ de: '2024-01', ate: '2026-11' }).success).toBe(false);
     expect(filtrosRecorteSchema.safeParse({ empresa: 'x' }).success).toBe(false);
+  });
+});
+
+describe('departamento do escopo (C4)', () => {
+  const D1 = 'd1000000-0000-4000-8000-000000000001';
+  const sql = (r: ReturnType<typeof resolverRecorte>) => {
+    const c = condicaoDepartamento(r, veiculos.departamentoId);
+    return c ? new PgDialect().sqlToQuery(c).sql : undefined;
+  };
+
+  it('setores da sessão incluem o sem departamento; filtro explícito não', () => {
+    const sessao = resolverRecorte({}, { departamentoIds: [D1] }, AGORA);
+    expect(sessao.incluirSemDepartamento).toBe(true);
+    expect(sql(sessao)).toMatch(/in \(\$1\) or .* is null/);
+    const filtro = resolverRecorte({ departamento: D1 }, { departamentoIds: [D1] }, AGORA);
+    expect(filtro.incluirSemDepartamento).toBe(false);
+    expect(sql(filtro)).not.toMatch(/is null/);
+    expect(sql(resolverRecorte({}, {}, AGORA))).toBeUndefined();
   });
 });
 

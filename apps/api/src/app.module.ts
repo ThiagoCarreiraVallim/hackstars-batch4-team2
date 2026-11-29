@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AcessosModule } from './acessos/acessos.module';
+import { CadastroModule } from './cadastro/cadastro.module';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { AtendimentosModule } from './atendimentos/atendimentos.module';
 import { AbastecimentosModule } from './abastecimentos/abastecimentos.module';
@@ -16,6 +17,7 @@ import { CoreModule, type OpcoesCore } from './core/core.module';
 import { CotasModule } from './cotas/cotas.module';
 import { EconomiaModule } from './economia/economia.module';
 import { DiretoriaModule } from './diretoria/diretoria.module';
+import { EscopoModule } from './escopo/escopo.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { GestaoUsuariosModule } from './gestao-usuarios/gestao-usuarios.module';
 import { ImportacoesModule } from './importacoes/importacoes.module';
@@ -57,6 +59,7 @@ export class AppModule {
         ChecklistsIaModule,
         GestaoUsuariosModule,
         EstruturaModule,
+        EscopoModule,
         CondutoresModule,
         AbastecimentosModule,
         RegrasAbastecimentoModule,
@@ -69,6 +72,7 @@ export class AppModule {
         MultasDocumentosModule,
         PostosModule,
         AcessosModule,
+        CadastroModule,
         CotasModule,
         EconomiaModule,
         MetasModule,

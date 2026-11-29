@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { escopoDaSessao } from '../auth/escopo';
 import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { idPipe, respostaLista as lista, respostaUm as um } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
@@ -7,20 +8,26 @@ import { filtrosVeiculosSchema, veiculoRespostaSchema } from '../veiculos/veicul
 import { VeiculosService } from '../veiculos/veiculos.service';
 import { EstruturaService } from './estrutura.service';
 import {
+  atualizarDepartamentoSchema,
   atualizarFilialSchema,
   atualizarSubunidadeSchema,
+  criarDepartamentoSchema,
   criarFilialSchema,
   criarSubunidadeSchema,
   departamentoRespostaSchema,
   empresaRespostaSchema,
   filialRespostaSchema,
+  filtrosDepartamentosSchema,
   filtrosFiliaisSchema,
   filtrosSubunidadesSchema,
   subunidadeRespostaSchema,
+  type AtualizarDepartamento,
   type AtualizarFilial,
   type AtualizarSubunidade,
+  type CriarDepartamento,
   type CriarFilial,
   type CriarSubunidade,
+  type FiltrosDepartamentos,
   type FiltrosFiliais,
   type FiltrosSubunidades,
 } from './estrutura.schema';
@@ -49,28 +56,33 @@ export class EstruturaController {
   }
 
   @Get('filiais')
-  @ApiOperation({ summary: 'Filiais (cidades), com contagem de veículos' })
+  @ApiOperation({ summary: 'Filiais (cidades), com contagem de veículos; gestor vê a dele' })
   @ApiConsultaZod(filtrosFiliaisSchema)
   @ApiOkResponse(lista(filialRespostaSchema))
-  filiais(@Query(new ZodPipe(filtrosFiliaisSchema)) filtros: FiltrosFiliais) {
-    return this.estrutura.filiais(filtros);
+  filiais(
+    @Query(new ZodPipe(filtrosFiliaisSchema)) filtros: FiltrosFiliais,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.estrutura.filiais(filtros, escopoDaSessao(usuario));
   }
 
   @Get('filiais/:id')
   @ApiOperation({ summary: 'Detalhe da filial' })
   @ApiOkResponse(um(filialRespostaSchema))
-  filial(@Param('id', idPipe) id: string) {
-    return this.estrutura.filial(id);
+  filial(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
+    return this.estrutura.filial(id, escopoDaSessao(usuario));
   }
 
   @Get('filiais/:id/veiculos')
   @ApiOperation({ summary: 'Veículos da filial (contrato do agente)' })
   @ApiOkResponse(lista(veiculoRespostaSchema))
   async veiculosDaFilial(@Param('id', idPipe) id: string, @UsuarioAtual() usuario: Autenticado) {
-    await this.estrutura.filial(id);
+    const escopo = escopoDaSessao(usuario);
+    await this.estrutura.filial(id, escopo);
     return this.veiculos.listar(
       filtrosVeiculosSchema.parse({ filialId: id, limite: 1000 }),
       usuario,
+      escopo,
     );
   }
 
@@ -99,10 +111,43 @@ export class EstruturaController {
   }
 
   @Get('departamentos')
-  @ApiOperation({ summary: 'Departamentos, com contagem de veículos' })
+  @ApiOperation({
+    summary: 'Departamentos (ativos primeiro), com pessoas e veículos; gestor vê os setores dele',
+  })
+  @ApiConsultaZod(filtrosDepartamentosSchema)
   @ApiOkResponse(lista(departamentoRespostaSchema))
-  departamentos() {
-    return this.estrutura.departamentos();
+  departamentos(
+    @Query(new ZodPipe(filtrosDepartamentosSchema)) filtros: FiltrosDepartamentos,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.estrutura.departamentos(filtros, usuario, escopoDaSessao(usuario));
+  }
+
+  @Post('departamentos')
+  @ExigeEscopo('veiculos:editar')
+  @ApiOperation({ summary: 'Cria departamento (código gerado do nome)' })
+  @ApiCorpoZod(criarDepartamentoSchema)
+  @ApiOkResponse(um(departamentoRespostaSchema))
+  criarDepartamento(
+    @Body(new ZodPipe(criarDepartamentoSchema)) dados: CriarDepartamento,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.estrutura.criarDepartamento(dados, atorId(usuario));
+  }
+
+  @Patch('departamentos/:id')
+  @ExigeEscopo('veiculos:editar')
+  @ApiOperation({
+    summary: 'Renomeia, descontinua (em uso: confirmar=true) ou reativa departamento',
+  })
+  @ApiCorpoZod(atualizarDepartamentoSchema)
+  @ApiOkResponse(um(departamentoRespostaSchema))
+  atualizarDepartamento(
+    @Param('id', idPipe) id: string,
+    @Body(new ZodPipe(atualizarDepartamentoSchema)) dados: AtualizarDepartamento,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.estrutura.atualizarDepartamento(id, dados, atorId(usuario));
   }
 
   @Get('subunidades')

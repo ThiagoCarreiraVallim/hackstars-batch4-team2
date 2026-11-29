@@ -1,5 +1,7 @@
+import { dentroDoEscopo, restringir } from '@frota/auth';
 import { diaEmMt, situacaoVencimento } from '@frota/domain';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Escopo } from '../auth/escopo';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
 import { dataIso } from '../comum/consulta';
 import { revelarDadosPessoais } from '../comum/dados-pessoais';
@@ -23,9 +25,12 @@ export class CondutoresService {
   async listar(
     filtros: FiltrosCondutores,
     usuario: Autenticado,
+    escopo: Escopo = {},
     agora = new Date(),
   ): Promise<CondutorResposta[]> {
-    const linhas = await this.repo.listar(filtros, new Date(diaEmMt(agora)));
+    const area = restringir(filtros, escopo);
+    if (area.vazio) return [];
+    const linhas = await this.repo.listar(filtros, new Date(diaEmMt(agora)), area);
     return this.responder(linhas, filtros, usuario, agora);
   }
 
@@ -33,10 +38,14 @@ export class CondutoresService {
     id: string,
     consulta: ConsultaDetalheCondutor,
     usuario: Autenticado,
+    escopo: Escopo = {},
     agora = new Date(),
   ): Promise<CondutorResposta> {
     const linha = await this.repo.porId(id);
-    if (!linha) throw new NotFoundException('Condutor não encontrado.');
+    // fora da área da sessão (C4) = 404, sem revelar que existe
+    if (!linha || !dentroDoEscopo(linha, escopo)) {
+      throw new NotFoundException('Condutor não encontrado.');
+    }
     const [resposta] = await this.responder([linha], consulta, usuario, agora);
     return resposta!;
   }

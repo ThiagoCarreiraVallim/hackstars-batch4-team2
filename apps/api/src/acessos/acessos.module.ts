@@ -10,5 +10,6 @@ import { EventosLogtoController } from './eventos-logto.controller';
   imports: [AuthModule],
   controllers: [AcessosController, EventosLogtoController],
   providers: [{ provide: AcessosRepositorio, useClass: AcessosRepositorioDrizzle }, AcessosService],
+  exports: [AcessosService],
 })
 export class AcessosModule {}

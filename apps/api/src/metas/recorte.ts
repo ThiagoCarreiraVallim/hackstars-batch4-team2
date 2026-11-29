@@ -1,5 +1,6 @@
 // Filtros comuns de metas, Nota da Frota e diretoria (período em meses + empresa, cidade,
 // filial e departamento), já cruzados com o escopo da sessão (C4) no servidor.
+import { inArray, isNull, or, type AnyColumn } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Escopo } from '../auth/escopo';
 import { inicioDiaMt, mesAtual, mesSchema, mesSeguinte } from '../comum/consulta';
@@ -49,6 +50,11 @@ export interface Recorte {
   cidade?: string;
   filialIds?: string[];
   departamentoIds?: string[];
+  /**
+   * C4: com `departamentoIds` vindos da sessão, inclui também o que não tem departamento
+   * (como `restringir` de @frota/auth). Filtro explícito por departamento desliga.
+   */
+  incluirSemDepartamento?: boolean;
   /** Meses do período (1º dia, 00:00 UTC), em ordem. */
   meses: Date[];
   /** Período [inicio, fim) em instantes UTC (meia-noite de MT). */
@@ -90,11 +96,19 @@ export function resolverRecorte(f: Partial<FiltrosRecorte>, escopo: Escopo, agor
     cidade: f.cidade,
     filialIds: filial.ids,
     departamentoIds: dep.ids,
+    incluirSemDepartamento: !f.departamento && escopo.departamentoIds !== undefined,
     meses,
     inicio: inicioDiaMt(de),
     fim: inicioDiaMt(mesSeguinte(ate)),
     vazio: empresa.vazio || filial.vazio || dep.vazio,
   };
+}
+
+/** Condição do departamento no SQL (sem restrição: undefined). */
+export function condicaoDepartamento(r: Recorte, coluna: AnyColumn) {
+  if (!r.departamentoIds) return undefined;
+  const dentro = inArray(coluna, r.departamentoIds);
+  return r.incluirSemDepartamento ? or(dentro, isNull(coluna)) : dentro;
 }
 
 /** O mesmo número de meses imediatamente antes. */

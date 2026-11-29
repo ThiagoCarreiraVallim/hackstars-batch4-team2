@@ -32,7 +32,7 @@ import {
   type SQLWrapper,
 } from 'drizzle-orm';
 import { DB } from '../core/tokens';
-import type { EscopoSessao } from './escopo.stub';
+import type { Escopo } from '../auth/escopo';
 import type {
   CategoriaGasto,
   DimensaoBloqueio,
@@ -94,7 +94,7 @@ export abstract class IndicadoresRepositorio {
   /** Base por empresa (frota, condutores, abastecimentos e gasto de combustível no período). */
   abstract empresas(f: FiltrosSql): Promise<ResumoEmpresa[]>;
   /** Empresas, filiais e departamentos para os filtros, dentro do escopo. */
-  abstract opcoes(escopo: EscopoSessao): Promise<OpcoesIndicadores>;
+  abstract opcoes(escopo: Escopo): Promise<OpcoesIndicadores>;
 }
 
 /** Literal SQL de uma constante do código (só [a-z0-9_]). */
@@ -414,7 +414,7 @@ export class IndicadoresRepositorioDrizzle extends IndicadoresRepositorio {
     }));
   }
 
-  async opcoes(escopo: EscopoSessao): Promise<OpcoesIndicadores> {
+  async opcoes(escopo: Escopo): Promise<OpcoesIndicadores> {
     const [e, f, d] = await Promise.all([
       this.db
         .select({ id: empresas.id, codigo: empresas.codigo, nome: empresas.nome })

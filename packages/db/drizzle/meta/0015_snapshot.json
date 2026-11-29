@@ -1,5 +1,5 @@
 {
-  "id": "c14a24da-5ea1-4117-829c-66138005fe6a",
+  "id": "268fbac6-8494-4826-9f44-35ff209274a6",
   "prevId": "ac4b7b87-d548-4ae5-b319-0c0a3f195889",
   "version": "7",
   "dialect": "postgresql",
@@ -2045,7 +2045,7 @@
           "name": "cnh",
           "type": "char(11)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "cnh_validade": {
           "name": "cnh_validade",
@@ -3790,162 +3790,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "fonte"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.metas": {
-      "name": "metas",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "filial_id": {
-          "name": "filial_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "departamento_id": {
-          "name": "departamento_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "competencia_inicio": {
-          "name": "competencia_inicio",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "combustivel_litros_mes": {
-          "name": "combustivel_litros_mes",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "manutencao_reais_mes": {
-          "name": "manutencao_reais_mes",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "custo_km_reais": {
-          "name": "custo_km_reais",
-          "type": "numeric(8, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checklist_em_dia_pct": {
-          "name": "checklist_em_dia_pct",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 90
-        },
-        "ativo": {
-          "name": "ativo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "atualizado_por": {
-          "name": "atualizado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "simulado": {
-          "name": "simulado",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "metas_departamento_filial_idx": {
-          "name": "metas_departamento_filial_idx",
-          "columns": [
-            {
-              "expression": "departamento_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "filial_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "metas_filial_id_filiais_id_fk": {
-          "name": "metas_filial_id_filiais_id_fk",
-          "tableFrom": "metas",
-          "tableTo": "filiais",
-          "columnsFrom": [
-            "filial_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "metas_departamento_id_departamentos_id_fk": {
-          "name": "metas_departamento_id_departamentos_id_fk",
-          "tableFrom": "metas",
-          "tableTo": "departamentos",
-          "columnsFrom": [
-            "departamento_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "metas_chave_uq": {
-          "name": "metas_chave_uq",
-          "nullsNotDistinct": true,
-          "columns": [
-            "filial_id",
-            "departamento_id",
-            "competencia_inicio"
           ]
         }
       },
@@ -6381,6 +6225,25 @@
           "notNull": true,
           "default": false
         },
+        "cota_litros_mes": {
+          "name": "cota_litros_mes",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "crlv_disponivel": {
+          "name": "crlv_disponivel",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "crlv_validade": {
+          "name": "crlv_validade",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "codigo_prime": {
           "name": "codigo_prime",
           "type": "integer",
@@ -6604,7 +6467,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "veiculos_cota_litros_mes_ck": {
+          "name": "veiculos_cota_litros_mes_ck",
+          "value": "\"veiculos\".\"cota_litros_mes\" IS NULL OR \"veiculos\".\"cota_litros_mes\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.veiculos_chaves": {

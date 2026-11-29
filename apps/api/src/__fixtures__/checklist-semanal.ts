@@ -16,7 +16,7 @@ import {
   type OpcoesSemanal,
 } from '../checklists/semanal/checklist-semanal.service';
 import type { PessoaAviso } from '../checklists/semanal/destinatarios';
-import { ESCOPO_STUB, type PortaEscopo } from '../checklists/semanal/escopo.stub';
+import type { PortaEscopo } from '../checklists/semanal/escopo';
 import { PESSOAS } from './cenario';
 import { ChecklistsRepositorioFalso } from './checklists';
 import { FILIAL_SINOP } from './veiculos';
@@ -122,6 +122,12 @@ export interface MontagemSemanal {
   servico: ChecklistSemanalService;
 }
 
+/** Escopo sem restrição (gestão de frota): o teste de setor passa um dublê que restringe. */
+const SEM_RESTRICAO: PortaEscopo = {
+  escopoDaSessao: () => ({}),
+  departamentosDoGestor: () => Promise.resolve(undefined),
+};
+
 export function montarSemanal(
   opcoes: {
     prime?: unknown;
@@ -143,7 +149,7 @@ export function montarSemanal(
     (opcoes.prime ?? null) as never,
     agente,
     { tickIntervaloS: 0, ...opcoes.politica },
-    opcoes.escopo ?? ESCOPO_STUB,
+    opcoes.escopo ?? SEM_RESTRICAO,
   );
   return { checklists, repo, agente, registrar, servico };
 }

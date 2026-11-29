@@ -341,3 +341,38 @@ describe('funções auxiliares', () => {
     expect(traduzirPolitica([])).toBe('A senha não atende à política de senhas.');
   });
 });
+
+describe('AcessosService.criarAcesso e trocarPapel (cadastro #44)', () => {
+  it('cria a conta de quem acabou de ser cadastrado, mesmo gestor, com troca obrigatória', async () => {
+    const { servico, logto, auditoria } = montar();
+    logto.catalogo.push({ id: 'r-gestor', name: 'gestor_filial' });
+    const r = await servico.criarAcesso(CARLA, gestaoFrota);
+    expect(r.senhaTemporaria).toMatch(/^\d{6}$/);
+    expect(logto.papeisAtribuidos).toEqual([[r.logtoId, ['r-gestor']]]);
+    const evento = auditoria.registrar.mock.calls.at(-1)![0];
+    expect(evento).toMatchObject({ acao: 'acesso.criado', entidadeId: CARLA });
+    expect(JSON.stringify(evento)).not.toContain(r.senhaTemporaria);
+  });
+
+  it('pessoa inexistente: 404', async () => {
+    const { servico } = montar();
+    await expect(
+      servico.criarAcesso('c0000000-0000-4000-8000-000000000099', gestaoFrota),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('troca o nível no Logto e mantém papéis fora do cadastro', async () => {
+    const { servico, logto, repo } = montar();
+    logto.catalogo.push(
+      { id: 'r-gestor', name: 'gestor_filial' },
+      { id: 'r-ti', name: 'admin_ti' },
+    );
+    expect(await servico.trocarPapel(JOAO, 'gestor_filial')).toBe(false);
+    const { logtoId } = await servico.criarAcesso(JOAO, gestaoFrota);
+    repo.pessoas[0]!.logtoId = logtoId;
+    logto.papeisAtribuidos.push([logtoId, ['r-ti']]);
+    expect(await servico.trocarPapel(JOAO, 'gestor_filial')).toBe(true);
+    expect(logto.removidos).toEqual(['r-condutor']);
+    expect(logto.papeisAtribuidos.at(-1)).toEqual([logtoId, ['r-gestor']]);
+  });
+});

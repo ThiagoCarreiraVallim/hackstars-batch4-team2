@@ -80,6 +80,10 @@ export class LogtoFalso {
   usuarios: (UsuarioLogto & { senha?: string; customData?: unknown })[] = [];
   desbloqueados: string[][] = [];
   papeisAtribuidos: [string, string[]][] = [];
+  /** Papéis do tenant (GET /api/roles). */
+  catalogo = [{ id: 'r-condutor', name: 'condutor' }];
+  /** Ids de papéis removidos (DELETE /users/:id/roles/:roleId). */
+  removidos: string[] = [];
   /** Códigos que o check-password devolve (vazio = aceita). */
   politicaRecusa: string[] = [];
   /** Status do sentinel-activities/delete. */
@@ -130,7 +134,7 @@ export class LogtoFalso {
       this.usuarios.push(novo);
       return json(novo);
     }
-    if (p === '/api/roles') return json([{ id: 'r-condutor', name: 'condutor' }]);
+    if (p === '/api/roles') return json(this.catalogo);
     if (p === '/api/sign-in-exp/default/check-password') {
       return this.politicaRecusa.length
         ? json({ result: false, issues: this.politicaRecusa.map((code) => ({ code })) })
@@ -145,7 +149,16 @@ export class LogtoFalso {
     if (!alvo) return json({}, 404);
     const resto = m![2] ?? '';
     if (resto === '' && metodo === 'GET') return json(alvo);
-    if (resto === '/roles' && metodo === 'GET') return json([]);
+    if (resto === '/roles' && metodo === 'GET') {
+      const ids = this.papeisAtribuidos.filter(([u]) => u === alvo.id).flatMap(([, r]) => r);
+      return json(
+        this.catalogo.filter((r) => ids.includes(r.id) && !this.removidos.includes(r.id)),
+      );
+    }
+    if (resto.startsWith('/roles/') && metodo === 'DELETE') {
+      this.removidos.push(decodeURIComponent(resto.slice('/roles/'.length)));
+      return vazio();
+    }
     if (resto === '/roles' && metodo === 'POST') {
       this.papeisAtribuidos.push([alvo.id, corpo?.roleIds as string[]]);
       return vazio(201);

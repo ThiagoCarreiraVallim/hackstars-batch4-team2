@@ -26,7 +26,7 @@ describe('NotaFrotaController (HTTP)', () => {
     const r = await t
       .http()
       .get('/painel/nota-frota?de=2026-11&ate=2026-11')
-      .set('Authorization', tokenPessoa('sub-gf', 'gestor_filial'))
+      .set('Authorization', tokenPessoa('sub-frota', 'gestao_frota'))
       .expect(200);
     expect(r.body.pesos).toEqual({
       checklists_em_dia: 30,
@@ -36,6 +36,15 @@ describe('NotaFrotaController (HTTP)', () => {
     });
     expect(r.body.itens[0]).toHaveProperty('componentes');
     expect(r.body.geral).toHaveProperty('motivo');
+  });
+
+  it('gestor de filial sem filial na sessão (C4): nenhuma filial', async () => {
+    const r = await t
+      .http()
+      .get('/painel/nota-frota?de=2026-11&ate=2026-11')
+      .set('Authorization', tokenPessoa('sub-gf', 'gestor_filial'))
+      .expect(200);
+    expect(r.body.itens).toEqual([]);
   });
 
   it('agrupar inválido = 400; sem painel:ler = 403', async () => {

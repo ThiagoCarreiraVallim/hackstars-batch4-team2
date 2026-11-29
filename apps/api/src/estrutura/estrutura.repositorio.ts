@@ -1,6 +1,8 @@
+import type { Restricao } from '@frota/auth';
 import { departamentos, empresas, filiais, subunidades, type Db } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { SEM_RESTRICAO, condicaoDeArea } from '../comum/escopo-sql';
 import { DB } from '../core/tokens';
 import type {
   AtualizarFilial,
@@ -18,7 +20,8 @@ import type {
 export abstract class EstruturaRepositorio {
   abstract empresas(): Promise<EmpresaResposta[]>;
   abstract empresaPorId(id: string): Promise<EmpresaResposta | null>;
-  abstract filiais(filtros: FiltrosFiliais): Promise<FilialResposta[]>;
+  /** `area` = restrição C4 já resolvida (gestor vê só a filial dele). */
+  abstract filiais(filtros: FiltrosFiliais, area?: Restricao): Promise<FilialResposta[]>;
   abstract filialPorId(id: string): Promise<FilialResposta | null>;
   abstract criarFilial(dados: CriarFilial, agora: Date): Promise<FilialResposta>;
   abstract atualizarFilial(
@@ -26,7 +29,24 @@ export abstract class EstruturaRepositorio {
     dados: AtualizarFilial,
     agora: Date,
   ): Promise<FilialResposta | null>;
-  abstract departamentos(): Promise<DepartamentoResposta[]>;
+  /** Ativos primeiro, depois por nome. `ids` = só estes (setores do gestor). */
+  abstract departamentos(filtro: {
+    incluirInativos: boolean;
+    ids?: string[];
+  }): Promise<DepartamentoResposta[]>;
+  abstract departamentoPorId(id: string): Promise<DepartamentoResposta | null>;
+  /** Mesmo nome sem diferença de caixa. */
+  abstract departamentoPorNome(nome: string): Promise<{ id: string } | null>;
+  abstract codigosDepartamento(): Promise<string[]>;
+  abstract criarDepartamento(
+    dados: { codigo: string; nome: string },
+    agora: Date,
+  ): Promise<DepartamentoResposta>;
+  abstract atualizarDepartamento(
+    id: string,
+    dados: { nome?: string; ativo?: boolean },
+    agora: Date,
+  ): Promise<DepartamentoResposta | null>;
   abstract subunidades(filtros: FiltrosSubunidades): Promise<SubunidadeResposta[]>;
   abstract subunidadePorId(id: string): Promise<SubunidadeResposta | null>;
   abstract criarSubunidade(dados: CriarSubunidade, agora: Date): Promise<SubunidadeResposta>;
@@ -89,11 +109,12 @@ export class EstruturaRepositorioDrizzle extends EstruturaRepositorio {
       .from(filiais);
   }
 
-  filiais(f: FiltrosFiliais) {
+  filiais(f: FiltrosFiliais, area: Restricao = SEM_RESTRICAO) {
     const busca = f.busca && `%${f.busca}%`;
     return this.consultaFiliais()
       .where(
         and(
+          condicaoDeArea(area, { empresaId: filiais.empresaId, filialId: filiais.id }),
           f.empresaId ? eq(filiais.empresaId, f.empresaId) : undefined,
           busca ? or(ilike(filiais.nome, busca), ilike(filiais.cidade, busca)) : undefined,
         ),
@@ -123,16 +144,66 @@ export class EstruturaRepositorioDrizzle extends EstruturaRepositorio {
     return alterada ? this.filialPorId(id) : null;
   }
 
-  departamentos() {
+  private consultaDepartamentos() {
+    // pessoas ativas e veículos não inativos (subconsultas por extenso, como `contar`)
+    const pessoas = sql<number>`(select cast(count(*) as int) from "condutores" as "sub" where "sub"."departamento_id" = "departamentos"."id" and "sub"."ativo")`;
+    const veiculosEmUso = sql<number>`(select cast(count(*) as int) from "veiculos" as "sub" where "sub"."departamento_id" = "departamentos"."id" and "sub"."situacao" <> 'inativo')`;
     return this.db
       .select({
         id: departamentos.id,
         codigo: departamentos.codigo,
         nome: departamentos.nome,
-        veiculos: contar('veiculos', 'departamento_id', 'departamentos'),
+        ativo: departamentos.ativo,
+        pessoas,
+        veiculos: veiculosEmUso,
       })
+      .from(departamentos);
+  }
+
+  departamentos(f: { incluirInativos: boolean; ids?: string[] }) {
+    return this.consultaDepartamentos()
+      .where(
+        and(
+          f.incluirInativos ? undefined : eq(departamentos.ativo, true),
+          f.ids ? inArray(departamentos.id, f.ids) : undefined,
+        ),
+      )
+      .orderBy(desc(departamentos.ativo), asc(departamentos.nome));
+  }
+
+  async departamentoPorId(id: string) {
+    const [d] = await this.consultaDepartamentos().where(eq(departamentos.id, id));
+    return d ?? null;
+  }
+
+  async departamentoPorNome(nome: string) {
+    const [d] = await this.db
+      .select({ id: departamentos.id })
       .from(departamentos)
-      .orderBy(asc(departamentos.nome));
+      .where(sql`lower(${departamentos.nome}) = lower(${nome})`);
+    return d ?? null;
+  }
+
+  async codigosDepartamento() {
+    const linhas = await this.db.select({ codigo: departamentos.codigo }).from(departamentos);
+    return linhas.map((l) => l.codigo);
+  }
+
+  async criarDepartamento(dados: { codigo: string; nome: string }, agora: Date) {
+    const [novo] = await this.db
+      .insert(departamentos)
+      .values({ ...dados, criadoEm: agora, atualizadoEm: agora })
+      .returning({ id: departamentos.id });
+    return (await this.departamentoPorId(novo!.id))!;
+  }
+
+  async atualizarDepartamento(id: string, dados: { nome?: string; ativo?: boolean }, agora: Date) {
+    const [alterado] = await this.db
+      .update(departamentos)
+      .set({ ...dados, atualizadoEm: agora })
+      .where(eq(departamentos.id, id))
+      .returning({ id: departamentos.id });
+    return alterado ? this.departamentoPorId(id) : null;
   }
 
   private consultaSubunidades() {

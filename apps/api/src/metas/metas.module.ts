@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AbastecimentosModule } from '../abastecimentos/abastecimentos.module';
-import { ESCOPO_INDICADORES, escopoDaSessao } from '../indicadores/escopo.stub';
+import { escopoDaSessao } from '../auth/escopo';
 import {
   IndicadoresRepositorio,
   IndicadoresRepositorioDrizzle,
 } from '../indicadores/indicadores.repositorio';
-import { IndicadoresService } from '../indicadores/indicadores.service';
+import { ESCOPO_INDICADORES, IndicadoresService } from '../indicadores/indicadores.service';
 import { GastosDoIndicadores } from './gastos-c3.adapter';
 import { FonteGastos } from './gastos.port';
 import { MetasController } from './metas.controller';

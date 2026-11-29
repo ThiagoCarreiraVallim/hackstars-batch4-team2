@@ -4,7 +4,7 @@ import { and, asc, eq, gte, inArray, isNull, lt, ne, or } from 'drizzle-orm';
 import { dataIso } from '../comum/consulta';
 import { DB } from '../core/tokens';
 import type { DefinirMeta, FiltrosMetas, MetaResposta } from './metas.schema';
-import type { Recorte } from './recorte';
+import { condicaoDepartamento, type Recorte } from './recorte';
 
 export interface FilialIndicador {
   id: string;
@@ -178,7 +178,7 @@ export class MetasRepositorioDrizzle extends MetasRepositorio {
         and(
           doRecorte(r),
           ne(veiculos.situacao, 'inativo'),
-          r.departamentoIds ? inArray(veiculos.departamentoId, r.departamentoIds) : undefined,
+          condicaoDepartamento(r, veiculos.departamentoId),
         ),
       );
   }

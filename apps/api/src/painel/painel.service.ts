@@ -6,9 +6,11 @@ import {
   situacaoVencimento,
   totalizarOrcamento,
 } from '@frota/domain';
+import { restringir } from '@frota/auth';
 import { Injectable } from '@nestjs/common';
 import { AbastecimentosService } from '../abastecimentos/abastecimentos.service';
 import type { ConsumoResposta } from '../abastecimentos/abastecimentos.schema';
+import type { Escopo as EscopoSessao } from '../auth/escopo';
 import { dataIso, fimDiaMt, inicioDiaMt, mesAtual, mesSeguinte } from '../comum/consulta';
 import { listarMeses, type Recorte } from '../metas/recorte';
 import { NotaFrotaService } from '../nota-frota/nota-frota.service';
@@ -49,14 +51,16 @@ const ddmm = (d: Date) => dataIso(d)!.slice(5).split('-').reverse().join('/');
 const num = (n: number, casas = 2) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
-/** Período do painel: período explícito, senão o mês (padrão: mês atual em MT). */
-export function resolverEscopo(f: FiltrosPainel, agora: Date): Escopo & { rotulo: string } {
-  const base = {
-    empresaId: f.empresaId,
-    filialId: f.filialId,
-    departamentoId: f.departamentoId,
-    veiculoId: f.veiculoId,
-  };
+/**
+ * Área do painel = filtro pedido ∩ escopo da sessão (C4); período explícito, senão o mês
+ * (padrão: mês atual em MT). Filtro fora da área: `vazio` (o painel sai zerado, sem 403).
+ */
+export function resolverEscopo(
+  f: FiltrosPainel,
+  agora: Date,
+  sessao: EscopoSessao = {},
+): Escopo & { rotulo: string } {
+  const base = { ...restringir(f, sessao), veiculoId: f.veiculoId };
   if (f.desde || f.ate) {
     const desde = f.desde ?? new Date(Date.UTC(1970, 0, 1));
     const ate = f.ate ?? new Date(diaEmMt(agora));
@@ -82,13 +86,14 @@ export const chamadoNoPrazo = (c: ChamadoPainel, agora: Date) =>
 /** Escopo do painel como recorte da Nota da Frota (meses que o período cobre). */
 export function recorteDoEscopo(e: Escopo): Recorte {
   return {
-    empresaIds: e.empresaId ? [e.empresaId] : undefined,
-    filialIds: e.filialId ? [e.filialId] : undefined,
-    departamentoIds: e.departamentoId ? [e.departamentoId] : undefined,
+    empresaIds: e.empresaIds,
+    filialIds: e.filialIds,
+    departamentoIds: e.departamentoIds,
+    incluirSemDepartamento: e.incluirSemDepartamento,
     meses: listarMeses(mesAtual(e.inicio), mesAtual(new Date(e.fim.getTime() - 1))),
     inicio: e.inicio,
     fim: e.fim,
-    vazio: false,
+    vazio: e.vazio,
   };
 }
 
@@ -107,8 +112,8 @@ export class PainelService {
     private readonly notas: NotaFrotaService,
   ) {}
 
-  async painel(f: FiltrosPainel, agora = new Date()) {
-    const escopo = resolverEscopo(f, agora);
+  async painel(f: FiltrosPainel, sessao: EscopoSessao = {}, agora = new Date()) {
+    const escopo = resolverEscopo(f, agora, sessao);
     const [veiculos, filiais] = await Promise.all([
       this.repo.veiculos(escopo),
       this.repo.filiais(escopo),
@@ -137,12 +142,10 @@ export class PainelService {
       this.repo.liberacoesAtivas(escopo, agora),
       this.repo.multasComPrazo(escopo),
       this.repo.condutores(escopo),
-      this.abastecimentos.listar({
-        ...this.filtrosAbastecimento(escopo),
-        status: 'recusado',
-        limite: 200,
-        offset: 0,
-      }),
+      this.abastecimentos.listar(
+        { ...this.filtrosAbastecimento(escopo), status: 'recusado', limite: 200, offset: 0 },
+        escopoDaArea(escopo),
+      ),
     ]);
     const ids = new Set(veiculos.map((v) => v.id));
     const atrasados = veiculos
@@ -450,14 +453,26 @@ export class PainelService {
     // o período do painel é [inicio, fim) em UTC; os filtros de abastecimento são dias de MT
     const desde = new Date(e.inicio.getTime() - 4 * HORA_MS);
     const ate = new Date(e.fim.getTime() - 4 * HORA_MS - 86_400_000);
-    return { veiculoId: e.veiculoId, filialId: e.filialId, empresaId: e.empresaId, desde, ate };
+    return { veiculoId: e.veiculoId, desde, ate };
   }
 
   private async consumo(e: Escopo, veiculos: VeiculoPainel[]) {
     const ids = new Set(veiculos.map((v) => v.id));
-    const consumo = await this.abastecimentos.consumo(this.filtrosAbastecimento(e));
+    const consumo = await this.abastecimentos.consumo(
+      this.filtrosAbastecimento(e),
+      escopoDaArea(e),
+    );
     return consumo.filter((c) => ids.has(c.veiculoId));
   }
+}
+
+/**
+ * A área já resolvida volta a ser um escopo para abastecimentos (pelo veículo; o painel
+ * ainda filtra pelos veículos dele). `vazio` continua vazio.
+ */
+export function escopoDaArea(e: Escopo): EscopoSessao {
+  if (e.vazio) return { filialIds: [] };
+  return { empresaIds: e.empresaIds, filialIds: e.filialIds, departamentoIds: e.departamentoIds };
 }
 
 function tomDaFaixa(faixa: string): Tom {
