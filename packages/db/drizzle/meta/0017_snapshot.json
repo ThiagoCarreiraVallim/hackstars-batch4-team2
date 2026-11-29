@@ -1,5 +1,5 @@
 {
-  "id": "04c33ece-a420-408c-bf59-1a8f50457baa",
+  "id": "50353d58-16c8-4920-b6fe-76b2633314bd",
   "prevId": "2e6669b7-9944-4fe8-b1d4-3854545158a6",
   "version": "7",
   "dialect": "postgresql",
@@ -600,287 +600,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.categorias_chamado": {
-      "name": "categorias_chamado",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "nome": {
-          "name": "nome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prazo_dias": {
-          "name": "prazo_dias",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prioridade": {
-          "name": "prioridade",
-          "type": "prioridade",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "evidencia_obrigatoria": {
-          "name": "evidencia_obrigatoria",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "ordem": {
-          "name": "ordem",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "ativo": {
-          "name": "ativo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "categorias_chamado_nome_unique": {
-          "name": "categorias_chamado_nome_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "nome"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.chamado_evidencias": {
-      "name": "chamado_evidencias",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "chamado_id": {
-          "name": "chamado_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tipo": {
-          "name": "tipo",
-          "type": "evidencia_tipo",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nome": {
-          "name": "nome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chave": {
-          "name": "chave",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "char(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mimetype": {
-          "name": "mimetype",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tamanho_bytes": {
-          "name": "tamanho_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enviado_por": {
-          "name": "enviado_por",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "chamado_evidencias_chamado_idx": {
-          "name": "chamado_evidencias_chamado_idx",
-          "columns": [
-            {
-              "expression": "chamado_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "chamado_evidencias_chamado_id_chamados_id_fk": {
-          "name": "chamado_evidencias_chamado_id_chamados_id_fk",
-          "tableFrom": "chamado_evidencias",
-          "tableTo": "chamados",
-          "columnsFrom": [
-            "chamado_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.chamado_historico": {
-      "name": "chamado_historico",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "chamado_id": {
-          "name": "chamado_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "em": {
-          "name": "em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "ator_id": {
-          "name": "ator_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ator_nome": {
-          "name": "ator_nome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "de_status": {
-          "name": "de_status",
-          "type": "chamado_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "para_status": {
-          "name": "para_status",
-          "type": "chamado_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "responsavel": {
-          "name": "responsavel",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "texto": {
-          "name": "texto",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "chamado_historico_chamado_idx": {
-          "name": "chamado_historico_chamado_idx",
-          "columns": [
-            {
-              "expression": "chamado_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "chamado_historico_chamado_id_chamados_id_fk": {
-          "name": "chamado_historico_chamado_id_chamados_id_fk",
-          "tableFrom": "chamado_historico",
-          "tableTo": "chamados",
-          "columnsFrom": [
-            "chamado_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.chamados": {
       "name": "chamados",
       "schema": "",
@@ -891,12 +610,6 @@
           "primaryKey": true,
           "notNull": true,
           "default": "gen_random_uuid()"
-        },
-        "protocolo": {
-          "name": "protocolo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         },
         "veiculo_id": {
           "name": "veiculo_id",
@@ -921,12 +634,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "categoria_id": {
-          "name": "categoria_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "prioridade": {
           "name": "prioridade",
@@ -969,18 +676,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "prazo_em": {
-          "name": "prazo_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "em_tratamento_em": {
-          "name": "em_tratamento_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "resolvido_em": {
           "name": "resolvido_em",
@@ -1080,19 +775,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "chamados_categoria_id_categorias_chamado_id_fk": {
-          "name": "chamados_categoria_id_categorias_chamado_id_fk",
-          "tableFrom": "chamados",
-          "tableTo": "categorias_chamado",
-          "columnsFrom": [
-            "categoria_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "chamados_atendimento_id_atendimentos_id_fk": {
           "name": "chamados_atendimento_id_atendimentos_id_fk",
           "tableFrom": "chamados",
@@ -1109,13 +791,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "chamados_protocolo_unique": {
-          "name": "chamados_protocolo_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "protocolo"
-          ]
-        },
         "chamados_idMensagem_unique": {
           "name": "chamados_idMensagem_unique",
           "nullsNotDistinct": false,
@@ -4180,6 +3855,162 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.metas": {
+      "name": "metas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "filial_id": {
+          "name": "filial_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "departamento_id": {
+          "name": "departamento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "competencia_inicio": {
+          "name": "competencia_inicio",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "combustivel_litros_mes": {
+          "name": "combustivel_litros_mes",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "manutencao_reais_mes": {
+          "name": "manutencao_reais_mes",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "custo_km_reais": {
+          "name": "custo_km_reais",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checklist_em_dia_pct": {
+          "name": "checklist_em_dia_pct",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 90
+        },
+        "ativo": {
+          "name": "ativo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "atualizado_por": {
+          "name": "atualizado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "simulado": {
+          "name": "simulado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "metas_departamento_filial_idx": {
+          "name": "metas_departamento_filial_idx",
+          "columns": [
+            {
+              "expression": "departamento_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "filial_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "metas_filial_id_filiais_id_fk": {
+          "name": "metas_filial_id_filiais_id_fk",
+          "tableFrom": "metas",
+          "tableTo": "filiais",
+          "columnsFrom": [
+            "filial_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "metas_departamento_id_departamentos_id_fk": {
+          "name": "metas_departamento_id_departamentos_id_fk",
+          "tableFrom": "metas",
+          "tableTo": "departamentos",
+          "columnsFrom": [
+            "departamento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "metas_chave_uq": {
+          "name": "metas_chave_uq",
+          "nullsNotDistinct": true,
+          "columns": [
+            "filial_id",
+            "departamento_id",
+            "competencia_inicio"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.multas": {
       "name": "multas",
       "schema": "",
@@ -7134,15 +6965,6 @@
         "amazonia",
         "araguaia",
         "tratormaq"
-      ]
-    },
-    "public.evidencia_tipo": {
-      "name": "evidencia_tipo",
-      "schema": "public",
-      "values": [
-        "foto",
-        "video",
-        "documento"
       ]
     },
     "public.fechamento_situacao": {
