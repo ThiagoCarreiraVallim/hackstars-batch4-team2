@@ -176,6 +176,10 @@ export const checklistRespostaSchema = z.object({
   aprovacaoAte: z.date().nullable(),
   aprovadoEm: z.date().nullable(),
   aprovadoPor: z.string().nullable(),
+  /** Recusa da gestão (`prazoSituacao = recusado`): não conta como entrega. */
+  recusadoEm: z.date().nullable(),
+  recusadoPor: z.string().nullable(),
+  motivoRecusa: z.string().nullable(),
   fotos: z.array(fotoRespostaSchema),
   danos: z.array(danoRespostaSchema),
   /** Só no POST: o que aconteceu com o cartão (null = nada a fazer). */
@@ -214,6 +218,8 @@ export const linhaSemanaSchema = z.object({
   checklistId: z.uuid().nullable(),
   /** Aditivo ao C2: posições do último checklist com foto recusada pela IA (#53). */
   fotosRefazer: z.array(z.string()),
+  /** Aditivo ao C2: checklist recusado pela gestão e ainda não refeito (null = nenhum). */
+  recusa: z.object({ checklistId: z.uuid(), motivo: z.string(), recusadoEm: z.date() }).nullable(),
 });
 export type LinhaSemana = z.output<typeof linhaSemanaSchema>;
 
@@ -236,3 +242,27 @@ export const aprovacaoRespostaSchema = z.object({
   liberacao: liberacaoSchema.nullable(),
 });
 export type AprovacaoResposta = z.output<typeof aprovacaoRespostaSchema>;
+
+export const recusarChecklistSchema = z.object({
+  motivo: z
+    .string()
+    .trim()
+    .min(5, 'Informe o motivo da recusa (mínimo de 5 caracteres).')
+    .max(500, 'Motivo com no máximo 500 caracteres.'),
+});
+export type RecusarChecklist = z.output<typeof recusarChecklistSchema>;
+
+export const recusaRespostaSchema = z.object({
+  id: z.uuid(),
+  veiculoId: z.uuid(),
+  placa: z.string(),
+  prazoSituacao: z.literal('recusado'),
+  recusadoEm: z.date(),
+  recusadoPor: z.string(),
+  motivoRecusa: z.string(),
+  /** Situação da semana do veículo depois da recusa. */
+  status: z.enum(CHECKLIST_SEMANA_STATUS),
+  /** `bloqueado` = o prazo já passou e o cartão foi bloqueado agora. */
+  cartao: z.enum(['bloqueado', 'falhou']).nullable(),
+});
+export type RecusaResposta = z.output<typeof recusaRespostaSchema>;

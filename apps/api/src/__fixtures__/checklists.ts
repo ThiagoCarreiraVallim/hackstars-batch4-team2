@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ChecklistsRepositorio,
   type Aprovacao,
+  type Recusa,
   type EventoCartao,
   type HistoricoSemanal,
   type FotoNova,
@@ -85,7 +86,11 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
   }
 
   async ultimoDoVeiculo(veiculoId: string) {
-    return this.linhas.filter((c) => c.veiculoId === veiculoId).at(-1) ?? null;
+    return (
+      this.linhas
+        .filter((c) => c.veiculoId === veiculoId && c.prazoSituacao !== 'recusado')
+        .at(-1) ?? null
+    );
   }
 
   async listar(f: FiltrosChecklists) {
@@ -138,6 +143,9 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
       aprovacaoAte: d.aprovacaoAte,
       aprovadoEm: null,
       aprovadoPor: null,
+      recusadoEm: null,
+      recusadoPor: null,
+      motivoRecusa: null,
       fotos: d.fotos.map((f) => this.paraFoto(f)),
       danos: [],
     };
@@ -191,7 +199,12 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
     const pendente = doVeiculo.find((x) => x.c.prazoSituacao === 'em_aprovacao');
     return {
       entreguesEm: doVeiculo
-        .filter((x) => x.c.prazoSituacao !== 'em_aprovacao' && x.em >= desde)
+        .filter(
+          (x) =>
+            x.c.prazoSituacao !== 'em_aprovacao' &&
+            x.c.prazoSituacao !== 'recusado' &&
+            x.em >= desde,
+        )
         .map((x) => x.em),
       ...(pendente
         ? {
@@ -212,6 +225,22 @@ export class ChecklistsRepositorioFalso extends ChecklistsRepositorio {
       prazoSituacao: a.prazoSituacao,
       aprovadoEm: a.agora,
       aprovadoPor: a.aprovadoPor,
+    });
+    return true;
+  }
+
+  async recusar(id: string, r: Recusa) {
+    const c = this.linhas.find((x) => x.id === id);
+    if (!c || c.prazoSituacao === 'recusado') return false;
+    Object.assign(c, {
+      prazoSituacao: 'recusado',
+      recusadoEm: r.agora,
+      recusadoPor: r.recusadoPor,
+      motivoRecusa: r.motivo,
+      revisao: 'recusado',
+      revisadoPor: r.recusadoPor,
+      revisadoEm: r.agora,
+      revisaoObservacao: r.motivo,
     });
     return true;
   }

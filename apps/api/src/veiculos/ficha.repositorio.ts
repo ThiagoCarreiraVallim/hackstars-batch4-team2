@@ -422,6 +422,7 @@ export class FichaVeiculoRepositorioDrizzle extends FichaVeiculoRepositorio {
         checklists90d: sql<number>`(
           select count(*)::int from checklists ch
           where ch.veiculo_id = ${veiculoId} and ch.condutor_id = "condutores"."id"
+            and ch.prazo_situacao <> 'recusado'
             and ch.realizado_em >= ${desde.toISOString()}::timestamptz)`,
         abastecimentos90d: sql<number>`(
           select count(*)::int from abastecimentos ab

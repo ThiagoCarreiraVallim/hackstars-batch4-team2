@@ -64,6 +64,11 @@ usuarios:sincronizar-papeis` (dry-run; `--aplicar` grava), na imagem
   (`AGENTE_URL`, `AGENTE_NOTIFICACAO_TOKEN`), deduplicados em `checklist_avisos`. Advisory lock:
   um tick por vez. Escopo C4 em `semanal/escopo.ts` (sessão e setores do gestor). `CHECKLIST_POLITICA_INICIO`
   evita bloquear a frota inteira na virada.
+  `POST /checklists/:id/recusar` (`{ motivo }`, 5 a 500; `gestao_frota` em tudo, `gestor_filial`
+  só no C4; os outros 403) invalida sem apagar: `prazo_situacao = 'recusado'` + `recusado_em|por`,
+  `motivo_recusa` e `revisao = 'recusado'`. Recusado não conta como entrega, último checklist
+  nem indicador; fora do prazo o cartão volta a bloquear na hora. Idempotente, auditoria
+  `checklist.recusado` e aviso C1 `checklist_recusado` ao condutor (`recusa` na linha do C2).
 - Testes: HTTP com `criarAppTeste()` (`src/__fixtures__/app.ts`, sem banco nem Logto).
   Postgres real só com `DATABASE_URL_TESTE` (banco migrado e com seed); sem ela, `skipped`.
 - **Validação das fotos do checklist** (`src/checklists/ia/`, F03): a fila é a coluna

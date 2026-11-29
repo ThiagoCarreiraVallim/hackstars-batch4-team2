@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { decidirRecebimento } from '@frota/domain';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -284,6 +285,9 @@ export class ChecklistsService {
   /** R10: a gestão aprova ou recusa e pode apontar danos. */
   async revisar(id: string, revisao: RevisarChecklist, ator: string, agora = new Date()) {
     const antes = await this.detalhe(id);
+    if (antes.prazoSituacao === 'recusado') {
+      throw new ConflictException('Checklist recusado pela gestão: o condutor precisa refazer.');
+    }
     const depois = await this.repo.revisar(id, revisao, ator, agora);
     if (!depois) throw new NotFoundException('Checklist não encontrado.');
     await this.auditoria.registrar({

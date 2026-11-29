@@ -36,12 +36,15 @@ import {
   filtrosSemanaSchema,
   fotoRespostaSchema,
   linhaSemanaSchema,
+  recusaRespostaSchema,
+  recusarChecklistSchema,
   revisarChecklistSchema,
   type AprovarChecklist,
   type CriarChecklist,
   type EnviarFoto,
   type FiltrosChecklists,
   type FiltrosSemana,
+  type RecusarChecklist,
   type RevisarChecklist,
 } from './checklists.schema';
 import { ChecklistSemanalService } from './semanal/checklist-semanal.service';
@@ -154,6 +157,26 @@ export class ChecklistsController {
     @UsuarioAtual() usuario: Autenticado,
   ) {
     return this.semanal.aprovar(id, corpo, usuario);
+  }
+
+  @Post(':id/recusar')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Recusa um checklist já enviado e pede um novo ao condutor',
+    description:
+      'Invalidação lógica (nunca apaga): o checklist fica no histórico como recusado e deixa ' +
+      'de contar. A semana do veículo volta a pendente; se o prazo já passou, o cartão volta ' +
+      'a ser bloqueado. Gestão de frota em tudo; gestor de filial só no escopo dele. ' +
+      'Idempotente (recusar de novo = 200 com o estado atual). Avisa o condutor pelo WhatsApp.',
+  })
+  @ApiCorpoZod(recusarChecklistSchema)
+  @ApiOkResponse({ schema: esquemaOpenApi(recusaRespostaSchema, 'output') })
+  recusar(
+    @Param('id', idPipe) id: string,
+    @Body(new ZodPipe(recusarChecklistSchema)) corpo: RecusarChecklist,
+    @UsuarioAtual() usuario: Autenticado,
+  ) {
+    return this.semanal.recusar(id, corpo, usuario);
   }
 
   @Patch(':id/revisao')

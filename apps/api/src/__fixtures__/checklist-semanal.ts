@@ -48,7 +48,10 @@ export class ChecklistSemanalRepositorioFalso extends ChecklistSemanalRepositori
         continue;
       if (f.usuarioPessoaId && !usuarios.some((u) => u.pessoaId === f.usuarioPessoaId)) continue;
       const h = await this.checklists.historicoSemanal(v.id, desde);
-      const ultimo = this.checklists.linhas.filter((c) => c.veiculoId === v.id).at(-1);
+      const doVeiculo = this.checklists.linhas.filter((c) => c.veiculoId === v.id);
+      const ultimo = doVeiculo.filter((c) => c.prazoSituacao !== 'recusado').at(-1);
+      const recusado = doVeiculo.filter((c) => c.prazoSituacao === 'recusado').at(-1);
+      const refeito = ultimo && recusado && doVeiculo.indexOf(ultimo) > doVeiculo.indexOf(recusado);
       lista.push({
         id: v.id,
         placa: v.placa,
@@ -63,6 +66,14 @@ export class ChecklistSemanalRepositorioFalso extends ChecklistSemanalRepositori
         pendente: h.pendente ?? null,
         ultimoChecklistId: ultimo?.id ?? null,
         fotosRefazer: this.fotosRefazer.get(v.id) ?? [],
+        recusa:
+          recusado && !refeito
+            ? {
+                checklistId: recusado.id,
+                motivo: recusado.motivoRecusa ?? '',
+                recusadoEm: recusado.recusadoEm!,
+              }
+            : null,
       });
     }
     return lista;

@@ -11,7 +11,7 @@ import {
   type Db,
 } from '@frota/db';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
 import type { EvidenciaGravada } from '../armazenamento/evidencias.schema';
 import { DB } from '../core/tokens';
 import { gravarKm } from '../km-registros/km';
@@ -87,6 +87,12 @@ export interface Aprovacao {
   agora: Date;
 }
 
+export interface Recusa {
+  recusadoPor: string;
+  motivo: string;
+  agora: Date;
+}
+
 /** prazo_situacao que conta como entregue. */
 export const SITUACOES_ENTREGUE = ['no_prazo', 'aprovado_automatico', 'aprovado_gestor'] as const;
 
@@ -111,6 +117,8 @@ export abstract class ChecklistsRepositorio {
   abstract historicoSemanal(veiculoId: string, desde: Date): Promise<HistoricoSemanal>;
   /** `em_aprovacao` para aprovado. false = já não estava em aprovação (outro aprovou antes). */
   abstract aprovar(id: string, aprovacao: Aprovacao): Promise<boolean>;
+  /** Invalida (prazo_situacao `recusado`); false = já estava recusado. Nunca apaga. */
+  abstract recusar(id: string, recusa: Recusa): Promise<boolean>;
   /** Evento em eventos_cartao; com sucesso, o cartão do veículo muda junto. */
   abstract registrarEventoCartao(evento: EventoCartao, agora: Date): Promise<void>;
 }
@@ -235,6 +243,9 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
       aprovacaoAte: c.aprovacaoAte,
       aprovadoEm: c.aprovadoEm,
       aprovadoPor: c.aprovadoPor,
+      recusadoEm: c.recusadoEm,
+      recusadoPor: c.recusadoPor,
+      motivoRecusa: c.motivoRecusa,
       fotos: fotos.filter((f) => f.checklistId === c.id).map(paraFoto),
       danos: ds.filter((d) => d.checklistId === c.id).map(paraDano),
     }));
@@ -249,7 +260,14 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
   }
 
   async ultimoDoVeiculo(veiculoId: string) {
-    return (await this.montar(eq(checklists.veiculoId, veiculoId)))[0] ?? null;
+    // recusado pela gestão não é "último checklist" (fica só no histórico)
+    return (
+      (
+        await this.montar(
+          and(eq(checklists.veiculoId, veiculoId), ne(checklists.prazoSituacao, 'recusado')),
+        )
+      )[0] ?? null
+    );
   }
 
   listar(f: FiltrosChecklists) {
@@ -439,6 +457,25 @@ export class ChecklistsRepositorioDrizzle extends ChecklistsRepositorio {
       .update(checklists)
       .set({ prazoSituacao: a.prazoSituacao, aprovadoEm: a.agora, aprovadoPor: a.aprovadoPor })
       .where(and(eq(checklists.id, id), eq(checklists.prazoSituacao, 'em_aprovacao')))
+      .returning({ id: checklists.id });
+    return linhas.length > 0;
+  }
+
+  async recusar(id: string, r: Recusa) {
+    const linhas = await this.db
+      .update(checklists)
+      .set({
+        prazoSituacao: 'recusado',
+        recusadoEm: r.agora,
+        recusadoPor: r.recusadoPor,
+        motivoRecusa: r.motivo,
+        // a revisão R10 acompanha: painel e metas já ignoram `revisao = recusado`
+        revisao: 'recusado',
+        revisadoPor: r.recusadoPor,
+        revisadoEm: r.agora,
+        revisaoObservacao: r.motivo,
+      })
+      .where(and(eq(checklists.id, id), ne(checklists.prazoSituacao, 'recusado')))
       .returning({ id: checklists.id });
     return linhas.length > 0;
   }
