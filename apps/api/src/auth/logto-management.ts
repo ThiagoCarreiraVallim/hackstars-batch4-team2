@@ -54,6 +54,7 @@ type Consulta = Record<string, string | number | undefined>;
 const ERROS_CONHECIDOS: Record<string, () => HttpException> = {
   'user.username_already_in_use': () => new ConflictException('Nome de usuário já em uso.'),
   'user.email_already_in_use': () => new ConflictException('E-mail já em uso.'),
+  'user.phone_already_in_use': () => new ConflictException('Este WhatsApp já é de outro usuário.'),
   'user.password_policy_violation': () =>
     new UnprocessableEntityException('Senha fraca: use letras, números e 8+ caracteres.'),
 };
@@ -202,10 +203,10 @@ export class LogtoManagement {
     return (await this.requisitar<UsuarioLogto>('POST', '/users', { corpo: novo })).dados;
   }
 
-  /** `primaryEmail: null` remove o e-mail. */
+  /** `primaryEmail: null` remove o e-mail; `primaryPhone: null` remove o telefone. */
   async alterarUsuario(
     id: string,
-    dados: { name?: string; primaryEmail?: string | null },
+    dados: { name?: string; primaryEmail?: string | null; primaryPhone?: string | null },
   ): Promise<void> {
     await this.requisitar('PATCH', `/users/${encodeURIComponent(id)}`, { corpo: dados });
   }

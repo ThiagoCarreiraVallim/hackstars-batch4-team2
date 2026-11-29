@@ -32,6 +32,10 @@ describe('cadastro (sempre mascarado)', () => {
   });
 
   it('telefones mascarados, o principal primeiro', () => {
+    // a API já manda mascarado para a sessão da pessoa (#100)
+    expect(exibirTelefones([{ id: 'x', telefone: '(65) •••••-0003', principal: true }])).toEqual([
+      { id: 'x', mascarado: '(65) •••••-0003', principal: true },
+    ]);
     expect(exibirTelefones([telefone(2), telefone(1, true)])).toEqual([
       { id: telefone(1).id, mascarado: '(65) •••••-0001', principal: true },
       { id: telefone(2).id, mascarado: '(65) •••••-0002', principal: false },

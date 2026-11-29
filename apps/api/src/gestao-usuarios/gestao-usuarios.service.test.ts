@@ -19,7 +19,10 @@ function montar() {
     { id: 'u2', username: 'joao', nome: 'João', papeis: ['condutor'] },
   );
   const auditoria = { registrar: vi.fn().mockResolvedValue(undefined) };
-  const usuarios = { sincronizarUm: vi.fn().mockResolvedValue(undefined) };
+  const usuarios = {
+    sincronizarUm: vi.fn().mockResolvedValue(undefined),
+    whatsappEmUso: vi.fn().mockResolvedValue(false),
+  };
   const servico = new GestaoUsuariosService(
     repo,
     auditoria as unknown as AuditoriaService,
@@ -86,6 +89,59 @@ describe('GestaoUsuariosService', () => {
       }),
     );
     expect(JSON.stringify(auditoria.registrar.mock.calls)).not.toContain('nova-senha-1');
+  });
+
+  it('WhatsApp do agente: 409 se outro ativo usa; audita só o final', async () => {
+    const { repo, auditoria, usuarios, servico } = montar();
+    usuarios.whatsappEmUso.mockResolvedValueOnce(true);
+    await expect(
+      servico.atualizar('u2', { telefone: '+5566999990001' }, admin()),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(usuarios.whatsappEmUso).toHaveBeenCalledWith('+5566999990001', 'u2');
+    expect(repo.escritas).toEqual([]);
+
+    const r = await servico.atualizar('u2', { telefone: '+5566999990001' }, admin());
+    expect(r.telefone).toBe('(66) •••••-0001');
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acao: 'usuario.telefone_alterado',
+        entidadeId: 'u2',
+        dados: { final: '***0001', removido: false },
+      }),
+    );
+    await servico.atualizar('u2', { telefone: null }, admin());
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acao: 'usuario.telefone_alterado',
+        dados: { final: null, removido: true },
+      }),
+    );
+    expect(JSON.stringify(auditoria.registrar.mock.calls)).not.toContain('999990001');
+
+    const criado = await servico.criar(
+      {
+        username: 'rui',
+        nome: 'Rui',
+        senha: 'senha-forte-1',
+        papeis: [],
+        telefone: '+5566999990002',
+      },
+      admin(),
+    );
+    expect(criado.telefone).toBe('(66) •••••-0002');
+    usuarios.whatsappEmUso.mockResolvedValueOnce(true);
+    await expect(
+      servico.criar(
+        {
+          username: 'ze',
+          nome: 'Zé',
+          senha: 'senha-forte-1',
+          papeis: [],
+          telefone: '+5566999990002',
+        },
+        admin(),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
   });
 
   it('404 antes de alterar quem não existe', async () => {

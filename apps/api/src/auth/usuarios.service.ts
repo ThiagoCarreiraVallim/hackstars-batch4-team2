@@ -1,5 +1,5 @@
 import type { VerifiedToken } from '@frota/auth';
-import { PAPEIS, somenteDigitos, type Papel } from '@frota/domain';
+import { PAPEIS, somenteDigitos, variantesTelefoneE164, type Papel } from '@frota/domain';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { AuditoriaService } from '../core/auditoria.service';
 import { LogtoManagement, type UsuarioLogto } from './logto-management';
@@ -109,6 +109,15 @@ export class UsuariosService {
       dados: { jit: true, papel: usuario.papel, vinculadoAoCadastro: Boolean(condutor) },
     });
     return usuario;
+  }
+
+  /**
+   * WhatsApp do agente (#100): outro usuário ativo já tem este número (com ou sem o nono
+   * dígito)? `excetoLogtoId` = o próprio, na alteração.
+   */
+  whatsappEmUso(telefoneE164: string, excetoLogtoId?: string): Promise<boolean> {
+    const digitos = variantesTelefoneE164(telefoneE164).map((t) => t.replace(/^\+/, ''));
+    return this.repo.outroAtivoComTelefone(digitos, excetoLogtoId);
   }
 
   /** POST /auth/sincronizar: importa todos os usuários do Logto (Management API). */

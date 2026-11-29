@@ -51,6 +51,7 @@ describe('GestaoUsuariosController (HTTP)', () => {
           username: 'joao',
           nome: 'João',
           email: null,
+          telefone: null,
           suspenso: false,
           papeis: ['condutor'],
           ultimo_acesso_em: '2026-11-20T10:00:00.000Z',
@@ -112,6 +113,27 @@ describe('GestaoUsuariosController (HTTP)', () => {
       papeis: ['gestor_filial'],
     });
     await http().patch('/usuarios/u2').set('Authorization', ADMIN).send({}).expect(400);
+  });
+
+  it('PATCH com o WhatsApp do agente: valida E.164 e devolve mascarado', async () => {
+    const r = await http()
+      .patch('/usuarios/u2')
+      .set('Authorization', ADMIN)
+      .send({ telefone: '(66) 99999-0001' })
+      .expect(200);
+    expect(r.body.telefone).toBe('(66) •••••-0001');
+    const invalido = await http()
+      .patch('/usuarios/u2')
+      .set('Authorization', ADMIN)
+      .send({ telefone: '12' })
+      .expect(400);
+    expect(invalido.body.erros[0].campo).toBe('telefone');
+    const removido = await http()
+      .patch('/usuarios/u2')
+      .set('Authorization', ADMIN)
+      .send({ telefone: null })
+      .expect(200);
+    expect(removido.body.telefone).toBeNull();
   });
 
   it('PATCH na própria conta: não suspende (409)', async () => {

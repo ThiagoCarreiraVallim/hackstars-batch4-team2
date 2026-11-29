@@ -18,6 +18,8 @@ export interface EstadoFormulario {
     username?: string;
     nome?: string;
     email?: string;
+    /** WhatsApp do agente digitado (não o atual, que vem mascarado da API). */
+    telefone?: string;
     papeis?: string[];
     suspenso?: boolean;
     /** Setores do gestor de filial (C4). */
@@ -30,6 +32,7 @@ function valoresDe(formData: FormData): NonNullable<EstadoFormulario['valores']>
     username: String(formData.get('username') ?? ''),
     nome: String(formData.get('nome') ?? ''),
     email: String(formData.get('email') ?? ''),
+    telefone: String(formData.get('telefone') ?? ''),
     papeis: formData.getAll('papeis').map(String),
     suspenso: formData.get('suspenso') === 'on',
     departamentos: lerSetores(formData),

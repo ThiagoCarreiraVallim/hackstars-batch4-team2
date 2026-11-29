@@ -1,3 +1,4 @@
+import { mascararCelular } from '@frota/auth';
 import { PAPEIS, type Papel } from '@frota/domain';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { LogtoManagement, type UsuarioLogto } from '../auth/logto-management';
@@ -7,6 +8,8 @@ export interface NovoUsuario {
   username: string;
   nome: string;
   email?: string;
+  /** E.164; vai para o Logto só com dígitos (primaryPhone). */
+  telefone?: string;
   senha: string;
 }
 
@@ -19,14 +22,24 @@ export abstract class GestaoUsuariosRepositorio {
   abstract listar(filtros: FiltrosUsuarios): Promise<ListaUsuarios>;
   abstract buscar(id: string): Promise<UsuarioGerido>;
   abstract criar(novo: NovoUsuario): Promise<UsuarioGerido>;
-  /** `email: null` remove o e-mail. */
-  abstract alterar(id: string, dados: { nome?: string; email?: string | null }): Promise<void>;
+  /** `email: null` remove o e-mail; `telefone: null` remove o WhatsApp do agente. */
+  abstract alterar(id: string, dados: DadosAlterados): Promise<void>;
   abstract definirSenha(id: string, senha: string): Promise<void>;
   abstract definirSuspenso(id: string, suspenso: boolean): Promise<void>;
   /** Deixa o usuário com exatamente estes papéis. */
   abstract definirPapeis(id: string, papeis: readonly Papel[]): Promise<void>;
   abstract excluir(id: string): Promise<void>;
 }
+
+export interface DadosAlterados {
+  nome?: string;
+  email?: string | null;
+  /** E.164 ou null. */
+  telefone?: string | null;
+}
+
+/** O Logto guarda o telefone só com dígitos (5566999990001). */
+export const paraLogto = (e164: string) => e164.replace(/\D/g, '');
 
 const ehPapel = (nome: string): nome is Papel => (PAPEIS as readonly string[]).includes(nome);
 const data = (ms: number | null | undefined) => (ms ? new Date(ms) : null);
@@ -53,14 +66,18 @@ export class GestaoUsuariosRepositorioLogto extends GestaoUsuariosRepositorio {
       name: novo.nome,
       password: novo.senha,
       ...(novo.email ? { primaryEmail: novo.email } : {}),
+      ...(novo.telefone ? { primaryPhone: paraLogto(novo.telefone) } : {}),
     });
     return this.montar(criado);
   }
 
-  async alterar(id: string, dados: { nome?: string; email?: string | null }): Promise<void> {
-    const corpo: { name?: string; primaryEmail?: string | null } = {};
+  async alterar(id: string, dados: DadosAlterados): Promise<void> {
+    const corpo: { name?: string; primaryEmail?: string | null; primaryPhone?: string | null } = {};
     if (dados.nome !== undefined) corpo.name = dados.nome;
     if (dados.email !== undefined) corpo.primaryEmail = dados.email;
+    if (dados.telefone !== undefined) {
+      corpo.primaryPhone = dados.telefone === null ? null : paraLogto(dados.telefone);
+    }
     if (Object.keys(corpo).length > 0) await this.logto.alterarUsuario(id, corpo);
   }
 
@@ -109,6 +126,7 @@ export class GestaoUsuariosRepositorioLogto extends GestaoUsuariosRepositorio {
       username: u.username,
       nome: u.name,
       email: u.primaryEmail,
+      telefone: u.primaryPhone ? mascararCelular(u.primaryPhone) : null,
       suspenso: u.isSuspended ?? false,
       papeis,
       ultimoAcessoEm: data(u.lastSignInAt),

@@ -3,6 +3,7 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { atorId, type Autenticado } from '../auth/usuario-atual';
 import { UsuariosService } from '../auth/usuarios.service';
 import { AuditoriaService } from '../core/auditoria.service';
+import { finalTelefone } from '../pessoas/pessoas.service';
 import { GestaoUsuariosRepositorio } from './gestao-usuarios.repositorio';
 import type {
   AtualizarUsuario,
@@ -37,8 +38,10 @@ export class GestaoUsuariosService {
 
   async criar(dados: CriarUsuario, ator: Autenticado): Promise<UsuarioGerido> {
     const { papeis, ...novo } = dados;
+    if (novo.telefone) await this.conferirWhatsapp(novo.telefone);
     const criado = await this.repo.criar(novo);
     if (papeis.length > 0) await this.repo.definirPapeis(criado.id, papeis);
+    if (novo.telefone) await this.registrarTelefone(ator, criado.id, novo.telefone);
     await this.depoisDeAlterar(ator, 'usuario.criado', criado.id, {
       username: criado.username,
       papeis,
@@ -57,11 +60,13 @@ export class GestaoUsuariosService {
         'Você não pode remover da própria conta o acesso à gestão de usuários.',
       );
     }
-    await this.repo.alterar(id, { nome: dados.nome, email: dados.email });
+    if (dados.telefone) await this.conferirWhatsapp(dados.telefone, id);
+    await this.repo.alterar(id, { nome: dados.nome, email: dados.email, telefone: dados.telefone });
+    if (dados.telefone !== undefined) await this.registrarTelefone(ator, id, dados.telefone);
     if (dados.senha) await this.repo.definirSenha(id, dados.senha);
     if (dados.suspenso !== undefined) await this.repo.definirSuspenso(id, dados.suspenso);
     if (dados.papeis) await this.repo.definirPapeis(id, dados.papeis);
-    // só os nomes dos campos: a senha nunca entra na auditoria
+    // só os nomes dos campos: a senha e o telefone nunca entram em claro na auditoria
     const { senha, ...resto } = dados;
     await this.depoisDeAlterar(ator, 'usuario.atualizado', id, {
       campos: Object.keys(resto),
@@ -93,6 +98,21 @@ export class GestaoUsuariosService {
       // o Logto já mudou: a tabela local se acerta no próximo acesso ou sincronização
       this.log.warn(`Falha ao sincronizar ${logtoId} em usuarios: ${String(erro)}`);
     }
+  }
+
+  /** 409 se outro usuário ativo já usa o número (o Logto também recusa repetido). */
+  private async conferirWhatsapp(telefone: string, excetoLogtoId?: string): Promise<void> {
+    if (await this.usuarios.whatsappEmUso(telefone, excetoLogtoId)) {
+      throw new ConflictException('Este WhatsApp já é de outro usuário ativo.');
+    }
+  }
+
+  /** `usuario.telefone_alterado` com só os 4 últimos dígitos (LGPD); null = removido. */
+  private registrarTelefone(ator: Autenticado, logtoId: string, telefone: string | null) {
+    return this.registrar(ator, 'usuario.telefone_alterado', logtoId, {
+      final: telefone ? finalTelefone(telefone) : null,
+      removido: telefone === null,
+    });
   }
 
   /** `entidadeId` = id do Logto (os usuários geridos aqui vivem lá). */

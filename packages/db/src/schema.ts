@@ -445,6 +445,11 @@ export const usuarios = pgTable('usuarios', {
   senhaTrocadaEm: timestamp({ withTimezone: true }),
   /** Espelho do bloqueio do sentinel do Logto (webhook Identifier.Lockout), para /entrar avisar. */
   bloqueadoAte: timestamp({ withTimezone: true }),
+  /**
+   * LGPD: quando a pessoa respondeu SIM ao termo do agente de WhatsApp (#100). null = sem
+   * consentimento (nunca deu ou mandou SAIR); o agente só atende gestores com valor aqui.
+   */
+  agenteConsentimentoEm: timestamp({ withTimezone: true }),
   ...timestamps,
 });
 

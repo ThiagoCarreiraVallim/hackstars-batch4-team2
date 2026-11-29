@@ -37,6 +37,7 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
       trocarSenha: dados.trocarSenha ?? false,
       senhaTrocadaEm: dados.senhaTrocadaEm ?? null,
       bloqueadoAte: dados.bloqueadoAte ?? null,
+      agenteConsentimentoEm: dados.agenteConsentimentoEm ?? null,
       criadoEm: agora,
       atualizadoEm: agora,
     };
@@ -71,5 +72,15 @@ export class UsuariosRepositorioFalso extends UsuariosRepositorio {
 
   async departamentosDoUsuario(usuarioId: string) {
     return this.setores.get(usuarioId) ?? [];
+  }
+
+  async outroAtivoComTelefone(digitos: string[], excetoLogtoId?: string) {
+    return this.linhas.some(
+      (u) =>
+        u.ativo &&
+        u.logtoId !== excetoLogtoId &&
+        u.telefone !== null &&
+        digitos.includes(u.telefone.replace(/\D/g, '')),
+    );
   }
 }

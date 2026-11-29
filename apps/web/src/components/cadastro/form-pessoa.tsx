@@ -102,13 +102,13 @@ export function FormPessoa({
           <TextField
             id={id('celulares')}
             name="celulares"
-            rotulo="Celulares"
+            rotulo="Celulares (WhatsApp do agente)"
             inputMode="tel"
             placeholder="(65) 99999-0001; (65) 98888-0002"
             ajuda={
               criando
-                ? 'DDD + número. Separe vários com ;'
-                : `Atuais: ${inicial?.celulares.join(', ') || 'nenhum'}. Deixe em branco para manter; ou digite a lista nova, separada por ;`
+                ? 'DDD + número. Separe vários com ;. O primeiro é o WhatsApp do agente.'
+                : `Atuais: ${inicial?.celulares.join(', ') || 'nenhum'}. Deixe em branco para manter; ou digite a lista nova, separada por ; (o primeiro é o WhatsApp do agente)`
             }
           />
           {papel === 'condutor' && (

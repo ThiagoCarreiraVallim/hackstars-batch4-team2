@@ -55,9 +55,38 @@ export class PessoasService {
     return paraPessoa(achada.pessoa, achada.telefone);
   }
 
-  async telefones(pessoaId: string): Promise<TelefoneResposta[]> {
-    await this.garantirPessoa(pessoaId);
-    return this.repo.telefones(pessoaId);
+  /**
+   * Telefones da pessoa. Token de serviço (agente): número inteiro em E.164, que o WhatsApp
+   * precisa. Sessão de pessoa: só dentro do escopo C4 (ou o próprio cadastro) e mascarado;
+   * sem máscara só com `revelar` e `dados_pessoais:ler`, e fica no audit_log.
+   */
+  async telefones(
+    pessoaId: string,
+    usuario: Autenticado,
+    escopo: Escopo = {},
+    revelar = false,
+  ): Promise<TelefoneResposta[]> {
+    if (usuario.tipo === 'servico') {
+      await this.garantirPessoa(pessoaId);
+      return this.repo.telefones(pessoaId);
+    }
+    const pessoa = await this.repo.pessoa(pessoaId);
+    const propria = usuario.condutorId !== null && usuario.condutorId === pessoaId;
+    if (!pessoa || (!propria && !dentroDoEscopo(pessoa, escopo))) {
+      throw new NotFoundException('Pessoa não encontrada.');
+    }
+    const lista = await this.repo.telefones(pessoaId);
+    if (!revelarDadosPessoais(usuario, revelar)) {
+      return lista.map((t) => ({ ...t, telefone: mascararCelular(t.telefone) }));
+    }
+    await this.auditoria.registrar({
+      atorId: atorId(usuario),
+      acao: 'pessoa.dados_pessoais_lidos',
+      entidade: 'pessoa',
+      entidadeId: pessoaId,
+      dados: { campos: ['telefones'] },
+    });
+    return lista;
   }
 
   async adicionarTelefone(pessoaId: string, dados: NovoTelefone, ator: string, agora = new Date()) {

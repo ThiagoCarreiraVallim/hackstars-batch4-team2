@@ -54,6 +54,10 @@ export class PessoasRepositorioFalso extends PessoasRepositorio {
     return this.linhas.some((p) => p.id === pessoaId);
   }
 
+  async pessoa(pessoaId: string) {
+    return this.linhas.find((p) => p.id === pessoaId) ?? null;
+  }
+
   async telefones(pessoaId: string) {
     return this.telefonesLista
       .filter((t) => t.pessoaId === pessoaId)

@@ -52,6 +52,7 @@ export default async function EditarUsuarioPage({ params }: { params: Promise<{ 
           papeis={OPCOES_PAPEL}
           acao={atualizarUsuarioAcao.bind(null, usuario.id)}
           setores={setores}
+          telefoneAtual={usuario.telefone}
           inicial={{
             departamentos: marcados,
             username: usuario.username ?? '',
