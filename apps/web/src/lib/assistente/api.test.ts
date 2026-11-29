@@ -60,6 +60,10 @@ describe('AssistenteApi', () => {
               { toolCallId: 'c1', ...METRIC },
               { toolCallId: 'c2', kind: 'mapa', title: 'Mapa' },
             ],
+            chamadas: [
+              { id: 'c1', nome: 'gastos_por_periodo', args: { de: '2026-10' } },
+              { id: 1 },
+            ],
           },
         ],
         pendente: { id: 'i1', acoes: [ACAO, { quebrada: true }], texto: 'Confirma?' },
@@ -68,6 +72,11 @@ describe('AssistenteApi', () => {
     const c = await a.conversa(UUID_CONVERSA);
     expect(c.mensagens[0]!.artefatos).toEqual([]);
     expect(c.mensagens[1]!.artefatos.map((x) => x.kind)).toEqual(['metric']);
+    // a chamada torta cai fora; a boa vai para o "Fixar no painel" (#107)
+    expect(c.mensagens[0]!.chamadas).toEqual([]);
+    expect(c.mensagens[1]!.chamadas).toEqual([
+      { id: 'c1', nome: 'gastos_por_periodo', args: { de: '2026-10' } },
+    ]);
     expect(c.pendente).toEqual({ tipo: 'confirmacao', acoes: [ACAO], texto: 'Confirma?' });
   });
 

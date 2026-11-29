@@ -50,6 +50,13 @@ describe('menuGestao', () => {
     expect(hrefs('prestador')).not.toContain('/assistente');
   });
 
+  it('Dashboards para os mesmos papéis do assistente (#107)', () => {
+    for (const papel of ['gestor_filial', 'gestao_frota', 'diretoria', 'financeiro', 'admin_ti'])
+      expect(hrefs(papel)).toContain('/dashboards');
+    expect(hrefs('condutor')).not.toContain('/dashboards');
+    expect(hrefs('prestador')).not.toContain('/dashboards');
+  });
+
   it('admin de TI vê Configurações mas não Veículos', () => {
     expect(hrefs('admin_ti')).toContain('/configuracoes/whatsapp');
     expect(hrefs('admin_ti')).not.toContain('/veiculos');
@@ -130,6 +137,7 @@ describe('agruparMenu', () => {
       '/painel/economia',
       '/visao-personalizada',
       '/assistente',
+      '/dashboards',
     ]);
     expect(hrefsDa('Gestão')).toEqual([
       '/veiculos',

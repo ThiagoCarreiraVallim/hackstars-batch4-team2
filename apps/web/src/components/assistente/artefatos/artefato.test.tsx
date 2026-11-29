@@ -40,6 +40,20 @@ describe('Artefato', () => {
     expect(html).toContain(`href="/veiculos/${UUID_VEICULO}"`);
   });
 
+  it('ações extras vão no rodapé de cada kind (menos file)', () => {
+    for (const a of TODOS) {
+      const html = renderToStaticMarkup(
+        <Artefato
+          artefato={evento(a)}
+          permitidos={[]}
+          nomes={NOMES_VAZIOS}
+          acoes={<button type="button">Fixar no painel</button>}
+        />,
+      );
+      expect(html.includes('Fixar no painel'), a.kind).toBe(a.kind !== 'file');
+    }
+  });
+
   it('file: sem "Abrir no painel" (o cartão é o download)', () => {
     const html = render(evento(TODOS[7]));
     expect(html).not.toContain('Abrir no painel');

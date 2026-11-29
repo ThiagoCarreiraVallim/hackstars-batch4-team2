@@ -160,7 +160,20 @@ describe('estadoDoHistorico', () => {
       ['assistente', 'R$ 12.345,67.'],
     ]);
     expect(e.mensagens[1]!.artefatos).toHaveLength(1);
+    expect(e.mensagens[1]!.ferramentas).toEqual([]);
     expect(reduzirChat(e, { tipo: 'carregar', conversa: null })).toBe(ESTADO_INICIAL);
+  });
+
+  it('a chamada de cada artefato do histórico volta como ferramenta (#107)', () => {
+    const chamada = { id: 'call-metric', nome: 'gastos_por_periodo', args: { de: '2026-10' } };
+    const conversa = {
+      ...CONVERSA,
+      mensagens: CONVERSA.mensagens.map((m) =>
+        m.papel === 'assistente' ? { ...m, chamadas: [chamada] } : m,
+      ),
+    };
+    const e = reduzirChat(ESTADO_INICIAL, { tipo: 'carregar', conversa });
+    expect(e.mensagens[1]!.ferramentas).toEqual([chamada]);
   });
 
   it('a confirmação pendente vai na última resposta (ou numa nova)', () => {

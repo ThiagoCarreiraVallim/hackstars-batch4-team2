@@ -8,6 +8,7 @@ export function ArtefatoMetric({
   artefato: a,
   recorte,
   destino,
+  acoes,
 }: PropsArtefato<ArtefatoDe<'metric'>>) {
   const delta: KpiDelta | undefined = a.change
     ? {
@@ -37,7 +38,7 @@ export function ArtefatoMetric({
               ))}
             </dl>
           ) : null}
-          <RodapeArtefato recorte={recorte} destino={destino} nota={a.note} />
+          <RodapeArtefato recorte={recorte} destino={destino} acoes={acoes} nota={a.note} />
         </div>
       }
     />

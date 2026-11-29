@@ -42,6 +42,7 @@ export function ArtefatoList({
   recorte,
   destino,
   linkDoItem,
+  acoes,
 }: PropsArtefato<ArtefatoDe<'list'>> & {
   linkDoItem?: (id: string | undefined, indice: number) => string | null;
 }) {
@@ -59,6 +60,7 @@ export function ArtefatoList({
       subtitulo={a.subtitle}
       recorte={recorte}
       destino={destino}
+      acoes={acoes}
       nota={nota || undefined}
     >
       {a.items.length === 0 ? (

@@ -45,5 +45,10 @@ condutores em `/campo` (mobile-first; o offline-first entra com F03, R8).
   (R6).
 - Dado de integração mostra origem e atualidade ("Prime · há 2 h", F01).
 - Sugestão automática (alerta, IA) só vale depois que uma pessoa autorizada confirma (R10).
+- Dashboards (#107, `/dashboards`): cada widget usa o cartão do assistente
+  (`components/assistente/artefatos`) com o dado de `GET /dashboards/:id/dados`. Grade de
+  `react-grid-layout` (12 colunas, arrastar só no modo de edição do dono) e uma coluna abaixo
+  de 768 px. Filtro global do topo + período da tela (`lib/dashboards/filtros.ts`). O botão
+  "Fixar no painel" de cada cartão usa a chamada da ferramenta (`consultaDoCartao`).
 
 Skill: `tela-design-system`.

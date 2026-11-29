@@ -8,6 +8,7 @@ export function ArtefatoTimeline({
   artefato: a,
   recorte,
   destino,
+  acoes,
 }: PropsArtefato<ArtefatoDe<'timeline'>>) {
   const eventos = [...a.events].sort((x, y) => y.at.localeCompare(x.at));
   return (
@@ -16,6 +17,7 @@ export function ArtefatoTimeline({
       subtitulo={a.subtitle}
       recorte={recorte}
       destino={destino}
+      acoes={acoes}
       nota={a.note}
     >
       <div className="relative max-h-[28rem] overflow-auto">
