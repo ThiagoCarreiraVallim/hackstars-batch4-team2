@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { exigirPapel } from '../auth/exigir-papel';
+import { atorId as atorDe, type Autenticado } from '../auth/usuario-atual';
 import { AuditoriaService } from '../core/auditoria.service';
 import { diferencas } from '../veiculos/veiculos.service';
 import { EstruturaRepositorio } from './estrutura.repositorio';
@@ -50,16 +52,24 @@ export class EstruturaService {
     return filial;
   }
 
-  async atualizarFilial(id: string, dados: AtualizarFilial, atorId: string, agora = new Date()) {
+  /** Correção no Cadastro (aba Filiais): só gestão de frota, com antes e depois na auditoria. */
+  async atualizarFilial(
+    id: string,
+    dados: AtualizarFilial,
+    usuario: Autenticado,
+    agora = new Date(),
+  ) {
+    exigirPapel(usuario, 'gestao_frota', 'Só a gestão de frota corrige filiais.');
     const antes = await this.filial(id);
+    if (dados.empresaId) await this.empresa(dados.empresaId);
     const depois = await this.repo.atualizarFilial(id, dados, agora);
     if (!depois) throw new NotFoundException('Filial não encontrada.');
     await this.auditoria.registrar({
-      atorId,
-      acao: 'filial.atualizada',
+      atorId: atorDe(usuario),
+      acao: 'filial.corrigida',
       entidade: 'filial',
       entidadeId: id,
-      dados: { mudancas: diferencas(antes, depois) },
+      dados: { antes, depois, mudancas: diferencas(antes, depois) },
     });
     return depois;
   }

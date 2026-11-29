@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
+import { ExigeEscopo, UsuarioAtual, atorId, type Autenticado } from '../auth/usuario-atual';
 import { idPipe, respostaLista as lista, respostaUm as um } from '../comum/respostas';
 import { ApiConsultaZod, ApiCorpoZod, ZodPipe } from '../comum/zod';
 import { filtrosVeiculosSchema, veiculoRespostaSchema } from '../veiculos/veiculos.schema';
@@ -86,7 +86,8 @@ export class EstruturaController {
   }
 
   @Patch('filiais/:id')
-  @ApiOperation({ summary: 'Atualiza filial' })
+  @ExigeEscopo('veiculos:editar')
+  @ApiOperation({ summary: 'Corrige filial (Cadastro › Filiais; só gestão de frota)' })
   @ApiCorpoZod(atualizarFilialSchema)
   @ApiOkResponse(um(filialRespostaSchema))
   atualizarFilial(
@@ -94,7 +95,7 @@ export class EstruturaController {
     @Body(new ZodPipe(atualizarFilialSchema)) dados: AtualizarFilial,
     @UsuarioAtual() usuario: Autenticado,
   ) {
-    return this.estrutura.atualizarFilial(id, dados, atorId(usuario));
+    return this.estrutura.atualizarFilial(id, dados, usuario);
   }
 
   @Get('departamentos')

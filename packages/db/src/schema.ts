@@ -209,6 +209,8 @@ export const orcamentoOrigem = pgEnum('orcamento_origem', [
 export const origemDado = pgEnum('origem_dado', ['sistema', 'simulado', 'prime_anonimizado']);
 export const vinculoPrime = pgEnum('vinculo_prime', ['proprio', 'locado', 'emprestado']);
 export const produtoPosto = pgEnum('produto_posto', ['gasolina', 'etanol', 'diesel', 'diesel_s10']);
+export const origemPreco = pgEnum('origem_preco', ['rpa', 'manual']);
+export const seloPosto = pgEnum('selo_posto', ['melhor_escolha', 'boa']);
 
 // --- colunas comuns ---------------------------------------------------------------------
 
@@ -1014,12 +1016,20 @@ export const postos = pgTable('postos', {
   horarioFuncionamento: text(),
   /** STATUS da tabela da rede (ATIVO...). */
   situacaoRede: text(),
+  /** Distância da rota em km, informada no Cadastro (Postos e preços). */
+  distanciaKm: numeric({ precision: 8, scale: 1, mode: 'number' }),
+  /** Selo dado pela gestão de frota no Cadastro; null = nenhum. */
+  selo: seloPosto(),
   origemDado: origemDoDado(),
   simulado,
   ...timestamps,
 });
 
-/** Preço por produto informado pelo posto ao Prime (tabela "Preços da Rede"). */
+/**
+ * Preço por produto informado pelo posto ao Prime (tabela "Preços da Rede", `origem = 'rpa'`)
+ * ou corrigido no Cadastro (`origem = 'manual'`, `atualizadoEm` = hora da correção). O preço
+ * vigente é a linha mais recente de cada (posto, produto), de qualquer origem.
+ */
 export const precosPostos = pgTable(
   'precos_postos',
   {
@@ -1034,6 +1044,7 @@ export const precosPostos = pgTable(
     /** Dia da coleta do relatório (pasta precos_rede/AAAA-MM-DD). */
     coletadoEm: date({ mode: 'date' }).notNull(),
     importacaoId: uuid().references((): AnyPgColumn => importacoes.id),
+    origem: origemPreco().notNull().default('rpa'),
     origemDado: origemDoDado(),
     simulado,
     criadoEm: timestamps.criadoEm,
