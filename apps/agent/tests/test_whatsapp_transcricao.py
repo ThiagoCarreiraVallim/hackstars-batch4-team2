@@ -18,7 +18,6 @@ from agent.whatsapp.processamento import (
     MAX_AUDIO_BYTES,
     MSG_AUDIO_FALHOU,
     MSG_AUDIO_LONGO,
-    com_eco,
     processar,
 )
 from agent.whatsapp.transcricao import TranscricaoVazia, criar_transcritor, formato_audio
@@ -82,7 +81,7 @@ def responder_que_guarda(resposta: str = "Anotado."):
 # --- fluxo no processamento -----------------------------------------------------------------
 
 
-async def test_audio_vira_texto_e_resposta_com_eco(caplog):
+async def test_audio_vira_texto_e_resposta_sem_eco(caplog):
     caplog.set_level("INFO")
     cliente, transcritor = ClienteFalso(), TranscritorFalso("O km hoje é 45.200.")
     r, recebidas = responder_que_guarda("Anotei 45.200 km. Confirma?")
@@ -90,18 +89,17 @@ async def test_audio_vira_texto_e_resposta_com_eco(caplog):
     assert transcritor.chamadas == [(AUDIO_B64, "audio/ogg; codecs=opus")]
     [msg] = recebidas
     assert msg.texto == "O km hoje é 45.200." and msg.midia is None  # áudio não chega ao agente
-    assert cliente.textos == ["🎤 Entendi: “O km hoje é 45.200.”\nAnotei 45.200 km. Confirma?"]
+    assert cliente.textos == ["Anotei 45.200 km. Confirma?"]
     assert "caracteres=19" in caplog.text and "45.200" not in caplog.text  # LGPD
 
 
-async def test_transcricao_longa_responde_sem_eco():
+async def test_transcricao_longa_vai_inteira_ao_agente():
     longo = "Bom dia, " + "o carro está fazendo um barulho estranho na suspensão. " * 4
     r, recebidas = responder_que_guarda("Vou abrir um chamado.")
     cliente = ClienteFalso()
     await processar(evento_audio(), cliente, r, TranscritorFalso(longo))
     assert recebidas[0].texto == longo.strip()
     assert cliente.textos == ["Vou abrir um chamado."]
-    assert com_eco("sim", "") == ""
 
 
 async def test_audio_longo_pede_audio_mais_curto_sem_baixar():
@@ -164,7 +162,7 @@ async def test_condutor_audio_responde_como_texto_e_checkpoint_sem_audio():
     )
     humana = next(x for x in m.recebidas[0] if isinstance(x, HumanMessage))
     assert humana.content == "Meu cartão tá ok?"
-    assert cliente.textos == ["🎤 Entendi: “Meu cartão tá ok?”\nSua Hilux RQX1A23 está liberada."]
+    assert cliente.textos == ["Sua Hilux RQX1A23 está liberada."]
     snap = await agente.grafo.aget_state({"configurable": {"thread_id": JOAO}})
     gravado = json.dumps([str(x.content) for x in snap.values["messages"]])
     assert AUDIO_B64 not in gravado and "áudio" not in gravado
@@ -186,7 +184,7 @@ async def test_sim_falado_no_portao_do_gestor_aprova():
     cliente = ClienteFalso()
     await processar(evento_audio(helena, "s2"), cliente, responder_gestor, TranscritorFalso("Sim."))
     assert [p for p, _ in api.posts] == ["/checklists/ck-1/aprovar", "/checklists/ck-2/aprovar"]
-    assert cliente.textos == ["🎤 Entendi: “Sim.”\nAprovados."]
+    assert cliente.textos == ["Aprovados."]
     assert backend.perguntas[-1].tamanho == len("Sim.")
 
 
@@ -256,4 +254,4 @@ def test_app_usa_o_transcritor_injetado():
         transcrever=TranscritorFalso("Bom dia"),
     )
     TestClient(app).post("/webhook/evolution", json=carregar("audio"))
-    assert recebidas[0].texto == "Bom dia" and cliente.textos == ["🎤 Entendi: “Bom dia”\nok"]
+    assert recebidas[0].texto == "Bom dia" and cliente.textos == ["ok"]

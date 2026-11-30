@@ -394,7 +394,7 @@ CHECKPOINT_DB_URL_TESTE=postgresql://agente:agente@localhost:5432/agente uv run 
 - Mensagem de voz: `whatsapp/transcricao.py` transcreve (OpenRouter, `OPENROUTER_MODELO_TRANSCRICAO`,
   OGG/Opus direto, sem ffmpeg) e o texto segue como se a pessoa tivesse digitado, nos dois
   grafos e no sim/não. Até 2 min / 5 MB; acima disso ou em falha, responde pedindo outro áudio
-  ou texto. Transcrição de até 120 caracteres volta como "🎤 Entendi: …". O áudio não vai para
+  ou texto. A resposta não repete a transcrição. O áudio não vai para
   disco, log nem checkpoint; o log leva só o tamanho da transcrição.
 - Respostas só em texto (sem botões, listas ou envio de mídia).
 - Fotos do checklist e do chamado ficam só na memória do processo até a confirmação (o
