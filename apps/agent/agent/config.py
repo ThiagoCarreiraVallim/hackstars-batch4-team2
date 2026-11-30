@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,9 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_model: str = "anthropic/claude-sonnet-4.5"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # teto de tokens de saída por chamada; sem ele o OpenRouter reserva o máximo do modelo
+    # (64000 no Sonnet) e responde 402 quando os créditos não cobrem a reserva
+    openrouter_max_tokens: int = Field(default=2048, gt=0)
     # transcrição das mensagens de voz (mesma chave); precisa aceitar `input_audio` em OGG/Opus
     openrouter_modelo_transcricao: str = "google/gemini-2.5-flash"
 

@@ -159,5 +159,8 @@ def test_criar_modelo():
         criar_modelo(Settings(openrouter_api_key=""))
     m = criar_modelo(Settings(openrouter_api_key="sk-teste", openrouter_model="x/y"))
     assert m.model_name == "x/y" and "openrouter" in str(m.openai_api_base)
+    assert m.max_tokens == 2048
+    m = criar_modelo(Settings(openrouter_api_key="sk-teste", openrouter_max_tokens=512))
+    assert m.max_tokens == 512
     ag = Agente.de_settings(Settings(openrouter_api_key="sk-teste"))
     assert isinstance(ag.backend, MockBackend)

@@ -32,6 +32,7 @@ from agent.analitico.atendimento import LIMITE_PASSOS, hoje_mt
 from agent.analitico.estado import ContextoAnalitico
 from agent.analitico.grafo import texto_de
 from agent.analitico.qualidade import resposta_confirmacao
+from agent.openrouter import avisar_sem_creditos
 
 log = logging.getLogger(__name__)
 
@@ -268,6 +269,7 @@ class ChatWeb:
             yield fim("error")
             return
         except Exception as exc:  # noqa: BLE001 - depois do 200, o erro só cabe como evento
+            avisar_sem_creditos(log, exc)
             log.error("chat web falhou run=%s erro=%s", run_id, type(exc).__name__)
             yield eventos.error(eventos.ERRO_INTERNO, eventos.MSG_ERRO_INTERNO).quadro()
             yield fim("error")

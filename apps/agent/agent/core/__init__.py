@@ -58,6 +58,7 @@ from agent.core.roteamento import (
     papel_analitico,
 )
 from agent.core.tools import criar_tools
+from agent.openrouter import avisar_sem_creditos
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +82,7 @@ def criar_modelo(settings: Settings) -> BaseChatModel:
         base_url=settings.openrouter_base_url,
         api_key=settings.openrouter_api_key,
         temperature=0.2,
+        max_tokens=settings.openrouter_max_tokens,
         timeout=60,
         max_retries=2,
     )
@@ -268,7 +270,8 @@ class Agente:
             return self._respondidas[msg.id_mensagem]
         try:
             resposta = await self._responder(msg)
-        except Exception:
+        except Exception as exc:
+            avisar_sem_creditos(log, exc)
             log.exception("falha ao responder %s", msg.id_mensagem)
             return MSG_ERRO
         self._respondidas[msg.id_mensagem] = resposta
@@ -342,6 +345,7 @@ class Agente:
             )
             texto = para_whatsapp(texto_final([resposta]))
         except Exception as exc:
+            avisar_sem_creditos(log, exc)
             log.warning("lembrete sem llm erro=%s", type(exc).__name__)
             texto = ""
         return texto or lembrete_reserva(nome, placa)

@@ -49,6 +49,7 @@ from agent.backend.modelos import IdentidadeAgente
 from agent.contrato import MensagemRecebida
 from agent.core.contexto import FUSO_MT
 from agent.core.gestores import RespostaUsuario
+from agent.openrouter import avisar_sem_creditos
 
 log = logging.getLogger(__name__)
 
@@ -154,6 +155,7 @@ class ResponderAnalitico:
                 await self.grafo.ainvoke(entrada, config, context=ctx)
             final = await self.grafo.aget_state(config)
         except Exception as exc:
+            avisar_sem_creditos(log, exc)
             log.error("grafo analitico falhou id=%s erro=%s", msg.id_mensagem, type(exc).__name__)
             return RespostaUsuario(texto=MSG_INSTAVEL)
         finally:
@@ -207,6 +209,7 @@ class ResponderAnalitico:
             await self.grafo.ainvoke({"messages": [HumanMessage(texto)]}, config, context=ctx)
             final = await self.grafo.aget_state(config)
         except Exception as exc:
+            avisar_sem_creditos(log, exc)
             log.error("resumo falhou tipo=%s erro=%s", pedido.tipo, type(exc).__name__)
             return None
         finally:
